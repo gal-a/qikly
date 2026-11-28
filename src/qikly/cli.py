@@ -960,6 +960,65 @@ def _parse_args():
              "alone, it falls back to one at a time and says so."
     )
     parser.add_argument(
+        "--bad-inputs", action="store_true",
+        help="Break valid inputs in small mechanical ways (insert, replace, "
+             "delete or duplicate something) and report which broken inputs "
+             "your code still accepts. Needs --bad-inputs-target and "
+             "--bad-inputs-seeds. Accepting a broken input is not a bug by "
+             "itself, so nothing is called a candidate unless you also give "
+             "--bad-inputs-reference and it rejects the input. Free, no model "
+             "call, and nothing of yours is modified."
+    )
+    parser.add_argument(
+        "--bad-inputs-target", metavar="MODULE:FUNCTION", default=None,
+        help="With --bad-inputs: the code to test, called with one string. "
+             "A module, or a .py file, then a colon and the function, as in "
+             "parser:parse. It runs on the same Python as qikly, in a temporary "
+             "folder, with the folder you ran the command from and your "
+             "PYTHONPATH on its import path, so what it imports must be "
+             "installed for that Python. Rejecting means raising one of "
+             "the --bad-inputs-reject exceptions; returning normally means "
+             "accepting."
+    )
+    parser.add_argument(
+        "--bad-inputs-seeds", metavar="PATH", default=None,
+        help="With --bad-inputs: valid inputs to break. One UTF-8 text file, "
+             "or a folder with one input per file (at most 200)."
+    )
+    parser.add_argument(
+        "--bad-inputs-reject", metavar="NAMES", default=None,
+        help="With --bad-inputs: comma-separated exception class names that "
+             "mean the input was rejected (default ValueError; a subclass of "
+             "a named class counts). Any other exception is reported as an "
+             "other error, never as accepted."
+    )
+    parser.add_argument(
+        "--bad-inputs-after", metavar="HOOK", default=None,
+        help="With --bad-inputs: something to do with the target's result "
+             "inside the timed call, to force lazy parsing. MODULE:FUNCTION "
+             "called with the result, or .method to call a method of it, as in "
+             ".unwrap."
+    )
+    parser.add_argument(
+        "--bad-inputs-reference", metavar="MODULE:FUNCTION", default=None,
+        help="With --bad-inputs: a trusted implementation of the same rules, "
+             "called the same way. An input it rejects and your code accepts "
+             "is reported as a candidate, to check by hand."
+    )
+    parser.add_argument(
+        "--bad-inputs-catalog", metavar="PATH", default=None,
+        help="With --bad-inputs: a YAML or JSON file of extra edit families, "
+             "added to the built-in ones. Each entry has name, op (insert, "
+             "replace, delete or duplicate), where (for insert), regex, text "
+             "and expected (reject or report_only, default report_only)."
+    )
+    parser.add_argument(
+        "--bad-inputs-timeout", type=int, default=None, metavar="SECONDS",
+        help="With --bad-inputs: the time limit for one input, in whole "
+             "seconds (default 5). A call that runs longer is reported as a "
+             "timeout and the run goes on."
+    )
+    parser.add_argument(
         "--propose-fixtures", action="store_true",
         help="For each acceptance criterion, ask whether any row in your input "
              "data reaches it, and propose a row for the ones nothing reaches. "
@@ -1727,6 +1786,57 @@ def _long_path_hint(exc):
                 "it. Move the project to a shorter folder, such as C:\\code\\, "
                 "or turn on long paths in Windows")
     return ""
+
+
+def _do_bad_inputs(args):
+    """
+    `--bad-inputs`: see bad_inputs.py. Free, no model call, nothing of the
+    user's is modified. Checked and refused before any work, so a missing piece
+    names what to add rather than starting something.
+    """
+    from qikly import bad_inputs as bi
+
+    example = ("qikly --bad-inputs --bad-inputs-target parser:parse "
+               "--bad-inputs-seeds samples/")
+    if not args.bad_inputs_target or not args.bad_inputs_seeds:
+        print("--bad-inputs needs both --bad-inputs-target and --bad-inputs-seeds, as in: "
+              + example, file=sys.stderr)
+        return 2
+    timeout = args.bad_inputs_timeout
+    if timeout is not None and timeout < 1:
+        print(f"--bad-inputs-timeout needs a whole number of seconds, 1 or more, not "
+              f"{timeout}, as in: {example} --bad-inputs-timeout 10", file=sys.stderr)
+        return 2
+    reject = [n.strip() for n in (args.bad_inputs_reject or "ValueError").split(",") if n.strip()]
+    if not reject:
+        print("--bad-inputs-reject needs at least one exception class name, such as "
+              "ValueError.", file=sys.stderr)
+        return 2
+
+    stamp(project_root_matters=False)
+    base = os.path.abspath(INVOKED_FROM)
+
+    def where(path):
+        return path if os.path.isabs(path) else os.path.join(base, path)
+
+    try:
+        items = bi.starter_catalog()
+        if args.bad_inputs_catalog:
+            items = items + bi.load_catalog(where(args.bad_inputs_catalog))
+        seeds = bi.read_seeds(where(args.bad_inputs_seeds))
+
+        def progress(label, done, total):
+            print(f"  {label}: {done} of {total}")
+
+        result = bi.run_bad_inputs(
+            args.bad_inputs_target, seeds, items, reject=reject,
+            after=args.bad_inputs_after, reference=args.bad_inputs_reference,
+            timeout=timeout or bi.DEFAULT_TIMEOUT, sys_path=[base], progress=progress)
+    except bi.BadInputsError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    print(bi.format_report(result))
+    return 0
 
 
 def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
@@ -3161,6 +3271,34 @@ def main():
         # was stopped only by a missing provider key.
         ("--artifacts-url", args.artifacts_url is not None, "--pr-comment",
          "qikly --pr-comment --artifacts-url https://ci.example.com/build/12"),
+        # --bad-inputs has no job of its own for these seven: given alone, each
+        # would have fallen through to the ordinary run path.
+        ("--bad-inputs-target", args.bad_inputs_target is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/"),
+        ("--bad-inputs-seeds", args.bad_inputs_seeds is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/"),
+        ("--bad-inputs-reject", args.bad_inputs_reject is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/ "
+         "--bad-inputs-reject ParseError"),
+        ("--bad-inputs-after", args.bad_inputs_after is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/ "
+         "--bad-inputs-after .unwrap"),
+        ("--bad-inputs-reference", args.bad_inputs_reference is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/ "
+         "--bad-inputs-reference ref:check"),
+        ("--bad-inputs-catalog", args.bad_inputs_catalog is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/ "
+         "--bad-inputs-catalog my_families.yaml"),
+        ("--bad-inputs-timeout", args.bad_inputs_timeout is not None,
+         "--bad-inputs",
+         "qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/ "
+         "--bad-inputs-timeout 10"),
         # The third one, and the one three separate audits walked past. --html
         # has had this check since it shipped and --json, which sits beside it
         # and is read by four different commands, never did.
@@ -3200,6 +3338,13 @@ def main():
             "--score-workers": bool(args.score_suite or args.score_code
                                     or args.score_tests),
             "--artifacts-url": bool(args.pr_comment),
+            "--bad-inputs-target": args.bad_inputs,
+            "--bad-inputs-seeds": args.bad_inputs,
+            "--bad-inputs-reject": args.bad_inputs,
+            "--bad-inputs-after": args.bad_inputs,
+            "--bad-inputs-reference": args.bad_inputs,
+            "--bad-inputs-catalog": args.bad_inputs,
+            "--bad-inputs-timeout": args.bad_inputs,
             "--json": bool(args.validate or args.explain or args.trends
                            or args.compare_criteria),
             "--by": bool(args.trends),
@@ -3217,6 +3362,21 @@ def main():
     # missing key instead, which is true and useless.
     if args.demo and args.demo_dir is None and _refuse_inside_demo():
         return 2
+
+    # --bad-inputs is its own mode. Dispatched after --validate, --explain and
+    # the others, it would have been skipped without a word when combined.
+    if args.bad_inputs:
+        others = [name for name, given in (
+            ("--validate", args.validate), ("--explain", args.explain),
+            ("--score-suite", args.score_suite), ("--score", args.score_code),
+            ("--with-tests", args.score_tests), ("--scaffold", args.scaffold),
+            ("--check-criteria", args.check_criteria),
+            ("--propose-fixtures", args.propose_fixtures), ("--demo", args.demo),
+            ("--tasks", args.tasks)) if given]
+        if others:
+            print(f"--bad-inputs runs on its own and cannot be combined with "
+                  f"{', '.join(others)}.", file=sys.stderr)
+            return 2
 
     if args.criteria_from_docs:
         return _do_criteria_from_docs(args.criteria_from_docs, _seed())
@@ -3254,6 +3414,8 @@ def main():
         return _do_propose_fixtures(args.tasks)
     if args.install_skill:
         return _do_install_skill(args.install_skill, args.force, args.dry_run)
+    if args.bad_inputs:
+        return _do_bad_inputs(args)
     if args.score_suite or args.score_code or args.score_tests:
         return _do_score_suite(args.tasks, args.score_mutants, args.score_seed,
                                code=args.score_code, tests=args.score_tests,

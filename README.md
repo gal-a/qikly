@@ -778,6 +778,18 @@ break, and lists what went unnoticed. Nothing of yours is modified. Read the
 score beside the reachability warning printed above it: a suite cannot catch a
 fault in behaviour no row exercises.
 
+**Which broken inputs your code still accepts.**
+`qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/`
+takes valid inputs, makes small mechanical edits to them (a control character,
+a deleted or doubled bracket, a leading zero) and lists the edited inputs your
+code still accepts, grouped by the kind of edit. Accepting one is not a bug by
+itself, so with no reference the report calls nothing a bug. Add
+`--bad-inputs-reference module:function`, a trusted implementation of the same
+rules, and the inputs it rejects and your code accepts are listed as candidates
+to check by hand. Free, no model call, nothing of yours modified. Extra edit
+families go in a YAML file passed with `--bad-inputs-catalog`; see
+[docs/bad_input_catalogs/](docs/bad_input_catalogs/).
+
 ---
 
 ## Configuration and LLM provider

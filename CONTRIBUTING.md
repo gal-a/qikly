@@ -115,6 +115,28 @@ Include:
 - the provider and model the run used, and whether it converged
 - where the fixture data came from
 
+## Adding bad-input families
+
+`qikly --bad-inputs` edits valid inputs in small mechanical ways to see what
+code still accepts. Which edits are worth trying depends on the kind of data,
+and a tester's experience is what makes a family good. Families live in YAML
+files in [docs/bad_input_catalogs/](docs/bad_input_catalogs/), one file per
+theme; [example.yaml](docs/bad_input_catalogs/example.yaml) shows the format.
+
+- **Scope.** A family is a character- or delimiter-level edit to a whole input:
+  insert, replace, delete or duplicate something. Edits that need to know a
+  field (the third CSV column, a date's month) are not supported yet.
+- **Every entry has an `example`:** one seed and the result the entry must
+  produce. `tests/test_bad_inputs.py` checks it.
+- **Leave `expected: report_only`.** `reject` says a published rule makes the
+  edited input invalid. A maintainer sets it once a reference implementation of
+  that rule rejects every edited input the entry produces, and the test refuses
+  it in this folder before then.
+- **Quote rules, not standards you cannot.** RFC text may be quoted in a
+  comment; the text of paid standards (ISO, for example) may not.
+- Sign off your commits and say if an AI assistant helped, as below. One family
+  or one theme per pull request is fine, and no API key is needed.
+
 ## Working on the code
 
 The open improvement issues are listed with the
@@ -129,7 +151,7 @@ Python 3.10 or newer. From a clone:
 
 ```bash
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scriptsctivate
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[all-providers]"
 pip install pytest-xdist
 ```

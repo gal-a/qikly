@@ -1,0 +1,42 @@
+# A catalog of bad-input families, loaded with:
+#   qikly --bad-inputs ... --bad-inputs-catalog docs/bad_input_catalogs/example.yaml
+#
+# One entry is one way to edit a valid input:
+#   name      short and specific
+#   op        insert, replace, delete or duplicate
+#   where     for insert only: start, end, before or after
+#   regex     where to edit (not needed for an insert at start or end)
+#   text      what to insert or replace with
+#   expected  report_only (default), or reject
+#   example   one seed and one result the entry must produce
+#
+# `reject` says the edited input is invalid under a published rule. Use it only
+# when a reference implementation of that rule rejects every edited input the
+# entry produces; until then leave the default. A maintainer decides.
+- name: plus sign before a digit
+  op: insert
+  where: before
+  regex: '\d'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "n = 5"
+    result: "n = +5"
+- name: thousands separator inside a number
+  op: insert
+  where: after
+  regex: '\d(?=\d)'
+  text: ","
+  expected: report_only
+  example:
+    seed: "n = 1234"
+    result: "n = 1,234"
+- name: exponent after a digit
+  op: insert
+  where: after
+  regex: '\d'
+  text: "e5"
+  expected: report_only
+  example:
+    seed: "n = 5"
+    result: "n = 5e5"
