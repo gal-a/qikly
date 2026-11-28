@@ -15,6 +15,19 @@ from qikly.agent_api import waiting
 from qikly.agent_api.waiting import Heartbeat
 
 
+def _wait_until(condition, limit=10.0):
+    """
+    Wait for something the heartbeat thread will do, instead of guessing how
+    long it takes. A fixed sleep of 150 ms failed on a loaded macOS runner
+    (the thread had not run yet and the stream was still empty); this returns
+    the moment the condition holds, and only waits the full limit when it is
+    really never going to.
+    """
+    deadline = time.monotonic() + limit
+    while time.monotonic() < deadline and not condition():
+        time.sleep(0.01)
+
+
 def test_a_fast_call_says_nothing():
     """
     Silence is the common case and has to stay free.
@@ -31,7 +44,7 @@ def test_a_fast_call_says_nothing():
 def test_a_slow_call_reports_while_it_waits():
     stream = io.StringIO()
     with Heartbeat("patch", stream=stream, first=0.05, interval=0.05):
-        time.sleep(0.35)
+        _wait_until(lambda: len([l for l in stream.getvalue().splitlines() if l.strip()]) >= 2)
     lines = [line for line in stream.getvalue().splitlines() if line.strip()]
     assert len(lines) >= 2, "a long wait produced fewer than two lines"
     assert all("still waiting on the model" in line for line in lines)
@@ -167,7 +180,7 @@ def test_it_names_its_task_when_one_is_set(monkeypatch):
     monkeypatch.setenv("QIKLY_TASK_ID", "CALC_TAX")
     stream = io.StringIO()
     with Heartbeat("test_integration", stream=stream, first=0.05, interval=0.05):
-        time.sleep(0.15)
+        _wait_until(lambda: "[CALC_TAX test_integration]" in stream.getvalue())
     assert "[CALC_TAX test_integration]" in stream.getvalue()
 
 
@@ -176,7 +189,7 @@ def test_a_single_run_is_not_made_noisier_by_it(monkeypatch):
     monkeypatch.delenv("QIKLY_TASK_ID", raising=False)
     stream = io.StringIO()
     with Heartbeat("fix", stream=stream, first=0.05, interval=0.05):
-        time.sleep(0.15)
+        _wait_until(lambda: "[fix]" in stream.getvalue())
     assert "[fix]" in stream.getvalue()
 
 
