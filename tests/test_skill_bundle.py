@@ -280,6 +280,8 @@ SKILL_BODY_HASHES = {
     "0.3.13": "c4809231c55a6a44e147116cf1df2337ef099496e811c7a32762046261349d4d",
     # 0.3.14: `--score-tests` renamed `--with-tests` (the old name still works).
     "0.3.14": "88a4a794e28f0d9bffcbb90152910c8694dc7b5ba0d4d76fce7e117ef2e4cba1",
+    # 0.3.15 adds the --bad-inputs row to the command table, and moves requires: to qikly 0.6.7.
+    "0.3.15": "e3ba7be6c5f57088cc4fe62861289024eb0a8f9279029d521f24a4d9dd3d7429",
 }
 
 

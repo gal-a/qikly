@@ -5,8 +5,8 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.3.14
-  requires: qikly >= 0.6.6
+  version: 0.3.15
+  requires: qikly >= 0.6.7
 ---
 
 # qikly: tests written from a spec the coder never read
@@ -385,6 +385,7 @@ yet.
 | `qikly --explain X` | free | to show the user exactly what each agent receives, criteria present on one side and absent on the other |
 | `qikly --score-suite --tasks X` | free, and slow | after a run converges, to find what the suite would not have noticed. It plants one fault at a time in the code and reports which ones the tests missed. Free because every fault is an edit to the code's syntax tree and no model is asked anything; slow because each fault means running your whole suite again |
 | `qikly --score PATH --with-tests PATH` | free, and slow | **for a suite qikly did not write**, which is what somebody already has before they have anything else. Point it at a module or package and the tests for it, and it reports which planted faults the tests did not notice, with a question for the user about each, which `--scaffold` then writes into the task file. No task file, no run, no model call. The report lands in `qikly-suite-score/` in the directory they ran it from |
+| `qikly --bad-inputs target=M:F seeds=PATH` | free | to see which small edits to a valid input (a control character, a deleted bracket, a leading zero) the code still accepts, or give a YAML config file with the same keys. Accepting an edited input is not a bug by itself: add `reference=M:F`, a trusted implementation of the same rules, and only what it rejects and the code accepts is listed, as candidates to check by hand. No task file, no model call |
 | `qikly --check-criteria --tasks X` | one model call | when a spec may contradict itself, before spending a run on it |
 | `qikly --propose-fixtures --tasks X` | one model call | when `--validate` says a criterion's values are missing from the data, to get the rows it would take |
 
