@@ -672,3 +672,79 @@ def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(monk
 def test_bad_inputs_cannot_be_combined_with_another_mode(monkeypatch, capsys):
     code = _main(["--validate", "--bad-inputs", "target=t:f", "seeds=s"], monkeypatch)
     assert code == 2 and "cannot be combined with --validate" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# Found by the audit of the 0.6.7 release range
+# --------------------------------------------------------------------------
+
+OTHER_MODES = [
+    (["--trends"], "--trends"), (["--init"], "--init"), (["--example"], "--example"),
+    (["--compare-prompts", "CALC_TAX"], "--compare-prompts"), (["--criteria-from-docs", "x"], "--criteria-from-docs"),
+    (["--criteria-from", "f.md"], "--criteria-from"), (["--compare-criteria", "CALC_TAX"], "--compare-criteria"),
+    (["--pr-comment"], "--pr-comment"), (["--install-skill", "claude"], "--install-skill"),
+    (["--install-mcp", "claude"], "--install-mcp"), (["--mcp-config"], "--mcp-config"),
+    (["--run", "CALC_TAX"], "--run"), (["--status", "abc"], "--status"), (["--runs"], "--runs"),
+    (["--take-tests", "CALC_TAX"], "--take-tests"), (["--demo"], "--demo"), (["--validate"], "--validate"),
+    (["--explain", "CALC_TAX"], "--explain"), (["--score-suite"], "--score-suite"),
+    (["--scaffold", "m.py"], "--scaffold"), (["--check-criteria"], "--check-criteria"),
+    (["--propose-fixtures"], "--propose-fixtures"), (["--tasks", "CALC_TAX"], "--tasks"),
+    (["--generate-criteria"], "--generate-criteria"), (["--dry-run"], "--dry-run"), (["--json"], "--json"),
+]
+
+
+@pytest.mark.parametrize("extra,flag", OTHER_MODES)
+def test_no_other_mode_runs_when_it_is_given_with_bad_inputs(extra, flag, monkeypatch, capsys):
+    """
+    --bad-inputs used to be skipped without a word when combined with a mode that dispatches earlier: --trends ran
+    and exited 0, and --compare-prompts or --criteria-from-docs would have spent a model budget.
+    """
+    code = _main(["--bad-inputs", "target=t:f", "seeds=s"] + extra, monkeypatch)
+    err = capsys.readouterr().err
+    assert code == 2 and "cannot be combined with" in err and flag in err
+
+
+def test_a_relative_after_hook_is_resolved_against_the_users_folder(tmp_path):
+    run = bi.parse_spec(["target=parser.py:parse", "seeds=s", "after=helper.py:fin"], str(tmp_path))[0]
+    assert run["after"] == os.path.join(str(tmp_path), "helper.py") + ":fin"
+    method = bi.parse_spec(["target=a:b", "seeds=s", "after=.unwrap"], str(tmp_path))[0]
+    assert method["after"] == ".unwrap"
+
+
+def test_a_hook_that_cannot_be_loaded_is_named_not_blamed_on_the_target(tmp_path):
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:1], after="no_such_hook_module:fin", timeout=5)
+    message = str(caught.value)
+    assert "Could not load the after hook no_such_hook_module:fin" in message
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.run_bad_inputs("no_such_target_module:f", ["ok"], ENTRIES[:1], timeout=5)
+    assert "Could not load the target no_such_target_module:f" in str(caught.value)
+
+
+def test_families_the_catalog_marks_reject_survive_the_accepts_everything_notice(tmp_path):
+    never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
+    entries = bi.starter_catalog() + [{"name": "must be refused", "op": "insert", "where": "end", "text": "!",
+                                       "expected": "reject"}]
+    result = bi.run_bad_inputs(never_raises, ["Alice <alice@example.com>"], entries, timeout=5)
+    report = bi.format_report(result)
+    assert "accepted nearly every edited input" in report
+    assert "must be refused" in report and "[catalog says reject]" in report
+    assert "Families the catalog marks reject are listed below" in report
+
+
+def test_a_reject_marked_family_is_listed_first_so_the_cap_cannot_drop_it(tmp_path):
+    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)} for i in range(20)]
+    entries.append({"name": "zzz must be refused", "op": "insert", "where": "end", "text": "!", "expected": "reject"})
+    picky = _write(tmp_path / "picky.py", "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n") + ":parse"
+    result = bi.run_bad_inputs(picky, ["ok", "bad"], entries, timeout=5)
+    report = bi.format_report(result)
+    assert "zzz must be refused" in report and "[catalog says reject]" in report
+    assert report.count("  family ") == bi.MAX_FAMILIES_SHOWN - 1
+
+
+@pytest.mark.parametrize("value", ["5", "[ValueError, 1]", "{a: 1}"])
+def test_a_reject_that_is_not_names_is_refused_with_a_message_not_a_traceback(value, tmp_path):
+    cfg = _write(tmp_path / "c.yaml", "target: a:b\nseeds: s\nreject: %s\n" % value)
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.parse_spec([cfg], str(tmp_path))
+    assert "reject must be" in str(caught.value)
