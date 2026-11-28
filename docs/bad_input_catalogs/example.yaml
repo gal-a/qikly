@@ -1,5 +1,5 @@
 # A catalog of bad-input families, loaded with:
-#   qikly --bad-inputs ... --bad-inputs-catalog docs/bad_input_catalogs/example.yaml
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/example.yaml
 #
 # One entry is one way to edit a valid input:
 #   name      short and specific

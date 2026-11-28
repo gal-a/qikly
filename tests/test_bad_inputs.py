@@ -302,54 +302,6 @@ def _main(argv, monkeypatch):
     return cli.main()
 
 
-COMPANIONS = [["--bad-inputs-target", "toy:parse"], ["--bad-inputs-seeds", "s"],
-              ["--bad-inputs-reject", "ValueError"], ["--bad-inputs-after", ".x"],
-              ["--bad-inputs-reference", "toy:strict"], ["--bad-inputs-catalog", "c.yaml"],
-              ["--bad-inputs-timeout", "3"]]
-
-
-@pytest.mark.parametrize("argv", COMPANIONS)
-def test_a_companion_option_alone_explains_itself_and_stops(argv, monkeypatch, capsys):
-    code = _main(argv, monkeypatch)
-    err = capsys.readouterr().err
-    assert code == 2
-    assert argv[0] in err and "--bad-inputs" in err and "goes with" in err
-
-
-def test_bad_inputs_needs_a_target_and_seeds(monkeypatch, capsys):
-    assert _main(["--bad-inputs"], monkeypatch) == 2
-    assert "--bad-inputs-target and --bad-inputs-seeds" in capsys.readouterr().err
-    assert _main(["--bad-inputs", "--bad-inputs-target", "toy:parse"], monkeypatch) == 2
-
-
-def test_a_timeout_below_one_is_refused(monkeypatch, capsys):
-    code = _main(["--bad-inputs", "--bad-inputs-target", "t:f", "--bad-inputs-seeds", "s",
-                  "--bad-inputs-timeout", "0"], monkeypatch)
-    assert code == 2 and "whole number of seconds" in capsys.readouterr().err
-
-
-def test_a_bad_catalog_or_seeds_stops_with_a_message_not_a_traceback(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
-    code = _main(["--bad-inputs", "--bad-inputs-target", "t:f",
-                  "--bad-inputs-seeds", "nowhere"], monkeypatch)
-    assert code == 1 and "Seeds not found" in capsys.readouterr().err
-
-
-def test_the_command_runs_end_to_end_and_changes_nothing_in_the_project(monkeypatch, tmp_path, capsys):
-    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
-    _write(tmp_path / "toy.py", TARGET)
-    (tmp_path / "samples").mkdir()
-    _write(tmp_path / "samples" / "one.txt", "ok")
-    _write(tmp_path / "extra.yaml", json.dumps([{"name": "bang", "op": "insert", "where": "end", "text": "!"}]))
-    before = sorted(os.listdir(tmp_path))
-    code = _main(["--bad-inputs", "--bad-inputs-target", "toy:parse", "--bad-inputs-seeds", "samples",
-                  "--bad-inputs-catalog", "extra.yaml", "--bad-inputs-timeout", "2"], monkeypatch)
-    out = capsys.readouterr().out
-    assert code == 0
-    assert "distinct edited inputs" in out and "nothing below is called a bug" in out
-    assert sorted(os.listdir(tmp_path)) == before
-
-
 # --------------------------------------------------------------------------
 # Community catalogs (docs/bad_input_catalogs)
 # --------------------------------------------------------------------------
@@ -494,12 +446,6 @@ def test_a_worker_is_not_left_running_when_loading_fails(tmp_path):
         bi.run_bad_inputs("no_such_module_anywhere:f", ["ok"], ENTRIES[:1], timeout=5)
 
 
-def test_bad_inputs_cannot_be_combined_with_another_mode(monkeypatch, capsys):
-    code = _main(["--validate", "--bad-inputs", "--bad-inputs-target", "t:f",
-                  "--bad-inputs-seeds", "s"], monkeypatch)
-    assert code == 2 and "cannot be combined with --validate" in capsys.readouterr().err
-
-
 # --------------------------------------------------------------------------
 # The report when the target accepts almost everything, and a long list
 # --------------------------------------------------------------------------
@@ -550,40 +496,179 @@ def test_with_a_reference_the_candidates_are_still_listed_when_everything_is_acc
 # Experimental: one visible option, the others hidden from --help but documented
 # --------------------------------------------------------------------------
 
-HIDDEN = ["--bad-inputs-reject", "--bad-inputs-after", "--bad-inputs-reference", "--bad-inputs-catalog",
-          "--bad-inputs-timeout"]
-ALL_COMPANIONS = ["--bad-inputs-target", "--bad-inputs-seeds"] + HIDDEN
+
+# --------------------------------------------------------------------------
+# One flag: key=value words or a config file
+# --------------------------------------------------------------------------
+
+def test_key_value_words_become_one_run(tmp_path):
+    runs = bi.parse_spec(["target=parser:parse", "seeds=samples", "timeout=10", "reject=ParseError, ValueError",
+                          "reference=ref:check", "catalog=extra.yaml", "after=.unwrap"], str(tmp_path))
+    assert len(runs) == 1
+    run = runs[0]
+    assert run["target"] == "parser:parse" and run["timeout"] == 10 and run["after"] == ".unwrap"
+    assert run["reject"] == ["ParseError", "ValueError"] and run["reference"] == "ref:check"
+    assert run["seeds"] == os.path.join(str(tmp_path), "samples")
+    assert run["catalog"] == os.path.join(str(tmp_path), "extra.yaml")
 
 
-def _help_text(monkeypatch, capsys):
+def test_defaults_are_a_five_second_limit_and_value_error():
+    run = bi.parse_spec(["target=a:b", "seeds=s"], os.getcwd())[0]
+    assert run["timeout"] == bi.DEFAULT_TIMEOUT and run["reject"] == ["ValueError"]
+    assert run["reference"] is None and run["catalog"] is None and run["after"] is None
+
+
+@pytest.mark.parametrize("words,fragment", [
+    ([], "Keys:"),
+    (["nonsense"], "Expected key=value words or the path of a config file"),
+    (["target=a:b"], "Missing 'seeds'"),
+    (["seeds=s"], "Missing 'target'"),
+    (["target=a:b", "seeds=s", "colour=red"], "Unknown key 'colour'"),
+    (["target=a:b", "seeds=s", "target=c:d"], "given twice"),
+    (["target=a:b", "seeds=s", "timeout=0"], "1 or more"),
+    (["target=a:b", "seeds=s", "timeout=soon"], "whole number of seconds"),
+    (["target=a:b", "seeds=s", "reject=,"], "at least one exception class name"),
+])
+def test_a_bad_spec_says_what_to_fix_and_lists_the_keys_when_it_has_no_words(words, fragment):
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.parse_spec(words, os.getcwd())
+    assert fragment in str(caught.value)
+
+
+def test_a_config_file_resolves_paths_against_its_own_folder(tmp_path):
+    (tmp_path / "cfg").mkdir()
+    cfg = _write(tmp_path / "cfg" / "check.yaml",
+                 "target: parser.py:parse\nseeds: samples\ncatalog: fam.yaml\ntimeout: 3\n")
+    run = bi.parse_spec([cfg], str(tmp_path))[0]
+    folder = str(tmp_path / "cfg")
+    assert run["seeds"] == os.path.join(folder, "samples") and run["catalog"] == os.path.join(folder, "fam.yaml")
+    assert run["target"] == os.path.join(folder, "parser.py") + ":parse" and run["base"] == folder
+
+
+def test_a_config_file_can_hold_several_runs_with_shared_keys(tmp_path):
+    cfg = _write(tmp_path / "campaign.yaml", textwrap.dedent("""
+        timeout: 7
+        reject: [ValueError, ParseError]
+        runs:
+          - name: first
+            target: a:one
+            seeds: s1
+          - name: second
+            target: b:two
+            seeds: s2
+            timeout: 2
+    """))
+    runs = bi.parse_spec([cfg], str(tmp_path))
+    assert [r["name"] for r in runs] == ["first", "second"]
+    assert [r["timeout"] for r in runs] == [7, 2]
+    assert all(r["reject"] == ["ValueError", "ParseError"] for r in runs)
+
+
+def test_a_config_file_with_a_mistake_is_refused(tmp_path):
+    bad_keys = _write(tmp_path / "a.yaml", "target: a:b\nseeds: s\nbogus: 1\n")
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.parse_spec([bad_keys], str(tmp_path))
+    assert "Unknown key 'bogus'" in str(caught.value)
+    not_a_mapping = _write(tmp_path / "b.yaml", "- just\n- a list\n")
+    with pytest.raises(bi.BadInputsError):
+        bi.parse_spec([not_a_mapping], str(tmp_path))
+    with pytest.raises(bi.BadInputsError):
+        bi.parse_spec([str(tmp_path / "missing.yaml")], str(tmp_path))
+
+
+def test_the_help_lists_one_option_with_its_keys(monkeypatch, capsys):
     monkeypatch.setattr("sys.argv", ["qikly", "--help"])
     with pytest.raises(SystemExit):
         cli._parse_args()
-    return capsys.readouterr().out
+    text = capsys.readouterr().out
+    assert "--bad-inputs" in text and "target=parser:parse" in text
+    assert "--bad-inputs-" not in text.replace("--bad-inputs-", "--bad-inputs-", 0) or "--bad-inputs-target" not in text
+    assert "EXPERIMENTAL" not in text and "experimental" not in text.lower().split("--bad-inputs", 1)[1][:600]
 
 
-def test_the_default_help_lists_one_experimental_option_and_hides_the_others(monkeypatch, capsys):
-    text = _help_text(monkeypatch, capsys)
-    assert "--bad-inputs" in text and "EXPERIMENTAL" in text
-    # The one visible option's own text may name another option; what must not exist is an entry of its own.
-    import re
-    for flag in HIDDEN:
-        assert not re.search(r"(?m)^\s*%s\b" % re.escape(flag), text), "%s should be hidden from the default --help" % flag
-        assert not re.search(r"(?m)^usage:.*%s" % re.escape(flag), text) and ("[%s " % flag) not in text
-
-
-def test_every_hidden_option_is_documented_in_the_readme_under_experimental():
+def test_every_key_is_documented_in_the_readme():
     readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md"),
                   encoding="utf-8").read()
-    section = readme[readme.index("\n## Experimental"):]
-    section = section[:section.index("\n## ", 5)] if "\n## " in section[5:] else section
-    for flag in ALL_COMPANIONS:
-        assert flag in section, "%s is hidden from --help, so the README's Experimental section must list it" % flag
+    for key in bi.SPEC_KEYS:
+        assert "`%s`" % key in readme or "%s=" % key in readme, "the README does not mention the key %r" % key
 
 
-def test_the_message_for_a_bare_bad_inputs_lists_every_option(monkeypatch, capsys):
+def test_a_bare_bad_inputs_prints_the_usage_and_every_key(monkeypatch, capsys):
     assert _main(["--bad-inputs"], monkeypatch) == 2
     err = capsys.readouterr().err
-    assert "experimental" in err
-    for flag in ALL_COMPANIONS:
-        assert flag in err
+    for key in bi.SPEC_KEYS:
+        assert key in err
+    assert "my_check.yaml" in err
+
+
+def test_a_misspelt_key_stops_with_exit_2_and_no_run(monkeypatch, capsys):
+    assert _main(["--bad-inputs", "target=t:f", "seeds=s", "sneds=x"], monkeypatch) == 2
+    assert "Unknown key 'sneds'" in capsys.readouterr().err
+
+
+def test_missing_seeds_stops_with_a_message_not_a_traceback(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    assert _main(["--bad-inputs", "target=t:f", "seeds=nowhere"], monkeypatch) == 1
+    assert "Seeds not found" in capsys.readouterr().err
+
+
+def test_the_command_runs_end_to_end_with_key_value_words_and_changes_nothing(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    _write(tmp_path / "toy.py", TARGET)
+    (tmp_path / "samples").mkdir()
+    _write(tmp_path / "samples" / "one.txt", "ok")
+    _write(tmp_path / "extra.yaml", json.dumps([{"name": "bang", "op": "insert", "where": "end", "text": "!"}]))
+    before = sorted(os.listdir(tmp_path))
+    code = _main(["--bad-inputs", "target=toy:parse", "seeds=samples", "catalog=extra.yaml", "timeout=2"], monkeypatch)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "distinct edited inputs" in out and "nothing below is called a bug" in out
+    assert sorted(os.listdir(tmp_path)) == before
+
+
+def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    _write(tmp_path / "toy.py", TARGET)
+    (tmp_path / "samples").mkdir()
+    _write(tmp_path / "samples" / "one.txt", "ok")
+    _write(tmp_path / "check.yaml", textwrap.dedent("""
+        seeds: samples
+        timeout: 2
+        runs:
+          - name: plain
+            target: toy:parse
+          - name: strict reference
+            target: toy:parse
+            reference: toy:strict
+    """))
+    code = _main(["--bad-inputs", "check.yaml"], monkeypatch)
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "=== run 1 of 2: plain ===" in out and "=== run 2 of 2: strict reference ===" in out
+    assert out.count("distinct edited inputs") == 2
+
+
+def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    _write(tmp_path / "toy.py", TARGET)
+    (tmp_path / "samples").mkdir()
+    _write(tmp_path / "samples" / "one.txt", "ok")
+    _write(tmp_path / "check.yaml", textwrap.dedent("""
+        timeout: 2
+        runs:
+          - name: broken
+            target: toy:parse
+            seeds: nowhere
+          - name: fine
+            target: toy:parse
+            seeds: samples
+    """))
+    code = _main(["--bad-inputs", "check.yaml"], monkeypatch)
+    cap = capsys.readouterr()
+    assert code == 1
+    assert "Seeds not found" in cap.err and "distinct edited inputs" in cap.out
+
+
+def test_bad_inputs_cannot_be_combined_with_another_mode(monkeypatch, capsys):
+    code = _main(["--validate", "--bad-inputs", "target=t:f", "seeds=s"], monkeypatch)
+    assert code == 2 and "cannot be combined with --validate" in capsys.readouterr().err

@@ -778,35 +778,52 @@ break, and lists what went unnoticed. Nothing of yours is modified. Read the
 score beside the reachability warning printed above it: a suite cannot catch a
 fault in behaviour no row exercises.
 
-## Experimental
-
-These features work but are still being measured. Their options are kept out of `qikly --help`, and they may change.
-
-### `--bad-inputs`: which broken inputs your code still accepts
+**Which broken inputs your code still accepts.** `qikly --bad-inputs` takes valid
+inputs (the seeds), makes small mechanical edits to them (a control character, a
+deleted or doubled bracket, a leading zero) and lists the edited inputs your code
+still accepts, grouped by the kind of edit. Free, no model call, nothing of yours
+modified.
 
 ```bash
-qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/
+qikly --bad-inputs target=parser:parse seeds=samples/
+qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10
+qikly --bad-inputs my_check.yaml
 ```
 
-Takes valid inputs (the seeds), makes small mechanical edits to them (a control character, a deleted or
-doubled bracket, a leading zero) and lists the edited inputs your code still accepts, grouped by the kind of
-edit. Accepting one is not a bug by itself, so with no reference the report calls nothing a bug. Add
-`--bad-inputs-reference module:function`, a trusted implementation of the same rules, and the inputs it rejects
-and your code accepts are listed as candidates to check by hand. Free, no model call, nothing of yours modified.
-A target that accepts almost everything gets a notice instead of a long list.
+Accepting an edited input is not a bug by itself, so with no reference the report
+calls nothing a bug. Give a `reference`, a trusted implementation of the same rules,
+and the inputs it rejects and your code accepts are listed as candidates to check by
+hand. A target that accepts almost everything gets a notice instead of a long list.
 
-| Option | Meaning |
+| Key | Meaning |
 |---|---|
-| `--bad-inputs-target MODULE:FUNCTION` | the code to test, called with one string; rejecting means raising one of the `--bad-inputs-reject` exceptions, returning normally means accepting |
-| `--bad-inputs-seeds PATH` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
-| `--bad-inputs-reject NAMES` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
-| `--bad-inputs-after HOOK` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
-| `--bad-inputs-reference MODULE:FUNCTION` | a trusted implementation of the same rules, called the same way |
-| `--bad-inputs-catalog PATH` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](docs/bad_input_catalogs/) |
-| `--bad-inputs-timeout SECONDS` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
+| `target` | the code to test, `MODULE:FUNCTION` or `FILE.py:FUNCTION`, called with one string; rejecting means raising one of the `reject` exceptions, returning normally means accepting |
+| `seeds` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
+| `reject` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
+| `after` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
+| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way |
+| `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](docs/bad_input_catalogs/) |
+| `timeout` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
 
-The code runs on the same Python as qikly, in a temporary folder, with the folder you ran the command from and
-your `PYTHONPATH` on its import path, so what it imports must be installed for that Python.
+A config file holds the same keys. To run several pairs in one command, list them
+under `runs:` and put the keys they share at the top:
+
+```yaml
+timeout: 10
+runs:
+  - name: json
+    target: mymodule:parse_json
+    seeds: samples/json
+    reference: refs:strict_json
+  - name: dates
+    target: mymodule:parse_date
+    seeds: samples/dates
+```
+
+The code runs on the same Python as qikly, in a temporary folder, with the folder you
+ran the command from and your `PYTHONPATH` on its import path, so what it imports
+must be installed for that Python. Relative paths in a config file are relative to
+the file.
 
 ---
 

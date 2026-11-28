@@ -117,8 +117,8 @@ Include:
 
 ## Adding bad-input families
 
-`qikly --bad-inputs` (experimental) edits valid inputs in small mechanical ways to see
-what code still accepts. Which edits are worth trying depends on the kind of data,
+`qikly --bad-inputs` edits valid inputs in small mechanical ways to see what
+code still accepts. Which edits are worth trying depends on the kind of data,
 and a tester's experience is what makes a family good. Families live in YAML
 files in [docs/bad_input_catalogs/](docs/bad_input_catalogs/), one file per
 theme; [example.yaml](docs/bad_input_catalogs/example.yaml) shows the format.

@@ -2,7 +2,8 @@
 `qikly --bad-inputs`: break valid inputs in small mechanical ways and see which
 broken inputs your code still accepts.
 
-    qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/
+    qikly --bad-inputs target=parser:parse seeds=samples/
+    qikly --bad-inputs my_check.yaml
 
 Take valid inputs (the seeds). Apply small edits from a catalog: insert,
 replace, delete or duplicate something. Run your code on every edited input.
@@ -617,11 +618,11 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         unclean = sum(rc.get(k, 0) for k in ("other_error", "crashed", "timeout", "not_run"))
         if unclean * 2 > len(r):
             out.append("WARNING: the reference did not run cleanly on most inputs, so the list below says "
-                       "little. Check the --bad-inputs-reference name and signature, and that a reference "
-                       "which raises its own exception class has that name in --bad-inputs-reject.")
+                       "little. Check the reference name and signature, and that a reference "
+                       "which raises its own exception class has that name in reject=.")
         elif not refused:
             out.append("Note: the reference rejected nothing. If it should reject some of these inputs, "
-                       "check that it raises the exception named in --bad-inputs-reject.")
+                       "check that it raises the exception named in reject=.")
         out.append("%d of the inputs the reference rejects are accepted by your code." % len(candidates))
         out.append("These are candidates, not bugs: the two may follow different versions of the "
                    "rules. Check each by hand before you rely on it.")
@@ -637,6 +638,115 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
     out.append("")
     out.append("Every edited input and its result: %s" % result["results_path"])
     return "\n".join(out)
+
+
+# --------------------------------------------------------------------------
+# What the command line says: key=value words, or a config file
+# --------------------------------------------------------------------------
+
+SPEC_KEYS = {
+    "target": "the code to test, MODULE:FUNCTION or FILE.py:FUNCTION, called with one string",
+    "seeds": "valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200)",
+    "reject": "comma-separated exception class names that mean rejected (default ValueError)",
+    "after": "something to do with the result inside the timed call: MODULE:FUNCTION, or .method",
+    "reference": "a trusted implementation of the same rules, MODULE:FUNCTION, called the same way",
+    "catalog": "a YAML or JSON file of extra edit families, added to the built-in ones",
+    "timeout": "the time limit for one input, in whole seconds (default 5)",
+    "name": "a label for the report heading (config files with several runs)",
+}
+SPEC_USAGE = (
+    "Give key=value words, or the path of a YAML or JSON config file:\n"
+    "  qikly --bad-inputs target=parser:parse seeds=samples/\n"
+    "  qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10\n"
+    "  qikly --bad-inputs my_check.yaml\n"
+    "Keys:\n" + "".join("  %-10s %s\n" % (k, v) for k, v in SPEC_KEYS.items()) +
+    "A config file holds the same keys. Several runs: put them under `runs:` as a list, with shared keys at the "
+    "top. Relative paths in a config file are relative to the file; on the command line, to where you ran it.")
+
+
+def _looks_like_path(value):
+    head = value.rpartition(":")[0] or value
+    return head.endswith(".py") or "/" in head or "\\" in head
+
+
+def _resolve_run(raw, base):
+    """One run from a mapping of keys: validated, typed, paths made absolute against `base`."""
+    unknown = [k for k in raw if k not in SPEC_KEYS]
+    if unknown:
+        raise BadInputsError("Unknown key %s. Keys: %s." % (", ".join(repr(k) for k in unknown), ", ".join(SPEC_KEYS)))
+    for needed in ("target", "seeds"):
+        if not raw.get(needed):
+            raise BadInputsError("Missing %r.\n%s" % (needed, SPEC_USAGE))
+
+    def where(path):
+        return path if os.path.isabs(path) else os.path.join(base, path)
+
+    target = str(raw["target"])
+    if _looks_like_path(target):
+        head, _, attr = target.rpartition(":")
+        target = where(head) + ":" + attr
+    timeout = raw.get("timeout", DEFAULT_TIMEOUT)
+    try:
+        timeout = int(timeout)
+    except (TypeError, ValueError):
+        raise BadInputsError("timeout needs a whole number of seconds, 1 or more, not %r." % (timeout,))
+    if timeout < 1:
+        raise BadInputsError("timeout needs a whole number of seconds, 1 or more, not %d." % timeout)
+    reject = raw.get("reject", "ValueError")
+    reject = [n.strip() for n in (reject.split(",") if isinstance(reject, str) else reject) if str(n).strip()]
+    if not reject:
+        raise BadInputsError("reject needs at least one exception class name, such as ValueError.")
+    reference = raw.get("reference")
+    if reference and _looks_like_path(str(reference)):
+        head, _, attr = str(reference).rpartition(":")
+        reference = where(head) + ":" + attr
+    return {"name": raw.get("name"), "target": target, "seeds": where(str(raw["seeds"])), "reject": reject,
+            "after": raw.get("after") or None, "reference": reference or None,
+            "catalog": where(str(raw["catalog"])) if raw.get("catalog") else None, "timeout": timeout,
+            "base": base}
+
+
+def parse_spec(words, cwd):
+    """
+    The words after --bad-inputs, as a list of runs. One word that names a YAML or JSON file is a config file; any
+    other words must each be key=value. Raises BadInputsError with the usage text when something is wrong.
+    """
+    words = list(words or [])
+    if not words:
+        raise BadInputsError(SPEC_USAGE)
+    if len(words) == 1 and "=" not in words[0]:
+        path = words[0] if os.path.isabs(words[0]) else os.path.join(cwd, words[0])
+        if not (words[0].lower().endswith((".yaml", ".yml", ".json")) or os.path.isfile(path)):
+            raise BadInputsError("Expected key=value words or the path of a config file, got %r.\n%s"
+                                 % (words[0], SPEC_USAGE))
+        import yaml
+
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = yaml.safe_load(handle)
+        except OSError as exc:
+            raise BadInputsError("Cannot read the config file %s: %s" % (path, exc))
+        except yaml.YAMLError as exc:
+            raise BadInputsError("The config file %s is not valid YAML or JSON: %s" % (path, exc))
+        if not isinstance(data, dict):
+            raise BadInputsError("The config file %s must be a mapping of keys." % path)
+        base = os.path.dirname(os.path.abspath(path))
+        shared = {k: v for k, v in data.items() if k != "runs"}
+        runs = data.get("runs")
+        if runs is None:
+            return [_resolve_run(shared, base)]
+        if not isinstance(runs, list) or not runs or not all(isinstance(r, dict) for r in runs):
+            raise BadInputsError("`runs` in %s must be a list of mappings of keys." % path)
+        return [_resolve_run({**shared, **r}, base) for r in runs]
+    raw = {}
+    for word in words:
+        key, eq, value = word.partition("=")
+        if not eq or not key:
+            raise BadInputsError("Expected key=value, got %r.\n%s" % (word, SPEC_USAGE))
+        if key in raw:
+            raise BadInputsError("The key %r is given twice." % key)
+        raw[key] = value
+    return [_resolve_run(raw, cwd)]
 
 
 if __name__ == "__main__":
