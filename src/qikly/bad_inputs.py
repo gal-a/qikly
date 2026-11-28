@@ -636,9 +636,10 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         out.append("")
         if not candidates:
             out.append("  none")
-        listed = families(candidates)
+        listed = sorted(families(candidates), key=lambda kv: items[kv[0]].get("expected") != "reject")
         for e, ks in listed[:MAX_FAMILIES_SHOWN]:
-            out.append("  %s: %d" % (items[e]["name"], len(ks)))
+            note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
+            out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
             for k in ks[:examples]:
                 out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
         more_line(listed)
@@ -684,6 +685,9 @@ def _resolve_run(raw, base):
     for needed in ("target", "seeds"):
         if not raw.get(needed):
             raise BadInputsError("Missing %r.\n%s" % (needed, SPEC_USAGE))
+    for key in ("target", "seeds", "after", "reference", "catalog", "name"):
+        if raw.get(key) is not None and not isinstance(raw[key], str):
+            raise BadInputsError("%s must be text, not %r." % (key, raw[key]))
 
     def where(path):
         return path if os.path.isabs(path) else os.path.join(base, path)

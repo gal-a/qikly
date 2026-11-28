@@ -748,3 +748,30 @@ def test_a_reject_that_is_not_names_is_refused_with_a_message_not_a_traceback(va
     with pytest.raises(bi.BadInputsError) as caught:
         bi.parse_spec([cfg], str(tmp_path))
     assert "reject must be" in str(caught.value)
+
+
+@pytest.mark.parametrize("key,value", [("after", "5"), ("target", "[a, b]"), ("seeds", "7"), ("reference", "true"),
+                                       ("catalog", "3")])
+def test_a_config_value_that_is_not_text_is_named_not_blamed_on_the_target(key, value, tmp_path):
+    base = {"target": "a:b", "seeds": "s"}
+    lines = "".join("%s: %s\n" % (k, v) for k, v in {**base, key: value}.items())
+    cfg = _write(tmp_path / "c.yaml", lines)
+    with pytest.raises(bi.BadInputsError) as caught:
+        bi.parse_spec([cfg], str(tmp_path))
+    assert "%s must be text" % key in str(caught.value)
+
+
+def test_the_refusal_names_every_spelling_of_the_flag(monkeypatch, capsys):
+    assert _main(["--bad-inputs", "target=t:f", "seeds=s", "--score-tests", "tests/"], monkeypatch) == 2
+    err = capsys.readouterr().err
+    assert "--score-tests" in err and "--score" in err
+
+
+def test_with_a_reference_a_reject_marked_family_is_listed_first_and_tagged(tmp_path):
+    never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
+    strict = _write(tmp_path / "ref.py", "def check(t):\n    if not t.endswith('~'):\n        raise ValueError(t)\n") + ":check"
+    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)} for i in range(20)]
+    entries.append({"name": "zzz must be refused", "op": "insert", "where": "end", "text": "!", "expected": "reject"})
+    result = bi.run_bad_inputs(never_raises, ["ok"], entries, timeout=5, reference=strict)
+    report = bi.format_report(result)
+    assert "zzz must be refused" in report and "[catalog says reject]" in report

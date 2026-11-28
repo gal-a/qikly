@@ -803,7 +803,7 @@ hand. A target that accepts almost everything gets a notice instead of a long li
 | `seeds` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
 | `reject` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
 | `after` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
-| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way |
+| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way (the `after` hook is not applied to it) |
 | `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_catalogs) |
 | `timeout` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
 

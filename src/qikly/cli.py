@@ -1230,7 +1230,7 @@ def _parse_args():
     )
     args = parser.parse_args()
     # What every option defaults to and how it is spelt, so main() can tell what the user actually gave.
-    args._qikly_options = {a.dest: (a.default, a.option_strings[0]) for a in parser._actions
+    args._qikly_options = {a.dest: (a.default, "/".join(a.option_strings)) for a in parser._actions
                            if a.option_strings and a.dest not in ("help", "version")}
     # Kept for the guard in main: which flags were given, against their defaults.
     args._parser = parser
