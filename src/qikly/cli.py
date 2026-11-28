@@ -824,6 +824,17 @@ def _demo_body(task_ids, demo_root, env, console_log):
     return returncode
 
 
+BAD_INPUTS_OPTION_HELP = {
+    '--bad-inputs-target': 'With --bad-inputs: the code to test, called with one string. A module, or a .py file, then a colon and the function, as in parser:parse. It runs on the same Python as qikly, in a temporary folder, with the folder you ran the command from and your PYTHONPATH on its import path, so what it imports must be installed for that Python. Rejecting means raising one of the --bad-inputs-reject exceptions; returning normally means accepting.',
+    '--bad-inputs-seeds': 'With --bad-inputs: valid inputs to break. One UTF-8 text file, or a folder with one input per file (at most 200).',
+    '--bad-inputs-reject': 'With --bad-inputs: comma-separated exception class names that mean the input was rejected (default ValueError; a subclass of a named class counts). Any other exception is reported as an other error, never as accepted.',
+    '--bad-inputs-after': "With --bad-inputs: something to do with the target's result inside the timed call, to force lazy parsing. MODULE:FUNCTION called with the result, or .method to call a method of it, as in .unwrap.",
+    '--bad-inputs-reference': 'With --bad-inputs: a trusted implementation of the same rules, called the same way. An input it rejects and your code accepts is reported as a candidate, to check by hand.',
+    '--bad-inputs-catalog': 'With --bad-inputs: a YAML or JSON file of extra edit families, added to the built-in ones. Each entry has name, op (insert, replace, delete or duplicate), where (for insert), regex, text and expected (reject or report_only, default report_only).',
+    '--bad-inputs-timeout': 'With --bad-inputs: the time limit for one input, in whole seconds (default 5). A call that runs longer is reported as a timeout and the run goes on.',
+}
+
+
 def _parse_args():
     parser = argparse.ArgumentParser(description="Run one or more qikly tasks, each in its own process.")
     # The first thing anyone types against an unfamiliar CLI, and the first
@@ -961,62 +972,43 @@ def _parse_args():
     )
     parser.add_argument(
         "--bad-inputs", action="store_true",
-        help="Break valid inputs in small mechanical ways (insert, replace, "
+        help="EXPERIMENTAL. Break valid inputs in small mechanical ways (insert, replace, "
              "delete or duplicate something) and report which broken inputs "
              "your code still accepts. Needs --bad-inputs-target and "
-             "--bad-inputs-seeds. Accepting a broken input is not a bug by "
+             "--bad-inputs-seeds (its other options are not listed here: run "
+             "qikly --bad-inputs on its own, or see the README under "
+             "Experimental). Accepting a broken input is not a bug by "
              "itself, so nothing is called a candidate unless you also give "
              "--bad-inputs-reference and it rejects the input. Free, no model "
              "call, and nothing of yours is modified."
     )
     parser.add_argument(
         "--bad-inputs-target", metavar="MODULE:FUNCTION", default=None,
-        help="With --bad-inputs: the code to test, called with one string. "
-             "A module, or a .py file, then a colon and the function, as in "
-             "parser:parse. It runs on the same Python as qikly, in a temporary "
-             "folder, with the folder you ran the command from and your "
-             "PYTHONPATH on its import path, so what it imports must be "
-             "installed for that Python. Rejecting means raising one of "
-             "the --bad-inputs-reject exceptions; returning normally means "
-             "accepting."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-seeds", metavar="PATH", default=None,
-        help="With --bad-inputs: valid inputs to break. One UTF-8 text file, "
-             "or a folder with one input per file (at most 200)."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-reject", metavar="NAMES", default=None,
-        help="With --bad-inputs: comma-separated exception class names that "
-             "mean the input was rejected (default ValueError; a subclass of "
-             "a named class counts). Any other exception is reported as an "
-             "other error, never as accepted."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-after", metavar="HOOK", default=None,
-        help="With --bad-inputs: something to do with the target's result "
-             "inside the timed call, to force lazy parsing. MODULE:FUNCTION "
-             "called with the result, or .method to call a method of it, as in "
-             ".unwrap."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-reference", metavar="MODULE:FUNCTION", default=None,
-        help="With --bad-inputs: a trusted implementation of the same rules, "
-             "called the same way. An input it rejects and your code accepts "
-             "is reported as a candidate, to check by hand."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-catalog", metavar="PATH", default=None,
-        help="With --bad-inputs: a YAML or JSON file of extra edit families, "
-             "added to the built-in ones. Each entry has name, op (insert, "
-             "replace, delete or duplicate), where (for insert), regex, text "
-             "and expected (reject or report_only, default report_only)."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--bad-inputs-timeout", type=int, default=None, metavar="SECONDS",
-        help="With --bad-inputs: the time limit for one input, in whole "
-             "seconds (default 5). A call that runs longer is reported as a "
-             "timeout and the run goes on."
+        help=argparse.SUPPRESS,
     )
     parser.add_argument(
         "--propose-fixtures", action="store_true",
@@ -1799,8 +1791,11 @@ def _do_bad_inputs(args):
     example = ("qikly --bad-inputs --bad-inputs-target parser:parse "
                "--bad-inputs-seeds samples/")
     if not args.bad_inputs_target or not args.bad_inputs_seeds:
-        print("--bad-inputs needs both --bad-inputs-target and --bad-inputs-seeds, as in: "
-              + example, file=sys.stderr)
+        print("--bad-inputs (experimental) needs both --bad-inputs-target and --bad-inputs-seeds, "
+              "as in: " + example, file=sys.stderr)
+        print("\nIts options:", file=sys.stderr)
+        for name, text in BAD_INPUTS_OPTION_HELP.items():
+            print(f"  {name}\n      {text}", file=sys.stderr)
         return 2
     timeout = args.bad_inputs_timeout
     if timeout is not None and timeout < 1:

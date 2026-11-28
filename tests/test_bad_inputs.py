@@ -544,3 +544,46 @@ def test_with_a_reference_the_candidates_are_still_listed_when_everything_is_acc
     report = bi.format_report(result)
     assert "accepted nearly every edited input" in report
     assert "bang 00: 1" in report and "candidates, not bugs" in report
+
+
+# --------------------------------------------------------------------------
+# Experimental: one visible option, the others hidden from --help but documented
+# --------------------------------------------------------------------------
+
+HIDDEN = ["--bad-inputs-reject", "--bad-inputs-after", "--bad-inputs-reference", "--bad-inputs-catalog",
+          "--bad-inputs-timeout"]
+ALL_COMPANIONS = ["--bad-inputs-target", "--bad-inputs-seeds"] + HIDDEN
+
+
+def _help_text(monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["qikly", "--help"])
+    with pytest.raises(SystemExit):
+        cli._parse_args()
+    return capsys.readouterr().out
+
+
+def test_the_default_help_lists_one_experimental_option_and_hides_the_others(monkeypatch, capsys):
+    text = _help_text(monkeypatch, capsys)
+    assert "--bad-inputs" in text and "EXPERIMENTAL" in text
+    # The one visible option's own text may name another option; what must not exist is an entry of its own.
+    import re
+    for flag in HIDDEN:
+        assert not re.search(r"(?m)^\s*%s\b" % re.escape(flag), text), "%s should be hidden from the default --help" % flag
+        assert not re.search(r"(?m)^usage:.*%s" % re.escape(flag), text) and ("[%s " % flag) not in text
+
+
+def test_every_hidden_option_is_documented_in_the_readme_under_experimental():
+    readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md"),
+                  encoding="utf-8").read()
+    section = readme[readme.index("\n## Experimental"):]
+    section = section[:section.index("\n## ", 5)] if "\n## " in section[5:] else section
+    for flag in ALL_COMPANIONS:
+        assert flag in section, "%s is hidden from --help, so the README's Experimental section must list it" % flag
+
+
+def test_the_message_for_a_bare_bad_inputs_lists_every_option(monkeypatch, capsys):
+    assert _main(["--bad-inputs"], monkeypatch) == 2
+    err = capsys.readouterr().err
+    assert "experimental" in err
+    for flag in ALL_COMPANIONS:
+        assert flag in err

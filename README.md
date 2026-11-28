@@ -778,17 +778,35 @@ break, and lists what went unnoticed. Nothing of yours is modified. Read the
 score beside the reachability warning printed above it: a suite cannot catch a
 fault in behaviour no row exercises.
 
-**Which broken inputs your code still accepts.**
-`qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/`
-takes valid inputs, makes small mechanical edits to them (a control character,
-a deleted or doubled bracket, a leading zero) and lists the edited inputs your
-code still accepts, grouped by the kind of edit. Accepting one is not a bug by
-itself, so with no reference the report calls nothing a bug. Add
-`--bad-inputs-reference module:function`, a trusted implementation of the same
-rules, and the inputs it rejects and your code accepts are listed as candidates
-to check by hand. Free, no model call, nothing of yours modified. Extra edit
-families go in a YAML file passed with `--bad-inputs-catalog`; see
-[docs/bad_input_catalogs/](docs/bad_input_catalogs/).
+## Experimental
+
+These features work but are still being measured. Their options are kept out of `qikly --help`, and they may change.
+
+### `--bad-inputs`: which broken inputs your code still accepts
+
+```bash
+qikly --bad-inputs --bad-inputs-target parser:parse --bad-inputs-seeds samples/
+```
+
+Takes valid inputs (the seeds), makes small mechanical edits to them (a control character, a deleted or
+doubled bracket, a leading zero) and lists the edited inputs your code still accepts, grouped by the kind of
+edit. Accepting one is not a bug by itself, so with no reference the report calls nothing a bug. Add
+`--bad-inputs-reference module:function`, a trusted implementation of the same rules, and the inputs it rejects
+and your code accepts are listed as candidates to check by hand. Free, no model call, nothing of yours modified.
+A target that accepts almost everything gets a notice instead of a long list.
+
+| Option | Meaning |
+|---|---|
+| `--bad-inputs-target MODULE:FUNCTION` | the code to test, called with one string; rejecting means raising one of the `--bad-inputs-reject` exceptions, returning normally means accepting |
+| `--bad-inputs-seeds PATH` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
+| `--bad-inputs-reject NAMES` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
+| `--bad-inputs-after HOOK` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
+| `--bad-inputs-reference MODULE:FUNCTION` | a trusted implementation of the same rules, called the same way |
+| `--bad-inputs-catalog PATH` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](docs/bad_input_catalogs/) |
+| `--bad-inputs-timeout SECONDS` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
+
+The code runs on the same Python as qikly, in a temporary folder, with the folder you ran the command from and
+your `PYTHONPATH` on its import path, so what it imports must be installed for that Python.
 
 ---
 
