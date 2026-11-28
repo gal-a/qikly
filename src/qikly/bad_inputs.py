@@ -67,6 +67,11 @@ BUILD_TIMEOUT = 180
 FIRST_RESULT_GRACE = 30
 MAX_WORKER_RESTARTS = 200
 EXAMPLES_PER_FAMILY = 5
+MAX_FAMILIES_SHOWN = 15
+# A target that accepts this share of the edited inputs (and there are at least this many) is probably not
+# rejecting anything by raising, so a family-by-family list would only repeat every edit.
+ACCEPTS_ALMOST_ALL = 0.95
+ACCEPTS_ALMOST_ALL_MIN_VARIANTS = 20
 
 
 class BadInputsError(Exception):
@@ -558,6 +563,13 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         counts.get("crashed", 0), counts.get("timeout", 0), counts.get("not_run", 0)))
     if result["aborted"]:
         out.append("  Stopped early: too many hangs or crashes. The inputs after the stop were not run.")
+    lenient = (len(variants) >= ACCEPTS_ALMOST_ALL_MIN_VARIANTS
+               and counts.get("accepted", 0) >= ACCEPTS_ALMOST_ALL * len(variants))
+    if lenient:
+        out.append("Your code accepted nearly every edited input (%d of %d). If it is meant to reject bad "
+                   "input, it may signal that by returning a value instead of raising, which needs a small "
+                   "wrapper that raises an exception, or it may not check its input at all."
+                   % (counts.get("accepted", 0), len(variants)))
     out.append("")
 
     def families(indices):
@@ -567,20 +579,32 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
                 fam.setdefault(e, []).append(k)
         return sorted(fam.items(), key=lambda kv: (-len(kv[1]), items[kv[0]]["name"]))
 
+    def more_line(listed):
+        if len(listed) > MAX_FAMILIES_SHOWN:
+            out.append("  ... and %d more families (every edited input is in the results file below)"
+                       % (len(listed) - MAX_FAMILIES_SHOWN))
+
     if r is None:
         out.append("No reference was given, so nothing below is called a bug. Accepting an edited "
                    "input is only a problem when a rule says it must be rejected, and a lenient but "
-                   "correct implementation accepts many of them. Read the families, not the counts.")
+                   "correct implementation accepts many of them."
+                   + ("" if lenient else " Read the families, not the counts."))
         accepted = [k for k, s in enumerate(t) if s == "accepted"]
         out.append("")
-        out.append("Accepted edited inputs by family (an input can belong to several):")
-        if not accepted:
-            out.append("  none")
-        for e, ks in families(accepted):
-            note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
-            out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
-            for k in ks[:examples]:
-                out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
+        if lenient:
+            out.append("The list of accepted edits by family is left out: it would repeat almost every edit.")
+        else:
+            out.append("Accepted edited inputs by family (an input can belong to several):")
+            if not accepted:
+                out.append("  none")
+            listed = families(accepted)
+            for e, ks in listed[:MAX_FAMILIES_SHOWN]:
+                note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
+                out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
+                for k in ks[:examples]:
+                    out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]],
+                                                        variants[k]["text"]))
+            more_line(listed)
     else:
         refused = [k for k, s in enumerate(r) if s == "rejected"]
         candidates = [k for k in refused if t[k] == "accepted"]
@@ -604,10 +628,12 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         out.append("")
         if not candidates:
             out.append("  none")
-        for e, ks in families(candidates):
+        listed = families(candidates)
+        for e, ks in listed[:MAX_FAMILIES_SHOWN]:
             out.append("  %s: %d" % (items[e]["name"], len(ks)))
             for k in ks[:examples]:
                 out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
+        more_line(listed)
     out.append("")
     out.append("Every edited input and its result: %s" % result["results_path"])
     return "\n".join(out)

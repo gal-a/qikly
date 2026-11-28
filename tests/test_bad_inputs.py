@@ -498,3 +498,49 @@ def test_bad_inputs_cannot_be_combined_with_another_mode(monkeypatch, capsys):
     code = _main(["--validate", "--bad-inputs", "--bad-inputs-target", "t:f",
                   "--bad-inputs-seeds", "s"], monkeypatch)
     assert code == 2 and "cannot be combined with --validate" in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------
+# The report when the target accepts almost everything, and a long list
+# --------------------------------------------------------------------------
+
+def test_a_target_that_accepts_nearly_everything_gets_a_notice_and_no_long_list(tmp_path):
+    never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
+    result = bi.run_bad_inputs(never_raises, ["Alice <alice@example.com>"], bi.starter_catalog(), timeout=5)
+    report = bi.format_report(result)
+    assert "accepted nearly every edited input" in report
+    assert "may signal that by returning a value" in report
+    assert "Accepted edited inputs by family" not in report
+    assert "left out" in report
+    assert len(report.splitlines()) < 20
+
+
+def test_a_small_run_does_not_trigger_the_notice(tmp_path):
+    # Fewer than ACCEPTS_ALMOST_ALL_MIN_VARIANTS edited inputs: a ratio of a handful says nothing.
+    never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
+    result = bi.run_bad_inputs(never_raises, ["ok"], ENTRIES[:2], timeout=5)
+    assert "accepted nearly every" not in bi.format_report(result)
+
+
+def test_a_long_family_list_is_cut_and_says_how_many_more(tmp_path):
+    # 20 entries, so 20 families of accepted inputs from the seed "ok"; every edit of the seed "bad" is rejected,
+    # which keeps the accepted share at half, below the notice for a target that accepts nearly everything.
+    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)} for i in range(20)]
+    picky = _write(tmp_path / "picky.py",
+                   "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n") + ":parse"
+    result = bi.run_bad_inputs(picky, ["ok", "bad"], entries, timeout=5)
+    report = bi.format_report(result)
+    assert "accepted nearly every" not in report
+    assert report.count("  family ") == bi.MAX_FAMILIES_SHOWN
+    assert "and 5 more families" in report
+
+
+def test_with_a_reference_the_candidates_are_still_listed_when_everything_is_accepted(tmp_path):
+    never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
+    strict = _write(tmp_path / "ref.py", "def check(t):\n    if t.endswith('!'):\n        raise ValueError(t)\n") + ":check"
+    entries = [{"name": "bang %02d" % i, "op": "insert", "where": "end", "text": "!"} for i in range(1)]
+    entries += [{"name": "quiet %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)} for i in range(25)]
+    result = bi.run_bad_inputs(never_raises, ["ok"], entries, timeout=5, reference=strict)
+    report = bi.format_report(result)
+    assert "accepted nearly every edited input" in report
+    assert "bang 00: 1" in report and "candidates, not bugs" in report
