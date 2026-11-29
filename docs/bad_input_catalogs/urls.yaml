@@ -1,0 +1,21 @@
+# Families for URLs such as http://example.com:80/path.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/urls.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: space inside the host name
+  op: insert
+  where: after
+  regex: '(?<=://)\w'
+  text: " "
+  expected: report_only
+  example:
+    seed: "http://example.com/a"
+    result: "http://e xample.com/a"
+- name: port number out of range
+  op: replace
+  regex: ':\d+(?=/)'
+  text: ":99999"
+  expected: report_only
+  example:
+    seed: "http://example.com:80/a"
+    result: "http://example.com:99999/a"
