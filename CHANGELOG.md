@@ -6,7 +6,8 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- Two example catalogs for `--bad-inputs` in `docs/bad_input_catalogs/`: `dates_and_times.yaml` and `urls.yaml`, to show what a family for one kind of data looks like.
 
 ## 0.6.7
 

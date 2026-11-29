@@ -1,0 +1,28 @@
+# Families for ISO 8601 / RFC 3339 style dates and times, such as 2026-11-29T10:30:00.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/dates_and_times.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: month 13
+  op: replace
+  regex: '(?<=^\d{4}-)\d\d'
+  text: "13"
+  expected: report_only
+  example:
+    seed: "2026-11-29"
+    result: "2026-13-29"
+- name: day 32
+  op: replace
+  regex: '(?<=^\d{4}-\d\d-)\d\d'
+  text: "32"
+  expected: report_only
+  example:
+    seed: "2026-11-29"
+    result: "2026-11-32"
+- name: hour 25
+  op: replace
+  regex: '(?<=T)\d\d'
+  text: "25"
+  expected: report_only
+  example:
+    seed: "2026-11-29T10:30:00"
+    result: "2026-11-29T25:30:00"
