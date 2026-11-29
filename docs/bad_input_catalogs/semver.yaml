@@ -1,0 +1,97 @@
+# Families for SemVer 2.0.0 version strings, such as 1.2.3 or 1.2.3-alpha.1+build.1.
+# They target SemVer 2.0.0, not PEP 440 or calendar versions: a leading v, a missing
+# patch number and a fourth number are all valid in some other schemes.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/semver.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: leading v prefix
+  op: insert
+  where: start
+  text: "v"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "v1.2.3"
+- name: negative major version
+  op: insert
+  where: start
+  text: "-"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "-1.2.3"
+# Python lookbehinds are fixed width, hence the alternation. This does not fire when
+# the major or minor number has three or more digits (100.200.300).
+- name: missing patch number
+  op: delete
+  regex: '(?:(?<=^\d\.\d)|(?<=^\d\.\d\d)|(?<=^\d\d\.\d)|(?<=^\d\d\.\d\d))\.\d+'
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2"
+- name: four-part dotted version
+  op: insert
+  where: after
+  regex: '^\d+\.\d+\.\d+'
+  text: ".0"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.3.0"
+- name: trailing dot after patch
+  op: insert
+  where: after
+  regex: '^\d+\.\d+\.\d+'
+  text: "."
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.3."
+- name: plus sign after a dot
+  op: insert
+  where: before
+  regex: '(?<=\.)\d'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.+2.3"
+- name: space after dot separator
+  op: insert
+  where: after
+  regex: '\.'
+  text: " "
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1. 2.3"
+# Anchored after a digit that follows a dot, so a hyphen inside build metadata does
+# not match. A build part containing .<digit>- (such as +b.5-x) still can.
+- name: empty prerelease tag
+  op: replace
+  regex: '(?:(?<=\.\d)|(?<=\.\d\d)|(?<=\.\d\d\d))-[0-9A-Za-z.-]+'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "1.2.3-alpha.1"
+    result: "1.2.3-"
+- name: second plus in build metadata
+  op: insert
+  where: after
+  regex: '\+[0-9A-Za-z.-]+'
+  text: "+extra"
+  expected: report_only
+  example:
+    seed: "1.2.3+build.1"
+    result: "1.2.3+build.1+extra"
+# U+0663 is an Arabic-Indic digit three. It replaces the last digit of an identifier.
+- name: non-ASCII digit replacing the last digit of an identifier
+  op: replace
+  regex: '\d(?=[-+
+
+]|$)'
+  text: "٣"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.٣"
