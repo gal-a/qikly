@@ -339,6 +339,13 @@ def test_every_community_catalog_is_valid_and_keeps_its_examples(path):
             "%s: %s does not produce its own example" % (os.path.basename(path), item["name"]))
 
 
+def test_the_catalogs_readme_lists_every_catalog():
+    readme = open(os.path.join(CATALOG_DIR, "README.md"), encoding="utf-8").read()
+    for path in _catalog_files():
+        name = os.path.basename(path)
+        assert "[%s](%s)" % (name, name) in readme, "%s is missing from docs/bad_input_catalogs/README.md" % name
+
+
 # --------------------------------------------------------------------------
 # Found by the audit of the first version
 # --------------------------------------------------------------------------
