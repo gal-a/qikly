@@ -26,10 +26,16 @@ permissions:
 
 jobs:
   test:
+    # A push to a branch of this repository and the pull request opened from it
+    # test the same commit, so running both paid for the whole matrix twice.
+    # The push run covers it. A pull request from a fork has no push run here,
+    # so it still runs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ${{ matrix.os }}
-    # The suite runs twice per job, the second time with the optional SDKs,
-    # and on windows-latest with Python 3.10 the pair passed 15 minutes for
-    # the first time at 0.6.1: the second run was cancelled mid-way.
+    # The suite ran in full twice per job, the second time with the optional
+    # SDKs, and on windows-latest with Python 3.10 the pair passed 15 minutes
+    # for the first time at 0.6.1: the second run was cancelled mid-way. The
+    # second pass is now only the provider tests; the limit stays as margin.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -99,9 +105,15 @@ jobs:
         # what keeps the bare install green. Skipped everywhere is the same as
         # deleted, so they run here too, where an upstream bump to the OpenAI
         # or Anthropic SDK is supposed to be what turns this red.
+        #
+        # Only the files that name a provider SDK (found with a grep for the
+        # SDK names in tests/). Everything else already ran above and does not
+        # change with the SDKs installed, so running it again only doubled the
+        # time of every job. A new test that depends on an SDK being present
+        # belongs in this list.
         run: |
           pip install -e ".[all-providers]"
-          pytest -q -n auto --dist loadgroup
+          pytest -q -n auto --dist loadgroup             tests/test_aggregate_commensurability.py tests/test_key_diagnostics.py             tests/test_mcp_unexpected_input.py tests/test_provider_signatures.py             tests/test_providers_offline.py tests/test_router.py tests/test_run_all.py             tests/test_run_banner_speed_notice.py tests/test_run_summary_provenance.py
 
       - name: The MCP server tests, with the MCP extra installed
         # The server tests skip themselves when the `mcp` SDK is absent, and no
@@ -114,6 +126,7 @@ jobs:
           pytest -q -n auto --dist loadgroup tests/test_mcp_server.py tests/test_mcp_end_to_end.py tests/test_mcp_withholding.py tests/test_mcp_score.py
 
   package:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
