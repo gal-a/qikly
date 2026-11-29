@@ -1,0 +1,104 @@
+# Families for phone numbers in international form, such as +14155550132 or
+# +1 415 555 0132. They target E.164-style input (a leading +, a country code,
+# then the national number): a trunk 0 after the country code, a 00 prefix
+# and a dropped digit are all plausible in some national formats.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/phone_numbers.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: double plus prefix
+  op: insert
+  where: start
+  text: "+"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "++14155550132"
+- name: plus prefix dropped
+  op: delete
+  regex: '^\+'
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "14155550132"
+- name: 00 prefix instead of plus
+  op: replace
+  regex: '^\+'
+  text: "00"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "0014155550132"
+- name: trunk zero after the country code
+  op: insert
+  where: after
+  regex: '^\+\d+'
+  text: "0"
+  expected: report_only
+  example:
+    seed: "+44 20 7946 0958"
+    result: "+440 20 7946 0958"
+- name: last digit dropped
+  op: delete
+  regex: '\d$'
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+1415555013"
+- name: extra digit appended
+  op: insert
+  where: end
+  text: "0"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+141555501320"
+- name: letter O for a zero
+  op: replace
+  regex: '0'
+  text: "O"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+1415555O132"
+- name: dot as a separator
+  op: replace
+  regex: ' '
+  text: "."
+  expected: report_only
+  example:
+    seed: "+1 415 555 0132"
+    result: "+1.415 555 0132"
+- name: doubled dash separator
+  op: insert
+  where: after
+  regex: '-'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "+1-415-555-0132"
+    result: "+1--415-555-0132"
+- name: unbalanced opening parenthesis
+  op: insert
+  where: before
+  regex: '\d{3}(?= \d{3})'
+  text: "("
+  expected: report_only
+  example:
+    seed: "+1 415 555 0132"
+    result: "+1 (415 555 0132"
+- name: extension marker without a number
+  op: insert
+  where: end
+  text: " x"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+14155550132 x"
+- name: trailing space
+  op: insert
+  where: end
+  text: " "
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+14155550132 "
