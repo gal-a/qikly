@@ -1,0 +1,80 @@
+# Families for amounts written in Indian notation, such as ₹1,25,000.50.
+# Indian digit grouping puts a comma before the last three digits, then after every
+# two: 1,25,000 is one lakh twenty-five thousand, and 1,25,00,000 is one crore
+# twenty-five lakh. ₹ is the rupee sign, U+20B9; non-ASCII text below is written as
+# \u escapes. Deleting or doubling one comma, dot, slash or hyphen (as in "Rs. 500/-")
+# is already in the starter catalog, so it is not repeated here.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/indian_numbers_and_currency.yaml
+# Format of an entry: see example.yaml in this folder.
+#
+# Fires only inside the last group of three digits after a comma, so it splits that
+# group into one digit and two (1,25,000 becomes 1,25,0,00). Valid in neither the
+# Indian nor the international grouping.
+- name: grouping comma inside the last three digits
+  op: insert
+  where: before
+  regex: '(?<=,\d)(?=\d\d(?!\d))'
+  text: ","
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹1,25,0,00"
+# A grouping comma between digits becomes a space, mixing two grouping styles.
+- name: space in place of a grouping comma
+  op: replace
+  regex: '(?<=\d),(?=\d)'
+  text: " "
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹1 25,000"
+# A grouping comma becomes a dot, as in the European style. With a single comma the
+# result is a valid number with a different value (1,000 becomes 1.000), which is the
+# case to watch for: a parser accepts it and reads one rupee instead of a thousand.
+- name: dot in place of a grouping comma
+  op: replace
+  regex: '(?<=\d),(?=\d)'
+  text: "."
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹1.25,000"
+# Fires only on a dot followed by one or two digits and no more, the paise part.
+- name: decimal point written as a comma
+  op: replace
+  regex: '\.(?=\d{1,2}(?!\d))'
+  text: ","
+  expected: report_only
+  example:
+    seed: "₹1,25,000.50"
+    result: "₹1,25,000,50"
+- name: doubled rupee sign
+  op: duplicate
+  regex: '₹'
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹₹1,25,000"
+# U+00A0 is a no-break space. Spreadsheet currency formats often put one after the
+# rupee sign, and it looks the same as an ordinary space.
+- name: no-break space after the rupee sign
+  op: insert
+  where: after
+  regex: '₹'
+  text: " "
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹ 1,25,000"
+# U+0969 is the Devanagari digit three. It replaces the last digit of the input.
+# Python's int() and float() accept Devanagari digits, so a parser can read this as an
+# ordinary number without noticing.
+- name: Devanagari digit replacing the last digit
+  op: replace
+  regex: '\d(?!.*\d)'
+  text: "३"
+  expected: report_only
+  example:
+    seed: "₹1,25,000"
+    result: "₹1,25,00३"
