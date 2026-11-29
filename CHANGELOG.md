@@ -9,6 +9,7 @@ packaging tools would read as `1.1`.
 ### Added
 - Two example catalogs for `--bad-inputs` in `docs/bad_input_catalogs/`: `dates_and_times.yaml` and `urls.yaml`, to show what a family for one kind of data looks like.
 - `docs/bad_input_catalogs/semver.yaml`: ten `--bad-inputs` families for SemVer 2.0.0 version strings (leading `v`, missing patch, empty prerelease, a non-ASCII digit and more), contributed by @md1qamar in #29, the first outside contribution. Thank you!
+- Seed packs for `--bad-inputs` in `docs/bad_input_seeds/`: valid inputs for dates and times, URLs, SemVer versions, identifiers and JSON, ready to use as `seeds=` and to pair with a catalog of the same theme. A `.gitattributes` rule keeps Git from changing the seed bytes.
 
 ## 0.6.7
 

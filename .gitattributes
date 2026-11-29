@@ -1,0 +1,2 @@
+# Seed files are the exact bytes a run reads: no line-ending conversion.
+docs/bad_input_seeds/**/*.txt -text
