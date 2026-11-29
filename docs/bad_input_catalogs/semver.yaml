@@ -1,6 +1,8 @@
-# Families for SemVer 2.0.0 style version strings, such as 1.2.3 or 1.2.3-alpha.1+build.1.
+# Families for SemVer 2.0.0 version strings, such as 1.2.3 or 1.2.3-alpha.1+build.1.
+# They target SemVer 2.0.0, not PEP 440 or calendar versions: a leading v, a missing
+# patch number and a fourth number are all valid in some other schemes.
 # Loaded with:
-#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/versions.yaml
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/semver.yaml
 # Format of an entry: see example.yaml in this folder.
 - name: leading v prefix
   op: insert
@@ -18,9 +20,11 @@
   example:
     seed: "1.2.3"
     result: "-1.2.3"
+# Python lookbehinds are fixed width, hence the alternation. This does not fire when
+# the major or minor number has three or more digits (100.200.300).
 - name: missing patch number
   op: delete
-  regex: '(?<=\d)\.\d+(?=$|[-+])'
+  regex: '(?:(?<=^\d\.\d)|(?<=^\d\.\d\d)|(?<=^\d\d\.\d)|(?<=^\d\d\.\d\d))\.\d+'
   expected: report_only
   example:
     seed: "1.2.3"
@@ -43,7 +47,7 @@
   example:
     seed: "1.2.3"
     result: "1.2.3."
-- name: plus sign before component digit
+- name: plus sign after a dot
   op: insert
   where: before
   regex: '(?<=\.)\d'
@@ -61,9 +65,11 @@
   example:
     seed: "1.2.3"
     result: "1. 2.3"
+# Anchored after a digit that follows a dot, so a hyphen inside build metadata does
+# not match. A build part containing .<digit>- (such as +b.5-x) still can.
 - name: empty prerelease tag
   op: replace
-  regex: '-[0-9A-Za-z.-]+'
+  regex: '(?:(?<=\.\d)|(?<=\.\d\d)|(?<=\.\d\d\d))-[0-9A-Za-z.-]+'
   text: "-"
   expected: report_only
   example:
@@ -78,9 +84,12 @@
   example:
     seed: "1.2.3+build.1"
     result: "1.2.3+build.1+extra"
-- name: non-ASCII digit in patch component
+# U+0663 is an Arabic-Indic digit three. It replaces the last digit of an identifier.
+- name: non-ASCII digit replacing the last digit of an identifier
   op: replace
-  regex: '\d(?=$|[-+])'
+  regex: '\d(?=[-+
+
+]|$)'
   text: "٣"
   expected: report_only
   example:
