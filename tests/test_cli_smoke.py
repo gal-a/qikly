@@ -92,6 +92,26 @@ def _run(arguments, cwd):
                           text=True, timeout=300)
 
 
+def _run_each(argument_lists, tmp_path):
+    """
+    Every invocation, each in a folder of its own, several at a time.
+
+    The invocations are subprocesses that wait on a fresh interpreter, so
+    threads overlap them well. A folder each keeps one command's files from
+    being another's, which the shared folder never had to promise.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+
+    def one(item):
+        index, arguments = item
+        folder = tmp_path / ("run%03d" % index)
+        folder.mkdir()
+        return _run(arguments, str(folder))
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        return list(pool.map(one, enumerate(argument_lists)))
+
+
 @pytest.mark.parametrize("arguments,codes",
                          COMMANDS,
                          ids=[" ".join(c[0]) for c in COMMANDS])
@@ -247,13 +267,11 @@ def test_no_option_starts_a_run_on_its_own_unless_it_is_meant_to(tmp_path):
     reaches the run path dies at the provider check, and a flag that does its
     own job never gets there.
     """
-    offenders = []
-    for flag, arguments in _every_option():
-        if flag in STARTS_A_RUN:
-            continue
-        done = _run(arguments, str(tmp_path))
-        if "LLM configuration error" in (done.stdout + done.stderr):
-            offenders.append(flag)
+    cases = [(flag, arguments) for flag, arguments in _every_option()
+             if flag not in STARTS_A_RUN]
+    results = _run_each([arguments for _, arguments in cases], tmp_path)
+    offenders = [flag for (flag, _), done in zip(cases, results)
+                 if "LLM configuration error" in (done.stdout + done.stderr)]
 
     assert not offenders, (
         "these options start a real run on their own, which spends money when "
@@ -267,9 +285,10 @@ def test_the_options_that_may_start_a_run_still_can(tmp_path):
     The other half, so the guard cannot be made to pass by refusing
     everything.
     """
-    for flag in sorted(STARTS_A_RUN):
-        arguments = [flag, "x"] if flag == "--tasks" else [flag]
-        done = _run(arguments, str(tmp_path))
+    flags = sorted(STARTS_A_RUN)
+    results = _run_each([[flag, "x"] if flag == "--tasks" else [flag]
+                         for flag in flags], tmp_path)
+    for flag, done in zip(flags, results):
         assert "LLM configuration error" in (done.stdout + done.stderr), (
             "%s no longer reaches a run, so either it was guarded by mistake "
             "or it belongs out of STARTS_A_RUN:\n%s"
