@@ -137,6 +137,12 @@ theme; [example.yaml](docs/bad_input_catalogs/example.yaml) shows the format.
 - Sign off your commits and say if an AI assistant helped, as below. One family
   or one theme per pull request is fine, and no API key is needed.
 
+The valid inputs a run starts from live in
+[docs/bad_input_seeds/](docs/bad_input_seeds/), one folder per kind of data. A
+seed pack for a format you know is a good small first contribution: the
+[README there](docs/bad_input_seeds/README.md) lists the rules (valid seeds, one
+per file, no trailing newline).
+
 ## Working on the code
 
 The open improvement issues are listed with the
