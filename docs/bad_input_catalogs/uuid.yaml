@@ -1,0 +1,41 @@
+# Mutations for canonical hyphenated UUID strings (8-4-4-4-12 hex digits).
+# Some parsers accept alternate representations; these are report_only.
+# qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/uuid.yaml
+- name: non-hexadecimal character in UUID
+  op: replace
+  regex: '^[0-9a-fA-F]'
+  text: "g"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "g50e8400-e29b-41d4-a716-446655440000"
+- name: missing UUID hyphen
+  op: delete
+  regex: '-'
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "550e8400e29b-41d4-a716-446655440000"
+- name: repeated UUID hyphen
+  op: duplicate
+  regex: '-'
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "550e8400--e29b-41d4-a716-446655440000"
+- name: missing first UUID hex digit
+  op: delete
+  regex: '^[0-9a-fA-F]'
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "50e8400-e29b-41d4-a716-446655440000"
+- name: space inside UUID
+  op: insert
+  where: after
+  regex: '^[0-9a-fA-F]'
+  text: " "
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "5 50e8400-e29b-41d4-a716-446655440000"
