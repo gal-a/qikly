@@ -6,9 +6,15 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.6.7
+
+> Score planted faults in parallel, see which broken inputs your code still accepts, and a clearer name for the flag that picks the tests.
+
 ### Added
 - **`--bad-inputs` shows which broken inputs your code still accepts.** One flag: `qikly --bad-inputs target=parser:parse seeds=samples/`, or the path of a YAML config file with the same keys (`reference`, `reject`, `after`, `catalog`, `timeout`; several runs can sit under `runs:`). It makes small mechanical edits to each valid input (insert, replace, delete or duplicate something, from 121 built-in families plus any you add with `catalog`), runs your code on every edited input, and reports the ones it accepts, grouped by kind of edit. Accepting is not a bug by itself, so the report calls nothing a bug unless you also give a `reference`, a trusted implementation of the same rules, and it rejects the input; those are listed as candidates to check by hand. A target that accepts almost everything gets a notice instead of a long list. A hang or a crash costs one input and is reported as such, never as accepted. Free, no model call, nothing of yours modified.
-- **`--score-workers N` plants several faults at once.** Each fault runs in its own copy of your code, up to four at a time by default (fewer on a machine with fewer processors), so a slow suite scores in a fraction of the time. `--score-workers 1` plants one at a time. The same seed gives the same faults, verdicts and order whatever the count. A suite that fails when several copies run together but passes alone is noticed before anything is planted, and is then scored one fault at a time with a line saying so.
+- **`--score-workers N` plants several faults at once.** Each fault runs in its own copy of your code, up to four at a time by default (fewer on a machine with fewer processors), so a slow suite scores in a fraction of the time. `--score-workers 1` plants one at a time. For a given number of faults (`--score-mutants`), the same seed gives the same faults, verdicts and order whatever the count. Without `--score-mutants` a slow suite may be given a smaller sample, and more workers can afford a larger one. A suite that fails when several copies run together but passes alone is noticed before anything is planted, and is then scored one fault at a time with a line saying so.
 
 ### Changed
 - **`--score-tests` is now `--with-tests`.** The flag that names the suite to run against the planted faults has a clearer name beside `--score`. `--score-tests` still works as an alias, `--score` stays the main name and `--score-code` remains an alias. Help text, error messages, the README, the docs and both copies of the agent Skill use the new name. The MCP tools and their arguments are unchanged.

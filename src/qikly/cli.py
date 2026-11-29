@@ -954,8 +954,11 @@ def _parse_args():
         "--score-workers", type=int, default=None, metavar="N",
         help="How many planted faults --score and --score-suite run at once, "
              "each in its own copy of your code (default 4, or fewer on a "
-             "machine with fewer processors). 1 plants one at a time. The "
-             "same seed gives the same faults and verdicts either way. If "
+             "machine with fewer processors). 1 plants one at a time. For a "
+             "given number of faults, the same seed gives the same faults and "
+             "verdicts whatever the worker count; without --score-mutants a slow "
+             "suite may be given a smaller sample, and more workers can afford "
+             "a larger one. If "
              "your tests fail with several copies running at once but pass "
              "alone, it falls back to one at a time and says so."
     )
@@ -1226,6 +1229,9 @@ def _parse_args():
         help=argparse.SUPPRESS
     )
     args = parser.parse_args()
+    # What every option defaults to and how it is spelt, so main() can tell what the user actually gave.
+    args._qikly_options = {a.dest: (a.default, "/".join(a.option_strings)) for a in parser._actions
+                           if a.option_strings and a.dest not in ("help", "version")}
     # Kept for the guard in main: which flags were given, against their defaults.
     args._parser = parser
     return args
@@ -3080,6 +3086,16 @@ def main():
     from qikly.agent_api.providers.router import validate_config
 
     args = _parse_args()
+    # --bad-inputs is its own mode, so any other option given with it is refused up front. Checked before
+    # everything else because a mode dispatched earlier (--trends, --init, --compare-prompts, ...) would
+    # otherwise run and --bad-inputs would be skipped without a word; some of those spend a model budget.
+    if args.bad_inputs is not None:
+        others = sorted(flag for dest, (default, flag) in args._qikly_options.items()
+                        if dest != "bad_inputs" and getattr(args, dest, default) != default)
+        if others:
+            print(f"--bad-inputs runs on its own and cannot be combined with "
+                  f"{', '.join(others)}.", file=sys.stderr)
+            return 2
     # --seed sets the one variable every model call already reads. Three runs
     # of jambo's task under the default seed wrote byte-identical tests, so
     # "three runs" were one sample.
@@ -3272,21 +3288,6 @@ def main():
     # missing key instead, which is true and useless.
     if args.demo and args.demo_dir is None and _refuse_inside_demo():
         return 2
-
-    # --bad-inputs is its own mode. Dispatched after --validate, --explain and
-    # the others, it would have been skipped without a word when combined.
-    if args.bad_inputs is not None:
-        others = [name for name, given in (
-            ("--validate", args.validate), ("--explain", args.explain),
-            ("--score-suite", args.score_suite), ("--score", args.score_code),
-            ("--with-tests", args.score_tests), ("--scaffold", args.scaffold),
-            ("--check-criteria", args.check_criteria),
-            ("--propose-fixtures", args.propose_fixtures), ("--demo", args.demo),
-            ("--tasks", args.tasks)) if given]
-        if others:
-            print(f"--bad-inputs runs on its own and cannot be combined with "
-                  f"{', '.join(others)}.", file=sys.stderr)
-            return 2
 
     if args.criteria_from_docs:
         return _do_criteria_from_docs(args.criteria_from_docs, _seed())

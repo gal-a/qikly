@@ -316,14 +316,16 @@ def _work_main(spec_path, variants_path, start):
         real_out.write(json.dumps(obj) + "\n")
         real_out.flush()
 
+    what, name = "target", spec["target"]
     try:
         func = _resolve(spec["target"], spec.get("sys_path"))
         after = spec.get("after")
         hook = None
         if after and not after.startswith("."):
+            what, name = "after hook", after
             hook = _resolve(after, spec.get("sys_path"))
     except BaseException as exc:
-        say({"fatal": "%s: %s" % (type(exc).__name__, exc)})
+        say({"fatal": "%s: %s" % (type(exc).__name__, exc), "what": what, "name": name})
         return 3
     say({"ready": 1})
     names = set(spec.get("reject") or ["ValueError"])
@@ -426,7 +428,8 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                     if not isinstance(msg, dict):
                         continue
                     if "fatal" in msg:
-                        raise BadInputsError("Could not load %s: %s" % (spec["target"], msg["fatal"]))
+                        raise BadInputsError("Could not load the %s %s: %s" % (msg.get("what", "target"),
+                                                         msg.get("name", spec["target"]), msg["fatal"]))
                     if msg.get("ready"):
                         ready, budget = True, timeout
                         continue
@@ -592,13 +595,17 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
                    + ("" if lenient else " Read the families, not the counts."))
         accepted = [k for k, s in enumerate(t) if s == "accepted"]
         out.append("")
+        listed = sorted(families(accepted), key=lambda kv: items[kv[0]].get("expected") != "reject")
         if lenient:
-            out.append("The list of accepted edits by family is left out: it would repeat almost every edit.")
+            flagged = [kv for kv in listed if items[kv[0]].get("expected") == "reject"]
+            out.append("The list of accepted edits by family is left out: it would repeat almost every edit."
+                       + (" Families the catalog marks reject are listed below." if flagged else ""))
+            listed = flagged
         else:
             out.append("Accepted edited inputs by family (an input can belong to several):")
             if not accepted:
                 out.append("  none")
-            listed = families(accepted)
+        if not lenient or listed:
             for e, ks in listed[:MAX_FAMILIES_SHOWN]:
                 note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
                 out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
@@ -629,9 +636,10 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         out.append("")
         if not candidates:
             out.append("  none")
-        listed = families(candidates)
+        listed = sorted(families(candidates), key=lambda kv: items[kv[0]].get("expected") != "reject")
         for e, ks in listed[:MAX_FAMILIES_SHOWN]:
-            out.append("  %s: %d" % (items[e]["name"], len(ks)))
+            note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
+            out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
             for k in ks[:examples]:
                 out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
         more_line(listed)
@@ -677,6 +685,9 @@ def _resolve_run(raw, base):
     for needed in ("target", "seeds"):
         if not raw.get(needed):
             raise BadInputsError("Missing %r.\n%s" % (needed, SPEC_USAGE))
+    for key in ("target", "seeds", "after", "reference", "catalog", "name"):
+        if raw.get(key) is not None and not isinstance(raw[key], str):
+            raise BadInputsError("%s must be text, not %r." % (key, raw[key]))
 
     def where(path):
         return path if os.path.isabs(path) else os.path.join(base, path)
@@ -693,15 +704,26 @@ def _resolve_run(raw, base):
     if timeout < 1:
         raise BadInputsError("timeout needs a whole number of seconds, 1 or more, not %d." % timeout)
     reject = raw.get("reject", "ValueError")
-    reject = [n.strip() for n in (reject.split(",") if isinstance(reject, str) else reject) if str(n).strip()]
+    if isinstance(reject, str):
+        names = reject.split(",")
+    elif isinstance(reject, list) and all(isinstance(n, str) for n in reject):
+        names = reject
+    else:
+        raise BadInputsError("reject must be a comma-separated string or a list of exception class names, such as "
+                             "ValueError.")
+    reject = [n.strip() for n in names if n.strip()]
     if not reject:
         raise BadInputsError("reject needs at least one exception class name, such as ValueError.")
+    after = raw.get("after") or None
+    if after and not str(after).startswith(".") and _looks_like_path(str(after)):
+        head, _, attr = str(after).rpartition(":")
+        after = where(head) + ":" + attr
     reference = raw.get("reference")
     if reference and _looks_like_path(str(reference)):
         head, _, attr = str(reference).rpartition(":")
         reference = where(head) + ":" + attr
     return {"name": raw.get("name"), "target": target, "seeds": where(str(raw["seeds"])), "reject": reject,
-            "after": raw.get("after") or None, "reference": reference or None,
+            "after": after, "reference": reference or None,
             "catalog": where(str(raw["catalog"])) if raw.get("catalog") else None, "timeout": timeout,
             "base": base}
 

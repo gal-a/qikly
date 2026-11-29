@@ -192,7 +192,9 @@ implementation of the same interface.
   number, and `--score-seed 1` draws a different sample.
 - It runs up to four faults at once, each in its own copy of your code, so
   a slow suite takes a fraction of the time. `--score-workers 1` runs them
-  one at a time, and the same seed gives the same result either way. Tests
+  one at a time. For a given number of faults the same seed gives the same
+  result whatever the worker count; without `--score-mutants`, a slow suite may
+  be given a smaller sample, and more workers can afford a larger one. Tests
   that cannot run beside a copy of themselves, because they share a file, a
   port or a database, are noticed before anything is planted, and then the
   faults go one at a time, with a line saying so.
@@ -801,8 +803,8 @@ hand. A target that accepts almost everything gets a notice instead of a long li
 | `seeds` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
 | `reject` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
 | `after` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
-| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way |
-| `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](docs/bad_input_catalogs/) |
+| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way (the `after` hook is not applied to it) |
+| `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_catalogs) |
 | `timeout` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
 
 A config file holds the same keys. To run several pairs in one command, list them
@@ -822,8 +824,8 @@ runs:
 
 The code runs on the same Python as qikly, in a temporary folder, with the folder you
 ran the command from and your `PYTHONPATH` on its import path, so what it imports
-must be installed for that Python. Relative paths in a config file are relative to
-the file.
+must be installed for that Python; packages installed with `pip install --user` are
+not visible to it. Relative paths in a config file are relative to the file.
 
 ---
 
@@ -883,7 +885,7 @@ a run.
 
 **Two ways to pin, and the choice is yours.** `@v0` is a moving alias that
 this project repoints at every release, so you receive fixes without receiving
-a breaking change. `@v0.6.6` is an exact pin that never moves, so nothing
+a breaking change. `@v0.6.7` is an exact pin that never moves, so nothing
 changes under you and nothing reaches you either. The templates use `@v0`
 because most people want the fixes; use the exact form if your policy requires
 it.
@@ -949,7 +951,7 @@ left holding afterwards.
 | **Cost forecast** | Printed before a run starts, from your own history when you have any, labelled as a projection rather than a price |
 | **PR comments** | `--pr-comment` renders the latest run as markdown; the template workflow updates one comment in place rather than adding many |
 | **Pre-commit hook** | `qikly-validate`, the free check, so a hook never bills you for typing `git commit` |
-| **GitHub Action** | `gal-a/qikly@v0.6.6`, uploading the suite, the code and the JUnit XML |
+| **GitHub Action** | `gal-a/qikly@v0.6.7`, uploading the suite, the code and the JUnit XML |
 
 ## Where it fits today
 
