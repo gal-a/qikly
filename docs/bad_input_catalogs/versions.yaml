@@ -1,0 +1,88 @@
+# Families for SemVer 2.0.0 style version strings, such as 1.2.3 or 1.2.3-alpha.1+build.1.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/versions.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: leading v prefix
+  op: insert
+  where: start
+  text: "v"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "v1.2.3"
+- name: negative major version
+  op: insert
+  where: start
+  text: "-"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "-1.2.3"
+- name: missing patch number
+  op: delete
+  regex: '(?<=\d)\.\d+(?=$|[-+])'
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2"
+- name: four-part dotted version
+  op: insert
+  where: after
+  regex: '^\d+\.\d+\.\d+'
+  text: ".0"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.3.0"
+- name: trailing dot after patch
+  op: insert
+  where: after
+  regex: '^\d+\.\d+\.\d+'
+  text: "."
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.3."
+- name: plus sign before component digit
+  op: insert
+  where: before
+  regex: '(?<=\.)\d'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.+2.3"
+- name: space after dot separator
+  op: insert
+  where: after
+  regex: '\.'
+  text: " "
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1. 2.3"
+- name: empty prerelease tag
+  op: replace
+  regex: '-[0-9A-Za-z.-]+'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "1.2.3-alpha.1"
+    result: "1.2.3-"
+- name: second plus in build metadata
+  op: insert
+  where: after
+  regex: '\+[0-9A-Za-z.-]+'
+  text: "+extra"
+  expected: report_only
+  example:
+    seed: "1.2.3+build.1"
+    result: "1.2.3+build.1+extra"
+- name: non-ASCII digit in patch component
+  op: replace
+  regex: '\d(?=$|[-+])'
+  text: "٣"
+  expected: report_only
+  example:
+    seed: "1.2.3"
+    result: "1.2.٣"
