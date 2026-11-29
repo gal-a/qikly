@@ -1,41 +1,86 @@
-# Mutations for canonical hyphenated UUID strings (8-4-4-4-12 hex digits).
-# Some parsers accept alternate representations; these are report_only.
-# qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/uuid.yaml
-- name: non-hexadecimal character in UUID
+# Families for canonical hyphenated UUID strings (8-4-4-4-12 hex digits),
+# such as 550e8400-e29b-41d4-a716-446655440000 (RFC 9562, section 4).
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/uuid.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: non-hexadecimal character next to a UUID hyphen
   op: replace
-  regex: '^[0-9a-fA-F]'
+  regex: '(?<=-)[0-9a-fA-F]|[0-9a-fA-F](?=-)'
   text: "g"
   expected: report_only
   example:
     seed: "550e8400-e29b-41d4-a716-446655440000"
-    result: "g50e8400-e29b-41d4-a716-446655440000"
-- name: missing UUID hyphen
+    result: "550e840g-e29b-41d4-a716-446655440000"
+- name: UUID group one hex digit short
   op: delete
-  regex: '-'
+  regex: '[0-9a-fA-F](?=-)|(?<=-[0-9a-fA-F]{11})[0-9a-fA-F](?![0-9a-fA-F])'
   expected: report_only
   example:
     seed: "550e8400-e29b-41d4-a716-446655440000"
-    result: "550e8400e29b-41d4-a716-446655440000"
-- name: repeated UUID hyphen
+    result: "550e840-e29b-41d4-a716-446655440000"
+- name: UUID group one hex digit long
   op: duplicate
-  regex: '-'
+  regex: '[0-9a-fA-F](?=-)|(?<=-[0-9a-fA-F]{11})[0-9a-fA-F](?![0-9a-fA-F])'
   expected: report_only
   example:
     seed: "550e8400-e29b-41d4-a716-446655440000"
-    result: "550e8400--e29b-41d4-a716-446655440000"
-- name: missing first UUID hex digit
-  op: delete
-  regex: '^[0-9a-fA-F]'
-  expected: report_only
-  example:
-    seed: "550e8400-e29b-41d4-a716-446655440000"
-    result: "50e8400-e29b-41d4-a716-446655440000"
-- name: space inside UUID
+    result: "550e84000-e29b-41d4-a716-446655440000"
+- name: space next to a UUID hyphen
   op: insert
   where: after
-  regex: '^[0-9a-fA-F]'
+  regex: '(?<=[0-9a-fA-F])-(?=[0-9a-fA-F])'
   text: " "
   expected: report_only
   example:
     seed: "550e8400-e29b-41d4-a716-446655440000"
-    result: "5 50e8400-e29b-41d4-a716-446655440000"
+    result: "550e8400- e29b-41d4-a716-446655440000"
+- name: underscore in place of a UUID hex digit
+  op: replace
+  regex: '(?<=[0-9a-fA-F])[0-9a-fA-F](?=[0-9a-fA-F])'
+  text: "_"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "5_0e8400-e29b-41d4-a716-446655440000"
+- name: hyphen inside a UUID group
+  op: insert
+  where: before
+  regex: '(?<=[0-9a-fA-F]{2})(?=[0-9a-fA-F]{2}-)'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "550e84-00-e29b-41d4-a716-446655440000"
+- name: opening brace with no closing brace
+  op: insert
+  where: before
+  regex: '(?<![{0-9a-fA-F:-])(?=[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-)'
+  text: "{"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "{550e8400-e29b-41d4-a716-446655440000"
+- name: plus sign in place of the first UUID hex digit
+  op: replace
+  regex: '(?<![0-9a-fA-F-])[0-9a-fA-F](?=[0-9a-fA-F]{7}-[0-9a-fA-F]{4}-)'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "+50e8400-e29b-41d4-a716-446655440000"
+- name: UUID version nibble set to a reserved value
+  op: replace
+  regex: '(?<=-[0-9a-fA-F]{4}-)[0-9a-fA-F](?=[0-9a-fA-F]{3}-[0-9a-fA-F]{4}-)'
+  text: "9"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "550e8400-e29b-91d4-a716-446655440000"
+- name: Arabic-Indic digit in place of a UUID digit zero
+  op: replace
+  regex: '0'
+  text: "\u0660"
+  expected: report_only
+  example:
+    seed: "550e8400-e29b-41d4-a716-446655440000"
+    result: "550e84\u06600-e29b-41d4-a716-446655440000"
