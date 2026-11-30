@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 20 1600 800" role="img"
-     aria-label="qikly: find what your Python tests miss">
+     aria-label="qikly: tests from your spec, not from your code">
   <!-- The link and social preview card: qikly_hero.svg with its own words.
        Rendered to qikly_social.png at 1280x640. -->
   <defs>
@@ -63,14 +63,14 @@
 
   <rect x="96" y="432" width="132" height="5" rx="2.5" fill="#57b8bd"/>
 
-  <text x="96" y="522" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="60"
-        font-weight="700" fill="#e3eae8">Find what your</text>
-  <text x="96" y="592" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="60"
-        font-weight="700" fill="#e3eae8">Python tests miss.</text>
+  <text x="96" y="522" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="56"
+        font-weight="700" fill="#e3eae8">Tests from your spec,</text>
+  <text x="96" y="592" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="56"
+        font-weight="700" fill="#e3eae8">not from your code.</text>
   <text x="96" y="662" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
-        fill="#98a5a3">Plants small bugs to show the gaps,</text>
+        fill="#98a5a3">Find what your tests miss, decide what</text>
   <text x="96" y="706" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
-        fill="#98a5a3">then writes tests from your spec.</text>
+        fill="#98a5a3">should happen, and test against that.</text>
 
   <!-- ================= right: two files, kept apart ================= -->
   <g transform="translate(880, 96) rotate(-2.2)">
