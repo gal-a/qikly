@@ -666,3 +666,43 @@ def test_the_command_says_whether_task_files_are_locked(tmp_path, monkeypatch, c
     cli._do_install_mcp("claude", False, False, True)
     assert "Task files are locked too" in capsys.readouterr().out
 
+
+def test_a_refused_host_still_fails_when_the_others_were_already_registered(tmp_path, monkeypatch):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    assert not cli._do_install_mcp("claude", False, False)
+    assert not cli._do_install_mcp("cursor", False, False)
+    _write(os.path.join(str(tmp_path), ".vscode", "mcp.json"), "{ // mine" + chr(10) + "}")
+
+    assert cli._do_install_mcp("all", False, False) == 2
+
+
+def test_locking_task_files_without_claude_is_refused_before_anything_is_written(tmp_path, monkeypatch):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+
+    assert cli._do_install_mcp("vscode", False, False, True) == 2
+    assert os.listdir(str(tmp_path)) == []
+
+
+def test_a_dry_run_names_the_rules_it_would_add(tmp_path, monkeypatch, capsys):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    cli._do_install_mcp("claude", True, False, True)
+
+    out = capsys.readouterr().out
+    assert mcp_install.TASK_FILE_RULE in out and mcp_install.DENY_RULES[0] in out
+
+
+def test_a_lone_surrogate_in_a_config_survives_the_rewrite(tmp_path):
+    escaped = chr(92) + "ud800"
+    path = tmp_path / ".claude" / "settings.json"
+    path.parent.mkdir()
+    path.write_text('{"note": "%s"}' % escaped, encoding="utf-8")
+
+    assert mcp_install.write(_deny_item(tmp_path))[0]
+    assert escaped in path.read_text(encoding="utf-8")
+

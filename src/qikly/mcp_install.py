@@ -27,8 +27,12 @@ The task files hold the criteria too, and are locked only when asked
 answers into them. The rules are appended to `permissions.deny`; everything else
 in the file is kept.
 
-**It refuses rather than guesses.** Three ways a write could damage something,
-and each is a stop rather than a best effort:
+**It refuses rather than guesses.** A write that could damage something is a stop
+rather than a best effort.
+
+A file that cannot be rewritten faithfully (not UTF-8, a repeated key, a number
+too large to keep) or that leads outside the project through a link is left alone
+too. The three cases that come up most:
 
 - The file holds comments. VS Code's `mcp.json` is JSONC, and a JSON reader
   that round-trips it deletes every comment the user wrote. Detected, refused,
@@ -133,17 +137,21 @@ def _leaves_the_project(path, root):
     return not real.startswith(os.path.join(inside, ""))
 
 
+class _Unfaithful(ValueError):
+    """Valid enough to read, and not something that can be written back unchanged."""
+
+
 def _unique(pairs):
     keys = [key for key, _ in pairs]
     if len(keys) != len(set(keys)):
-        raise ValueError("a key appears twice, and rewriting it would drop one")
+        raise _Unfaithful("a key appears twice, and rewriting it would drop one")
     return dict(pairs)
 
 
 def _finite(text):
     value = float(text)
     if value in (float("inf"), float("-inf")):
-        raise ValueError("%s is too large to write back unchanged" % text)
+        raise _Unfaithful("%s is too large to write back unchanged" % text)
     return value
 
 
@@ -184,6 +192,8 @@ def _read(path, root):
         # the parse; the comment scan still sees the original text.
         parsed = json.loads(text.lstrip("﻿"), object_pairs_hook=_unique,
                             parse_float=_finite, parse_constant=_not_json)
+    except _Unfaithful as exc:
+        return text, None, "cannot be rewritten safely: %s" % exc
     except ValueError as exc:
         return text, None, "is not valid JSON: %s" % exc
     if not isinstance(parsed, dict):
@@ -345,9 +355,14 @@ def _replace(path, parsed):
     try:
         if directory:
             os.makedirs(directory, exist_ok=True)
+        text = json.dumps(parsed, indent=2, ensure_ascii=False, allow_nan=False)
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError:
+            # A lone surrogate has no UTF-8 form. Escaped, it survives as it was.
+            text = json.dumps(parsed, indent=2, allow_nan=False)
         with io.open(temporary, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(parsed, indent=2, ensure_ascii=False,
-                                    allow_nan=False) + "\n")
+            handle.write(text + "\n")
         os.replace(temporary, path)
     except (OSError, ValueError) as exc:
         if os.path.exists(temporary):

@@ -89,13 +89,15 @@ It merges rather than overwrites, so your other servers and every other key in
 the file survive, and it copies the file to a timestamped backup first. Running
 it twice changes nothing and says so.
 
-It refuses in three cases, and prints the block for you to paste instead:
+It leaves a file alone and prints the block for you to paste instead:
 
 | It stops when | Because |
 |---|---|
 | the file holds comments | VS Code's `mcp.json` is JSONC, and writing it back as JSON would delete every comment you wrote |
 | a `qikly` entry exists and differs | you changed it on purpose. `--force` says otherwise |
 | the file is not valid JSON | guessing what you meant is how a config gets lost |
+| the file is not UTF-8, repeats a key, or holds a number too large to keep | writing it back would change it |
+| the file or its folder leads outside the project through a link | it promises to write inside the project only |
 
 **If `claude` is not a command**, it is bundled inside the VS Code extension
 rather than installed on `PATH`, at

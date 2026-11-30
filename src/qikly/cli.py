@@ -1477,6 +1477,10 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
     root = os.path.abspath(INVOKED_FROM)
     elsewhere = os.environ.get("QIKLY_PROJECT_ROOT")
     hosts = None if host == "all" else [host]
+    if lock_task_files and hosts and mcp_install.CLAUDE not in hosts:
+        print("--lock-task-files locks task files in Claude Code only. Use it with "
+              "--install-mcp claude, or all. Nothing was written.", file=sys.stderr)
+        return 2
     items = mcp_install.plan(root, hosts, lock_task_files)
 
     print("Project: %s" % root)
@@ -1486,7 +1490,7 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
               "written to the directory above. cd there to register that one."
               % os.path.abspath(elsewhere))
     print("")
-    declined, wrote, registered, current, guarded = [], 0, 0, 0, False
+    declined, wrote, registered, guarded = [], 0, 0, False
     for item in items:
         if dry_run:
             deny = item["host"] == mcp_install.DENY_HOST
@@ -1501,6 +1505,9 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
                 "unreadable": item.get("detail", "cannot be read"),
             }[item["action"]]
             print("  %-12s %s" % (item["label"], summary))
+            if deny and item["action"] in ("create", "add"):
+                for rule in item["rules"]:
+                    print("  %-12s   %s" % ("", rule))
             if item["action"] in ("comments", "unreadable", "differs"):
                 declined.append(item)
             continue
@@ -1510,7 +1517,6 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
             guarded = changed or item["action"] == "current"
         else:
             registered += 1 if changed else 0
-            current += 1 if item["action"] == "current" else 0
         print("  %-12s %s" % (item["label"], message))
         if not changed and item["action"] != "current":
             declined.append(item)
@@ -1580,9 +1586,10 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
 
     # A provisioning step needs to tell "nothing to do" from "refused
     # everything", and both printed a friendly message and exited 0.
-    # The deny rules do not count: writing them registers no server. A server
-    # already registered does, so refusing only the rules is not a failure.
-    if not dry_run and declined and not registered and not current:
+    # The deny rules do not count either way: writing them registers no server,
+    # and refusing only them, with nothing else declined, is not a failure.
+    servers = [d for d in declined if d["host"] != mcp_install.DENY_HOST]
+    if not dry_run and servers and not registered:
         return 2
     return 0
 
