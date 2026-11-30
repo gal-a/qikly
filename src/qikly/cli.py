@@ -1480,7 +1480,7 @@ def _do_install_mcp(host, dry_run, force):
               "written to the directory above. cd there to register that one."
               % os.path.abspath(elsewhere))
     print("")
-    declined, wrote, registered = [], 0, 0
+    declined, wrote, registered, current, guarded = [], 0, 0, 0, False
     for item in items:
         if dry_run:
             deny = item["host"] == mcp_install.DENY_HOST
@@ -1500,7 +1500,11 @@ def _do_install_mcp(host, dry_run, force):
             continue
         changed, message = mcp_install.write(item, force=force)
         wrote += 1 if changed else 0
-        registered += 1 if changed and item["host"] != mcp_install.DENY_HOST else 0
+        if item["host"] == mcp_install.DENY_HOST:
+            guarded = changed or item["action"] == "current"
+        else:
+            registered += 1 if changed else 0
+            current += 1 if item["action"] == "current" else 0
         print("  %-12s %s" % (item["label"], message))
         if not changed and item["action"] != "current":
             declined.append(item)
@@ -1524,15 +1528,20 @@ def _do_install_mcp(host, dry_run, force):
             print(json.dumps(block, indent=2))
             sys.stdout.flush()
 
-    if any(item["host"] == mcp_install.DENY_HOST for item in items):
+    if any(item["host"] == mcp_install.DENY_HOST for item in items) and not dry_run:
         print("")
-        print("  The deny rules stop Claude Code's file tools from reading or editing "
-              "your task")
-        print("  files and generated tests, so edit task files yourself. They do not "
-              "stop a")
-        print("  program the assistant runs from opening them: see docs/mcp.md.")
+        if guarded:
+            print("  The deny rules stop Claude Code's file tools from reading or editing "
+                  "your task")
+            print("  files and generated tests, so edit task files yourself. They do not "
+                  "stop a")
+            print("  program the assistant runs from opening them: see docs/mcp.md.")
+        else:
+            print("  The deny rules are NOT in place, so the assistant can read your "
+                  "acceptance")
+            print("  criteria. Add the block shown above to .claude/settings.json yourself.")
 
-    if not dry_run and wrote:
+    if not dry_run and registered:
         print("")
         print("  Restart the host so it picks the server up.")
         if any(item["host"] == mcp_install.CLAUDE for item in items):
@@ -1556,8 +1565,9 @@ def _do_install_mcp(host, dry_run, force):
 
     # A provisioning step needs to tell "nothing to do" from "refused
     # everything", and both printed a friendly message and exited 0.
-    # The deny rules do not count: writing them registers no server.
-    if not dry_run and declined and not registered:
+    # The deny rules do not count: writing them registers no server. A server
+    # already registered does, so refusing only the rules is not a failure.
+    if not dry_run and declined and not registered and not current:
         return 2
     return 0
 

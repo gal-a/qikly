@@ -80,7 +80,7 @@ profile. Those hold every other server you have, and the project file is also
 the right place on its own terms, because the setting that reliably goes wrong
 is which folder the server treats as the project.
 
-For Claude Code it also writes `.claude/settings.json`, adding two rules that
+For Claude Code it also writes `.claude/settings.json`, adding rules that
 keep the assistant's file tools out of your task files and generated tests. See
 [One thing you have to do yourself](#one-thing-you-have-to-do-yourself).
 
@@ -270,7 +270,7 @@ server is to let the same agent both write your code and call `qikly_run`.
 
 The task file holds the criteria themselves, so it needs the same care.
 
-**In Claude Code, `qikly --install-mcp` sets this up for you.** It adds two rules
+**In Claude Code, `qikly --install-mcp` sets this up for you.** It adds three rules
 to the project's `.claude/settings.json`, keeps everything already there, and
 backs the file up first:
 
@@ -279,7 +279,8 @@ backs the file up first:
   "permissions": {
     "deny": [
       "Read(/inputs_private/config/tasks/**)",
-      "Read(/outputs/tests/**)"
+      "Read(/outputs/tests/**)",
+      "Read(/outputs/reports/acceptance_criteria/**)"
     ]
   }
 }
@@ -291,8 +292,10 @@ folder, so open that folder in Claude Code.
 
 What the rules do and do not do:
 
-- Claude Code's file tools cannot read **or edit** those paths. Edit your task
-  files yourself.
+- Claude Code's file tools cannot read those paths, and its Edit tool cannot
+  change them, so edit your task files yourself. Blocking the Write tool too
+  needs a recent Claude Code (2.1.228 or later), and notebook editing is not
+  covered.
 - Claude Code applies them to file commands it recognises, such as `cat`. They do
   **not** stop a program the agent runs, such as a Python script or a qikly
   command that prints criteria, from opening the files. See Anthropic's
@@ -300,10 +303,11 @@ What the rules do and do not do:
 - Closing that gap needs a sandbox that cannot see those paths, or an agent that
   works on a copy of the project without them. Claude Code's own sandbox is not
   available on native Windows.
-- Other run records under `outputs/` are not covered by these two rules.
+- Other run records under `outputs/`, the example tasks inside the installed
+  package and any `--demo` folder are not covered.
 
 **Other hosts** are not set up by this command, and I have not tested their
-exclusion features. Keep both paths out of the agent's reach with whatever your
+exclusion features. Keep these paths out of the agent's reach with whatever your
 host provides. If it provides nothing, the only protection is not mounting those
 folders where the agent works.
 

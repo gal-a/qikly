@@ -18,7 +18,7 @@ the right place on its own terms, because the one setting that reliably goes
 wrong is which folder the server treats as the project, and a project-local
 file answers that by construction.
 
-**For Claude Code it also adds two deny rules** to the project's
+**For Claude Code it also adds deny rules** to the project's
 `.claude/settings.json`, so the assistant's file tools cannot open the task
 files, which hold the acceptance criteria, or the generated tests. No qikly tool
 returns the criteria, and an assistant with file access could still read them
@@ -69,12 +69,14 @@ HOSTS = {
 }
 
 
-# The leading slash anchors a rule at the project that holds the settings file.
-# Without it the pattern is relative to wherever the session happens to be. A
-# Read rule also stops the host's Edit and Write tools on the same path.
+# In project settings a leading slash anchors a rule at the session's working
+# directory, so the project folder is the one to open. A Read rule also stops
+# the host's Edit tool on the same path. The third folder is where the tuning
+# tools save criteria in full.
 DENY_HOST = "claude-deny"
 DENY_PATH = (".claude", "settings.json")
-DENY_RULES = ("Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)")
+DENY_RULES = ("Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)",
+              "Read(/outputs/reports/acceptance_criteria/**)")
 
 
 def server_entry(project_root):
@@ -120,8 +122,42 @@ def has_comments(text):
     return False
 
 
-def _read(path):
+def _leaves_the_project(path, root):
+    """Whether the file really lives outside the project, through any kind of link."""
+    real = os.path.normcase(os.path.realpath(path))
+    inside = os.path.normcase(os.path.realpath(root))
+    return not real.startswith(os.path.join(inside, ""))
+
+
+def _unique(pairs):
+    keys = [key for key, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise ValueError("a key appears twice, and rewriting it would drop one")
+    return dict(pairs)
+
+
+def _finite(text):
+    value = float(text)
+    if value in (float("inf"), float("-inf")):
+        raise ValueError("%s is too large to write back unchanged" % text)
+    return value
+
+
+def _not_json(name):
+    raise ValueError("%s is not valid JSON" % name)
+
+
+def _read(path, root):
     """(text, parsed, error) for a file that may be absent, empty or broken."""
+    folder = os.path.dirname(path)
+    if os.path.exists(folder) and not os.path.isdir(folder):
+        return "", None, "cannot be written, because %s is not a folder" % folder
+    # A junction is not a symlink to `islink`, so where the path really leads
+    # is what gets checked.
+    if (os.path.lexists(folder) and not os.path.islink(path)
+            and _leaves_the_project(path, root)):
+        return "", None, ("leads outside the project through a link, and following "
+                          "it would write there")
     if not os.path.exists(path):
         return "", {}, None
     if os.path.islink(path):
@@ -132,6 +168,8 @@ def _read(path):
                           "the project")
     try:
         text = io.open(path, encoding="utf-8").read()
+    except UnicodeDecodeError:
+        return "", None, "is not UTF-8 text"
     except OSError as exc:
         return "", None, "could not be read: %s" % exc
     if not text.strip():
@@ -140,7 +178,8 @@ def _read(path):
         # A leading BOM is not valid JSON and PowerShell writes one by
         # default, on the platform this feature exists for. Tolerated for
         # the parse; the comment scan still sees the original text.
-        parsed = json.loads(text.lstrip("﻿"))
+        parsed = json.loads(text.lstrip("﻿"), object_pairs_hook=_unique,
+                            parse_float=_finite, parse_constant=_not_json)
     except ValueError as exc:
         return text, None, "is not valid JSON: %s" % exc
     if not isinstance(parsed, dict):
@@ -160,8 +199,8 @@ def plan(project_root, hosts=None):
     for host in (hosts or sorted(HOSTS)):
         spec = HOSTS[host]
         path = os.path.join(project_root, *spec["path"])
-        text, parsed, error = _read(path)
-        item = {"host": host, "label": spec["label"], "path": path,
+        text, parsed, error = _read(path, project_root)
+        item = {"host": host, "label": spec["label"], "path": path, "root": project_root,
                 "key": spec["key"], "entry": entry, "existing": None}
         # Comments first. A JSONC file fails json.loads, so checking the parse
         # error first would report "not valid JSON" for a file that is valid
@@ -201,18 +240,10 @@ def _deny_list(parsed):
     return deny, None
 
 
-def _read_settings(path):
-    """`_read`, refusing a `.claude` folder that is a link out of the project too."""
-    if os.path.islink(os.path.dirname(path)):
-        return "", None, ("is inside a symlinked folder, and following it would "
-                          "write outside the project")
-    return _read(path)
-
-
 def _plan_deny(project_root):
     path = os.path.join(project_root, *DENY_PATH)
-    text, parsed, error = _read_settings(path)
-    item = {"host": DENY_HOST, "label": "Deny rules", "path": path,
+    text, parsed, error = _read(path, project_root)
+    item = {"host": DENY_HOST, "label": "Deny rules", "path": path, "root": project_root,
             "rules": list(DENY_RULES)}
     if text and has_comments(text):
         item["action"] = "comments"
@@ -265,7 +296,7 @@ def write(item, force=False):
         return _write_deny(item)
 
     path = item["path"]
-    text, parsed, error = _read(path)
+    text, parsed, error = _read(path, item["root"])
     if error:
         return False, error + ". Left alone."
 
@@ -299,8 +330,6 @@ def write(item, force=False):
 def _replace(path, parsed):
     """Write the JSON atomically. Returns why it could not, or None."""
     directory = os.path.dirname(path)
-    if directory:
-        os.makedirs(directory, exist_ok=True)
 
     # Written beside the target and moved onto it, because "w" truncates on
     # open: a crash between that and the write completing would leave the file
@@ -309,10 +338,13 @@ def _replace(path, parsed):
     # whole old content or the whole new content.
     temporary = path + ".qikly-tmp"
     try:
+        if directory:
+            os.makedirs(directory, exist_ok=True)
         with io.open(temporary, "w", encoding="utf-8") as handle:
-            handle.write(json.dumps(parsed, indent=2) + "\n")
+            handle.write(json.dumps(parsed, indent=2, ensure_ascii=False,
+                                    allow_nan=False) + "\n")
         os.replace(temporary, path)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
         if os.path.exists(temporary):
             os.remove(temporary)
         return "could not be written: %s. Left unchanged." % exc
@@ -323,7 +355,7 @@ def _replace(path, parsed):
 def _write_deny(item):
     """Append the missing deny rules. Nothing is removed or reordered."""
     path = item["path"]
-    text, parsed, error = _read_settings(path)
+    text, parsed, error = _read(path, item["root"])
     if text and has_comments(text):
         return False, ("holds comments, and writing it back as JSON would "
                        "delete them. Left alone.")

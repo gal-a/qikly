@@ -13,6 +13,7 @@ run.
 import io
 import json
 import os
+import subprocess
 
 import pytest
 
@@ -481,7 +482,8 @@ def test_a_fresh_install_denies_the_task_files_and_the_generated_tests(tmp_path)
 
     assert changed, message
     assert _settings(tmp_path) == {"permissions": {"deny": [
-        "Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)"]}}
+        "Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)",
+        "Read(/outputs/reports/acceptance_criteria/**)"]}}
 
 
 def test_an_existing_deny_list_and_every_other_setting_survive(tmp_path):
@@ -547,3 +549,90 @@ def test_the_rules_cover_the_folders_qikly_really_uses(tmp_path):
     covered = [rule[len("Read(/"):-len("/**)")] for rule in mcp_install.DENY_RULES]
     assert TEST_ROOT.replace(os.sep, "/") in covered
     assert "inputs_private/config/tasks" in covered
+    assert "outputs/reports/acceptance_criteria" in covered
+
+
+def _link_folder(target, link):
+    """A junction on Windows, which `islink` does not see, and a symlink elsewhere."""
+    if os.name == "nt":
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", link, target],
+                              capture_output=True)
+        if made.returncode:
+            pytest.skip("cannot create a junction here")
+    else:
+        os.symlink(target, link)
+
+
+@pytest.mark.parametrize("folder, host", [(".claude", "claude"), (".vscode", "vscode"),
+                                          (".cursor", "cursor")])
+def test_a_folder_linked_out_of_the_project_is_never_written_through(tmp_path, folder, host):
+    outside, project = tmp_path / "outside", tmp_path / "project"
+    outside.mkdir()
+    project.mkdir()
+    name = "settings.json" if host == "claude" else "mcp.json"
+    (outside / name).write_text('{"mine": 1}', encoding="utf-8")
+    _link_folder(str(outside), str(project / folder))
+
+    checked = 0
+    for item in mcp_install.plan(str(project), [host]):
+        if folder in item["path"]:
+            changed, message = mcp_install.write(item)
+            assert item["action"] == "unreadable" and not changed, message
+            checked += 1
+
+    assert checked == 1
+    assert sorted(os.listdir(str(outside))) == [name]
+    assert (outside / name).read_text(encoding="utf-8") == '{"mine": 1}'
+
+
+@pytest.mark.parametrize("content", [
+    '{"a": 1}'.encode("utf-16"),
+    b'{"a": "caf\xe9"}',
+    b'{"a": 1e400}',
+    b'{"a": NaN}',
+    b'{"a": 1, "a": 2}',
+])
+def test_a_file_that_cannot_be_rewritten_faithfully_is_left_alone(tmp_path, content):
+    path = tmp_path / ".claude" / "settings.json"
+    path.parent.mkdir()
+    path.write_bytes(content)
+    item = _deny_item(tmp_path)
+
+    changed, message = mcp_install.write(item)
+
+    assert item["action"] == "unreadable" and not changed, message
+    assert path.read_bytes() == content
+
+
+def test_non_ascii_settings_stay_readable(tmp_path):
+    path = tmp_path / ".claude" / "settings.json"
+    path.parent.mkdir()
+    text = "caf" + chr(0xE9)
+    path.write_text('{"note": "%s"}' % text, encoding="utf-8")
+
+    assert mcp_install.write(_deny_item(tmp_path))[0]
+    assert text in path.read_text(encoding="utf-8")
+
+
+def test_a_file_where_the_settings_folder_should_be_is_reported(tmp_path):
+    (tmp_path / ".claude").write_text("x", encoding="utf-8")
+    item = _deny_item(tmp_path)
+
+    changed, message = mcp_install.write(item)
+
+    assert item["action"] == "unreadable" and not changed, message
+
+
+def test_refusing_only_the_rules_is_reported_and_is_not_a_failure(tmp_path, monkeypatch, capsys):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    assert not cli._do_install_mcp("claude", False, False)
+    (tmp_path / ".claude" / "settings.json").write_text("{ // mine\n}", encoding="utf-8")
+    capsys.readouterr()
+
+    status = cli._do_install_mcp("claude", False, False)
+
+    out = capsys.readouterr().out
+    assert not status
+    assert "NOT in place" in out and "Restart the host" not in out

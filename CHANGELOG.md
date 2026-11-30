@@ -7,7 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
-- **`qikly --install-mcp` keeps Claude Code's file tools out of your task files and generated tests.** For Claude Code it adds `Read(/inputs_private/config/tasks/**)` and `Read(/outputs/tests/**)` to `permissions.deny` in the project's `.claude/settings.json`, keeping everything already there and backing the file up first. Claude Code can then no longer read or edit those files, so edit task files yourself. The rules do not stop a program the assistant runs from opening them; [docs/mcp.md](https://github.com/gal-a/qikly/blob/main/docs/mcp.md) says what they cover. Suggested by Gaurav Pandey (#15).
+- **`qikly --install-mcp` keeps Claude Code's file tools out of your task files and generated tests.** For Claude Code it adds `Read(/inputs_private/config/tasks/**)`, `Read(/outputs/tests/**)` and `Read(/outputs/reports/acceptance_criteria/**)` to `permissions.deny` in the project's `.claude/settings.json`, keeping everything already there and backing the file up first. Claude Code can then no longer read or edit those files, so edit task files yourself. The rules do not stop a program the assistant runs from opening them; [docs/mcp.md](https://github.com/gal-a/qikly/blob/main/docs/mcp.md) says what they cover. Suggested by Gaurav Pandey (#15).
 
 ### Added
 - Two example catalogs for `--bad-inputs` in `docs/bad_input_catalogs/`: `dates_and_times.yaml` and `urls.yaml`, to show what a family for one kind of data looks like.
