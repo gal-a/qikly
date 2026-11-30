@@ -595,6 +595,13 @@ def test_the_hero_image_quotes_the_same_run_as_the_article():
     # The rule the coding agent had to reconstruct, on the code card.
     assert "rate &gt; 100" in hero
 
+    # The social card is the same picture with its own words, from its own
+    # source, so it carries the same two facts.
+    with open(os.path.join(root, "docs", "images", "qikly_social.svg"),
+              encoding="utf-8") as handle:
+        card = handle.read()
+    assert "9/9 passed" in card and "rate &gt; 100" in card
+
     # The image no longer offers a command, so there is nothing here to keep
     # in step with the README. The check that mattered, that a command shown
     # in the picture is one the tool actually has and the README documents,

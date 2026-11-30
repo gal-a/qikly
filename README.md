@@ -39,7 +39,7 @@ of all three steps on the bundled pricing example, with English subtitles.
 
 **Then close the gaps: your AI writes both the code and its tests. How do you know the tests are really valid?**
 
-[![qikly: one spec in, code and tests out, written by a coding agent and a test agent that are kept apart](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_hero.png)](https://qikly.com)
+[![qikly: the coder never sees the answer key, because its tests come from criteria it was never shown](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_hero.png)](https://qikly.com)
 
 *A worked example from one logged run. The test agent wrote a test, from the
 spec's acceptance criteria alone, that a rate may not exceed 100. The coding
