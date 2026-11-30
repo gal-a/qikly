@@ -1480,13 +1480,16 @@ def _do_install_mcp(host, dry_run, force):
               "written to the directory above. cd there to register that one."
               % os.path.abspath(elsewhere))
     print("")
-    declined, wrote = [], 0
+    declined, wrote, registered = [], 0, 0
     for item in items:
         if dry_run:
+            deny = item["host"] == mcp_install.DENY_HOST
             summary = {
                 "create": "would create %s" % item["path"],
-                "add": "would add qikly to %s" % item["path"],
-                "current": "already registered, and identical",
+                "add": "would add %s to %s" % (
+                    "the deny rules" if deny else "qikly", item["path"]),
+                "current": ("already present" if deny
+                            else "already registered, and identical"),
                 "differs": "has a different qikly entry; --force would replace it",
                 "comments": "holds comments, so it will not be written",
                 "unreadable": item.get("detail", "cannot be read"),
@@ -1497,6 +1500,7 @@ def _do_install_mcp(host, dry_run, force):
             continue
         changed, message = mcp_install.write(item, force=force)
         wrote += 1 if changed else 0
+        registered += 1 if changed and item["host"] != mcp_install.DENY_HOST else 0
         print("  %-12s %s" % (item["label"], message))
         if not changed and item["action"] != "current":
             declined.append(item)
@@ -1513,8 +1517,20 @@ def _do_install_mcp(host, dry_run, force):
             print("")
             print("  %s (%s)" % (item["label"], item["path"]), file=sys.stderr)
             sys.stderr.flush()
-            print(json.dumps({item["key"]: {"qikly": item["entry"]}}, indent=2))
+            if item["host"] == mcp_install.DENY_HOST:
+                block = {"permissions": {"deny": list(mcp_install.DENY_RULES)}}
+            else:
+                block = {item["key"]: {"qikly": item["entry"]}}
+            print(json.dumps(block, indent=2))
             sys.stdout.flush()
+
+    if any(item["host"] == mcp_install.DENY_HOST for item in items):
+        print("")
+        print("  The deny rules stop Claude Code's file tools from reading or editing "
+              "your task")
+        print("  files and generated tests, so edit task files yourself. They do not "
+              "stop a")
+        print("  program the assistant runs from opening them: see docs/mcp.md.")
 
     if not dry_run and wrote:
         print("")
@@ -1540,7 +1556,8 @@ def _do_install_mcp(host, dry_run, force):
 
     # A provisioning step needs to tell "nothing to do" from "refused
     # everything", and both printed a friendly message and exited 0.
-    if not dry_run and declined and not wrote:
+    # The deny rules do not count: writing them registers no server.
+    if not dry_run and declined and not registered:
         return 2
     return 0
 

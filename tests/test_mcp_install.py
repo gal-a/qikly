@@ -14,6 +14,8 @@ import io
 import json
 import os
 
+import pytest
+
 from qikly import mcp_install
 
 
@@ -462,3 +464,86 @@ def test_the_claude_path_tells_you_it_still_needs_approval(tmp_path, monkeypatch
     out = capsys.readouterr().out
     assert "pending approval" in out.lower()
     assert "approve" in out.lower()
+
+
+def _settings(root):
+    with open(os.path.join(str(root), ".claude", "settings.json"), encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+def _deny_item(root):
+    return next(i for i in mcp_install.plan(str(root), ["claude"])
+                if i["host"] == mcp_install.DENY_HOST)
+
+
+def test_a_fresh_install_denies_the_task_files_and_the_generated_tests(tmp_path):
+    changed, message = mcp_install.write(_deny_item(tmp_path))
+
+    assert changed, message
+    assert _settings(tmp_path) == {"permissions": {"deny": [
+        "Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)"]}}
+
+
+def test_an_existing_deny_list_and_every_other_setting_survive(tmp_path):
+    before = {"model": "x", "permissions": {"allow": ["Bash(ls)"], "deny": ["Read(./.env)"]}}
+    _write(os.path.join(str(tmp_path), ".claude", "settings.json"), json.dumps(before))
+
+    changed, message = mcp_install.write(_deny_item(tmp_path))
+
+    after = _settings(tmp_path)
+    assert changed and "backup at" in message
+    assert after["model"] == "x" and after["permissions"]["allow"] == ["Bash(ls)"]
+    assert after["permissions"]["deny"] == ["Read(./.env)"] + list(mcp_install.DENY_RULES)
+
+
+def test_running_it_twice_does_not_add_a_rule_twice(tmp_path):
+    mcp_install.write(_deny_item(tmp_path))
+    item = _deny_item(tmp_path)
+
+    changed, _ = mcp_install.write(item)
+
+    assert item["action"] == "current" and not changed
+    assert len(_settings(tmp_path)["permissions"]["deny"]) == len(mcp_install.DENY_RULES)
+
+
+def test_only_the_missing_rule_is_added(tmp_path):
+    _write(os.path.join(str(tmp_path), ".claude", "settings.json"),
+           json.dumps({"permissions": {"deny": [mcp_install.DENY_RULES[1]]}}))
+
+    mcp_install.write(_deny_item(tmp_path))
+
+    assert sorted(_settings(tmp_path)["permissions"]["deny"]) == sorted(mcp_install.DENY_RULES)
+
+
+@pytest.mark.parametrize("content", [
+    '{\n  // mine\n  "permissions": {}\n}',
+    '{ not json',
+    '{"permissions": []}',
+    '{"permissions": null}',
+    '{"permissions": {"deny": "Read(./.env)"}}',
+])
+def test_settings_it_cannot_merge_into_safely_are_left_alone(tmp_path, content):
+    path = os.path.join(str(tmp_path), ".claude", "settings.json")
+    _write(path, content)
+    item = _deny_item(tmp_path)
+
+    changed, message = mcp_install.write(item)
+
+    assert item["action"] in ("comments", "unreadable") and not changed, message
+    with open(path, encoding="utf-8") as handle:
+        assert handle.read() == content
+
+
+def test_other_hosts_get_no_claude_settings(tmp_path):
+    hosts = [i["host"] for i in mcp_install.plan(str(tmp_path), ["vscode", "cursor"])]
+
+    assert mcp_install.DENY_HOST not in hosts
+
+
+def test_the_rules_cover_the_folders_qikly_really_uses(tmp_path):
+    """A renamed folder would leave the rules guarding nothing, silently."""
+    from qikly.mutation_score import TEST_ROOT
+
+    covered = [rule[len("Read(/"):-len("/**)")] for rule in mcp_install.DENY_RULES]
+    assert TEST_ROOT.replace(os.sep, "/") in covered
+    assert "inputs_private/config/tasks" in covered

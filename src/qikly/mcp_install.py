@@ -18,6 +18,13 @@ the right place on its own terms, because the one setting that reliably goes
 wrong is which folder the server treats as the project, and a project-local
 file answers that by construction.
 
+**For Claude Code it also adds two deny rules** to the project's
+`.claude/settings.json`, so the assistant's file tools cannot open the task
+files, which hold the acceptance criteria, or the generated tests. No qikly tool
+returns the criteria, and an assistant with file access could still read them
+from disk. The rules are appended to `permissions.deny`; everything else in the
+file is kept.
+
 **It refuses rather than guesses.** Three ways a write could damage something,
 and each is a stop rather than a best effort:
 
@@ -60,6 +67,14 @@ HOSTS = {
     VSCODE: {"path": (".vscode", "mcp.json"), "key": "servers", "label": "VS Code"},
     CURSOR: {"path": (".cursor", "mcp.json"), "key": "mcpServers", "label": "Cursor"},
 }
+
+
+# The leading slash anchors a rule at the project that holds the settings file.
+# Without it the pattern is relative to wherever the session happens to be. A
+# Read rule also stops the host's Edit and Write tools on the same path.
+DENY_HOST = "claude-deny"
+DENY_PATH = (".claude", "settings.json")
+DENY_RULES = ("Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)")
 
 
 def server_entry(project_root):
@@ -170,7 +185,51 @@ def plan(project_root, hosts=None):
             else:
                 item["action"] = "differs"
         out.append(item)
+        if host == CLAUDE:
+            out.append(_plan_deny(project_root))
     return out
+
+
+def _deny_list(parsed):
+    """(the deny list as it stands, an error when the shape is not one to merge into)."""
+    permissions = parsed.get("permissions", {})
+    if not isinstance(permissions, dict):
+        return None, "has a `permissions` key that is not an object"
+    deny = permissions.get("deny", [])
+    if not isinstance(deny, list):
+        return None, "has a `permissions.deny` key that is not a list"
+    return deny, None
+
+
+def _read_settings(path):
+    """`_read`, refusing a `.claude` folder that is a link out of the project too."""
+    if os.path.islink(os.path.dirname(path)):
+        return "", None, ("is inside a symlinked folder, and following it would "
+                          "write outside the project")
+    return _read(path)
+
+
+def _plan_deny(project_root):
+    path = os.path.join(project_root, *DENY_PATH)
+    text, parsed, error = _read_settings(path)
+    item = {"host": DENY_HOST, "label": "Deny rules", "path": path,
+            "rules": list(DENY_RULES)}
+    if text and has_comments(text):
+        item["action"] = "comments"
+        item["detail"] = ("holds comments, and writing it back as JSON would "
+                          "delete them")
+        return item
+    if not error:
+        deny, error = _deny_list(parsed)
+    if error:
+        item["action"], item["detail"] = "unreadable", error
+        return item
+    item["rules"] = [rule for rule in DENY_RULES if rule not in deny]
+    if not item["rules"]:
+        item["action"] = "current"
+    else:
+        item["action"] = "add" if text else "create"
+    return item
 
 
 def _backup(path):
@@ -202,6 +261,9 @@ def write(item, force=False):
     if item["action"] in ("comments", "unreadable"):
         return False, item["detail"] + ". Left alone."
 
+    if item["host"] == DENY_HOST:
+        return _write_deny(item)
+
     path = item["path"]
     text, parsed, error = _read(path)
     if error:
@@ -225,6 +287,17 @@ def write(item, force=False):
     backup = _backup(path) if os.path.exists(path) else None
 
     parsed.setdefault(item["key"], {})["qikly"] = item["entry"]
+    failure = _replace(path, parsed)
+    if failure:
+        return False, failure
+
+    what = ("replaced the existing qikly entry in" if existing is not None
+            else "created" if not text else "added qikly to")
+    return True, "%s %s%s" % (what, path, (", backup at %s" % backup) if backup else "")
+
+
+def _replace(path, parsed):
+    """Write the JSON atomically. Returns why it could not, or None."""
     directory = os.path.dirname(path)
     if directory:
         os.makedirs(directory, exist_ok=True)
@@ -242,8 +315,30 @@ def write(item, force=False):
     except OSError as exc:
         if os.path.exists(temporary):
             os.remove(temporary)
-        return False, "could not be written: %s. Left unchanged." % exc
+        return "could not be written: %s. Left unchanged." % exc
 
-    what = ("replaced the existing qikly entry in" if existing is not None
-            else "created" if not text else "added qikly to")
+    return None
+
+
+def _write_deny(item):
+    """Append the missing deny rules. Nothing is removed or reordered."""
+    path = item["path"]
+    text, parsed, error = _read_settings(path)
+    if text and has_comments(text):
+        return False, ("holds comments, and writing it back as JSON would "
+                       "delete them. Left alone.")
+    if not error:
+        deny, error = _deny_list(parsed)
+    if error:
+        return False, error + ". Left alone."
+    missing = [rule for rule in DENY_RULES if rule not in deny]
+    if not missing:
+        return False, "already present. Nothing to do."
+
+    backup = _backup(path) if os.path.exists(path) else None
+    parsed.setdefault("permissions", {})["deny"] = deny + missing
+    failure = _replace(path, parsed)
+    if failure:
+        return False, failure
+    what = "created" if not text else "added the deny rules to"
     return True, "%s %s%s" % (what, path, (", backup at %s" % backup) if backup else "")
