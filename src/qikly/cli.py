@@ -1158,6 +1158,12 @@ def _parse_args():
              "from the one this machine needs."
     )
     parser.add_argument(
+        "--lock-task-files", action="store_true",
+        help="With --install-mcp, also stop Claude Code's file tools reading or "
+             "editing your task files, which hold the acceptance criteria. Use it "
+             "when someone other than the assistant writes them."
+    )
+    parser.add_argument(
         # `--run` is the spelling that matches the MCP tool this shares its
         # machinery with, `qikly_run`. `--start` was the original and still
         # works, so nothing that already scripts it breaks. Note the neighbour:
@@ -1450,7 +1456,7 @@ def _do_mcp_config(host):
     return 0
 
 
-def _do_install_mcp(host, dry_run, force):
+def _do_install_mcp(host, dry_run, force, lock_task_files=False):
     """
     Write the server into the host config files this project actually has.
 
@@ -1471,7 +1477,7 @@ def _do_install_mcp(host, dry_run, force):
     root = os.path.abspath(INVOKED_FROM)
     elsewhere = os.environ.get("QIKLY_PROJECT_ROOT")
     hosts = None if host == "all" else [host]
-    items = mcp_install.plan(root, hosts)
+    items = mcp_install.plan(root, hosts, lock_task_files)
 
     print("Project: %s" % root)
     if elsewhere and os.path.abspath(elsewhere) != root:
@@ -1522,7 +1528,7 @@ def _do_install_mcp(host, dry_run, force):
             print("  %s (%s)" % (item["label"], item["path"]), file=sys.stderr)
             sys.stderr.flush()
             if item["host"] == mcp_install.DENY_HOST:
-                block = {"permissions": {"deny": list(mcp_install.DENY_RULES)}}
+                block = {"permissions": {"deny": item["wanted"]}}
             else:
                 block = {item["key"]: {"qikly": item["entry"]}}
             print(json.dumps(block, indent=2))
@@ -1531,15 +1537,24 @@ def _do_install_mcp(host, dry_run, force):
     if any(item["host"] == mcp_install.DENY_HOST for item in items) and not dry_run:
         print("")
         if guarded:
-            print("  The deny rules stop Claude Code's file tools from reading or editing "
-                  "your task")
-            print("  files and generated tests, so edit task files yourself. They do not "
-                  "stop a")
-            print("  program the assistant runs from opening them: see docs/mcp.md.")
+            print("  The deny rules stop Claude Code's file tools from reading your "
+                  "generated tests")
+            print("  and saved criteria reports. They do not stop a program the assistant "
+                  "runs from")
+            print("  opening them: see docs/mcp.md.")
+            if lock_task_files:
+                print("  Task files are locked too: the assistant cannot read or edit them, "
+                      "so edit")
+                print("  them yourself.")
+            else:
+                print("  Task files are left as they were. To keep the assistant out of "
+                      "them too, add")
+                print("  --lock-task-files.")
         else:
-            print("  The deny rules are NOT in place, so the assistant can read your "
-                  "acceptance")
-            print("  criteria. Add the block shown above to .claude/settings.json yourself.")
+            print("  The deny rules are NOT in place, so the assistant can read what is "
+                  "written from")
+            print("  your criteria. Add the block shown above to .claude/settings.json "
+                  "yourself.")
 
     if not dry_run and registered:
         print("")
@@ -3137,7 +3152,8 @@ def main():
         return _do_mcp_config(args.mcp_config)
 
     if args.install_mcp:
-        return _do_install_mcp(args.install_mcp, args.dry_run, args.force)
+        return _do_install_mcp(args.install_mcp, args.dry_run, args.force,
+                               args.lock_task_files)
 
     # Once per invocation, before any work, and before the early returns below.
     # It sat after them, which quietly exempted --scaffold and --check-criteria:
@@ -3235,6 +3251,8 @@ def main():
         ("--task-id", args.task_id is not None,
          "--scaffold, --criteria-from or --criteria-from-jira",
          "qikly --scaffold my_module.py --task-id MY_TASK"),
+        ("--lock-task-files", args.lock_task_files, "--install-mcp",
+         "qikly --install-mcp claude --lock-task-files"),
         ("--force", args.force, "--install-mcp or --install-skill",
          "qikly --install-mcp claude --force"),
         ("--demo-dir", args.demo_dir is not None, "--demo",
@@ -3290,6 +3308,7 @@ def main():
             # while three separate places documented it as working.
             "--force": (args.install_mcp is not None
                         or args.install_skill is not None),
+            "--lock-task-files": args.install_mcp is not None,
             "--demo-dir": args.demo,
             "--score-mutants": bool(args.score_suite or args.score_code
                                     or args.score_tests),

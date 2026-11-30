@@ -80,8 +80,9 @@ profile. Those hold every other server you have, and the project file is also
 the right place on its own terms, because the setting that reliably goes wrong
 is which folder the server treats as the project.
 
-For Claude Code it also writes `.claude/settings.json`, adding rules that
-keep the assistant's file tools out of your task files and generated tests. See
+For Claude Code it also writes `.claude/settings.json`, adding rules that keep
+the assistant's file tools out of your generated tests and saved criteria
+reports, and out of your task files if you ask. See
 [One thing you have to do yourself](#one-thing-you-have-to-do-yourself).
 
 It merges rather than overwrites, so your other servers and every other key in
@@ -268,9 +269,7 @@ key, without any tool call being involved.
 This matters more than it first sounds, because the natural way to use this
 server is to let the same agent both write your code and call `qikly_run`.
 
-The task file holds the criteria themselves, so it needs the same care.
-
-**In Claude Code, `qikly --install-mcp` sets this up for you.** It adds three rules
+**In Claude Code, `qikly --install-mcp` sets this up for you.** It adds two rules
 to the project's `.claude/settings.json`, keeps everything already there, and
 backs the file up first:
 
@@ -278,7 +277,6 @@ backs the file up first:
 {
   "permissions": {
     "deny": [
-      "Read(/inputs_private/config/tasks/**)",
       "Read(/outputs/tests/**)",
       "Read(/outputs/reports/acceptance_criteria/**)"
     ]
@@ -286,16 +284,27 @@ backs the file up first:
 }
 ```
 
+**The task files hold the criteria themselves, and are not locked by default.**
+In the guided setup your assistant writes your answers into them, which a lock
+would prevent. If someone else writes your criteria, or a different session
+writes the code, lock them too:
+
+```bash
+qikly --install-mcp claude --lock-task-files
+```
+
+That adds `"Read(/inputs_private/config/tasks/**)"`. Running the command again
+without the flag does not remove it; delete the line to unlock.
+
 If the file holds comments or is not valid JSON, the command leaves it alone and
 prints the block to paste. The leading slash anchors each rule at the project
 folder, so open that folder in Claude Code.
 
 What the rules do and do not do:
 
-- Claude Code's file tools cannot read those paths, and its Edit tool cannot
-  change them, so edit your task files yourself. Blocking the Write tool too
-  needs a recent Claude Code (2.1.228 or later), and notebook editing is not
-  covered.
+- Claude Code's file tools cannot read a locked path, and its Edit tool cannot
+  change it. Blocking the Write tool too needs a recent Claude Code (2.1.228 or
+  later), and notebook editing is not covered.
 - Claude Code applies them to file commands it recognises, such as `cat`. They do
   **not** stop a program the agent runs, such as a Python script or a qikly
   command that prints criteria, from opening the files. See Anthropic's

@@ -19,11 +19,13 @@ wrong is which folder the server treats as the project, and a project-local
 file answers that by construction.
 
 **For Claude Code it also adds deny rules** to the project's
-`.claude/settings.json`, so the assistant's file tools cannot open the task
-files, which hold the acceptance criteria, or the generated tests. No qikly tool
-returns the criteria, and an assistant with file access could still read them
-from disk. The rules are appended to `permissions.deny`; everything else in the
-file is kept.
+`.claude/settings.json`, so the assistant's file tools cannot open the
+generated tests or the saved criteria reports. No qikly tool returns the
+criteria, and an assistant with file access could still read them from disk.
+The task files hold the criteria too, and are locked only when asked
+(`--lock-task-files`): the guided setup has the assistant write the person's
+answers into them. The rules are appended to `permissions.deny`; everything else
+in the file is kept.
 
 **It refuses rather than guesses.** Three ways a write could damage something,
 and each is a stop rather than a best effort:
@@ -71,12 +73,14 @@ HOSTS = {
 
 # In project settings a leading slash anchors a rule at the session's working
 # directory, so the project folder is the one to open. A Read rule also stops
-# the host's Edit tool on the same path. The third folder is where the tuning
+# the host's Edit tool on the same path. The second folder is where the tuning
 # tools save criteria in full.
 DENY_HOST = "claude-deny"
 DENY_PATH = (".claude", "settings.json")
-DENY_RULES = ("Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)",
+DENY_RULES = ("Read(/outputs/tests/**)",
               "Read(/outputs/reports/acceptance_criteria/**)")
+# Not a default: it also stops the assistant writing the file.
+TASK_FILE_RULE = "Read(/inputs_private/config/tasks/**)"
 
 
 def server_entry(project_root):
@@ -187,7 +191,7 @@ def _read(path, root):
     return text, parsed, None
 
 
-def plan(project_root, hosts=None):
+def plan(project_root, hosts=None, lock_task_files=False):
     """
     What would happen to each host's file, without touching any of them.
 
@@ -225,7 +229,7 @@ def plan(project_root, hosts=None):
                 item["action"] = "differs"
         out.append(item)
         if host == CLAUDE:
-            out.append(_plan_deny(project_root))
+            out.append(_plan_deny(project_root, lock_task_files))
     return out
 
 
@@ -240,11 +244,12 @@ def _deny_list(parsed):
     return deny, None
 
 
-def _plan_deny(project_root):
+def _plan_deny(project_root, lock_task_files=False):
     path = os.path.join(project_root, *DENY_PATH)
     text, parsed, error = _read(path, project_root)
+    wanted = list(DENY_RULES) + ([TASK_FILE_RULE] if lock_task_files else [])
     item = {"host": DENY_HOST, "label": "Deny rules", "path": path, "root": project_root,
-            "rules": list(DENY_RULES)}
+            "wanted": wanted, "rules": list(wanted)}
     if text and has_comments(text):
         item["action"] = "comments"
         item["detail"] = ("holds comments, and writing it back as JSON would "
@@ -255,7 +260,7 @@ def _plan_deny(project_root):
     if error:
         item["action"], item["detail"] = "unreadable", error
         return item
-    item["rules"] = [rule for rule in DENY_RULES if rule not in deny]
+    item["rules"] = [rule for rule in wanted if rule not in deny]
     if not item["rules"]:
         item["action"] = "current"
     else:
@@ -363,7 +368,7 @@ def _write_deny(item):
         deny, error = _deny_list(parsed)
     if error:
         return False, error + ". Left alone."
-    missing = [rule for rule in DENY_RULES if rule not in deny]
+    missing = [rule for rule in item["wanted"] if rule not in deny]
     if not missing:
         return False, "already present. Nothing to do."
 

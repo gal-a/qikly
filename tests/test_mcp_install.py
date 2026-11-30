@@ -477,13 +477,12 @@ def _deny_item(root):
                 if i["host"] == mcp_install.DENY_HOST)
 
 
-def test_a_fresh_install_denies_the_task_files_and_the_generated_tests(tmp_path):
+def test_a_fresh_install_denies_the_generated_tests_and_criteria_reports(tmp_path):
     changed, message = mcp_install.write(_deny_item(tmp_path))
 
     assert changed, message
     assert _settings(tmp_path) == {"permissions": {"deny": [
-        "Read(/inputs_private/config/tasks/**)", "Read(/outputs/tests/**)",
-        "Read(/outputs/reports/acceptance_criteria/**)"]}}
+        "Read(/outputs/tests/**)", "Read(/outputs/reports/acceptance_criteria/**)"]}}
 
 
 def test_an_existing_deny_list_and_every_other_setting_survive(tmp_path):
@@ -546,7 +545,8 @@ def test_the_rules_cover_the_folders_qikly_really_uses(tmp_path):
     """A renamed folder would leave the rules guarding nothing, silently."""
     from qikly.mutation_score import TEST_ROOT
 
-    covered = [rule[len("Read(/"):-len("/**)")] for rule in mcp_install.DENY_RULES]
+    rules = mcp_install.DENY_RULES + (mcp_install.TASK_FILE_RULE,)
+    covered = [rule[len("Read(/"):-len("/**)")] for rule in rules]
     assert TEST_ROOT.replace(os.sep, "/") in covered
     assert "inputs_private/config/tasks" in covered
     assert "outputs/reports/acceptance_criteria" in covered
@@ -636,3 +636,33 @@ def test_refusing_only_the_rules_is_reported_and_is_not_a_failure(tmp_path, monk
     out = capsys.readouterr().out
     assert not status
     assert "NOT in place" in out and "Restart the host" not in out
+
+
+def test_task_files_are_locked_only_when_asked(tmp_path):
+    item = next(i for i in mcp_install.plan(str(tmp_path), ["claude"], lock_task_files=True)
+                if i["host"] == mcp_install.DENY_HOST)
+
+    assert mcp_install.write(item)[0]
+    assert mcp_install.TASK_FILE_RULE in _settings(tmp_path)["permissions"]["deny"]
+
+
+def test_installing_again_without_the_flag_keeps_the_lock(tmp_path, monkeypatch):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    assert not cli._do_install_mcp("claude", False, False, True)
+    assert not cli._do_install_mcp("claude", False, False)
+
+    deny = _settings(tmp_path)["permissions"]["deny"]
+    assert deny.count(mcp_install.TASK_FILE_RULE) == 1
+
+
+def test_the_command_says_whether_task_files_are_locked(tmp_path, monkeypatch, capsys):
+    from qikly import cli
+
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    cli._do_install_mcp("claude", False, False)
+    assert "--lock-task-files" in capsys.readouterr().out
+    cli._do_install_mcp("claude", False, False, True)
+    assert "Task files are locked too" in capsys.readouterr().out
+
