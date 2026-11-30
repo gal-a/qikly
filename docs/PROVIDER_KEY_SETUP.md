@@ -175,7 +175,7 @@ workflow file:
   with:
     api-key: ${{ secrets.OPENAI_API_KEY }}
     provider: openai
-    qikly-version: "qikly==0.5.7"
+    qikly-version: "qikly==0.6.7"
 ```
 
 A secret is masked in logs. A literal is not, and a key pushed to a public repo

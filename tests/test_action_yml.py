@@ -268,3 +268,30 @@ def test_every_pinned_use_of_our_own_action_is_the_current_version():
         f"these pin an old version of the action, expected one of {sorted(expected)}: "
         + ", ".join(f"{k} ({', '.join(sorted(v))})" for k, v in sorted(stale.items()))
     )
+
+
+def test_every_version_pin_a_reader_would_copy_is_the_current_one():
+    """
+    The `uses:` pins were guarded and the `qikly==` pins were not, so the two
+    example workflows went on installing 0.3.0 for many releases. People copy
+    these files, and an old pin installs an old tool without saying so.
+    """
+    import glob
+    import re
+
+    with open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8") as handle:
+        current = re.search(r'^version = "([^"]+)"', handle.read(), re.M).group(1)
+    paths = (["README.md", "action.yml"]
+             + glob.glob(os.path.join(ROOT, "docs", "*.md"))
+             + glob.glob(os.path.join(ROOT, ".github", "workflows", "qikly-*.yml")))
+    found, stale = 0, {}
+    for path in paths:
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+            pins = re.findall(r"qikly(?:\[[a-z]+\])?==(\d+\.\d+\.\d+)", handle.read())
+        found += len(pins)
+        old = sorted(set(pins) - {current})
+        if old:
+            stale[os.path.relpath(os.path.join(ROOT, path), ROOT)] = old
+    assert found, "no qikly== pin found: this guard is no longer looking anywhere"
+    assert not stale, "pins that are not %s: %s" % (current, stale)
+
