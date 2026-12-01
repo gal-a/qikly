@@ -1,0 +1,98 @@
+# Families for numbers inside JSON text, as RFC 8259 section 6 defines them.
+# Every entry makes a number the standard does not allow. The edits are
+# mechanical: a digit inside a string is edited too, and that result is valid
+# JSON, so entries stay report_only.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=docs/bad_input_seeds/json catalog=docs/bad_input_catalogs/json_numbers.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: plus sign before a JSON number
+  op: insert
+  where: before
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[+5]"
+- name: no digit before the decimal point
+  op: delete
+  regex: '(?<![0-9])[0-9](?=\.[0-9])'
+  expected: report_only
+  example:
+    seed: "[0.5]"
+    result: "[.5]"
+- name: no digit after the decimal point
+  op: delete
+  regex: '(?<=[0-9]\.)[0-9](?![0-9])'
+  expected: report_only
+  example:
+    seed: "[2.5]"
+    result: "[2.]"
+- name: exponent marker with no digits
+  op: insert
+  where: after
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "e"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[5e]"
+- name: doubled minus sign
+  op: insert
+  where: before
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "--"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[--5]"
+- name: hexadecimal prefix on a number
+  op: insert
+  where: before
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "0x"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[0x5]"
+- name: underscore between digits
+  op: insert
+  where: after
+  regex: '[0-9](?=[0-9])'
+  text: "_"
+  expected: report_only
+  example:
+    seed: "[1000]"
+    result: "[1_000]"
+- name: comma as the decimal point
+  op: replace
+  regex: '(?<=[0-9])\.(?=[0-9])'
+  text: ","
+  expected: report_only
+  example:
+    seed: "[2.5]"
+    result: "[2,5]"
+- name: NaN in place of a number
+  op: replace
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "NaN"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[NaN]"
+- name: minus Infinity in place of a number
+  op: replace
+  regex: '(?<![0-9A-Za-z_.+-])[0-9]+(?:\.[0-9]+)?(?![0-9A-Za-z_.])'
+  text: "-Infinity"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[-Infinity]"
+- name: non-ASCII digit in a number
+  op: replace
+  regex: '[0-9]'
+  text: "\u0661"
+  expected: report_only
+  example:
+    seed: "[5]"
+    result: "[\u0661]"
