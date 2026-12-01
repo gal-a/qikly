@@ -20,6 +20,7 @@ for that data: `catalog=docs/bad_input_catalogs/dates_and_times.yaml`.
 | [json](json/) | a small object, an array, a string and an object of numbers |
 | [toml](toml/) | keys and arrays, tables, the four string forms, numbers and dates |
 | [yaml](yaml/) | block and flow collections, scalars, an anchor with a merge key |
+| [indian_numbers_and_currency](indian_numbers_and_currency/) | amounts in Indian notation: lakh/crore grouping, `₹`, `Rs. .../-`, paise decimals |
 
 To compare two implementations of one format, see
 [docs/bad_input_pairs/](../bad_input_pairs/).
