@@ -1,13 +1,22 @@
 # Families for IPv4 (RFC 3986, section 3.2.2) and IPv6 (RFC 4291, section 2.2)
-# addresses, such as 192.168.1.10 and 2001:db8::1. Built-in starter edits already
-# delete or double a dot or colon and insert a leading zero before a digit, so
-# those are not repeated here.
+# addresses, such as 192.168.1.10 and 2001:db8::1, bare or in the forms around
+# them: a prefix length (192.0.2.0/24), a zone id (fe80::1%eth0) and a port
+# ([2001:db8::1]:443, 192.0.2.1:8080). Built-in starter edits already delete or
+# double a dot, colon, slash or bracket, add C0 controls except a newline, and
+# insert a leading zero before a digit (octal-looking octets), so those are not
+# repeated here.
+# Python's ipaddress takes any text after % as the zone id, so on a seed with a
+# zone id an edit at the very end of the input lands in the zone and is accepted.
+# The entries below avoid the zone where a regex can; the comments say where not.
 # Loaded with:
 #   qikly --bad-inputs target=... seeds=docs/bad_input_seeds/identifiers catalog=docs/bad_input_catalogs/ip_addresses.yaml
 # Format of an entry: see example.yaml in this folder.
+
+# ---- IPv4 octets -------------------------------------------------------------
 - name: fifth IPv4 octet
   op: insert
-  where: end
+  where: after
+  regex: '(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z.])'
   text: ".1"
   expected: report_only
   example:
@@ -15,20 +24,32 @@
     result: "192.168.1.10.1"
 - name: IPv4 octet above 255
   op: replace
-  regex: '(?<=\.)\d{1,3}\Z'
+  regex: '(?<![0-9A-Za-z.])[0-9]{1,3}(?=\.[0-9])|(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z])'
   text: "256"
   expected: report_only
   example:
     seed: "192.168.1.10"
     result: "192.168.1.256"
+# int() accepts a sign, so a parser that splits on dots and calls int() may too.
 - name: negative IPv4 octet
   op: insert
-  where: start
+  where: before
+  regex: '(?<![0-9A-Za-z.])[0-9]{1,3}(?=\.[0-9])|(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z])'
   text: "-"
   expected: report_only
   example:
     seed: "192.168.1.10"
     result: "-192.168.1.10"
+- name: plus sign before an IPv4 octet
+  op: insert
+  where: before
+  regex: '(?<![0-9A-Za-z.])[0-9]{1,3}(?=\.[0-9])|(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z])'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.+168.1.10"
+# int() also strips spaces, so " 168" becomes 168.
 - name: space after dot in IPv4
   op: insert
   where: after
@@ -38,39 +59,317 @@
   example:
     seed: "192.168.1.10"
     result: "192. 168.1.10"
+# inet_aton() reads 0x10 as 16. RFC 3986 dec-octet allows decimal digits only.
+- name: hex prefix on an IPv4 octet
+  op: insert
+  where: before
+  regex: '(?<![0-9A-Za-z.])[0-9]{1,3}(?=\.[0-9])|(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z])'
+  text: "0x"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.0x1.10"
+# inet_aton() accepts three parts (192.168.10 is 192.168.0.10) and two parts.
+# RFC 3986 IPv4address needs exactly four.
+- name: missing IPv4 octet
+  op: delete
+  regex: '(?<=[0-9])\.[0-9]{1,3}(?![0-9A-Za-z])'
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.10"
+- name: wildcard IPv4 octet
+  op: replace
+  regex: '(?<![0-9A-Za-z.])[0-9]{1,3}(?=\.[0-9])|(?<=[0-9]\.)[0-9]{1,3}(?![0-9A-Za-z])'
+  text: "*"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.*"
+- name: comma instead of dot
+  op: replace
+  regex: '\.'
+  text: ","
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192,168.1.10"
+# U+FF0E and U+3002 come from East Asian input methods. A WHATWG URL parser maps
+# both to a dot in a host name, so 192\u3002168.1.10 can reach code as a URL host.
+- name: fullwidth full stop instead of dot
+  op: replace
+  regex: '\.'
+  text: "\uff0e"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192\uff0e168.1.10"
+- name: ideographic full stop instead of dot
+  op: replace
+  regex: '\.'
+  text: "\u3002"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192\u3002168.1.10"
+
+# ---- IPv6 groups -------------------------------------------------------------
 # RFC 4291 restricts IPv6 hex digits to 0-9, a-f, A-F.
 - name: non-hexadecimal letter in IPv6
   op: replace
-  regex: '(?<=:)[0-9a-fA-F]'
+  regex: '(?<![0-9A-Za-z.%])[0-9A-Fa-f](?=[0-9A-Fa-f]{0,3}:)'
   text: "g"
   expected: report_only
   example:
     seed: "2001:db8::1"
     result: "2001:gb8::1"
+# A hex letter, so the starter's leading zero (02001) is not repeated.
 - name: IPv6 group with five hex digits
   op: insert
   where: after
-  regex: '^[0-9a-fA-F]{4}(?=:)'
-  text: "0"
+  regex: '(?<![0-9A-Za-z.%])[0-9A-Fa-f]{4}(?=:)'
+  text: "a"
   expected: report_only
   example:
     seed: "2001:db8::1"
-    result: "20010:db8::1"
-# RFC 4291 section 2.2: "::" can only appear once in an IPv6 address.
+    result: "2001a:db8::1"
+# RFC 4291 section 2.2: "::" can only appear once in an IPv6 address. Fires only
+# on a seed that already has one.
 - name: second double-colon in IPv6
   op: insert
-  where: end
-  text: "::1"
+  where: after
+  regex: '::'
+  text: "1::"
   expected: report_only
   example:
     seed: "2001:db8::1"
     result: "2001:db8::1::1"
-# U+0660 is Arabic-Indic digit zero. Python's int() accepts Unicode digits.
-- name: Arabic-Indic digit replacing the last digit
+# The next two fire only on a full eight-group address with nothing after it.
+- name: ninth IPv6 group
+  op: insert
+  where: after
+  regex: '\A(?:[0-9A-Fa-f]{1,4}:){7}[0-9A-Fa-f]{1,4}(?![0-9A-Za-z:.%])'
+  text: ":1"
+  expected: report_only
+  example:
+    seed: "1:2:3:4:5:6:7:8"
+    result: "1:2:3:4:5:6:7:8:1"
+- name: seven IPv6 groups without double colon
+  op: delete
+  regex: '\A[0-9A-Fa-f]{1,4}:(?=(?:[0-9A-Fa-f]{1,4}:){6}[0-9A-Fa-f]{1,4}(?![0-9A-Za-z:.%]))'
+  expected: report_only
+  example:
+    seed: "1:2:3:4:5:6:7:8"
+    result: "2:3:4:5:6:7:8"
+- name: leading single colon in IPv6
+  op: insert
+  where: before
+  regex: '\A[0-9a-fA-F]'
+  text: ":"
+  expected: report_only
+  example:
+    seed: "2001:db8::1"
+    result: ":2001:db8::1"
+# On a host:port reader, 192.168.1.10: has an empty port, which RFC 3986 allows.
+- name: trailing single colon
+  op: insert
+  where: end
+  text: ":"
+  expected: report_only
+  example:
+    seed: "2001:db8::1"
+    result: "2001:db8::1:"
+# The Windows ipv6-literal.net form and MAC addresses use hyphens. The colon
+# before a port is left alone.
+- name: hyphen instead of colon in IPv6
   op: replace
-  regex: '[0-9]\Z'
+  regex: ':(?![0-9]{1,5}\Z)'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "2001:db8::1"
+    result: "2001-db8::1"
+- name: space after colon in IPv6
+  op: insert
+  where: after
+  regex: ':(?![0-9]{1,5}\Z)'
+  text: " "
+  expected: report_only
+  example:
+    seed: "2001:db8::1"
+    result: "2001: db8::1"
+# RFC 4291 section 2.2: the dotted IPv4 part comes last.
+- name: IPv6 group after an embedded IPv4 address
+  op: insert
+  where: after
+  regex: '(?<=:)[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![0-9A-Za-z.])'
+  text: ":1"
+  expected: report_only
+  example:
+    seed: "::ffff:192.0.2.1"
+    result: "::ffff:192.0.2.1:1"
+
+# ---- Digits in either family --------------------------------------------------
+# U+0660 is Arabic-Indic digit zero. Python's int() accepts Unicode digits. Edits
+# the last digit of each octet or group, not a zone id that ends in a letter
+# and a digit (eth0).
+- name: Arabic-Indic digit ending an octet or group
+  op: replace
+  regex: '[0-9](?=[.:\]%/])|(?<![A-Za-z])[0-9]\Z'
   text: "\u0660"
   expected: report_only
   example:
     seed: "192.168.1.10"
     result: "192.168.1.1\u0660"
+# U+FF11 is fullwidth digit one, typed by East Asian input methods.
+- name: fullwidth digit ending an octet or group
+  op: replace
+  regex: '[0-9](?=[.:\]%/])|(?<![A-Za-z])[0-9]\Z'
+  text: "\uff11"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.1\uff11"
+# int() accepts 1_0 as 10, and int(x, 16) accepts d_b8.
+- name: underscore between digits
+  op: insert
+  where: after
+  regex: '[0-9A-Fa-f](?=[0-9A-Fa-f])'
+  text: "_"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "1_92.168.1.10"
+# A zone id that ends in digits after a digit (eth10) is still edited.
+- name: letter O instead of zero
+  op: replace
+  regex: '(?<![g-zG-Z])0'
+  text: "O"
+  expected: report_only
+  example:
+    seed: "2001:db8::10"
+    result: "2001:db8::1O"
+
+# ---- Prefix length -----------------------------------------------------------
+- name: slash with no prefix length
+  op: insert
+  where: end
+  text: "/"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.10/"
+- name: prefix length above 128
+  op: replace
+  regex: '(?<=/)[0-9]{1,3}\Z'
+  text: "129"
+  expected: report_only
+  example:
+    seed: "2001:db8::/32"
+    result: "2001:db8::/129"
+# After a dotted IPv4 address only. On an IPv4-mapped IPv6 network such as
+# ::ffff:192.0.2.0/120, /33 is a valid IPv6 prefix length.
+- name: IPv4 prefix length above 32
+  op: replace
+  regex: '(?:(?<=\.[0-9]/)|(?<=\.[0-9][0-9]/)|(?<=\.[0-9][0-9][0-9]/))[0-9]{1,3}\Z'
+  text: "33"
+  expected: report_only
+  example:
+    seed: "192.0.2.0/24"
+    result: "192.0.2.0/33"
+- name: negative prefix length
+  op: insert
+  where: before
+  regex: '(?<=/)[0-9]'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "192.0.2.0/24"
+    result: "192.0.2.0/-24"
+
+# ---- Zone id, brackets and port ----------------------------------------------
+# RFC 4007 section 11 zones are for IPv6 only.
+- name: zone id on an IPv4 address
+  op: insert
+  where: after
+  regex: '\A[0-9]{1,3}(?:\.[0-9]{1,3}){3}(?![0-9A-Za-z.])'
+  text: "%eth0"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.10%eth0"
+- name: empty zone id
+  op: insert
+  where: after
+  regex: '[0-9A-Fa-f:](?=\]|\Z)'
+  text: "%"
+  expected: report_only
+  example:
+    seed: "fe80::1"
+    result: "fe80::1%"
+- name: opening bracket with no closing bracket
+  op: insert
+  where: start
+  text: "["
+  expected: report_only
+  example:
+    seed: "2001:db8::1"
+    result: "[2001:db8::1"
+# RFC 3986 port is any run of digits; the 0-65535 range comes from TCP and UDP
+# (RFC 6335), so a URI parser that follows RFC 3986 alone accepts this.
+- name: port above 65535
+  op: replace
+  regex: '(?:(?<=\]:)|(?<=\.[0-9]:)|(?<=\.[0-9][0-9]:)|(?<=\.[0-9][0-9][0-9]:))[0-9]{1,5}\Z'
+  text: "65536"
+  expected: report_only
+  example:
+    seed: "[2001:db8::1]:443"
+    result: "[2001:db8::1]:65536"
+
+# ---- Around the address ------------------------------------------------------
+# The space characters are not in the starter's controls. A newline is not either.
+# On a zone id seed Python's ipaddress keeps the text in the zone and accepts it.
+- name: leading space
+  op: insert
+  where: start
+  text: " "
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: " 192.168.1.10"
+# inet_aton() accepts a space and anything after it.
+- name: trailing space
+  op: insert
+  where: end
+  text: " "
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.10 "
+# A regex check that ends in $ instead of \Z accepts a trailing newline, and
+# inet_aton() accepts one.
+- name: trailing newline
+  op: insert
+  where: end
+  text: "\n"
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.10\n"
+- name: leading dot
+  op: insert
+  where: start
+  text: "."
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: ".192.168.1.10"
+# A fully qualified host name may end in a dot; an address may not.
+- name: trailing dot
+  op: insert
+  where: end
+  text: "."
+  expected: report_only
+  example:
+    seed: "192.168.1.10"
+    result: "192.168.1.10."
