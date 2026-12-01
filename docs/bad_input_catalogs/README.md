@@ -20,6 +20,7 @@ be rejected, and only a maintainer upgrades an entry.
 | [semver.yaml](semver.yaml) | version strings | SemVer 2.0.0 | @md1qamar, #29 |
 | [indian_numbers_and_currency.yaml](indian_numbers_and_currency.yaml) | amounts in Indian notation | lakh and crore digit grouping | @anuragb-gif, #33 |
 | [uuid.yaml](uuid.yaml) | canonical UUID text | RFC 9562, 8-4-4-4-12 | @azmifauzan, #37 |
+| [email.yaml](email.yaml) | email addresses | RFC 5321 and RFC 5322, `local@domain` | @Tejas3545, #42 |
 | [json_numbers.yaml](json_numbers.yaml) | numbers inside JSON | RFC 8259 | maintainer |
 
 ## Adding a catalog

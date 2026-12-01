@@ -1,0 +1,115 @@
+# Families for plain local@domain email addresses, such as first.last@example.com
+# (RFC 5321 and RFC 5322). Built-in starter edits already delete or double a dot or
+# hyphen, so those are not repeated here.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=docs/bad_input_seeds/identifiers catalog=docs/bad_input_catalogs/email.yaml
+# Format of an entry: see example.yaml in this folder.
+- name: doubled @ sign
+  op: duplicate
+  regex: '@'
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@@example.com"
+- name: missing @ sign
+  op: delete
+  regex: '@'
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.lastexample.com"
+# RFC 5322 dot-atom local-parts cannot start or end with a dot.
+- name: dot right before @
+  op: insert
+  where: before
+  regex: '@'
+  text: "."
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last.@example.com"
+- name: dot right after @
+  op: insert
+  where: after
+  regex: '@'
+  text: "."
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@.example.com"
+- name: leading dot on local part
+  op: insert
+  where: start
+  text: "."
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: ".first.last@example.com"
+# RFC 5321 (Domain) and RFC 5322 (dot-atom) allow no trailing dot in an address,
+# although DNS writes a fully qualified name with one.
+- name: trailing dot on domain
+  op: insert
+  where: end
+  text: "."
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@example.com."
+- name: space inside a domain label
+  op: insert
+  where: after
+  regex: '(?<=@)[A-Za-z0-9](?=[A-Za-z0-9])'
+  text: " "
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@e xample.com"
+- name: space inside the unquoted local part
+  op: insert
+  where: after
+  regex: '^[A-Za-z0-9](?=[A-Za-z0-9][^\s<>"(),;:@]*@)'
+  text: " "
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "f irst.last@example.com"
+# RFC 5321 sub-domain = Let-dig [Ldh-str]: a label cannot begin with a hyphen.
+# RFC 5322 alone allows it, since "-" is atext.
+- name: hyphen at start of domain label
+  op: insert
+  where: after
+  regex: '@'
+  text: "-"
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@-example.com"
+# Removes the last domain label (example.com becomes example). The result is still valid
+# RFC 5321 and RFC 5322 syntax; many validators require a dot in the domain.
+- name: last domain label removed
+  op: delete
+  regex: '\.[A-Za-z][A-Za-z0-9-]*\Z'
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last@example"
+# U+00A0 is a no-break space, which passes validators that only check for ASCII spaces.
+# Under RFC 6531 / RFC 6532 any non-ASCII character is atext, so this is valid there.
+- name: no-break space before @
+  op: insert
+  where: before
+  regex: '@'
+  text: "\u00a0"
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "first.last\u00a0@example.com"
+# U+00E9 (latin small letter e with acute) tests ASCII-only RFC 5321 vs SMTPUTF8 RFC 6531.
+- name: non-ASCII letter in local part
+  op: replace
+  regex: '(?<=^[A-Za-z])[A-Za-z]'
+  text: "\u00e9"
+  expected: report_only
+  example:
+    seed: "first.last@example.com"
+    result: "f\u00e9rst.last@example.com"
