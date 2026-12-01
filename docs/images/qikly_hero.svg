@@ -61,11 +61,15 @@
 
   <rect x="96" y="432" width="132" height="5" rx="2.5" fill="#57b8bd"/>
 
-  <text x="96" y="506" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="42"
-        font-weight="700" fill="#e3eae8">The coder never sees the answer key.</text>
-  <text x="96" y="562" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
+  <!-- Two lines: on one, the headline ran into the card streaks, which
+       start near x=690. -->
+  <text x="96" y="510" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="48"
+        font-weight="700" fill="#e3eae8">The coder never sees</text>
+  <text x="96" y="570" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="48"
+        font-weight="700" fill="#e3eae8">the answer key.</text>
+  <text x="96" y="640" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
         fill="#98a5a3">Its tests come from criteria it was never</text>
-  <text x="96" y="606" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
+  <text x="96" y="684" font-family="'Segoe UI', Arial, Helvetica, sans-serif" font-size="32"
         fill="#98a5a3">shown, so they can disagree with it.</text>
 
   <!-- A terminal pill offering the demo command, and its timing caption,
