@@ -283,7 +283,8 @@ def test_every_version_pin_a_reader_would_copy_is_the_current_one():
         current = re.search(r'^version = "([^"]+)"', handle.read(), re.M).group(1)
     paths = (["README.md", "action.yml"]
              + glob.glob(os.path.join(ROOT, "docs", "*.md"))
-             + glob.glob(os.path.join(ROOT, ".github", "workflows", "qikly-*.yml")))
+             + glob.glob(os.path.join(ROOT, ".github", "workflows", "qikly-*.yml"))
+             + glob.glob(os.path.join(ROOT, "docs", "examples", "*.yml")))
     found, stale = 0, {}
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:

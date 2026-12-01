@@ -6,6 +6,12 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+### Added: scoring pull requests
+- **`--score --changed-since REF` plants faults only on the lines a branch changed**, including uncommitted work, so the questions are about the new code. When nothing qikly can change was touched, it says so and runs no tests.
+- **`--score --json`** prints the score, the missed faults, the questions and a ready-made pull request comment.
+- **`--score --max-missed N`** exits with code 3 when more than N planted faults are missed. Without it, misses never change the exit code.
+- A copy-paste GitHub workflow in `docs/examples/qikly-score-pr.yml` comments the questions on a pull request, with no model call and no API key. See `docs/SCORE_PULL_REQUESTS.md`.
+
 ### Changed
 - **`qikly --install-mcp` keeps Claude Code's file tools out of your generated tests.** For Claude Code it adds `Read(/outputs/tests/**)` and `Read(/outputs/reports/acceptance_criteria/**)` to `permissions.deny` in the project's `.claude/settings.json`, keeping everything already there and backing the file up first. The new `--lock-task-files` also locks the task files, which hold the criteria; Claude Code can then no longer read or edit them. It is not the default because the guided setup has the assistant write your answers into them. The rules do not stop a program the assistant runs from opening these files; [docs/mcp.md](https://github.com/gal-a/qikly/blob/main/docs/mcp.md) says what they cover. Suggested by Gaurav Pandey (#15).
 

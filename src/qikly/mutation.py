@@ -175,6 +175,7 @@ class _Mutator(ast.NodeTransformer):
         self.family = family
         self.seen = -1
         self.applied = None
+        self.spans = []
         self.redundant = {}
 
     def visit_Module(self, node):
@@ -182,7 +183,7 @@ class _Mutator(ast.NodeTransformer):
         self.generic_visit(node)
         return node
 
-    def _hit(self, kind, node=None):
+    def _hit(self, kind, node=None, over=None):
         """Record the nth candidate, and where it is.
 
         The line number matters in the report rather than here. A module with
@@ -191,6 +192,13 @@ class _Mutator(ast.NodeTransformer):
         Two rows that look the same look like a bug in the tool.
         """
         self.seen += 1
+        # The lines each candidate covers, for --changed-since, all of them in
+        # one pass: `over` is the part rewritten when that is smaller than the
+        # node, as an `if`'s condition is.
+        where = over if over is not None else node
+        first = getattr(where, "lineno", None)
+        self.spans.append((first, getattr(where, "end_lineno", None) or first)
+                          if first else None)
         if self.seen == self.target:
             line = getattr(node, "lineno", None)
             self.applied = "%s, line %d" % (kind, line) if line else kind
@@ -253,7 +261,7 @@ class _Mutator(ast.NodeTransformer):
         if self.family != "validation":
             return node
         if _is_guard(node):
-            if self._hit("guard disabled", node):
+            if self._hit("guard disabled", node, over=node.test):
                 node.test = ast.copy_location(ast.Constant(value=False), node.test)
         return node
 
@@ -281,6 +289,13 @@ def count_sites(source, family="arithmetic"):
     m = _Mutator(-1, family)
     m.visit(tree)
     return m.seen + 1
+
+
+def site_spans(source, family="arithmetic"):
+    """(first line, last line) of every candidate of one family, in index order."""
+    m = _Mutator(-1, family)
+    m.visit(ast.parse(source))
+    return m.spans
 
 
 def make_mutant(source, index, family="arithmetic"):

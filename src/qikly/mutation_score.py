@@ -331,6 +331,28 @@ def sites(source):
     return out
 
 
+def sites_on(source, lines):
+    """
+    The faults from `sites` that sit on these line numbers; every one of them
+    when `lines` is None, which is a file git does not track yet.
+    """
+    from qikly.changed_lines import touches
+    from qikly.mutation import site_spans
+
+    if lines is None:
+        return sites(source)
+    out = []
+    for family in FAMILIES:
+        # Filtered before any mutant is built: building every one first took
+        # minutes on a large module when a single line had changed.
+        for index, span in enumerate(site_spans(source, family)):
+            if span is None or touches(lines, span):
+                mutant, described = make_mutant(source, index, family)
+                if mutant is not None and mutant != source:
+                    out.append((family, index, described))
+    return out
+
+
 def _workspace(target, tmp, code_root=CODE_ROOT):
     """A copy of the project a suite can run against, minus the implementation."""
     workspace = os.path.join(tmp, "ws")
@@ -793,7 +815,7 @@ class NeverRan(ValueError):
 
 
 def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT,
-          workers=1):
+          workers=1, changed=None):
     """
     Plant faults one at a time and report which the suite caught.
 
@@ -809,6 +831,10 @@ def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT,
     `workers` above 1 plants that many faults at once, each in its own copy
     of the workspace; the faults, their verdicts and their order are the same
     as with 1. See _plant_in_parallel.
+
+    `changed`, from changed_lines.changed_since, keeps only the faults on
+    changed lines. Every file stays in the target: a new module no test
+    imports has to read as missed, not as the whole suite missing the code.
     """
     if isinstance(target, str):
         # Kept because a task id reads naturally at a call site and this was
@@ -816,16 +842,16 @@ def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT,
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     try:
-        result = _score_once(target, mutants, seed, code_root, workers)
+        result = _score_once(target, mutants, seed, code_root, workers, changed)
     except ValueError:
         # NeverRan, or the wider copy tripping the file-count limit. Either
         # way the plain root is still worth trying, and if it fails too its
         # own error is the one the reader needs.
         if fallback is None:
             raise
-        return _score_once(fallback, mutants, seed, code_root, workers)
+        return _score_once(fallback, mutants, seed, code_root, workers, changed)
     if result is not None and not result["baseline"] and fallback is not None:
-        wider = _score_once(fallback, mutants, seed, code_root, workers)
+        wider = _score_once(fallback, mutants, seed, code_root, workers, changed)
         if wider is not None and wider["baseline"]:
             return wider
     return result
@@ -855,7 +881,7 @@ def _generated_suite_task(target):
     return None
 
 
-def _score_once(target, mutants, seed, code_root, workers=1):
+def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
     files = target.files
     if not target:
         return None
@@ -870,7 +896,14 @@ def _score_once(target, mutants, seed, code_root, workers=1):
         # after 0.5.4 shipped, by running the release walkthrough on Windows.
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             source = handle.read()
-        for family, index, described in sites(source):
+        if changed is None:
+            found = sites(source)
+        else:
+            from qikly.changed_lines import key
+            where = key(path)
+            found = (sites_on(source, changed[where])
+                     if where in changed else [])
+        for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
     if not candidates:
         return None
@@ -1248,6 +1281,10 @@ def render(result, gaps):
     lines = [f"# Suite score for {task}", "",
              f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}. "
              f"No model calls, and nothing of yours was modified.", ""]
+    if result.get("changed_since"):
+        lines += [f"Only faults on lines changed since `{result['changed_since']}` "
+                  f"were planted, so this says nothing about the rest of the code.",
+                  ""]
 
     if not result["baseline"]:
         # The console message was made mode-aware and this one was not, so the
@@ -1594,13 +1631,21 @@ class Unscored(str):
 
 
 def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
-        workers=1):
-    """The command's body: score, report, and say what the number is worth."""
+        workers=1, changed=None, since=None, record=None):
+    """
+    The command's body: score, report, and say what the number is worth.
+
+    `record`, a dict, is given the result and the report's path, for --json
+    and --max-missed.
+    """
     if isinstance(target, str):
         target = from_task(target)
     task_id = target.label
 
-    result = score(target, mutants=mutants, seed=seed, workers=workers)
+    result = score(target, mutants=mutants, seed=seed, workers=workers,
+                   changed=changed)
+    if result is not None and since:
+        result["changed_since"] = since
     if result is None:
         if target.task_id is None:
             print(f"[{task_id}] nothing to score: no Python files to mutate, "
@@ -1617,6 +1662,8 @@ def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
         # says the same as the console.
         result["outside_copy"] = outside_copy_lines(target)
     path = write(result, gaps, report_dir(target, invoked_from), invoked_from)
+    if record is not None:
+        record.update(result=result, report=path)
 
     if not result["baseline"] and result.get("baseline_timeout"):
         print(stuck_message(task_id, target.suites, suite_limit(BASELINE_TIMEOUT)))
@@ -1672,7 +1719,8 @@ def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
         return Unscored(path)
 
     total, caught = result["total"], len(result["caught"])
-    print(f"[{task_id}] {headline(caught, total)}." if total
+    scope = f", on the lines changed since {since}" if since else ""
+    print(f"[{task_id}] {headline(caught, total)}{scope}." if total
           else f"[{task_id}] no faults planted.")
     site_files = result.get("site_files") or 0
     if total and site_files > 1 and result.get("sites", 0) > total:

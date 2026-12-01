@@ -198,6 +198,9 @@ implementation of the same interface.
   that cannot run beside a copy of themselves, because they share a file, a
   port or a database, are noticed before anything is planted, and then the
   faults go one at a time, with a line saying so.
+- On a branch, `--changed-since origin/main` plants faults only on the lines
+  you changed. With `--json` and `--max-missed`, it also runs on each pull
+  request: see [scoring pull requests](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md).
 - `--demo` works in a throwaway `demo/throwaway_<timestamp>/` folder it expects you to
   delete. It is for watching, not for building in. `--example` and `--scaffold`
   create a real project in the directory you are standing in, and those are the
@@ -872,6 +875,9 @@ than run here:
 runs on demand, and
 [`qikly-pr-example.yml`](https://github.com/gal-a/qikly/blob/main/.github/workflows/qikly-pr-example.yml)
 comments the result on a pull request.
+
+To check a pull request's tests without a model or a key, use
+[`qikly --score` on the changed lines](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md).
 
 Three things worth knowing before you wire it up.
 

@@ -963,6 +963,21 @@ def _parse_args():
              "alone, it falls back to one at a time and says so."
     )
     parser.add_argument(
+        "--changed-since", metavar="REF", default=None,
+        help="With --score: plant faults only on the lines changed since this "
+             "branch left REF (a branch, tag or commit, such as origin/main), "
+             "including work not yet committed. Every fault on those lines is "
+             "planted, up to 150. For pull requests; needs git and the history "
+             "back to where the branch started."
+    )
+    parser.add_argument(
+        "--max-missed", type=int, default=None, metavar="N",
+        help="With --score: exit with code 3 when more than N planted faults "
+             "are missed (0 fails on any). Without it, misses never change "
+             "the exit code. Some faults cannot be caught by any test, so "
+             "start without it."
+    )
+    parser.add_argument(
         "--bad-inputs", nargs="*", default=None, metavar="KEY=VALUE | CONFIG",
         help="Break valid inputs in small mechanical ways (insert, replace, "
              "delete or duplicate something) and report which broken inputs "
@@ -1839,7 +1854,57 @@ def _do_bad_inputs(args):
     return status
 
 
-def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
+def _do_score(args):
+    """
+    `--score` and `--score-suite`, with the two things a CI job needs: --json,
+    one JSON document on stdout with everything else on stderr, and
+    --max-missed, an exit code that can gate.
+    """
+    import contextlib
+
+    from qikly import score_output
+
+    limit = args.max_missed
+    if limit is not None and limit < 0:
+        print("--max-missed needs a whole number of 0 or more, as in: qikly "
+              "--score pricing.py --max-missed 0", file=sys.stderr)
+        return 2
+    from qikly.start import score_questions_pasteable as pasteable
+
+    # The same score, to repeat on the reader's own machine: `--scaffold` can
+    # only pick up questions that a score saved there.
+    again = ["qikly"]
+    for flag, value in (("--score", args.score_code),
+                        ("--with-tests", args.score_tests),
+                        ("--changed-since", args.changed_since)):
+        if value:
+            again += [flag, pasteable(value, INVOKED_FROM)
+                      if flag != "--changed-since" else value]
+    record = {"command": " ".join(again)}
+    quiet = (contextlib.redirect_stdout(sys.stderr) if args.json
+             else contextlib.nullcontext())
+    with quiet:
+        status = _do_score_suite(
+            args.tasks, args.score_mutants, args.score_seed,
+            code=args.score_code, tests=args.score_tests,
+            workers=args.score_workers, since=args.changed_since, record=record)
+        if status == 0 and score_output.over_limit(record, limit):
+            missed = len(record["result"]["missed"])
+            print(f"{missed} planted fault{'' if missed == 1 else 's'} missed, "
+                  f"more than --max-missed {limit}.")
+            status = 3
+        elif status == 0 and limit is not None and not score_output.measured(record):
+            print("Nothing could be scored, so --max-missed cannot pass.",
+                  file=sys.stderr)
+            status = 1
+    if args.json:
+        print(score_output.dumps(record, status, args.changed_since, limit,
+                                 INVOKED_FROM))
+    return status
+
+
+def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None,
+                    since=None, record=None):
     """
     `--score-suite`: how much of your own code can be broken without the suite
     noticing.
@@ -1867,12 +1932,35 @@ def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
         workers = default_workers()
 
     stamp(project_root_matters=not (code or tests))
+    record = {} if record is None else record
+
+    def failed(message, status):
+        print(message, file=sys.stderr)
+        record["reason"] = message
+        return status
+
+    def unchanged(message):
+        print(message)
+        record["nothing_changed"] = message
+        return 0
 
     if code or tests:
         problem = _score_target_problem(code, check_case=not tests) if code else None
         if problem:
-            print(problem, file=sys.stderr)
-            return 1
+            return failed(problem, 1)
+        changed = None
+        if since and code:
+            # Asked before the tests are looked for or run: a pull request
+            # that touches none of this code has nothing to score.
+            from qikly import changed_lines
+            where = code if os.path.isabs(code) else os.path.join(INVOKED_FROM, code)
+            try:
+                changed = changed_lines.changed_since(since, where)
+            except changed_lines.ChangedLinesError as exc:
+                return failed(str(exc), 1)
+            if not changed_lines.python_files_under(changed, where):
+                return unchanged(f"No Python lines under {code} changed since "
+                                 f"{since}, so there is nothing to score.")
         if code and not tests:
             # The test files that import the code, searched from the project
             # root: found the way --scaffold finds them for the data rows, so
@@ -1882,21 +1970,20 @@ def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
             found = auto_tests(os.path.abspath(where), INVOKED_FROM) \
                 if os.path.exists(where) else None
             if not found:
-                print("No test files that import it were found (test_*.py or "
-                      "*_test.py, searched from the project root). Name them "
-                      "with --with-tests <file or folder>.", file=sys.stderr)
-                return 2
+                return failed("No test files that import it were found (test_*.py or "
+                              "*_test.py, searched from the project root). Name them "
+                              "with --with-tests <file or folder>.", 2)
             code_dir = os.path.abspath(where if os.path.isdir(where) else os.path.dirname(where))
             if os.path.isdir(found) and (code_dir == os.path.abspath(found)
                                          or code_dir.startswith(os.path.abspath(found) + os.sep)):
                 # Tests beside the code in the folder being scored: as one
                 # path they are both, which scoring refuses, and the refusal
                 # named a --with-tests the user never typed.
-                print(f"The tests that import it sit inside {shown_path(found, INVOKED_FROM)}, "
-                      f"the folder being scored. Score one module instead, such "
-                      f"as  qikly --score <module>.py, or name the tests "
-                      f"with --with-tests <file>.", file=sys.stderr)
-                return 2
+                return failed(
+                    f"The tests that import it sit inside {shown_path(found, INVOKED_FROM)}, "
+                    f"the folder being scored. Score one module instead, such "
+                    f"as  qikly --score <module>.py, or name the tests "
+                    f"with --with-tests <file>.", 2)
             # Absolute, not relative: a project on another drive than the
             # one the command ran from has no relative path, and relpath raised.
             tests = os.path.abspath(found)
@@ -1931,8 +2018,35 @@ def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
         try:
             target = from_paths(code, tests)
         except ValueError as exc:
-            print(str(exc), file=sys.stderr)
-            return 1
+            return failed(str(exc), 1)
+        if changed is not None:
+            from qikly import changed_lines, start
+            from qikly.mutation_score import sites_on
+            on_changes = 0
+            for path, _ in target.files:
+                where = changed_lines.key(path)
+                if where not in changed:
+                    continue
+                try:
+                    with open(path, encoding="utf-8-sig", errors="replace") as handle:
+                        on_changes += len(sites_on(handle.read(), changed[where]))
+                except SyntaxError as exc:
+                    return failed(
+                        f"{os.path.basename(path)}, line {exc.lineno}, does not "
+                        f"parse: {exc.msg}. Fix it so Python can import it, then "
+                        f"score again.", 1)
+            if not on_changes:
+                return unchanged(
+                    f"The lines changed since {since} hold nothing qikly knows "
+                    f"how to change, so there is nothing to score.")
+            if not mutants:
+                # Every fault on the new lines: a sample would leave a pull
+                # request half asked about.
+                mutants = min(on_changes, start.SCORE_CAP_MANY)
+                print(f"Planting {mutants} of {on_changes} possible faults on the "
+                      f"lines changed since {since}.")
+            if seed is None:
+                seed = 0
         if not mutants:
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
@@ -1945,29 +2059,29 @@ def _do_score_suite(tasks, mutants, seed, code=None, tests=None, workers=None):
                 print("\nStopped before anything was planted.")
                 return 130
             except start.SuiteStuck as stuck:
-                print(str(stuck), file=sys.stderr)
-                return 1
+                return failed(str(stuck), 1)
             except SyntaxError as exc:
                 # It reached the user as a raw Python traceback.
                 where = os.path.basename(exc.filename or "") or "The module"
                 if where == "<unknown>":
                     where = os.path.basename(code)
-                print(f"{where}, line {exc.lineno}, does not parse: {exc.msg}. "
-                      f"Fix it so Python can import it, then score again.",
-                      file=sys.stderr)
-                return 1
+                return failed(f"{where}, line {exc.lineno}, does not parse: {exc.msg}. "
+                              f"Fix it so Python can import it, then score again.", 1)
             if not mutants:
-                print("There is nothing in that code qikly knows how to change, "
-                      "so there is nothing to score.")
-                return 0
+                return unchanged("There is nothing in that code qikly knows how to "
+                                 "change, so there is nothing to score.")
             if seed is None:
                 seed = 0
         try:
             report = run(target, mutants=mutants, seed=seed,
-                         invoked_from=INVOKED_FROM, workers=workers)
+                         invoked_from=INVOKED_FROM, workers=workers,
+                         changed=changed, since=since if changed is not None else None,
+                         record=record)
         except Exception as exc:
-            print(f"[{target.label}] could not be scored: "
-                  f"{type(exc).__name__}: {exc}{_long_path_hint(exc)}")
+            message = (f"[{target.label}] could not be scored: "
+                       f"{type(exc).__name__}: {exc}{_long_path_hint(exc)}")
+            print(message)
+            record["reason"] = message
             return 1
         from qikly.mutation_score import Unscored
         return 1 if isinstance(report, Unscored) else 0
@@ -3180,7 +3294,9 @@ def main():
     # that yaml.safe_load accepted silently. Only the notice is skipped. An
     # earlier fix dispatched the command above this point, which also skipped
     # the misattached-flag guard below.
-    if not args.criteria_from_docs:
+    # --json for the same reason: the notice would sit above the document and
+    # break whatever parses it.
+    if not args.criteria_from_docs and not args.json:
         try:
             from qikly.version_check import check_for_update, repeat_notice
             check_for_update()
@@ -3282,13 +3398,17 @@ def main():
         # a fix: the same unguarded fallthrough, in the sibling flag nobody
         # thought to check. Given alone it reached the ordinary run path and
         # was stopped only by a missing provider key.
+        ("--changed-since", args.changed_since is not None, "--score",
+         "qikly --score pricing.py --changed-since origin/main"),
+        ("--max-missed", args.max_missed is not None, "--score",
+         "qikly --score pricing.py --max-missed 0"),
         ("--artifacts-url", args.artifacts_url is not None, "--pr-comment",
          "qikly --pr-comment --artifacts-url https://ci.example.com/build/12"),
         # The third one, and the one three separate audits walked past. --html
         # has had this check since it shipped and --json, which sits beside it
         # and is read by four different commands, never did.
         ("--json", args.json,
-         "--validate, --explain, --trends or --compare-criteria",
+         "--score, --validate, --explain, --trends or --compare-criteria",
          "qikly --validate --json"),
         # The fourth, found by the audit of the test written to catch the
         # third. See the test's own note on why it did not.
@@ -3323,9 +3443,11 @@ def main():
                                  or args.score_tests),
             "--score-workers": bool(args.score_suite or args.score_code
                                     or args.score_tests),
+            "--changed-since": bool(args.score_code),
+            "--max-missed": bool(args.score_code),
             "--artifacts-url": bool(args.pr_comment),
             "--json": bool(args.validate or args.explain or args.trends
-                           or args.compare_criteria),
+                           or args.compare_criteria or args.score_code),
             "--by": bool(args.trends),
             "--repeats": bool(args.compare_prompts),
             "--seed": bool(args.scaffold or args.tasks or args.demo
@@ -3381,9 +3503,7 @@ def main():
     if args.bad_inputs is not None:
         return _do_bad_inputs(args)
     if args.score_suite or args.score_code or args.score_tests:
-        return _do_score_suite(args.tasks, args.score_mutants, args.score_seed,
-                               code=args.score_code, tests=args.score_tests,
-                               workers=args.score_workers)
+        return _do_score(args)
 
     if args.demo and not args.tasks:
         task_ids = [DEMO_TASK]
