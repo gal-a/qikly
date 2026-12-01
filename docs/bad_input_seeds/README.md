@@ -17,7 +17,7 @@ for that data: `catalog=docs/bad_input_catalogs/dates_and_times.yaml`.
 | [urls](urls/) | a plain URL, one with user, port, query and fragment, one with an IPv6 host |
 | [semver](semver/) | SemVer 2.0.0 versions: core, prerelease, build metadata, both, larger numbers |
 | [identifiers](identifiers/) | a UUID, an IPv4 and an IPv6 address, an email address |
-| [json](json/) | a small object, an array and a string |
+| [json](json/) | a small object, an array, a string and an object of numbers |
 
 ## Adding a pack or a seed
 
