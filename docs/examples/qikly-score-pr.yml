@@ -6,8 +6,8 @@
 # No model is called and no API key is needed.
 #
 # It is advice: missed faults leave the check green. The check turns red only
-# when qikly cannot score, such as when the tests fail. To make misses block a
-# merge, see the note on the "Score the changed lines" step.
+# when qikly cannot score, such as when the tests fail. To make misses turn it
+# red too, see the note on the "Score the changed lines" step.
 #
 # A pull request from a fork gets no comment, because GitHub gives its run a
 # read-only token. The same text is in the run's summary.
@@ -52,9 +52,11 @@ jobs:
           python -m pip install pytest "qikly==0.6.7"
           if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
 
-      # To block a merge on misses, add  --max-missed 0  (or a higher number).
+      # To fail the check on misses, add  --max-missed 0  (or a higher number).
       # Some planted faults cannot be caught by any test, so watch it for a few
-      # weeks first.
+      # weeks first. A failed check blocks a merge only if your branch rules
+      # require it; if they do, also delete the "paths" filter above, or a pull
+      # request with no Python change waits for this check for ever.
       - name: Score the changed lines
         env:
           BASE: ${{ github.base_ref }}

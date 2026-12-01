@@ -53,6 +53,11 @@ file that already exists: add new questions to it by hand.
 `--max-missed 0` fails on any miss. Some planted faults behave exactly like the
 original code, so no test can catch them. Run it as advice first.
 
+On GitHub a failed check does not block a merge by itself. To block one, require
+the `score` check in your branch rules, and delete the `paths` filter from the
+workflow: a pull request the filter skips never reports the check, so it could
+not be merged.
+
 ## `--json`
 
 `qikly --score ... --json` prints one JSON document on stdout; everything else
