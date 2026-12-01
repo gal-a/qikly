@@ -45,7 +45,8 @@
   example:
     seed: "first.last@example.com"
     result: ".first.last@example.com"
-# A trailing dot is valid in DNS (FQDN) but rejected by many email validators.
+# RFC 5321 (Domain) and RFC 5322 (dot-atom) allow no trailing dot in an address,
+# although DNS writes a fully qualified name with one.
 - name: trailing dot on domain
   op: insert
   where: end
@@ -57,7 +58,7 @@
 - name: space inside a domain label
   op: insert
   where: after
-  regex: '(?<=@)[A-Za-z0-9]'
+  regex: '(?<=@)[A-Za-z0-9](?=[A-Za-z0-9])'
   text: " "
   expected: report_only
   example:
@@ -66,13 +67,14 @@
 - name: space inside the unquoted local part
   op: insert
   where: after
-  regex: '^[A-Za-z0-9]'
+  regex: '^[A-Za-z0-9](?=[A-Za-z0-9][^\s<>"(),;:@]*@)'
   text: " "
   expected: report_only
   example:
     seed: "first.last@example.com"
     result: "f irst.last@example.com"
-# RFC 952 / 1123 host labels cannot begin with a hyphen.
+# RFC 5321 sub-domain = Let-dig [Ldh-str]: a label cannot begin with a hyphen.
+# RFC 5322 alone allows it, since "-" is atext.
 - name: hyphen at start of domain label
   op: insert
   where: after
@@ -82,15 +84,17 @@
   example:
     seed: "first.last@example.com"
     result: "first.last@-example.com"
-# Removes the final TLD label; single-label domains are valid locally but often disallowed.
-- name: single-label domain without dot
+# Removes the last domain label (example.com becomes example). The result is still valid
+# RFC 5321 and RFC 5322 syntax; many validators require a dot in the domain.
+- name: last domain label removed
   op: delete
-  regex: '\.[^.@\s]+\Z'
+  regex: '\.[A-Za-z][A-Za-z0-9-]*\Z'
   expected: report_only
   example:
     seed: "first.last@example.com"
     result: "first.last@example"
 # U+00A0 is a no-break space, which passes validators that only check for ASCII spaces.
+# Under RFC 6531 / RFC 6532 any non-ASCII character is atext, so this is valid there.
 - name: no-break space before @
   op: insert
   where: before
