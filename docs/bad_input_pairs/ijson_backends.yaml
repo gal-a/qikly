@@ -1,0 +1,11 @@
+# Both directions: each side is the target once and the referee once.
+#   qikly --bad-inputs docs/bad_input_pairs/ijson_backends.yaml
+seeds: ../bad_input_seeds/json
+reject: JSONError, ValueError
+runs:
+  - name: c_backend accepts, python_backend rejects
+    target: ijson_backends.py:c_backend
+    reference: ijson_backends.py:python_backend
+  - name: python_backend accepts, c_backend rejects
+    target: ijson_backends.py:python_backend
+    reference: ijson_backends.py:c_backend

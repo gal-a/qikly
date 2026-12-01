@@ -1,0 +1,12 @@
+name: example
+count: 42
+items:
+  - first
+  - second:
+      deep: true
+text: |
+  line one
+  line two
+folded: >
+  one
+  two

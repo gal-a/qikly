@@ -796,6 +796,8 @@ Accepting an edited input is not a bug by itself, so with no reference the repor
 calls nothing a bug. Give a `reference`, a trusted implementation of the same rules,
 and the inputs it rejects and your code accepts are listed as candidates to check by
 hand. A target that accepts almost everything gets a notice instead of a long list.
+Four parser pairs are ready to run from a clone, in
+[docs/bad_input_pairs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_pairs).
 
 | Key | Meaning |
 |---|---|
