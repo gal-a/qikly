@@ -54,6 +54,11 @@ def _project(root, name="pricing.py"):
         TESTS.replace("from pricing", f"from {stem}"), encoding="utf-8")
 
 
+# One worker for the whole file, so the scoring below runs once: spread over
+# four workers, each ran its own, about 16 seconds each.
+pytestmark = pytest.mark.xdist_group("scaffold_verify")
+
+
 @pytest.fixture(scope="module")
 def _scored_once(tmp_path_factory):
     """Step 1 run once for the whole file: about 10 seconds a run, and every
