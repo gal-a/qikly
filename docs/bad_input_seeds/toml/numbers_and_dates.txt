@@ -1,0 +1,8 @@
+hex = 0xDEADbeef
+oct = 0o755
+bin = 0b1010
+big = 1_000_000
+exp = -6.02e+23
+when = 1979-05-27T07:32:00Z
+day = 1979-05-27
+clock = 07:32:00.5

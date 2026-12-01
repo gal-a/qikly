@@ -1,0 +1,6 @@
+basic = "a\tb \u00e9"
+literal = 'C:\temp'
+multi = """one
+two"""
+raw = '''three
+four'''

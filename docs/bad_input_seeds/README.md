@@ -18,6 +18,11 @@ for that data: `catalog=docs/bad_input_catalogs/dates_and_times.yaml`.
 | [semver](semver/) | SemVer 2.0.0 versions: core, prerelease, build metadata, both, larger numbers |
 | [identifiers](identifiers/) | a UUID, an IPv4 and an IPv6 address, an email address |
 | [json](json/) | a small object, an array, a string and an object of numbers |
+| [toml](toml/) | keys and arrays, tables, the four string forms, numbers and dates |
+| [yaml](yaml/) | block and flow collections, scalars, an anchor with a merge key |
+
+To compare two implementations of one format, see
+[docs/bad_input_pairs/](../bad_input_pairs/).
 
 ## Adding a pack or a seed
 

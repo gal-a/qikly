@@ -1,0 +1,11 @@
+# Both directions: each side is the target once and the referee once.
+#   qikly --bad-inputs docs/bad_input_pairs/json_vs_orjson.yaml
+seeds: ../bad_input_seeds/json
+reject: ValueError
+runs:
+  - name: stdlib accepts, orjson_side rejects
+    target: json_vs_orjson.py:stdlib
+    reference: json_vs_orjson.py:orjson_side
+  - name: orjson_side accepts, stdlib rejects
+    target: json_vs_orjson.py:orjson_side
+    reference: json_vs_orjson.py:stdlib

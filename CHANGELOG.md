@@ -17,6 +17,7 @@ packaging tools would read as `1.1`.
 - `docs/bad_input_catalogs/json_numbers.yaml`: eleven `--bad-inputs` families for numbers inside JSON text (a plus sign, no digit beside the decimal point, an empty exponent, `NaN` and more), with a seed of numbers in the JSON seed pack.
 - A `README.md` in `docs/bad_input_catalogs/` lists every catalog, the standard it covers and who contributed it.
 - Seed packs for `--bad-inputs` in `docs/bad_input_seeds/`: valid inputs for dates and times, URLs, SemVer versions, identifiers and JSON, ready to use as `seeds=` and to pair with a catalog of the same theme. A `.gitattributes` rule keeps Git from changing the seed bytes.
+- Four parser pairs to compare, ready to run, in `docs/bad_input_pairs/`: `json` and `orjson`, the two ijson backends, PyYAML's two safe loaders, and `tomli` and `tomlkit`, each with a wrapper and a config that runs both directions. TOML and YAML seed packs to go with them.
 
 ## 0.6.7
 

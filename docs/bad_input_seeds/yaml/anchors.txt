@@ -1,0 +1,8 @@
+---
+base: &base
+  x: 1
+child:
+  <<: *base
+  y: !!str 2
+? complex key
+: value

@@ -1,0 +1,11 @@
+# Both directions: each side is the target once and the referee once.
+#   qikly --bad-inputs docs/bad_input_pairs/yaml_loaders.yaml
+seeds: ../bad_input_seeds/yaml
+reject: YAMLError, ValueError
+runs:
+  - name: c_loader accepts, python_loader rejects
+    target: yaml_loaders.py:c_loader
+    reference: yaml_loaders.py:python_loader
+  - name: python_loader accepts, c_loader rejects
+    target: yaml_loaders.py:python_loader
+    reference: yaml_loaders.py:c_loader
