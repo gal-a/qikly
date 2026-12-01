@@ -272,8 +272,11 @@ def test_plain_score_says_nothing_to_change_and_names_a_syntax_error(project):
 
 
 def test_the_comment_says_when_it_can_block():
-    assert "blocks nothing" in so.comment(_document())
-    assert "blocks nothing" not in so.comment(_document(max_missed=0))
+    assert "fail nothing" in so.comment(_document())
+    assert "fail nothing" not in so.comment(_document(max_missed=0))
+    # With no score the check fails, so the comment must not say it cannot.
+    assert "fail nothing" not in so.comment(
+        _document(status="not_scored", reason="The tests do not pass."))
     assert "noticed all 20" in so.comment(_document(missed=0))
 
 

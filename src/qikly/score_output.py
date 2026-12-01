@@ -54,7 +54,8 @@ def build(record, exit_code, since, limit, here):
         reason = record.get("reason") or (
             "The tests did not finish in time on the untouched code."
             if result.get("baseline_timeout") else
-            "The tests do not pass on the untouched code."
+            "The tests do not pass on the untouched code. Run them with pytest "
+            "to see what fails."
             if result and not result.get("baseline") else
             "No fault could be planted and run. The log says why.")
     scored = status == "scored"
@@ -147,8 +148,11 @@ def comment(document):
              else "in the code scored")
     footer = ["", "<sub>[qikly](https://qikly.com) plants one small fault at a time "
                   "and runs your tests. No model is called."
-              + ("" if document["max_missed"] is not None
-                 else " This comment is advice and blocks nothing.") + "</sub>"]
+              # Not said when there is no score: the command exits 1 then, and
+              # a check built on it fails.
+              + (" Missed faults are advice here and fail nothing."
+                 if document["max_missed"] is None
+                 and document["status"] != "not_scored" else "") + "</sub>"]
     lines = [MARKER]
     if document["status"] == "nothing_changed":
         lines += ["### qikly: nothing to score", "", _plain(document["reason"])]
