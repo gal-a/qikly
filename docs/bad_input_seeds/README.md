@@ -16,7 +16,7 @@ for that data: `catalog=docs/bad_input_catalogs/dates_and_times.yaml`.
 | [dates_and_times](dates_and_times/) | an ISO 8601 date, date-times with and without an offset or fraction, a time |
 | [urls](urls/) | a plain URL, one with user, port, query and fragment, one with an IPv6 host |
 | [semver](semver/) | SemVer 2.0.0 versions: core, prerelease, build metadata, both, larger numbers |
-| [identifiers](identifiers/) | a UUID, an IPv4 and an IPv6 address (bare, with a prefix length and with a port), an email address |
+| [identifiers](identifiers/) | a UUID, an IPv4 and an IPv6 address (bare, full-length, with IPv4 inside, with a prefix length and with a port), an email address |
 | [json](json/) | a small object, an array, a string and an object of numbers |
 | [toml](toml/) | keys and arrays, tables, the four string forms, numbers and dates |
 | [yaml](yaml/) | block and flow collections, scalars, an anchor with a merge key |
