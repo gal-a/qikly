@@ -94,7 +94,10 @@ def test_a_branch_that_accepts_more_is_reported_as_widened(tmp_path):
     assert result["target_status"][_texts(result).index("12!")] == "accepted"
     assert a["base_status"][_texts(result).index("12!")] == "rejected"
     report = bi.format_report(result)
-    assert "Accepted now, rejected at HEAD" in report and "rejected (ValueError) at HEAD, now accepted" in report
+    assert "Accepted now, rejected at HEAD" in report
+    assert "  1: rejected (ValueError) at HEAD, now accepted" in report
+    assert "Rejected now, accepted at HEAD" not in report and "Other changes" not in report
+    assert "Showing only what changed against HEAD" in report
     assert "not a bug by itself" in report
 
 
@@ -111,7 +114,7 @@ def test_no_change_in_behaviour_says_so_and_lists_nothing(tmp_path):
     result = _compare(repo, tmp_path)
     assert result["against"]["differing"] == []
     report = bi.format_report(result)
-    assert "accept and reject the same edited inputs" in report and "Accepted now, rejected" not in report
+    assert "got the same verdict" in report and "Accepted now, rejected" not in report
 
 
 def test_a_file_that_is_new_in_the_change_has_nothing_to_compare(tmp_path):
@@ -120,6 +123,7 @@ def test_a_file_that_is_new_in_the_change_has_nothing_to_compare(tmp_path):
     result = _compare(repo, tmp_path)
     assert result["against"]["status"] == "new_file"
     assert "new in this change" in result["against"]["message"]
+    assert "Showing only what changed" not in bi.format_report(result)
 
 
 def test_a_base_that_cannot_be_loaded_is_an_error_not_nothing_to_compare(tmp_path):
@@ -153,6 +157,7 @@ def test_a_base_that_pulls_in_the_working_tree_is_refused(tmp_path, monkeypatch)
     result = _compare(repo, tmp_path)
     assert result["against"]["status"] == "error"
     assert "mix the two" in result["against"]["message"]
+    assert "not the code this run says it is" in result["against"]["message"]
 
 
 def test_a_target_loaded_from_outside_the_repository_is_refused(tmp_path):
@@ -291,3 +296,95 @@ def test_the_base_copy_is_removed_afterwards(tmp_path, monkeypatch):
     _compare(repo, tmp_path)
     against = [p for p in seen if "qikly-against-" in os.path.basename(p)]
     assert against and not any(os.path.exists(p) for p in against)
+
+
+def test_a_virtual_environment_inside_the_repository_is_not_a_leak(tmp_path, monkeypatch):
+    uses_vendored = textwrap.dedent('''\
+        import os, sys
+        sys.path.append(os.environ["QIKLY_TEST_SITE"])
+        import vendored
+
+        def parse(text):
+            %s
+            if not vendored.ok(text):
+                raise ValueError("not digits")
+            return int(text)
+    ''')
+    repo = _repo(tmp_path, {"rulebook.py": uses_vendored % "pass"})
+    site = os.path.join(str(repo), ".venv", "Lib", "site-packages")
+    _write(site, "vendored.py", "def ok(text):\n    return text.isdigit()\n")
+    _write(repo, "rulebook.py", uses_vendored % 'text = text.rstrip("!")')
+    monkeypatch.setenv("QIKLY_TEST_SITE", site)
+    result = _compare(repo, tmp_path)
+    assert result["against"]["status"] == "compared"
+    assert _differing_texts(result) == ["12!"]
+
+
+WRAPPED = {
+    "partial": "import functools\n\ndef _impl(text):\n    %s\n    if not text.isdigit():\n"
+               "        raise ValueError('no')\n    return 1\n\nparse = functools.partial(_impl)\n",
+    "singledispatch": "import functools\n\n@functools.singledispatch\ndef parse(text):\n    %s\n"
+                      "    if not text.isdigit():\n        raise ValueError('no')\n    return 1\n",
+}
+
+
+@pytest.mark.parametrize("kind", sorted(WRAPPED))
+def test_a_wrapped_target_is_compared_by_the_file_it_was_written_in(tmp_path, kind):
+    repo = _repo(tmp_path, {"rulebook.py": WRAPPED[kind] % "pass"})
+    _write(repo, "rulebook.py", WRAPPED[kind] % 'text = text.rstrip("!")')
+    result = _compare(repo, tmp_path)
+    assert result["against"]["status"] == "compared"
+    assert _differing_texts(result) == ["12!"]
+
+
+def test_nothing_ran_in_both_versions_is_not_reported_as_the_same_verdict(tmp_path):
+    repo = _repo(tmp_path, {"rulebook.py": "import os\n\ndef parse(text):\n    os._exit(3)\n"})
+    _write(repo, "rulebook.py", STRICT)
+    result = _compare(repo, tmp_path)
+    assert result["against"]["differing"] == []
+    assert len(result["against"]["unsure"]) == len(result["variants"])
+    report = bi.format_report(result)
+    assert "WARNING: only 0 of" in report and "got the same verdict" not in report
+
+
+LEAKS_ON_CALL = textwrap.dedent('''\
+    import os, sys
+    calls = [0]
+
+    def parse(text):
+        calls[0] += 1
+        if calls[0] == %d:
+            sys.path.insert(0, os.environ["QIKLY_TEST_WORK"])
+            import helper
+        return 1
+''')
+
+
+@pytest.mark.parametrize("call", [1, 2])
+def test_a_base_that_leaks_on_its_first_or_last_call_is_refused(tmp_path, monkeypatch, call):
+    repo = _repo(tmp_path, {"rulebook.py": LEAKS_ON_CALL % call, "helper.py": "X = 1\n"})
+    monkeypatch.setenv("QIKLY_TEST_WORK", str(repo))
+    result = _compare(repo, tmp_path)
+    assert result["against"]["status"] == "error"
+    assert "mix the two" in result["against"]["message"]
+
+
+def test_a_failure_unpacking_the_base_keeps_the_working_tree_results(tmp_path, monkeypatch):
+    from qikly import changed_lines
+
+    def boom(*args, **kwargs):
+        raise changed_lines.ChangedLinesError("disk full")
+    monkeypatch.setattr(changed_lines, "export_tree", boom)
+    repo = _repo(tmp_path, {"rulebook.py": STRICT})
+    result = _compare(repo, tmp_path)
+    assert result["against"]["status"] == "error" and "disk full" in result["against"]["message"]
+    assert "ok!" not in result["target_status"] and len(result["target_status"]) == len(result["variants"])
+
+
+def test_a_change_to_a_different_error_is_listed_as_other(tmp_path):
+    repo = _repo(tmp_path, {"rulebook.py": "def parse(text):\n    return 1\n"})
+    _write(repo, "rulebook.py", "def parse(text):\n    if text.endswith('!'):\n        raise KeyError(text)\n    return 1\n")
+    result = _compare(repo, tmp_path)
+    report = bi.format_report(result)
+    assert "Other changes" in report and "  1: accepted at HEAD, now other error (KeyError)" in report
+    assert "Accepted now, rejected" not in report and "Rejected now, accepted" not in report

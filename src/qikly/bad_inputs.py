@@ -40,6 +40,7 @@ This file uses only the standard library at import time, because it is also
 run by path, in isolated mode, as the build and worker subprocess. YAML is read
 only by the parent, and only when a catalog file is given.
 """
+import functools
 import importlib
 import importlib.util
 import json
@@ -303,14 +304,37 @@ def _under(path, folder):
     return a == b or a.startswith(b.rstrip("/\\") + os.sep)
 
 
+def _unwrap(func):
+    """The function under any partial, bound method or decorator that records what it wraps."""
+    for _ in range(20):
+        if isinstance(func, functools.partial):
+            func = func.func
+            continue
+        func = getattr(func, "__func__", func)
+        wrapped = getattr(func, "__wrapped__", None)
+        if wrapped is None or wrapped is func:
+            break
+        func = wrapped
+    return func
+
+
 def _origin(func):
     """The file the target's code came from, or None when it cannot be told."""
-    func = getattr(func, "__func__", func)
-    code = getattr(func, "__code__", None)
-    if code is not None:
-        return code.co_filename
+    func = _unwrap(func)
     module = sys.modules.get(getattr(func, "__module__", None) or "")
-    return getattr(module, "__file__", None)
+    where = getattr(module, "__file__", None)
+    if where:
+        return where
+    code = getattr(func, "__code__", None)
+    return code.co_filename if code is not None else None
+
+
+def _is_environment(path):
+    """Whether `path` belongs to the Python environment itself, such as a virtual environment kept in the repository."""
+    parts = set(os.path.realpath(path).replace("\\", "/").split("/"))
+    if parts & {"site-packages", "dist-packages"}:
+        return True
+    return any(_under(path, p) for p in {sys.prefix, sys.base_prefix})
 
 
 def _check_origin(func, expect):
@@ -330,7 +354,8 @@ def _check_origin(func, expect):
         if name == "__main__":
             continue
         where = getattr(module, "__file__", None)
-        if where and not _under(where, expect["under"]) and any(_under(where, f) for f in expect.get("forbid", [])):
+        if (where and not _is_environment(where) and not _under(where, expect["under"])
+                and any(_under(where, f) for f in expect.get("forbid", []))):
             return ("%s was loaded from %s, which belongs to the other tree, so this run would mix the two."
                     % (name, where))
     return None
@@ -385,13 +410,14 @@ def _work_main(spec_path, variants_path, start):
         except (Exception, SystemExit) as exc:
             raised = type(exc).__name__
             status = "rejected" if any(c.__name__ in names for c in type(exc).__mro__) else "other_error"
-        say({"i": i, "r": status, "x": raised} if raised else {"i": i, "r": status})
-        if expect and i == start:
-            # Imports a target makes lazily happen on its first call, so look again once.
+        if expect and (i == start or i == len(texts) - 1):
+            # Imports a target makes lazily happen on a call, so look again after the first one and
+            # before the last result goes out.
             problem = _check_origin(func, expect)
             if problem:
                 say({"fatal": problem, "what": "origin check", "name": spec["target"]})
                 return 3
+        say({"i": i, "r": status, "x": raised} if raised else {"i": i, "r": status})
     return 0
 
 
@@ -488,8 +514,10 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                         continue
                     if "fatal" in msg:
                         if msg.get("what") == "origin check":
-                            raise BadInputsError("The code under test is not the code this run says it is: %s"
-                                                 % msg["fatal"])
+                            raise BadInputsError("The code under test is not the code this run says it is: %s "
+                                                 "Put the code on PYTHONPATH (PYTHONPATH=src for a src layout), or "
+                                                 "name the target as FILE.py:FUNCTION so it loads from the tree "
+                                                 "under test." % msg["fatal"])
                         raise BadInputsError("Could not load the %s %s: %s" % (msg.get("what", "target"),
                                                          msg.get("name", spec["target"]), msg["fatal"]))
                     if msg.get("ready"):
@@ -597,31 +625,44 @@ def _against_passes(spec, texts, against, where, python, timeout, writer, progre
     branch left `against`, and what differs. Returns (statuses, aborted,
     comparison, exception names). Both runs must really import their own tree:
     each worker checks the file the target came from and that nothing was loaded
-    from the other tree.
+    from the other tree. Whatever goes wrong on the base side is reported in the
+    comparison; the working-tree results are never lost to it.
     """
     from qikly import changed_lines as cl
 
-    try:
-        root, sha = cl.merge_base(against, where or os.getcwd(), flag="against", example="against=origin/main")
-    except cl.ChangedLinesError as exc:
-        raise BadInputsError(str(exc))
+    places = list(where) if isinstance(where, (list, tuple)) else [where or os.getcwd()]
+    found, first_error = None, None
+    for place in places:
+        try:
+            found = cl.merge_base(against, place, flag="against", example="against=origin/main")
+            break
+        except cl.ChangedLinesError as exc:
+            first_error = first_error or exc
+    if not found:
+        raise BadInputsError(str(first_error))
+    root, sha = found
     comparison = {"ref": against, "base": sha, "status": None, "message": None}
     with tempfile.TemporaryDirectory(prefix="qikly-against-", ignore_cleanup_errors=True) as tmp:
         tree = os.path.join(tmp, "base")
-        try:
-            cl.export_tree(root, sha, tree)
-        except cl.ChangedLinesError as exc:
-            raise BadInputsError(str(exc))
         now_spec = dict(spec, expect={"under": root, "forbid": [tree]})
         info, now_detail = {}, {}
         statuses, aborted = run_pass(now_spec, texts, python, timeout, writer("target"),
                                      (lambda d, n: progress("target", d, n)) if progress else None,
                                      detail=now_detail, info=info)
         origin = info.get("origin")
+        if not origin:
+            comparison.update(status="error", message="qikly could not tell which file the target was loaded "
+                              "from, so there is nothing to compare.")
+            return statuses, aborted, comparison, now_detail
         rel = os.path.relpath(os.path.realpath(origin), os.path.realpath(root)).replace(os.sep, "/")
         if cl._git(root, "cat-file", "-e", "%s:%s" % (sha, rel), flag="against")[0]:
             comparison.update(status="new_file", message="%s is not in %s, so it is new in this change and there "
                               "is nothing to compare." % (rel, against))
+            return statuses, aborted, comparison, now_detail
+        try:
+            cl.export_tree(root, sha, tree)
+        except cl.ChangedLinesError as exc:
+            comparison.update(status="error", message="The code at %s could not be unpacked: %s" % (against, exc))
             return statuses, aborted, comparison, now_detail
 
         outside = []
@@ -649,8 +690,13 @@ def _against_passes(spec, texts, against, where, python, timeout, writer, progre
         if differ:
             # A difference that does not come back on a second run is noise, not a change.
             subset = [texts[k] for k in differ]
-            again_now, _ = run_pass(now_spec, subset, python, timeout)
-            again_base, _ = run_pass(base_spec, subset, python, timeout)
+            try:
+                again_now, _ = run_pass(now_spec, subset, python, timeout)
+                again_base, _ = run_pass(base_spec, subset, python, timeout)
+            except BadInputsError as exc:
+                comparison.update(status="error", message="The second run, which checks that a difference "
+                                  "repeats, failed: %s" % exc)
+                return statuses, aborted or base_aborted, comparison, now_detail
             kept = [k for j, k in enumerate(differ)
                     if again_now[j] == statuses[k] and again_base[j] == base_statuses[k]]
         code, out, _ = cl._git(root, "diff", "--name-only", sha, "--", *DEPENDENCY_FILES, flag="against")
@@ -843,7 +889,13 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
                 out.append("  %d were a timeout, a crash or not run in one of the two runs, and are not compared."
                            % len(a["unsure"]))
             if not differing:
-                out.append("  Your code and the code at %s accept and reject the same edited inputs." % a["ref"])
+                ran = len(variants) - len(a["unsure"])
+                if ran * 2 < len(variants):
+                    out.append("  WARNING: only %d of %d edited inputs ran in both versions, so this says little "
+                               "about whether they differ." % (ran, len(variants)))
+                else:
+                    out.append("  The %d edited inputs that ran in both versions got the same verdict, at %s and now."
+                               % (ran, a["ref"]))
             else:
                 widened = [k for k in differing if base[k] == "rejected" and t[k] == "accepted"]
                 narrowed = [k for k in differing if base[k] == "accepted" and t[k] == "rejected"]
@@ -906,6 +958,7 @@ SPEC_USAGE = (
     "Give key=value words, or the path of a YAML or JSON config file:\n"
     "  qikly --bad-inputs target=parser:parse seeds=samples/\n"
     "  qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10\n"
+    "  qikly --bad-inputs target=parser:parse seeds=samples/ against=origin/main\n"
     "  qikly --bad-inputs my_check.yaml\n"
     "Keys:\n" + "".join("  %-10s %s\n" % (k, v) for k, v in SPEC_KEYS.items()) +
     "A config file holds the same keys. Several runs: put them under `runs:` as a list, with shared keys at the "

@@ -23,10 +23,13 @@ class ChangedLinesError(ValueError):
 
 def _git(folder, *args, flag="--changed-since", env=None):
     """(exit code, stdout, stderr) of one git command run in `folder`."""
+    # A hook or a wrapper may have set these, and they would point git somewhere else.
+    environ = {k: v for k, v in os.environ.items() if k not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE")}
+    environ.update(env or {})
     try:
         done = subprocess.run(
             ["git", "-c", "core.quotepath=off"] + list(args), cwd=folder,
-            capture_output=True, encoding="utf-8", errors="replace", env=env)
+            capture_output=True, encoding="utf-8", errors="replace", env=environ)
     except FileNotFoundError:
         raise ChangedLinesError(
             f"{flag} needs git, and no git command was found.")
@@ -110,7 +113,7 @@ def export_tree(root, commit, destination):
     """
     os.makedirs(destination, exist_ok=True)
     index = os.path.join(destination + ".index")
-    env = dict(os.environ, GIT_INDEX_FILE=index)
+    env = {"GIT_INDEX_FILE": index}
     try:
         code, _, err = _git(root, "read-tree", commit, flag="--bad-inputs", env=env)
         if code:

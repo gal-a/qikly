@@ -983,7 +983,7 @@ def _parse_args():
              "delete or duplicate something) and report which broken inputs "
              "your code still accepts. Give key=value words, as in "
              "target=parser:parse seeds=samples/ (optionally also "
-             "reference=, reject=, after=, catalog=, timeout=), or the path "
+             "reference=, against=, reject=, after=, catalog=, timeout=), or the path "
              "of a YAML config file with the same keys; qikly --bad-inputs on "
              "its own lists them. Accepting a broken input is not a bug by "
              "itself, so nothing is called a candidate unless you also give "
@@ -1846,7 +1846,7 @@ def _do_bad_inputs(args):
                 run["target"], seeds, items, reject=run["reject"], after=run["after"],
                 reference=run["reference"], timeout=run["timeout"],
                 sys_path=list(dict.fromkeys([run["base"], base])), progress=progress,
-                against=run["against"], where=run["base"])
+                against=run["against"], where=[run["base"], base])
         except bi.BadInputsError as exc:
             print(str(exc), file=sys.stderr)
             status = 1
