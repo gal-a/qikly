@@ -24,6 +24,7 @@ and a failure mode in exchange for saving something that costs nothing.
 
 **One flag switches it off.** See NO_CHECK_ENV.
 """
+
 import json
 import os
 import sys
@@ -38,13 +39,13 @@ GITHUB_REPO = "gal-a/qikly"
 
 NO_CHECK_ENV = "QIKLY_NO_VERSION_CHECK"
 TIMEOUT_SECONDS = 1.5  # a slow index must not visibly delay a run
-TITLE_MAX = 64         # this line prints on every run; keep it one line
+TITLE_MAX = 64  # this line prints on every run; keep it one line
 
 
 def _get_json(url):
     req = urllib.request.Request(
-        url, headers={"Accept": "application/json",
-                      "User-Agent": f"{DIST_NAME}/{__version__}"})
+        url, headers={"Accept": "application/json", "User-Agent": f"{DIST_NAME}/{__version__}"}
+    )
     with urllib.request.urlopen(req, timeout=TIMEOUT_SECONDS) as resp:
         return json.load(resp)
 
@@ -116,8 +117,11 @@ def check_for_update():
             # Three dots rather than a Unicode ellipsis: this prints to a
             # Windows console, and that is where this project has already been
             # bitten once by a non-ASCII character.
-            title = stripped if len(stripped) <= TITLE_MAX else (
-                stripped[:TITLE_MAX - 3].rstrip() + "...")
+            title = (
+                stripped
+                if len(stripped) <= TITLE_MAX
+                else (stripped[: TITLE_MAX - 3].rstrip() + "...")
+            )
     suffix = f" + {title}" if title else ""
     # `--upgrade` spelled out, because leaving it out is the failure people
     # actually have: `pip install qikly` on an existing install prints
@@ -126,9 +130,11 @@ def check_for_update():
     # were while believing otherwise. Naming the flag costs eleven characters
     # on a line that is already the only thing this tool says to somebody who
     # installed months ago.
-    message = (f"{DIST_NAME} {latest} is available{suffix} "
-               f"(you have {__version__}; upgrade with: "
-               f"pip install --upgrade {DIST_NAME})")
+    message = (
+        f"{DIST_NAME} {latest} is available{suffix} "
+        f"(you have {__version__}; upgrade with: "
+        f"pip install --upgrade {DIST_NAME})"
+    )
     print(message)
     global _ANNOUNCED
     _ANNOUNCED = message

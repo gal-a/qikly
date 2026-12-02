@@ -18,6 +18,7 @@ sentence is the only thing standing between the demo and an overclaim.
 A run that did not converge must say that nothing shipped. The central promise
 is that the tool does not report success on code its own tests reject.
 """
+
 import os
 
 import pytest
@@ -42,12 +43,15 @@ _VARIANT_SUFFIXES = ("_EFI", "_EFR", "_CONV", "_ARMI", "_ARMR", "_BASE")
 
 def _bundled_task_ids():
     d = os.path.dirname(resolve_input("config/tasks/CALC_TAX.yaml"))
-    return sorted(n[:-5] for n in os.listdir(d)
-                  if n.endswith(".yaml")
-                  and not n[:-5].endswith(_VARIANT_SUFFIXES))
+    return sorted(
+        n[:-5]
+        for n in os.listdir(d)
+        if n.endswith(".yaml") and not n[:-5].endswith(_VARIANT_SUFFIXES)
+    )
 
 
 # ------------------------------------------------------ measured rates ----
+
 
 def test_the_bundled_tasks_are_discoverable():
     """Guards the guard: an empty list makes everything below vacuous."""
@@ -75,11 +79,12 @@ def test_the_historical_rates_are_kept_but_never_read():
         "the old name is back, which is how it would get read again"
     )
     source = inspect.getsource(cli)
-    uses = [line for line in source.splitlines()
-            if "_MEASURED_RATES_2026_08_14" in line and not line.strip().startswith("#")]
-    assert len(uses) == 1, (
-        "the historical table is being read somewhere: " + "; ".join(uses)
-    )
+    uses = [
+        line
+        for line in source.splitlines()
+        if "_MEASURED_RATES_2026_08_14" in line and not line.strip().startswith("#")
+    ]
+    assert len(uses) == 1, "the historical table is being read somewhere: " + "; ".join(uses)
 
 
 def test_the_historical_rates_still_name_real_tasks():
@@ -177,6 +182,7 @@ def test_the_demo_states_the_withholding(capsys):
 
 # ------------------------------------------------------------- parsing ----
 
+
 def test_the_demo_task_is_a_real_bundled_task():
     assert cli.DEMO_TASK in _bundled_task_ids()
 
@@ -202,8 +208,8 @@ def test_tasks_are_taken_as_given(monkeypatch):
 
 # ------------------------------------------------ where the demo writes -----
 
-def test_the_demo_writes_where_you_are_standing_not_where_the_package_lives(
-        tmp_path, monkeypatch):
+
+def test_the_demo_writes_where_you_are_standing_not_where_the_package_lives(tmp_path, monkeypatch):
     """
     `cd somewhere-else && qikly --demo` used to write into the qikly checkout,
     because the root resolver walks up looking for inputs_private/ and falls

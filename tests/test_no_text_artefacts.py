@@ -15,6 +15,7 @@ fixtures. The trade is that these tests are about text and will occasionally
 need a deliberate exception, which is why each carries its own allowance list
 rather than a blanket skip.
 """
+
 import io
 import os
 
@@ -27,8 +28,7 @@ _PKG = os.path.join(_ROOT, "src", "qikly")
 # itself match the tree wide grep in .github/workflows/ci.yml. The
 # alternative is another entry in that step's exclude list, which loosens
 # the guard for every future file that happens to share the name.
-OLD_NAMES = ("v" + "_and_v", "v" + "-and-v",
-             "test" + "_qikly", "test" + "-qikly")
+OLD_NAMES = ("v" + "_and_v", "v" + "-and-v", "test" + "_qikly", "test" + "-qikly")
 
 
 def _sources():
@@ -37,8 +37,10 @@ def _sources():
         for name in sorted(files):
             if name.endswith(".py"):
                 path = os.path.join(root, name)
-                yield os.path.relpath(path, _ROOT).replace("\\", "/"), \
-                    io.open(path, encoding="utf-8").read()
+                yield (
+                    os.path.relpath(path, _ROOT).replace("\\", "/"),
+                    io.open(path, encoding="utf-8").read(),
+                )
 
 
 # CHANGELOG.md quotes the corrupted sentence verbatim while describing the fix,
@@ -48,35 +50,33 @@ _PROSE_SKIP = {"CHANGELOG.md"}
 
 def _prose():
     """Markdown a reader actually meets: the README and the design docs."""
-    candidates = [os.path.join(_ROOT, "README.md"),
-                  os.path.join(_ROOT, "RELEASE_CHECKLIST.md")]
+    candidates = [os.path.join(_ROOT, "README.md"), os.path.join(_ROOT, "RELEASE_CHECKLIST.md")]
     for folder in ("docs", "research"):
         full = os.path.join(_ROOT, folder)
         if os.path.isdir(full):
-            candidates += [os.path.join(full, n) for n in sorted(os.listdir(full))
-                           if n.endswith(".md")]
+            candidates += [
+                os.path.join(full, n) for n in sorted(os.listdir(full)) if n.endswith(".md")
+            ]
     for path in candidates:
         if not os.path.isfile(path) or os.path.basename(path) in _PROSE_SKIP:
             continue
-        yield os.path.relpath(path, _ROOT).replace("\\", "/"), \
-            io.open(path, encoding="utf-8").read()
+        yield (
+            os.path.relpath(path, _ROOT).replace("\\", "/"),
+            io.open(path, encoding="utf-8").read(),
+        )
 
 
-@pytest.mark.parametrize("path,text", list(_sources()),
-                         ids=[p for p, _ in _sources()])
+@pytest.mark.parametrize("path,text", list(_sources()), ids=[p for p, _ in _sources()])
 def test_no_comma_separator_artefacts(path, text):
     """
     A comma followed by two or more spaces. No correct sentence produces one,
     and it is exactly what the em dash replacement left behind.
     """
-    offenders = [(i, line) for i, line in enumerate(text.splitlines(), 1)
-                 if ",  " in line]
-    assert not offenders, "\n".join(f"{path}:{i}: {line.strip()}"
-                                    for i, line in offenders)
+    offenders = [(i, line) for i, line in enumerate(text.splitlines(), 1) if ",  " in line]
+    assert not offenders, "\n".join(f"{path}:{i}: {line.strip()}" for i, line in offenders)
 
 
-@pytest.mark.parametrize("path,text", list(_sources()),
-                         ids=[p for p, _ in _sources()])
+@pytest.mark.parametrize("path,text", list(_sources()), ids=[p for p, _ in _sources()])
 def test_no_em_dashes_or_non_breaking_hyphens(path, text):
     """
     Both characters are house style violations, and the non breaking hyphen in
@@ -118,7 +118,7 @@ def test_user_visible_titles_use_the_product_name():
         for i, line in enumerate(text.splitlines(), 1):
             if "V&amp;V" in line:
                 offenders.append(f"{path}:{i}: {line.strip()}")
-            if "title=\"V&V" in line or "<title>V&V" in line:
+            if 'title="V&V' in line or "<title>V&V" in line:
                 offenders.append(f"{path}:{i}: {line.strip()}")
     assert not offenders, "\n".join(offenders)
 
@@ -136,16 +136,18 @@ def _unscanned_public_files():
     candidates = ["CHANGELOG.md"]
     docs = os.path.join(_ROOT, "docs")
     if os.path.isdir(docs):
-        candidates += [os.path.join("docs", n) for n in sorted(os.listdir(docs))
-                       if n.endswith(".html")]
+        candidates += [
+            os.path.join("docs", n) for n in sorted(os.listdir(docs)) if n.endswith(".html")
+        ]
     for rel in candidates:
         full = os.path.join(_ROOT, rel)
         if os.path.isfile(full):
             yield rel.replace("\\", "/"), io.open(full, encoding="utf-8").read()
 
 
-@pytest.mark.parametrize("path,text", list(_unscanned_public_files()),
-                         ids=[p for p, _ in _unscanned_public_files()])
+@pytest.mark.parametrize(
+    "path,text", list(_unscanned_public_files()), ids=[p for p, _ in _unscanned_public_files()]
+)
 def test_no_filing_references_in_the_other_public_files(path, text):
     """
     Same rule, applied to the two public files the other guards miss.
@@ -158,8 +160,7 @@ def test_no_filing_references_in_the_other_public_files(path, text):
     assert not found, "%s mentions %s" % (path, found)
 
 
-@pytest.mark.parametrize("path,text", list(_prose()),
-                         ids=[p for p, _ in _prose()])
+@pytest.mark.parametrize("path,text", list(_prose()), ids=[p for p, _ in _prose()])
 def test_documentation_has_no_comma_separator_artefacts(path, text):
     """
     The same replacement hit the documentation, where a reader meets it
@@ -167,14 +168,11 @@ def test_documentation_has_no_comma_separator_artefacts(path, text):
     implementation actually does ,  it's good at", which is the first place a
     prospective user looks.
     """
-    offenders = [(i, line) for i, line in enumerate(text.splitlines(), 1)
-                 if ",  " in line]
-    assert not offenders, "\n".join(f"{path}:{i}: {line.strip()}"
-                                    for i, line in offenders)
+    offenders = [(i, line) for i, line in enumerate(text.splitlines(), 1) if ",  " in line]
+    assert not offenders, "\n".join(f"{path}:{i}: {line.strip()}" for i, line in offenders)
 
 
-@pytest.mark.parametrize("path,text", list(_prose()),
-                         ids=[p for p, _ in _prose()])
+@pytest.mark.parametrize("path,text", list(_prose()), ids=[p for p, _ in _prose()])
 def test_documentation_has_no_em_dashes_or_non_breaking_hyphens(path, text):
     banned = {"—": "em dash", "‑": "non breaking hyphen"}
     offenders = []
@@ -187,12 +185,16 @@ def test_documentation_has_no_em_dashes_or_non_breaking_hyphens(path, text):
 
 # Assembled from pieces for the same reason as OLD_NAMES: this file must not
 # be the thing that trips its own search.
-_FILING_WORDS = ("prov" + "isional", "USP" + "TO", "patent " + "pending",
-                 "37 " + "CFR", "patent " + "application")
+_FILING_WORDS = (
+    "prov" + "isional",
+    "USP" + "TO",
+    "patent " + "pending",
+    "37 " + "CFR",
+    "patent " + "application",
+)
 
 
-@pytest.mark.parametrize("path,text", list(_sources()),
-                         ids=[p for p, _ in _sources()])
+@pytest.mark.parametrize("path,text", list(_sources()), ids=[p for p, _ in _sources()])
 def test_no_filing_references_in_the_package(path, text):
     """
     Nothing about a filing belongs in the public repository. It lives in the
@@ -207,8 +209,7 @@ def test_no_filing_references_in_the_package(path, text):
     assert not found, f"{path} mentions {found}"
 
 
-@pytest.mark.parametrize("path,text", list(_prose()),
-                         ids=[p for p, _ in _prose()])
+@pytest.mark.parametrize("path,text", list(_prose()), ids=[p for p, _ in _prose()])
 def test_no_filing_references_in_the_documentation(path, text):
     """The README and the article are where such a line would most easily slip in."""
     lowered = text.lower()
@@ -217,6 +218,7 @@ def test_no_filing_references_in_the_documentation(path, text):
 
 
 # ------------------------------------- a config example has to be a config ---
+
 
 def test_every_json_block_in_the_docs_parses():
     """
@@ -240,13 +242,14 @@ def test_every_json_block_in_the_docs_parses():
                 json.loads(block)
             except ValueError as exc:
                 raise AssertionError(
-                    "%s has a ```json block that does not parse: %s -- %r"
-                    % (path.name, exc, block)) from None
+                    "%s has a ```json block that does not parse: %s -- %r" % (path.name, exc, block)
+                ) from None
             checked += 1
     assert checked, "no json blocks found, so this guard is checking nothing"
 
 
 # ------------------------------------------- pasted terminal output, 2026-09-20 ----
+
 
 def _published_text_files():
     """The files a stranger reads: the README PyPI serves, and the docs."""
@@ -254,8 +257,11 @@ def _published_text_files():
 
     paths = [os.path.join(_ROOT, "README.md")]
     paths += sorted(glob.glob(os.path.join(_ROOT, "docs", "*.md")))
-    return [(os.path.relpath(p, _ROOT), io.open(p, encoding="utf-8").read())
-            for p in paths if os.path.exists(p)]
+    return [
+        (os.path.relpath(p, _ROOT), io.open(p, encoding="utf-8").read())
+        for p in paths
+        if os.path.exists(p)
+    ]
 
 
 # Lines only a shell produces. A transcript pasted into a document is somebody
@@ -269,8 +275,9 @@ _TRANSCRIPT = (
 )
 
 
-@pytest.mark.parametrize("path,text", _published_text_files(),
-                         ids=[p for p, _ in _published_text_files()])
+@pytest.mark.parametrize(
+    "path,text", _published_text_files(), ids=[p for p, _ in _published_text_files()]
+)
 def test_no_terminal_transcript_pasted_into_published_text(path, text):
     """
     Found the hard way. A PowerShell session was pasted into README.md while
@@ -282,15 +289,21 @@ def test_no_terminal_transcript_pasted_into_published_text(path, text):
     with a regex that matched the surviving fragment, and no human reads a
     diff summary closely enough to notice a URL has grown twenty lines.
     """
-    offenders = [(i, line.strip()) for i, line in enumerate(text.splitlines(), 1)
-                 for marker in _TRANSCRIPT if marker in line]
+    offenders = [
+        (i, line.strip())
+        for i, line in enumerate(text.splitlines(), 1)
+        for marker in _TRANSCRIPT
+        if marker in line
+    ]
     assert not offenders, "\n".join(
         "%s:%d: looks like pasted terminal output: %s" % (path, i, line[:90])
-        for i, line in offenders)
+        for i, line in offenders
+    )
 
 
-@pytest.mark.parametrize("path,text", _published_text_files(),
-                         ids=[p for p, _ in _published_text_files()])
+@pytest.mark.parametrize(
+    "path,text", _published_text_files(), ids=[p for p, _ in _published_text_files()]
+)
 def test_every_markdown_link_closes_on_its_own_line(path, text):
     """
     The same incident, caught from the other side and more generally. A link
@@ -313,4 +326,5 @@ def test_every_markdown_link_closes_on_its_own_line(path, text):
             broken.append((i, line.strip()))
     assert not broken, "\n".join(
         "%s:%d: a markdown target is not closed on this line: %s" % (path, i, line[:90])
-        for i, line in broken)
+        for i, line in broken
+    )

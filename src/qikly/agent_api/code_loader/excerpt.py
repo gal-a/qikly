@@ -44,6 +44,7 @@ unified diff can still be produced against the real file. A patch tool needs
 line numbers, and an excerpt that silently renumbered would produce diffs that
 do not apply.
 """
+
 import ast
 import io
 import os
@@ -71,8 +72,7 @@ def max_chars():
 
 def _segment(node):
     """The full source span of a definition, decorators included."""
-    start = min([d.lineno for d in getattr(node, "decorator_list", [])] +
-                [node.lineno])
+    start = min([d.lineno for d in getattr(node, "decorator_list", [])] + [node.lineno])
     return start, getattr(node, "end_lineno", node.lineno)
 
 
@@ -117,8 +117,8 @@ def excerpt_source(source, wanted, path="<file>"):
         return source
 
     lines = source.split("\n")
-    keep = set()      # line numbers reproduced verbatim
-    elided = []       # (start, end, replacement_line)
+    keep = set()  # line numbers reproduced verbatim
+    elided = []  # (start, end, replacement_line)
 
     def wants(node):
         return node.name in wanted
@@ -136,8 +136,9 @@ def excerpt_source(source, wanted, path="<file>"):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             handle(node)
         elif isinstance(node, ast.ClassDef):
-            methods = [n for n in node.body
-                       if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+            methods = [
+                n for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            ]
             class_wanted = wants(node)
             method_wanted = [m for m in methods if wants(m)]
             if class_wanted or method_wanted:

@@ -30,6 +30,7 @@ the report says so in those words rather than leaving the reader to notice.
 Arms are alternated rather than run in blocks, because a provider having a
 bad hour would otherwise land entirely on whichever arm went second.
 """
+
 import glob
 import json
 import os
@@ -57,7 +58,8 @@ def arm_of(summary):
     if not overrides:
         return STOCK
     return "overridden: " + ", ".join(
-        "%s@%s" % (name, digest) for name, digest in sorted(overrides.items()))
+        "%s@%s" % (name, digest) for name, digest in sorted(overrides.items())
+    )
 
 
 def load(task_id, root=None):
@@ -74,8 +76,7 @@ def load(task_id, root=None):
             if payload.get("task_id") == task_id:
                 rows.append(payload)
         except (OSError, ValueError) as exc:
-            print("skipping %s: %s" % (os.path.basename(path), exc),
-                  file=sys.stderr)
+            print("skipping %s: %s" % (os.path.basename(path), exc), file=sys.stderr)
     return rows
 
 
@@ -115,10 +116,10 @@ def group(rows):
 
 def stats(rows):
     """What can honestly be said about one arm."""
-    attempts = [r["total_fix_attempts"] for r in rows
-                if isinstance(r.get("total_fix_attempts"), int)]
-    seconds = [r["duration_seconds"] for r in rows
-               if isinstance(r.get("duration_seconds"), int)]
+    attempts = [
+        r["total_fix_attempts"] for r in rows if isinstance(r.get("total_fix_attempts"), int)
+    ]
+    seconds = [r["duration_seconds"] for r in rows if isinstance(r.get("duration_seconds"), int)]
     return {
         "n": len(rows),
         "converged": sum(1 for r in rows if r.get("passed_overall")),
@@ -148,9 +149,11 @@ def verdict(by_arm):
     """
     everything = {k: v for k, v in by_arm.items() if k is not None}
     if len(everything) < 2:
-        return ("Only one arm is present, so there is nothing to compare. "
-                "Run the other arm, or check that the prompts you edited are "
-                "under inputs_private/agent_defs/.")
+        return (
+            "Only one arm is present, so there is nothing to compare. "
+            "Run the other arm, or check that the prompts you edited are "
+            "under inputs_private/agent_defs/."
+        )
 
     # Only the two best-evidenced arms are compared. Every edit produces a new
     # digest and therefore a new arm, so the ordinary way of working, edit,
@@ -160,20 +163,25 @@ def verdict(by_arm):
     ranked = sorted(everything.items(), key=lambda kv: -len(kv[1]))
     arms = dict(ranked[:2])
     ignored = [name for name, _ in ranked[2:]]
-    tail = ("" if not ignored else
-            " (%d other arm(s) on disk were left out, having fewer runs.)"
-            % len(ignored))
+    tail = (
+        ""
+        if not ignored
+        else " (%d other arm(s) on disk were left out, having fewer runs.)" % len(ignored)
+    )
     smallest = min(len(v) for v in arms.values())
     if smallest < 3:
-        return ("One arm has %d run(s). A run is an artifact, not a rate, so "
-                "no comparison is made. Three or more of each is the least "
-                "that is worth reading, and more is better.%s"
-                % (smallest, tail))
+        return (
+            "One arm has %d run(s). A run is an artifact, not a rate, so "
+            "no comparison is made. Three or more of each is the least "
+            "that is worth reading, and more is better.%s" % (smallest, tail)
+        )
     mismatch = incommensurable(arms)
     if mismatch:
-        return ("These arms differ in more than their prompts (%s), so the "
-                "comparison would not be of the prompts. Re-run both arms "
-                "under one configuration.%s" % (mismatch, tail))
+        return (
+            "These arms differ in more than their prompts (%s), so the "
+            "comparison would not be of the prompts. Re-run both arms "
+            "under one configuration.%s" % (mismatch, tail)
+        )
 
     # Convergence is checked before anything else, because fix attempts are
     # only comparable between arms that reached the same place. An arm that
@@ -187,32 +195,40 @@ def verdict(by_arm):
         s = stats(rows)
         converged[name] = (s["converged"], s["n"])
     if len({c / float(n) for c, n in converged.values()}) > 1:
-        return ("The arms did not converge equally (%s), so their fix "
-                "attempts are not comparable: an arm that gives up early "
-                "takes few attempts, and that is not an improvement. "
-                "Convergence is the outcome to read here, and more runs of "
-                "each would be needed before even that is worth much.%s"
-                % ("; ".join("%s %d of %d" % (name, c, n)
-                            for name, (c, n) in sorted(converged.items())),
-                   tail))
+        return (
+            "The arms did not converge equally (%s), so their fix "
+            "attempts are not comparable: an arm that gives up early "
+            "takes few attempts, and that is not an improvement. "
+            "Convergence is the outcome to read here, and more runs of "
+            "each would be needed before even that is worth much.%s"
+            % (
+                "; ".join(
+                    "%s %d of %d" % (name, c, n) for name, (c, n) in sorted(converged.items())
+                ),
+                tail,
+            )
+        )
 
     spreads, medians = [], []
     for rows in arms.values():
         s = stats(rows)
         if s["attempts_iqr"] is None:
-            return ("Not every run recorded its fix attempts, so no "
-                    "comparison is made.%s" % tail)
+            return "Not every run recorded its fix attempts, so no comparison is made.%s" % tail
         medians.append(s["attempts_median"])
         spreads.append(s["attempts_iqr"])
     gap = max(medians) - min(medians)
     if gap <= max(spreads):
-        return ("The medians differ by %s fix attempts and the middle half "
-                "of the wider arm spans %s on its own. That is a difference "
-                "smaller than the noise, which is not evidence either way.%s"
-                % (_fmt(gap), _fmt(max(spreads)), tail))
-    return ("The medians differ by %s fix attempts, more than the middle half "
-            "of either arm spans. That is worth following up with more runs; "
-            "it is not yet a measurement.%s" % (_fmt(gap), tail))
+        return (
+            "The medians differ by %s fix attempts and the middle half "
+            "of the wider arm spans %s on its own. That is a difference "
+            "smaller than the noise, which is not evidence either way.%s"
+            % (_fmt(gap), _fmt(max(spreads)), tail)
+        )
+    return (
+        "The medians differ by %s fix attempts, more than the middle half "
+        "of either arm spans. That is worth following up with more runs; "
+        "it is not yet a measurement.%s" % (_fmt(gap), tail)
+    )
 
 
 def incommensurable(arms):
@@ -249,24 +265,28 @@ def report(task_id, root=None):
         return by_arm
 
     print("%s: %d run(s) on disk\n" % (task_id, len(rows)))
-    print("%-34s %4s %10s %18s %9s"
-          % ("prompts", "runs", "converged", "fix attempts", "median"))
-    print("%-34s %4s %10s %18s %9s"
-          % ("", "", "", "median (min-max)", "minutes"))
+    print("%-34s %4s %10s %18s %9s" % ("prompts", "runs", "converged", "fix attempts", "median"))
+    print("%-34s %4s %10s %18s %9s" % ("", "", "", "median (min-max)", "minutes"))
     for arm in sorted(by_arm, key=lambda a: (a is None, a or "")):
         s = stats(by_arm[arm])
         name = "unrecorded (before schema 7)" if arm is None else arm
-        minutes = (None if s["seconds_median"] is None
-                   else round(s["seconds_median"] / 60.0, 1))
-        print("%-34s %4d %10s %18s %9s"
-              % (name[:34], s["n"], "%d of %d" % (s["converged"], s["n"]),
-                 "%s (%s-%s)" % (_fmt(s["attempts_median"]),
-                                 _fmt(s["attempts_min"]),
-                                 _fmt(s["attempts_max"])),
-                 _fmt(minutes)))
+        minutes = None if s["seconds_median"] is None else round(s["seconds_median"] / 60.0, 1)
+        print(
+            "%-34s %4d %10s %18s %9s"
+            % (
+                name[:34],
+                s["n"],
+                "%d of %d" % (s["converged"], s["n"]),
+                "%s (%s-%s)"
+                % (_fmt(s["attempts_median"]), _fmt(s["attempts_min"]), _fmt(s["attempts_max"])),
+                _fmt(minutes),
+            )
+        )
     if None in by_arm:
-        print("\nRuns from before this was recorded cannot be assigned to an "
-              "arm, so they are listed and not pooled.")
+        print(
+            "\nRuns from before this was recorded cannot be assigned to an "
+            "arm, so they are listed and not pooled."
+        )
     print("\n%s" % verdict(by_arm))
     return by_arm
 
@@ -289,8 +309,7 @@ def load_overrides_present():
     except OSError:
         names = set()
     try:
-        return sorted(n for n in _os.listdir(mine)
-                      if n.endswith(".md") and n in names)
+        return sorted(n for n in _os.listdir(mine) if n.endswith(".md") and n in names)
     except OSError:
         return []
 
@@ -309,8 +328,7 @@ def run_arms(task_id, repeats, runner=None):
     for _ in range(repeats):
         order.extend(["off", "on"])
     for i, arm in enumerate(order, 1):
-        print("\n[%d/%d] %s prompts" % (i, len(order),
-                                        "shipped" if arm == "off" else "your"))
+        print("\n[%d/%d] %s prompts" % (i, len(order), "shipped" if arm == "off" else "your"))
         runner(task_id, arm)
     return order
 
@@ -321,5 +339,6 @@ def _spawn(task_id, arm):
         env[PROMPT_OVERRIDES_ENV] = "off"
     else:
         env.pop(PROMPT_OVERRIDES_ENV, None)
-    subprocess.run([sys.executable, "-m", "qikly", "--tasks", task_id],
-                   env=env, stdin=subprocess.DEVNULL)
+    subprocess.run(
+        [sys.executable, "-m", "qikly", "--tasks", task_id], env=env, stdin=subprocess.DEVNULL
+    )

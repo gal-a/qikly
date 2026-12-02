@@ -1,4 +1,5 @@
 import sys
+
 """
 Aggregates many runs' convergence outcomes into one report.
 
@@ -169,7 +170,7 @@ def _test_names(failed_tests):
     for entry in failed_tests or []:
         text = entry.strip()
         if text.startswith("FAILED "):
-            text = text[len("FAILED "):]
+            text = text[len("FAILED ") :]
         name = text.split("::")[-1]
         name = re.sub(r"\s+FAILED.*$", "", name).strip()
         if name:
@@ -180,9 +181,34 @@ def _test_names(failed_tests):
 # Words that appear in test names regardless of what is being tested, so
 # carry no signal about what a run got stuck on.
 _STOP_TOKENS = {
-    "test", "and", "or", "the", "a", "an", "is", "are", "with", "without",
-    "to", "of", "for", "in", "on", "as", "run", "etl", "end", "row", "rows",
-    "valid", "invalid", "handling", "output", "input", "case", "cases",
+    "test",
+    "and",
+    "or",
+    "the",
+    "a",
+    "an",
+    "is",
+    "are",
+    "with",
+    "without",
+    "to",
+    "of",
+    "for",
+    "in",
+    "on",
+    "as",
+    "run",
+    "etl",
+    "end",
+    "row",
+    "rows",
+    "valid",
+    "invalid",
+    "handling",
+    "output",
+    "input",
+    "case",
+    "cases",
 }
 
 # Crude suffix stripping, not real stemming: enough to make "abbreviation"
@@ -225,9 +251,11 @@ def persistent_failure_signature(task_id, run_timestamp):
                     event = json.loads(line)
                 except json.JSONDecodeError:
                     continue
-                if (event.get("action") != "test_run"
-                        or event.get("status") != "fail"
-                        or not event.get("failed_tests")):
+                if (
+                    event.get("action") != "test_run"
+                    or event.get("status") != "fail"
+                    or not event.get("failed_tests")
+                ):
                     continue
                 names = _test_names(event.get("failed_tests"))
                 if not names:
@@ -271,8 +299,7 @@ def _vocabulary(clusters):
         for token in tokens:
             counts[token] += cluster["runs"]
     return [
-        {"token": t, "runs": c}
-        for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        {"token": t, "runs": c} for t, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
     ]
 
 
@@ -346,13 +373,15 @@ def commensurability(payloads):
     for key, label in _COMMENSURABLE_ON:
         seen = {k: v for k, v in values.get(key, {}).items() if k is not None}
         if len(seen) > 1:
-            spread = ", ".join("%s (%d run%s)" % (k, n, "" if n == 1 else "s")
-                               for k, n in sorted(seen.items(), key=str))
+            spread = ", ".join(
+                "%s (%d run%s)" % (k, n, "" if n == 1 else "s")
+                for k, n in sorted(seen.items(), key=str)
+            )
             warnings.append(
                 "these runs do not share one %s: %s. A rate pooled across them "
                 "describes no single system, and the difference between the "
-                "groups may be the %s rather than anything measured."
-                % (label, spread, label))
+                "groups may be the %s rather than anything measured." % (label, spread, label)
+            )
 
     # "Absent" is not "agrees". A summary written before a field existed, or
     # one whose provenance collection failed partway through its own broad
@@ -361,23 +390,21 @@ def commensurability(payloads):
     # rest of the group said, with nothing to distinguish "this predates
     # tracking" from "this run's tracking silently failed".
     for key, label in _COMMENSURABLE_ON:
-        missing = sum(1 for p in payloads
-                      if (p.get("provenance") or {}).get(key) is None)
+        missing = sum(1 for p in payloads if (p.get("provenance") or {}).get(key) is None)
         if missing and missing != len(payloads):
             warnings.append(
                 "%d of %d run(s) record no %s, so they were compared on it "
                 "with nothing and pooled as though they agreed. Read any "
-                "difference in this rate as possibly being that."
-                % (missing, len(payloads), label))
+                "difference in this rate as possibly being that." % (missing, len(payloads), label)
+            )
 
-    dirty = sum(1 for p in payloads
-                if (p.get("provenance") or {}).get("git_dirty"))
+    dirty = sum(1 for p in payloads if (p.get("provenance") or {}).get("git_dirty"))
     if dirty:
         warnings.append(
             "%d of %d run(s) came from a tree with uncommitted changes, so the "
             "code that produced this rate is not in any commit and the number "
-            "cannot be reproduced or compared against a later one."
-            % (dirty, len(payloads)))
+            "cannot be reproduced or compared against a later one." % (dirty, len(payloads))
+        )
     return warnings
 
 
@@ -435,7 +462,9 @@ def aggregate(payloads):
             "duration_seconds": _spread(
                 [r["duration_seconds"] for r in runs if r.get("duration_seconds") is not None]
             ),
-            "run_timestamps": sorted({r.get("run_timestamp") for r in runs if r.get("run_timestamp")}),
+            "run_timestamps": sorted(
+                {r.get("run_timestamp") for r in runs if r.get("run_timestamp")}
+            ),
         }
 
     total_runs = len(payloads)
@@ -485,7 +514,7 @@ def _spread_cell(s):
         return "n/a"
     if s["sd"] is None:
         return f"{_num(s['mean'])}"
-    return f"{_num(s['mean'])} ± {_num(s['sd'])} <span class=\"muted\">({s['min']}-{s['max']})</span>"
+    return f'{_num(s["mean"])} ± {_num(s["sd"])} <span class="muted">({s["min"]}-{s["max"]})</span>'
 
 
 def _task_table_html(agg):
@@ -524,10 +553,12 @@ def _failure_clusters_html(agg):
         rows = []
         for c in clusters:
             share = f"{c['runs']} of {t['censored']}"
-            tests = "".join(f"<li><span class=\"mono\">{_esc(name)}</span></li>" for name in c["tests"])
+            tests = "".join(
+                f'<li><span class="mono">{_esc(name)}</span></li>' for name in c["tests"]
+            )
             rows.append(
                 f"<tr><td>{_esc(share)}</td><td>{_esc(c['stage'] or ', ')}</td>"
-                f"<td><ul class=\"sig\">{tests}</ul></td></tr>"
+                f'<td><ul class="sig">{tests}</ul></td></tr>'
             )
         if unattributed:
             rows.append(
@@ -542,7 +573,7 @@ def _failure_clusters_html(agg):
                 for v in vocab[:10]
             )
             vocab_html = (
-                "<p class=\"lede-note\">Shared vocabulary across the stalled runs, model-written "
+                '<p class="lede-note">Shared vocabulary across the stalled runs, model-written '
                 "test names rarely match exactly, so this is what actually reveals a common cause:</p>"
                 f'<div class="badge-row">{chips}</div>'
             )
@@ -564,14 +595,15 @@ def render_aggregate_html(agg, skipped):
         pooled_ci = f"{_pct(agg['pooled_ci_low'])}-{_pct(agg['pooled_ci_high'])}"
     skipped_note = (
         f" {skipped} summary file(s) skipped: unreadable, or written by an older schema."
-        if skipped else ""
+        if skipped
+        else ""
     )
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Aggregate metrics - {agg['total_runs']} runs</title>
+<title>Aggregate metrics - {agg["total_runs"]} runs</title>
 <style>{CSS}
 .muted {{ opacity: 0.65; font-size: 0.9em; }}
 .lede-note {{ max-width: 70ch; opacity: 0.8; }}
@@ -583,9 +615,9 @@ ul.sig li {{ margin: 0.15em 0; }}
 <body>
 <main>
   <h1>Aggregate metrics</h1>
-  <div class="run-meta">{agg['total_runs']} run(s) across {agg['task_count']} task(s), generated {_esc(agg['generated'])}</div>
-  <div class="result-banner {'result-pass' if (agg['pooled_convergence_rate'] or 0) >= 0.5 else 'result-fail'}">
-    POOLED CONVERGENCE {agg['total_converged']} / {agg['total_runs']} = {_pct(agg['pooled_convergence_rate'])} (95% CI {_esc(pooled_ci)})
+  <div class="run-meta">{agg["total_runs"]} run(s) across {agg["task_count"]} task(s), generated {_esc(agg["generated"])}</div>
+  <div class="result-banner {"result-pass" if (agg["pooled_convergence_rate"] or 0) >= 0.5 else "result-fail"}">
+    POOLED CONVERGENCE {agg["total_converged"]} / {agg["total_runs"]} = {_pct(agg["pooled_convergence_rate"])} (95% CI {_esc(pooled_ci)})
   </div>
 
   <h2>By task</h2>
@@ -640,14 +672,25 @@ def generate_aggregate_report(task_ids=None, run_timestamps=None, last=None, lab
 
 def _parse_args():
     import argparse
+
     parser = argparse.ArgumentParser(
         description="Aggregate many runs' convergence outcomes into one report, "
-                    "with confidence intervals rather than single-run point estimates."
+        "with confidence intervals rather than single-run point estimates."
     )
-    parser.add_argument("--task", default=None, help="Comma-separated task_ids (default: every task with summaries)")
-    parser.add_argument("--runs", default=None, help="Comma-separated run_timestamps to include (default: all on disk)")
-    parser.add_argument("--last", type=int, default=None, help="Use only each task's N most recent runs")
-    parser.add_argument("--label", default=None, help="Filename stamp for the output (default: now)")
+    parser.add_argument(
+        "--task", default=None, help="Comma-separated task_ids (default: every task with summaries)"
+    )
+    parser.add_argument(
+        "--runs",
+        default=None,
+        help="Comma-separated run_timestamps to include (default: all on disk)",
+    )
+    parser.add_argument(
+        "--last", type=int, default=None, help="Use only each task's N most recent runs"
+    )
+    parser.add_argument(
+        "--label", default=None, help="Filename stamp for the output (default: now)"
+    )
     return parser.parse_args()
 
 

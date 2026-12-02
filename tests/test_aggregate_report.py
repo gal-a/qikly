@@ -18,6 +18,7 @@ value placeholder into a bare comma and rewrote sentences into "Every run
 converged ,  nothing to attribute." Nothing failed, nothing was logged, and
 the reports simply rendered wrong. The last tests here would have caught it.
 """
+
 import re
 
 import pytest
@@ -38,6 +39,7 @@ def _run(task_id, passed, iterations=None, **extra):
 
 # ------------------------------------------------------ wilson interval ----
 
+
 def test_wilson_is_none_when_there_are_no_runs():
     assert ar.wilson_interval(0, 0) == (None, None)
 
@@ -57,6 +59,7 @@ def test_wilson_never_claims_certainty_from_a_clean_sweep():
 
 # -------------------------------------------------------------- spread ----
 
+
 def test_spread_reports_no_sd_for_a_single_observation():
     """Reporting 0 would claim a precision one run cannot support."""
     s = ar._spread([7])
@@ -71,7 +74,7 @@ def test_spread_of_nothing_is_empty_not_zero():
 def test_spread_uses_the_sample_standard_deviation():
     # values 2 and 4: mean 3, sample sd = sqrt(((1)+(1))/1) = sqrt(2)
     s = ar._spread([2, 4])
-    assert s["sd"] == pytest.approx(2 ** 0.5)
+    assert s["sd"] == pytest.approx(2**0.5)
 
 
 def test_median_of_an_even_count_is_the_midpoint():
@@ -81,6 +84,7 @@ def test_median_of_an_even_count_is_the_midpoint():
 
 
 # ----------------------------------------------------------- aggregate ----
+
 
 def test_censored_runs_are_excluded_from_iteration_statistics():
     """
@@ -125,16 +129,19 @@ def test_a_task_with_no_converged_run_reports_an_empty_spread():
 
 # ---------------------------------------------------------- test names ----
 
+
 def test_test_names_dedupe_the_two_pytest_spellings():
     """
     pytest names each failure twice: once as a progress line and once in the
     summary. Both are kept in the log on purpose, so this reader must collapse
     them or every failure is counted twice.
     """
-    names = ar._test_names([
-        "outputs/tests/T/unit/test_u.py::test_rounds_half_up FAILED [ 43%]",
-        "FAILED outputs/tests/T/unit/test_u.py::test_rounds_half_up",
-    ])
+    names = ar._test_names(
+        [
+            "outputs/tests/T/unit/test_u.py::test_rounds_half_up FAILED [ 43%]",
+            "FAILED outputs/tests/T/unit/test_u.py::test_rounds_half_up",
+        ]
+    )
     assert names == {"test_rounds_half_up"}
 
 
@@ -154,6 +161,7 @@ def test_stem_leaves_short_tokens_alone():
 
 
 # ------------------------------------------------------------ renderers ---
+
 
 def test_a_missing_value_renders_as_a_placeholder_not_punctuation():
     assert ar._pct(None) == "n/a"
@@ -183,8 +191,7 @@ def test_rendered_html_carries_the_current_product_name():
     agg = ar.aggregate([_run("T", True)])
     html = ar.render_aggregate_html(agg, skipped=[])
     # Assembled in pieces so this file does not trip the CI naming guard.
-    for stale in ("v" + "_and_v", "v" + "-and-v",
-                  "test" + "_qikly", "test" + "-qikly"):
+    for stale in ("v" + "_and_v", "v" + "-and-v", "test" + "_qikly", "test" + "-qikly"):
         assert stale not in html
 
 

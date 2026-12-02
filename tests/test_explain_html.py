@@ -7,6 +7,7 @@ the same lines marked as removed, no criterion in the coding agent's column,
 and a failed verdict when something leaks. It also has to stand alone, since
 the point is that it gets attached, hosted or screenshotted somewhere else.
 """
+
 import re
 
 from qikly import cli, explain
@@ -14,12 +15,13 @@ from qikly import cli, explain
 
 def _column(page, cls):
     start = page.index('<section class="col %s">' % cls)
-    return page[start:page.index("</section>", start)]
+    return page[start : page.index("</section>", start)]
 
 
 def _marked(column):
-    return [text for text in re.findall(r'<span class="ln cut">([^<]*)</span>', column)
-            if text.strip()]
+    return [
+        text for text in re.findall(r'<span class="ln cut">([^<]*)</span>', column) if text.strip()
+    ]
 
 
 def test_the_page_marks_exactly_the_lines_the_terminal_counts():
@@ -45,10 +47,9 @@ def test_the_cut_lines_lead_the_page_and_leave_a_marked_hole():
     page = explain.render_html(facts)
     counted = len(_marked(_column(page, "tests")))
     assert page.index('class="cutbox"') < page.index('class="cols"')
-    box = page[page.index('class="cutbox"'):page.index('class="cols"')]
+    box = page[page.index('class="cutbox"') : page.index('class="cols"')]
     assert len(_marked(box)) == counted
-    assert ("%d acceptance criteria removed here" % facts["criteria_count"]
-            in _column(page, "code"))
+    assert "%d acceptance criteria removed here" % facts["criteria_count"] in _column(page, "code")
 
 
 def test_no_criterion_appears_in_the_coding_agent_column():
@@ -72,11 +73,18 @@ def test_a_leak_shows_as_a_failed_verdict():
 
 def test_task_text_is_escaped():
     text = 'acceptance_criteria:\n  - "<script>alert(1)</script> & more"\n'
-    facts = {"task_id": "T", "task_path": "x", "criteria_count": 1,
-             "criteria": ["<script>alert(1)</script> & more"],
-             "test_generation_chars": len(text), "coding_agent_chars": 0,
-             "test_generation_sees": text, "coding_agent_sees": "",
-             "leaked": [], "withheld_ok": True}
+    facts = {
+        "task_id": "T",
+        "task_path": "x",
+        "criteria_count": 1,
+        "criteria": ["<script>alert(1)</script> & more"],
+        "test_generation_chars": len(text),
+        "coding_agent_chars": 0,
+        "test_generation_sees": text,
+        "coding_agent_sees": "",
+        "leaked": [],
+        "withheld_ok": True,
+    }
     page = explain.render_html(facts)
     assert "<script>" not in page
     assert "&lt;script&gt;" in page

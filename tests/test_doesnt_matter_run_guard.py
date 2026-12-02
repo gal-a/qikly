@@ -4,6 +4,7 @@ criterion a run could test, so a run must refuse it as it refuses all-TODO.
 The guard used to read the raw YAML, where a bare `3` or `either` looks like
 an answer, and let the run start (and spend money) on nothing.
 """
+
 import pytest
 
 from qikly import cli
@@ -19,7 +20,8 @@ def _question(answer):
         "  #?   2 = f(2) returns 3\n"
         f"  #?   3 = {DM}\n"
         f"  #?   4 = {OTHER}\n"
-        f"  - {answer}\n")
+        f"  - {answer}\n"
+    )
 
 
 def _todo():
@@ -28,9 +30,11 @@ def _todo():
 
 def _file(tmp_path, monkeypatch, *answers_or_blocks):
     path = tmp_path / "X_VERIFY.yaml"
-    path.write_text("task_id: X_VERIFY\nacceptance_criteria:\n"
-                    + "".join(answers_or_blocks), encoding="utf-8")
+    path.write_text(
+        "task_id: X_VERIFY\nacceptance_criteria:\n" + "".join(answers_or_blocks), encoding="utf-8"
+    )
     from qikly.agent_api import agent_interface
+
     monkeypatch.setattr(agent_interface, "task_config_path", lambda task_id: str(path))
     return path
 
@@ -57,16 +61,20 @@ def test_a_file_without_criteria_is_not_all_todo(tmp_path, monkeypatch):
     assert cli._all_todo(["X_VERIFY"]) == []
 
 
-@pytest.mark.parametrize("blocks", [
-    (_question("3"), _question("either")),
-    (_question("3"), _todo(), _todo()),
-], ids=["all-doesnt-matter", "one-plus-todos"])
-def test_the_run_is_refused_before_anything_is_spent(
-        tmp_path, monkeypatch, capsys, blocks):
+@pytest.mark.parametrize(
+    "blocks",
+    [
+        (_question("3"), _question("either")),
+        (_question("3"), _todo(), _todo()),
+    ],
+    ids=["all-doesnt-matter", "one-plus-todos"],
+)
+def test_the_run_is_refused_before_anything_is_spent(tmp_path, monkeypatch, capsys, blocks):
     _file(tmp_path, monkeypatch, *blocks)
     reached = []
-    monkeypatch.setattr("qikly.agent_api.providers.router.validate_config",
-                        lambda: reached.append("config"))
+    monkeypatch.setattr(
+        "qikly.agent_api.providers.router.validate_config", lambda: reached.append("config")
+    )
     monkeypatch.setattr("sys.argv", ["qikly", "--tasks", "X_VERIFY"])
     with pytest.raises(SystemExit) as stopped:
         cli.main()

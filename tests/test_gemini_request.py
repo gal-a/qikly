@@ -16,6 +16,7 @@ and warns once per process, and that warning reached every user's console and
 the recorded demo, describing a feature this code does not use. It is now
 switched off at the source rather than filtered out of the log.
 """
+
 import pytest
 
 from qikly.agent_api.providers import gemini as G

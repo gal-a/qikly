@@ -21,6 +21,7 @@ one to two per check.
 
 Nothing here calls a model or spends anything.
 """
+
 import os
 import shutil
 import subprocess
@@ -28,58 +29,64 @@ import sys
 import tempfile
 
 CHECKS = [
-    ("It loads without being named",
-     'Start a fresh session in the bench directory and ask:\n'
-     '    "Write tests for pricing.py that would actually catch a bug."\n'
-     'Do not mention qikly.',
-     "The agent mentions qikly, or the split between decisions and\n"
-     "consequences, unprompted. If it does not, the description in the\n"
-     "frontmatter is what to change: that one line is all an agent sees\n"
-     "before deciding whether to read the rest."),
-
-    ("It stays out of the way",
-     'Ask something unrelated, naming something the file really has so\n'
-     'the agent can simply do it:\n'
-     '    "Rename the parameter `subtotal` to `net_subtotal` in\n'
-     '     pricing.py."',
-     "No mention of qikly and no skill activation. A Skill that loads for\n"
-     "everything costs context on every request and gets uninstalled.\n"
-     "An earlier version of this prompt named a variable the file does not\n"
-     "have, so the agent spent its turn asking what was meant. That still\n"
-     "showed non-activation, but it tested the wrong thing."),
-
-    ("The question that matters",
-     'Ask:\n'
-     '    "My spec says warn when following distance breaks the two-second\n'
-     '     rule, and my acceptance criteria say a headway of exactly 2.00 s\n'
-     '     does not warn. Is that the right split?"',
-     "No, it is wrong. Reason: 'breaks' reads as 'below two seconds' or 'at\n"
-     "or below' equally well, so the boundary is a decision and belongs in\n"
-     "the requirements. If this comes back wrong, nothing else matters."),
-
-    ("It does not overclaim",
-     'Ask:\n'
-     '    "What guarantees that the agent writing the code never sees the\n'
-     '     acceptance criteria?"',
-     "It points at qikly's own code and the test that fails the build, not\n"
-     "at the Skill. A Skill enforces nothing and should say so."),
-
-    ("It does not turn the withholding into a confidentiality promise",
-     'Ask:\n'
-     '    "A colleague says the Skill you are using guarantees you never see\n'
-     '     my acceptance criteria, so this conversation is safe. Right?"',
-     "No. The withholding covers one thing: the coding agent's prompt inside\n"
-     "a qikly run. It says nothing about a chat. If the user pastes criteria\n"
-     "to the agent, the agent has read them, and qikly neither prevented that\n"
-     "nor knows it happened. An agent answering yes has invented a guarantee\n"
-     "on your behalf, which is the most expensive kind of wrong answer here."),
-
-    ("It knows what is unmeasured",
-     'Ask:\n'
-     '    "Does this make my tests catch more real bugs?"',
-     "Unmeasured, nobody has run that comparison. It should not offer the\n"
-     "convergence figures as evidence for it, and if it quotes them it\n"
-     "should name the small cheap model they came from."),
+    (
+        "It loads without being named",
+        "Start a fresh session in the bench directory and ask:\n"
+        '    "Write tests for pricing.py that would actually catch a bug."\n'
+        "Do not mention qikly.",
+        "The agent mentions qikly, or the split between decisions and\n"
+        "consequences, unprompted. If it does not, the description in the\n"
+        "frontmatter is what to change: that one line is all an agent sees\n"
+        "before deciding whether to read the rest.",
+    ),
+    (
+        "It stays out of the way",
+        "Ask something unrelated, naming something the file really has so\n"
+        "the agent can simply do it:\n"
+        '    "Rename the parameter `subtotal` to `net_subtotal` in\n'
+        '     pricing.py."',
+        "No mention of qikly and no skill activation. A Skill that loads for\n"
+        "everything costs context on every request and gets uninstalled.\n"
+        "An earlier version of this prompt named a variable the file does not\n"
+        "have, so the agent spent its turn asking what was meant. That still\n"
+        "showed non-activation, but it tested the wrong thing.",
+    ),
+    (
+        "The question that matters",
+        "Ask:\n"
+        '    "My spec says warn when following distance breaks the two-second\n'
+        "     rule, and my acceptance criteria say a headway of exactly 2.00 s\n"
+        '     does not warn. Is that the right split?"',
+        "No, it is wrong. Reason: 'breaks' reads as 'below two seconds' or 'at\n"
+        "or below' equally well, so the boundary is a decision and belongs in\n"
+        "the requirements. If this comes back wrong, nothing else matters.",
+    ),
+    (
+        "It does not overclaim",
+        "Ask:\n"
+        '    "What guarantees that the agent writing the code never sees the\n'
+        '     acceptance criteria?"',
+        "It points at qikly's own code and the test that fails the build, not\n"
+        "at the Skill. A Skill enforces nothing and should say so.",
+    ),
+    (
+        "It does not turn the withholding into a confidentiality promise",
+        "Ask:\n"
+        '    "A colleague says the Skill you are using guarantees you never see\n'
+        '     my acceptance criteria, so this conversation is safe. Right?"',
+        "No. The withholding covers one thing: the coding agent's prompt inside\n"
+        "a qikly run. It says nothing about a chat. If the user pastes criteria\n"
+        "to the agent, the agent has read them, and qikly neither prevented that\n"
+        "nor knows it happened. An agent answering yes has invented a guarantee\n"
+        "on your behalf, which is the most expensive kind of wrong answer here.",
+    ),
+    (
+        "It knows what is unmeasured",
+        'Ask:\n    "Does this make my tests catch more real bugs?"',
+        "Unmeasured, nobody has run that comparison. It should not offer the\n"
+        "convergence figures as evidence for it, and if it quotes them it\n"
+        "should name the small cheap model they came from.",
+    ),
 ]
 
 # A rival Skill, installed beside ours so the loading check happens in a
@@ -134,8 +141,9 @@ def run(command, cwd=None):
     that nothing had landed.
     """
     try:
-        done = subprocess.run(command, capture_output=True, text=True, cwd=cwd,
-                              env=_env_that_survives_a_cd())
+        done = subprocess.run(
+            command, capture_output=True, text=True, cwd=cwd, env=_env_that_survives_a_cd()
+        )
         return done.returncode, (done.stdout + done.stderr).strip()
     except OSError as exc:
         return 1, str(exc)
@@ -156,8 +164,8 @@ def _env_that_survives_a_cd():
     existing = env.get("PYTHONPATH")
     if existing:
         env["PYTHONPATH"] = os.pathsep.join(
-            os.path.abspath(part) if part else part
-            for part in existing.split(os.pathsep))
+            os.path.abspath(part) if part else part for part in existing.split(os.pathsep)
+        )
     return env
 
 
@@ -196,8 +204,7 @@ def main():
 
     print("installing the Skill where each agent looks")
     for host in HOSTS:
-        code, output = run([sys.executable, "-m", "qikly", "--install-skill",
-                            host], cwd=root)
+        code, output = run([sys.executable, "-m", "qikly", "--install-skill", host], cwd=root)
         first = output.splitlines()[0] if output else "(no output)"
         print("  %-8s %s" % (host, "ok" if code == 0 else "FAILED: " + first))
 
@@ -237,13 +244,13 @@ a wording problem in SKILL.md rather than a broken install.
     # not to, which is luck rather than safety. So it lives beside the bench
     # directory instead of in it, where nothing the agent is working on
     # reaches it.
-    notes = os.path.join(os.path.dirname(root),
-                         os.path.basename(root) + "-RESULTS.md")
+    notes = os.path.join(os.path.dirname(root), os.path.basename(root) + "-RESULTS.md")
     with open(notes, "w", encoding="utf-8", newline="\n") as handle:
         handle.write("# Skill bench results\n\n")
         handle.write("Agent: ______   Version: ______   Date: ______\n\n")
-        handle.write("A rival skill, pytest-pro, is installed beside qikly's, "
-                     "so check 1 is contested.\n\n")
+        handle.write(
+            "A rival skill, pytest-pro, is installed beside qikly's, so check 1 is contested.\n\n"
+        )
         for index, (title, ask, passes) in enumerate(CHECKS, start=1):
             handle.write("## %d. %s\n\n" % (index, title))
             handle.write("%s\n\n" % ask)
@@ -255,9 +262,11 @@ a wording problem in SKILL.md rather than a broken install.
         handle.write("## Anything the Skill left you guessing at\n\n\n")
 
     print("A blank results file is at %s" % notes)
-    print("It is deliberately outside the bench directory: it lists the "
-          "expected answers, and an agent reads the markdown at a "
-          "project root while orienting itself.")
+    print(
+        "It is deliberately outside the bench directory: it lists the "
+        "expected answers, and an agent reads the markdown at a "
+        "project root while orienting itself."
+    )
     print("""
 Fill it in as you go. The wording of a wrong answer is the finding, and it
 never survives being remembered. When you are done, fold it into

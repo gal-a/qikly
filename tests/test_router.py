@@ -8,6 +8,7 @@ silent failure the moment two roles use two providers, because the second call
 receives the first provider's key and fails to authenticate for reasons the
 error message does not explain.
 """
+
 import os
 
 import pytest
@@ -17,8 +18,15 @@ from qikly.agent_api.providers import router as R
 
 def test_every_mode_maps_to_a_role():
     """A call site passing an unmapped mode would silently fall back to default."""
-    for mode in ("fix", "patch", "test_integration", "test_system", "test_unit",
-                 "acceptance_criteria", "acceptance_criteria_review"):
+    for mode in (
+        "fix",
+        "patch",
+        "test_integration",
+        "test_system",
+        "test_unit",
+        "acceptance_criteria",
+        "acceptance_criteria_review",
+    ):
         assert mode in R._MODE_ROLE, f"{mode} has no role"
 
 
@@ -85,8 +93,11 @@ def test_every_provider_is_routable_and_reads_a_model(provider):
     # which extras happen to be present rather than on the contract.
     import os
     import qikly
-    path = os.path.join(os.path.dirname(os.path.dirname(qikly.__file__)),
-                        *module_name.split(".")) + ".py"
+
+    path = (
+        os.path.join(os.path.dirname(os.path.dirname(qikly.__file__)), *module_name.split("."))
+        + ".py"
+    )
     assert os.path.exists(path), f"{provider} module missing at {path}"
     src = open(path, encoding="utf-8").read()
     assert f"def {fn_name}(" in src, f"{provider} has no {fn_name}"
@@ -96,10 +107,13 @@ def test_every_provider_is_routable_and_reads_a_model(provider):
 
 @pytest.mark.parametrize("provider", ["gemini", "openai", "anthropic"])
 def test_every_provider_has_a_conventional_key_variable(provider):
-    assert R._KEY_VARS.get(provider), f"{provider} has no key variable, so a role cannot switch to it"
+    assert R._KEY_VARS.get(provider), (
+        f"{provider} has no key variable, so a role cannot switch to it"
+    )
 
 
 # ------------------------------- the default, and when it steps aside ------
+
 
 def test_gemini_stays_the_default_when_it_can_work(monkeypatch):
     """
@@ -121,8 +135,13 @@ def test_a_lone_other_key_is_used_rather_than_demanding_a_gemini_one(monkeypatch
     be told to go and get a different key from a different company before they
     could see the tool run once, which is a poor trade for a first impression.
     """
-    for name in ("LLM_PROVIDER", "API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in (
+        "LLM_PROVIDER",
+        "API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "ANTHROPIC_API_KEY",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
     assert R._resolve_provider_name() == "openai"
@@ -179,6 +198,7 @@ def test_a_generic_api_key_belongs_to_the_default(monkeypatch):
 
 # ------------------------------- a model belongs to its provider -----------
 
+
 def test_a_settings_model_is_dropped_when_the_provider_is_overridden(monkeypatch):
     """
     A real failure, found by running it. settings.yaml said gemini plus
@@ -195,7 +215,8 @@ def test_a_settings_model_is_dropped_when_the_provider_is_overridden(monkeypatch
     with R._selected({"provider": "gemini", "model": "gemini-3.5-flash-lite"}):
         assert os.environ.get("LLM_PROVIDER") == "openai"
         assert os.environ.get("LLM_MODEL") is None, (
-            "a model from a different provider's settings reached the call")
+            "a model from a different provider's settings reached the call"
+        )
 
 
 def test_settings_still_apply_when_nothing_is_exported(monkeypatch):
@@ -243,5 +264,6 @@ def test_every_provider_default_model_has_a_price():
         default = module.DEFAULT_MODEL
         assert default in PRICES, (
             f"{provider}'s default model {default!r} is not in the price table, "
-            f"so --demo cannot estimate what a run will cost")
-    assert checked, 'no provider SDK was importable, so this checked nothing'
+            f"so --demo cannot estimate what a run will cost"
+        )
+    assert checked, "no provider SDK was importable, so this checked nothing"

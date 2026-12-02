@@ -17,6 +17,7 @@ file holding an assert: the check is in the helper.
 generation: one such test in a file of good ones should cost that one assert,
 not the run.
 """
+
 import ast
 
 _CHECK_CALLS = ("raises", "warns", "fail", "approx")
@@ -43,10 +44,13 @@ def _always_true(test):
     if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
         return isinstance(test.operand, ast.Constant) and not test.operand.value
     # `True == True`, `1 == 1`: two equal constants.
-    if (isinstance(test, ast.Compare) and len(test.ops) == 1
-            and isinstance(test.ops[0], (ast.Eq, ast.Is))
-            and isinstance(test.left, ast.Constant)
-            and isinstance(test.comparators[0], ast.Constant)):
+    if (
+        isinstance(test, ast.Compare)
+        and len(test.ops) == 1
+        and isinstance(test.ops[0], (ast.Eq, ast.Is))
+        and isinstance(test.left, ast.Constant)
+        and isinstance(test.comparators[0], ast.Constant)
+    ):
         return test.left.value == test.comparators[0].value
     return False
 
@@ -55,10 +59,13 @@ def _helpers_that_check(tree):
     """Names of the file's own functions, outside tests, that hold a real check."""
     found = set()
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith("test"):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not node.name.startswith(
+            "test"
+        ):
             asserts = [n for n in ast.walk(node) if isinstance(n, ast.Assert)]
             if any(not _always_true(a.test) for a in asserts) or any(
-                    isinstance(n, ast.Raise) for n in ast.walk(node)):
+                isinstance(n, ast.Raise) for n in ast.walk(node)
+            ):
                 found.add(node.name)
     return found
 
@@ -79,11 +86,15 @@ def _has_other_check(node, helpers):
 
 def _tests(tree):
     for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+            "test"
+        ):
             yield node
         elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
             for item in node.body:
-                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test"):
+                if isinstance(
+                    item, (ast.FunctionDef, ast.AsyncFunctionDef)
+                ) and item.name.startswith("test"):
                     yield item
 
 
@@ -109,10 +120,12 @@ def describe(source):
         return None
     for test, asserts in _vacuous(tree):
         shown = ast.unparse(asserts[0])
-        return (f"{test.name} can never fail: its only check is `{shown}`. Check the "
-                f"result against the value the criterion states, or, if the criterion "
-                f"names none, delete the `{shown}`: a call with no assert still fails "
-                f"if it raises")
+        return (
+            f"{test.name} can never fail: its only check is `{shown}`. Check the "
+            f"result against the value the criterion states, or, if the criterion "
+            f"names none, delete the `{shown}`: a call with no assert still fails "
+            f"if it raises"
+        )
     return None
 
 

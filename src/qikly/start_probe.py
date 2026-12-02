@@ -22,6 +22,7 @@ Four rules, each from an audit finding before 0.6.0:
 - **The code and the code with a planted change run in one child**, so one
   question costs one start-up and one timeout, not two.
 """
+
 import ast
 import json
 import os
@@ -198,8 +199,7 @@ def _package_walk(path, root):
     path, root = os.path.abspath(path), os.path.abspath(root)
     parts = [os.path.splitext(os.path.basename(path))[0]]
     folder = os.path.dirname(path)
-    while (folder.startswith(root + os.sep)
-           and os.path.isfile(os.path.join(folder, "__init__.py"))):
+    while folder.startswith(root + os.sep) and os.path.isfile(os.path.join(folder, "__init__.py")):
         parts.insert(0, os.path.basename(folder))
         folder = os.path.dirname(folder)
     return parts, folder
@@ -239,10 +239,17 @@ def _child(payload, seed):
     env = dict(os.environ, PYTHONHASHSEED=seed)
     try:
         with tempfile.TemporaryDirectory() as empty:
-            done = subprocess.run([sys.executable, "-c", _CHILD],
-                                  input=payload, capture_output=True, text=True,
-                                  timeout=TIMEOUT, cwd=empty, env=env,
-                                  encoding="utf-8", errors="replace")
+            done = subprocess.run(
+                [sys.executable, "-c", _CHILD],
+                input=payload,
+                capture_output=True,
+                text=True,
+                timeout=TIMEOUT,
+                cwd=empty,
+                env=env,
+                encoding="utf-8",
+                errors="replace",
+            )
     except (subprocess.TimeoutExpired, OSError):
         return None
     try:
@@ -262,29 +269,42 @@ def run_calls(path, root, calls, mutant=None, line=None, span=None):
     a difference: without a change it reads as no difference at all, and
     without a mutant the whole answer is None, so nothing random is labelled.
     """
-    if not all(sendable(a) for _, args, kwargs in calls
-               for a in list(args) + list(kwargs.values())):
+    if not all(
+        sendable(a) for _, args, kwargs in calls for a in list(args) + list(kwargs.values())
+    ):
         return None
-    payload = json.dumps({
-        "path": os.path.abspath(path), "root": os.path.abspath(root),
-        "dotted": dotted_name(path, root), "base": import_base(path, root),
-        "mutant": mutant, "line": line, "span": span,
-        "calls": [[f, [repr(a) for a in args],
-                   {k: repr(v) for k, v in kwargs.items()}]
-                  for f, args, kwargs in calls]})
+    payload = json.dumps(
+        {
+            "path": os.path.abspath(path),
+            "root": os.path.abspath(root),
+            "dotted": dotted_name(path, root),
+            "base": import_base(path, root),
+            "mutant": mutant,
+            "line": line,
+            "span": span,
+            "calls": [
+                [f, [repr(a) for a in args], {k: repr(v) for k, v in kwargs.items()}]
+                for f, args, kwargs in calls
+            ],
+        }
+    )
     reply = _child(payload, seed="0")
     if reply is None:
         return None
     # The calls once more, in a process with another hash seed: an outcome
     # that hangs on hash order, `",".join(a_set)`, printed the same twice in
     # one process and differently the next run, and made an answer unmatchable.
-    other = _child(json.dumps(dict(json.loads(payload), mutant=None, line=None,
-                                   span=None)), seed="1")
+    other = _child(
+        json.dumps(dict(json.loads(payload), mutant=None, line=None, span=None)), seed="1"
+    )
     now, again = reply.get("now"), reply.get("again")
     elsewhere = (other or {}).get("now")
-    if not (isinstance(now, list) and isinstance(again, list)
-            and isinstance(elsewhere, list)
-            and len(now) == len(again) == len(elsewhere) == len(calls)):
+    if not (
+        isinstance(now, list)
+        and isinstance(again, list)
+        and isinstance(elsewhere, list)
+        and len(now) == len(again) == len(elsewhere) == len(calls)
+    ):
         return None
     stable = [a == b == c for a, b, c in zip(now, again, elsewhere)]
     if mutant is None:

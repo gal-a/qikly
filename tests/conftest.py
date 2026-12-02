@@ -3,6 +3,7 @@ Shared fixtures. Everything here runs offline: no test in this suite may make
 a network call, because a test suite that needs an API key is a test suite that
 gets skipped in CI and then stops catching anything.
 """
+
 import os
 import sys
 
@@ -42,8 +43,7 @@ def _no_network(monkeypatch):
         host = address[0] if isinstance(address, tuple) and address else None
         if host in _LOOPBACK:
             return real_connect(self, address, *a, **k)
-        raise AssertionError(
-            "a test attempted a network connection to %r" % (address,))
+        raise AssertionError("a test attempted a network connection to %r" % (address,))
 
     monkeypatch.setattr(socket.socket, "connect", _blocked)
     monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
@@ -52,8 +52,14 @@ def _no_network(monkeypatch):
 @pytest.fixture(autouse=True)
 def _clean_llm_env(monkeypatch):
     """Provider selection reads the environment, so isolate it per test."""
-    for var in ("API_KEY", "LLM_PROVIDER", "LLM_MODEL", "GEMINI_API_KEY",
-                "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
+    for var in (
+        "API_KEY",
+        "LLM_PROVIDER",
+        "LLM_MODEL",
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+    ):
         monkeypatch.delenv(var, raising=False)
     # And never a drafting call from --scaffold, even with a key in a
     # settings file: a test that wants one patches the call itself.
@@ -76,14 +82,19 @@ def pytest_collection_modifyitems(config, items):
     if not getattr(config.option, "loadgroup", False):
         return
     for item in items:
-        names = sorted({str(m.args[0] if m.args else m.kwargs.get("name", "default"))
-                        for m in item.iter_markers("xdist_group")})
+        names = sorted(
+            {
+                str(m.args[0] if m.args else m.kwargs.get("name", "default"))
+                for m in item.iter_markers("xdist_group")
+            }
+        )
         nodeid = item.nodeid
         if not names or nodeid.rfind("@") > nodeid.rfind("]"):
             continue
         tagged = "%s@%s" % (nodeid, "_".join(names))
         if hasattr(item, "_id"):
             from _pytest.nodeid import coerce_node_id
+
             item._id = coerce_node_id(tagged)
         else:
             item._nodeid = tagged

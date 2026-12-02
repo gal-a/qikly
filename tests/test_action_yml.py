@@ -12,6 +12,7 @@ That already nearly happened here: the first version uploaded
 exists. The real directories are `outputs/tests/` and `outputs/agent_src/`.
 Nothing would have caught it.
 """
+
 import os
 
 import pytest
@@ -44,18 +45,22 @@ def test_every_directory_it_uploads_is_one_the_code_writes(action):
     from qikly.agent_tools import junit
     from qikly.orchestrator import orchestrator
 
-    upload = next(s for s in action["runs"]["steps"]
-                  if s.get("uses", "").startswith("actions/upload-artifact"))
+    upload = next(
+        s
+        for s in action["runs"]["steps"]
+        if s.get("uses", "").startswith("actions/upload-artifact")
+    )
     paths = [p.strip().rstrip("/") for p in upload["with"]["path"].split("\n") if p.strip()]
 
     assert orchestrator.GENERATED_TESTS_ROOT in paths, (
         f"the generated suite lives in {orchestrator.GENERATED_TESTS_ROOT}, "
-        f"which the action does not upload: {paths}")
+        f"which the action does not upload: {paths}"
+    )
     # The JUnit directory has to be inside something uploaded, or the one
     # artifact another system can read never leaves the runner.
-    assert any(junit.JUNIT_DIR.startswith(p + "/") or junit.JUNIT_DIR == p
-               for p in paths), (
-        f"{junit.JUNIT_DIR} is not covered by any uploaded path: {paths}")
+    assert any(junit.JUNIT_DIR.startswith(p + "/") or junit.JUNIT_DIR == p for p in paths), (
+        f"{junit.JUNIT_DIR} is not covered by any uploaded path: {paths}"
+    )
 
 
 def test_the_junit_glob_excludes_the_per_stage_files(action):
@@ -70,7 +75,8 @@ def test_the_junit_glob_excludes_the_per_stage_files(action):
     for stage in resolve_stage_order({}):
         assert stage in script, (
             f"stage {stage!r} is not excluded by the action's JUnit glob, so a "
-            f"per-stage file could be reported as the run's result")
+            f"per-stage file could be reported as the run's result"
+        )
 
 
 def test_the_version_check_is_disabled_by_the_real_variable_name(action):
@@ -164,9 +170,12 @@ def test_every_documented_repo_url_points_at_the_real_one():
 
     owner = GITHUB_REPO.split("/")[0]
     bad = {}
-    for path in (["README.md", "action.yml", "pyproject.toml",
-                  ".pre-commit-hooks.yaml"] + glob.glob("docs/*.md")
-                 + ["docs/index.html"] + glob.glob(".github/workflows/*.yml")):
+    for path in (
+        ["README.md", "action.yml", "pyproject.toml", ".pre-commit-hooks.yaml"]
+        + glob.glob("docs/*.md")
+        + ["docs/index.html"]
+        + glob.glob(".github/workflows/*.yml")
+    ):
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
             text = handle.read()
         # Two different questions. A github.com link in prose should be this
@@ -178,9 +187,23 @@ def test_every_documented_repo_url_points_at_the_real_one():
         # one: github.com/marketplace/actions/... is the Marketplace listing,
         # not a user called "marketplace". Without this the guard rejects the
         # project's own listing, which is how it was found.
-        reserved = {"marketplace", "features", "sponsors", "orgs", "topics",
-                    "settings", "apps", "collections", "about", "pricing",
-                    "security", "enterprise", "login", "join", "site"}
+        reserved = {
+            "marketplace",
+            "features",
+            "sponsors",
+            "orgs",
+            "topics",
+            "settings",
+            "apps",
+            "collections",
+            "about",
+            "pricing",
+            "security",
+            "enterprise",
+            "login",
+            "join",
+            "site",
+        }
         # A dependency downloaded by a workflow is the one honest reason to
         # name somebody else's repository. The registry publishes
         # mcp-publisher as a release binary rather than a package, so the
@@ -193,19 +216,33 @@ def test_every_documented_repo_url_points_at_the_real_one():
         # so a reader can check each one; the landing page's "Found in real
         # code" list links the same reports. Named one by one for the same
         # reason: each new finding is added here on purpose.
-        allowed = {"modelcontextprotocol/registry",
-                   "BrianPugh/cyclopts", "Goldziher/prompt-template",
-                   "basnijholt/markdown-code-runner", "martinblech/xmltodict",
-                   "onlyreadai/onlyread",
-                   "AlexFlipnote/discord.http", "Vedantgitbot/booth",
-                   "ronikobrosly/RetroFlow", "AhsanSheraz/pywho",
-                   "Yhonatangayer/shroom"}
+        allowed = {
+            "modelcontextprotocol/registry",
+            "BrianPugh/cyclopts",
+            "Goldziher/prompt-template",
+            "basnijholt/markdown-code-runner",
+            "martinblech/xmltodict",
+            "onlyreadai/onlyread",
+            "AlexFlipnote/discord.http",
+            "Vedantgitbot/booth",
+            "ronikobrosly/RetroFlow",
+            "AhsanSheraz/pywho",
+            "Yhonatangayer/shroom",
+        }
         wrong = sorted(
-            {m for m in re.findall(r"github\.com/([\w.-]+/[\w.-]+)", text)
-             if not m.startswith(owner + "/") and m.split("/")[0] not in reserved
-             and m not in allowed}
-            | {m for m in re.findall(r"uses:\s*([\w.-]+/[\w.-]+)", text)
-               if m.split("/")[-1] == "qikly" and not m.startswith(owner + "/")})
+            {
+                m
+                for m in re.findall(r"github\.com/([\w.-]+/[\w.-]+)", text)
+                if not m.startswith(owner + "/")
+                and m.split("/")[0] not in reserved
+                and m not in allowed
+            }
+            | {
+                m
+                for m in re.findall(r"uses:\s*([\w.-]+/[\w.-]+)", text)
+                if m.split("/")[-1] == "qikly" and not m.startswith(owner + "/")
+            }
+        )
         if wrong:
             bad[path] = wrong
     assert not bad, f"documents naming a repo that is not {owner}'s: {bad}"
@@ -241,25 +278,29 @@ def test_every_pinned_use_of_our_own_action_is_the_current_version():
     import qikly
 
     root = pathlib.Path(qikly.__file__).resolve().parents[2]
-    declared = re.search(r'^version\s*=\s*"([^"]+)"',
-                         (root / "pyproject.toml").read_text(encoding="utf-8"),
-                         re.M).group(1)
+    declared = re.search(
+        r'^version\s*=\s*"([^"]+)"', (root / "pyproject.toml").read_text(encoding="utf-8"), re.M
+    ).group(1)
     # Two forms are correct: the exact current version, and the moving
     # major alias that release.yml repoints on every publish. Anything
     # else is a pin that has gone stale.
-    expected = {f"gal-a/qikly@v{declared}",
-                f"gal-a/qikly@v{declared.split(chr(46))[0]}"}
+    expected = {f"gal-a/qikly@v{declared}", f"gal-a/qikly@v{declared.split(chr(46))[0]}"}
 
     stale = {}
-    for path in list(root.glob("*.md")) + list(root.glob("docs/*.md"))             + list(root.glob(".github/workflows/*.yml")):
+    for path in (
+        list(root.glob("*.md"))
+        + list(root.glob("docs/*.md"))
+        + list(root.glob(".github/workflows/*.yml"))
+    ):
         if path.name == "CHANGELOG.md":
             continue  # a changelog records what past versions said, on purpose
         text = path.read_text(encoding="utf-8")
         # Prose also names this action's pin bare, as in "`@v0.3.4` is an exact
         # pin", and that form went stale unnoticed for three releases. A tag
         # after a name or a slash belongs to some other action, so it is left out.
-        bare = ["gal-a/qikly" + m for m in
-                re.findall(r"(?<![\w/.-])@v[0-9]+\.[0-9]+\.[0-9]+", text)]
+        bare = [
+            "gal-a/qikly" + m for m in re.findall(r"(?<![\w/.-])@v[0-9]+\.[0-9]+\.[0-9]+", text)
+        ]
         for found in re.findall(r"gal-a/qikly@v[0-9][^\s`'\"]*", text) + bare:
             if found not in expected:
                 stale.setdefault(path.name, set()).add(found)
@@ -281,10 +322,12 @@ def test_every_version_pin_a_reader_would_copy_is_the_current_one():
 
     with open(os.path.join(ROOT, "pyproject.toml"), encoding="utf-8") as handle:
         current = re.search(r'^version = "([^"]+)"', handle.read(), re.M).group(1)
-    paths = (["README.md", "action.yml"]
-             + glob.glob(os.path.join(ROOT, "docs", "*.md"))
-             + glob.glob(os.path.join(ROOT, ".github", "workflows", "qikly-*.yml"))
-             + glob.glob(os.path.join(ROOT, "docs", "examples", "*.yml")))
+    paths = (
+        ["README.md", "action.yml"]
+        + glob.glob(os.path.join(ROOT, "docs", "*.md"))
+        + glob.glob(os.path.join(ROOT, ".github", "workflows", "qikly-*.yml"))
+        + glob.glob(os.path.join(ROOT, "docs", "examples", "*.yml"))
+    )
     found, stale = 0, {}
     for path in paths:
         with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
@@ -295,4 +338,3 @@ def test_every_version_pin_a_reader_would_copy_is_the_current_one():
             stale[os.path.relpath(os.path.join(ROOT, path), ROOT)] = old
     assert found, "no qikly== pin found: this guard is no longer looking anywhere"
     assert not stale, "pins that are not %s: %s" % (current, stale)
-

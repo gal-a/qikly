@@ -31,6 +31,7 @@ here, so "still waiting, 30s" is the whole truth available, and inventing a
 percentage would be the kind of made-up reassurance this project exists to
 argue against.
 """
+
 import os
 import sys
 import threading
@@ -64,8 +65,7 @@ class Heartbeat(object):
     a sleep that has to run to the end.
     """
 
-    def __init__(self, label, stream=None, first=FIRST_TICK_SECONDS,
-                 interval=TICK_SECONDS):
+    def __init__(self, label, stream=None, first=FIRST_TICK_SECONDS, interval=TICK_SECONDS):
         self.label = label
         self.stream = stream if stream is not None else sys.stderr
         self.first = first
@@ -95,8 +95,9 @@ class Heartbeat(object):
             elapsed = time.monotonic() - started
             self.ticks += 1
             try:
-                self.stream.write("  [%s] still waiting on the model, %ds\n"
-                                  % (self._label(), int(elapsed)))
+                self.stream.write(
+                    "  [%s] still waiting on the model, %ds\n" % (self._label(), int(elapsed))
+                )
                 self.stream.flush()
             except Exception:
                 # A closed or replaced stream must never take down a run over

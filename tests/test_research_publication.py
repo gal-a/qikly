@@ -16,6 +16,7 @@ The split itself is applied when the public branch is built, since the
 harnesses import each other and moving the private ones to another repository
 would break that. See MAINTAIN.md in the private repository.
 """
+
 import os
 import re
 
@@ -27,12 +28,16 @@ README = os.path.join(RESEARCH, "README.md")
 
 # Public because each backs a figure that is already published: the 38%
 # detection rate, the 950 cross-run verdicts, and the intervals under both.
-EXPECTED_PUBLIC = {"mutation_test.py", "backanalysis.py", "stats_helpers.py",
-                   "stage_breakdown.py",
-                   # Backs no published figure. Public for the reason
-                   # mutation_test.py is: its own result was withdrawn, and a
-                   # withdrawal nobody can reproduce is just an assertion.
-                   "consensus.py"}
+EXPECTED_PUBLIC = {
+    "mutation_test.py",
+    "backanalysis.py",
+    "stats_helpers.py",
+    "stage_breakdown.py",
+    # Backs no published figure. Public for the reason
+    # mutation_test.py is: its own result was withdrawn, and a
+    # withdrawal nobody can reproduce is just an assertion.
+    "consensus.py",
+}
 
 
 def _classified():
@@ -46,8 +51,9 @@ def _classified():
 
 
 def _harnesses():
-    return {n for n in os.listdir(RESEARCH)
-            if n.endswith((".py", ".ps1")) and not n.startswith("__")}
+    return {
+        n for n in os.listdir(RESEARCH) if n.endswith((".py", ".ps1")) and not n.startswith("__")
+    }
 
 
 def test_every_harness_is_classified():
@@ -80,16 +86,17 @@ def test_no_classification_names_a_file_that_is_gone():
     classified = _classified()
     present = _harnesses()
 
-    missing_public = {n for n, kind in classified.items()
-                      if kind == "public" and n not in present}
+    missing_public = {n for n, kind in classified.items() if kind == "public" and n not in present}
     assert not missing_public, (
         "classified public but absent, so a published figure has no visible "
-        "harness: " + ", ".join(sorted(missing_public)))
+        "harness: " + ", ".join(sorted(missing_public))
+    )
 
     private = {n for n, kind in classified.items() if kind == "private"}
     missing_private = private - present
     assert not missing_private or missing_private == private, (
-        "classified private but absent: " + ", ".join(sorted(missing_private)))
+        "classified private but absent: " + ", ".join(sorted(missing_private))
+    )
 
 
 @pytest.mark.parametrize("name", sorted(EXPECTED_PUBLIC))
@@ -110,8 +117,7 @@ def test_the_refinement_harnesses_are_private():
     publish deliberately rather than by default.
     """
     classified = _classified()
-    for name in ("escaped_faults.py", "strictness.py", "shared_substrate.py",
-                 "false_rejection.py"):
+    for name in ("escaped_faults.py", "strictness.py", "shared_substrate.py", "false_rejection.py"):
         if name in _harnesses():
             assert classified.get(name) == "private", f"{name} should not ship yet"
 
@@ -123,8 +129,7 @@ def test_a_public_harness_never_imports_a_private_one():
     would only appear for people who cloned the public repository.
     """
     classified = _classified()
-    private = {n[:-3] for n, kind in classified.items()
-               if kind == "private" and n.endswith(".py")}
+    private = {n[:-3] for n, kind in classified.items() if kind == "private" and n.endswith(".py")}
     offenders = []
     for name, kind in classified.items():
         if kind != "public" or not name.endswith(".py"):

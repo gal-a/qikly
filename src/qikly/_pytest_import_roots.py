@@ -40,6 +40,7 @@ shadowing, and it is first. Anything appended, `PYTHONPATH` included, sits
 behind it and changes nothing, which is why `PYTHONPATH` alone did not fix
 this.
 """
+
 import os
 import sys
 

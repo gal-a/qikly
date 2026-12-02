@@ -13,6 +13,7 @@ Offline by default. Before a release, check every footer link still answers:
 
     QIKLY_CHECK_LINKS=1 python -m pytest -q tests/test_landing_page_footer.py
 """
+
 import os
 import re
 import urllib.request
@@ -28,7 +29,7 @@ LINKEDIN_URL = "https://www.linkedin.com/in/galarav/"
 def _footer():
     with open(os.path.join(ROOT, "docs", "index.html"), encoding="utf-8") as handle:
         page = handle.read()
-    return page[page.index("<footer>"):page.index("</footer>")]
+    return page[page.index("<footer>") : page.index("</footer>")]
 
 
 def test_the_footer_carries_every_channel_we_want_counted():
@@ -40,14 +41,18 @@ def test_the_footer_carries_every_channel_we_want_counted():
     these: to find out which of three channels a visitor actually uses.
     """
     footer = _footer()
-    for url, counter in ((SUBSTACK_URL, "footer-substack"),
-                         (X_URL, "footer-x"),
-                         (LINKEDIN_URL, "footer-linkedin")):
+    for url, counter in (
+        (SUBSTACK_URL, "footer-substack"),
+        (X_URL, "footer-x"),
+        (LINKEDIN_URL, "footer-linkedin"),
+    ):
         pattern = r'<a href="%s"[^>]*data-goatcounter-click="%s"' % (
-            re.escape(url), re.escape(counter))
+            re.escape(url),
+            re.escape(counter),
+        )
         assert re.search(pattern, footer), (
-            "%s is missing from the footer, or is not counted as %s"
-            % (url, counter))
+            "%s is missing from the footer, or is not counted as %s" % (url, counter)
+        )
 
 
 def test_the_footer_names_no_retired_book():
@@ -57,8 +62,9 @@ def test_the_footer_names_no_retired_book():
     assert "leanpub.com" not in _footer()
 
 
-@pytest.mark.skipif(not os.environ.get("QIKLY_CHECK_LINKS"),
-                    reason="network check, set QIKLY_CHECK_LINKS=1 to run")
+@pytest.mark.skipif(
+    not os.environ.get("QIKLY_CHECK_LINKS"), reason="network check, set QIKLY_CHECK_LINKS=1 to run"
+)
 @pytest.mark.parametrize("url", re.findall(r'href="(https?://[^"]+)"', _footer()))
 def test_every_footer_link_still_answers(url, monkeypatch):
     # conftest blocks the network for every test; this one exists to use it.

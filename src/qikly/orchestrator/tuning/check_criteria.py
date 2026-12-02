@@ -35,6 +35,7 @@ never blocks a run. A checker that refused to run on a false positive would be
 worse than the stalls it prevents, and a model judging whether two English
 sentences can both hold is not reliable enough to be given that power.
 """
+
 import json
 import re
 
@@ -129,7 +130,7 @@ def parse_findings(raw):
     if start == -1 or end == -1 or end < start:
         return []
     try:
-        data = json.loads(text[start:end + 1])
+        data = json.loads(text[start : end + 1])
     except json.JSONDecodeError:
         return []
     if not isinstance(data, list):
@@ -137,11 +138,13 @@ def parse_findings(raw):
     out = []
     for item in data:
         if isinstance(item, dict) and item.get("criterion"):
-            out.append({
-                "criterion": _unbulleted(item.get("criterion", "")),
-                "conflicts_with": _unbulleted(item.get("conflicts_with", "")),
-                "why": str(item.get("why", "")),
-            })
+            out.append(
+                {
+                    "criterion": _unbulleted(item.get("criterion", "")),
+                    "conflicts_with": _unbulleted(item.get("conflicts_with", "")),
+                    "why": str(item.get("why", "")),
+                }
+            )
     return out
 
 
@@ -157,9 +160,11 @@ def build_prompt(requirements, criteria, description=None):
     if isinstance(description, list):
         # A description written as a list of lines, not its Python repr.
         description = "\n".join(str(d) for d in description)
-    return PROMPT.format(description=(description or "(none)"),
-                         requirements=_as_lines(requirements),
-                         criteria=_as_lines(criteria))
+    return PROMPT.format(
+        description=(description or "(none)"),
+        requirements=_as_lines(requirements),
+        criteria=_as_lines(criteria),
+    )
 
 
 def check(task_id, seed=None):
@@ -177,6 +182,7 @@ def check(task_id, seed=None):
 
     try:
         from qikly.score_questions import drop_question_lines
+
         with open(task_config_path(task_id), encoding="utf-8") as handle:
             cfg = yaml.safe_load(drop_question_lines(handle.read())) or {}
     except Exception:
@@ -188,9 +194,11 @@ def check(task_id, seed=None):
         return []
 
     try:
-        raw = call_llm("acceptance_criteria_review",
-                       build_prompt(requirements, criteria,
-                                    cfg.get("description")), seed=seed)
+        raw = call_llm(
+            "acceptance_criteria_review",
+            build_prompt(requirements, criteria, cfg.get("description")),
+            seed=seed,
+        )
     except Exception:
         return []
     return parse_findings(raw)
@@ -201,8 +209,10 @@ def report(task_id, findings, printer=print):
     if not findings:
         printer(f"[{task_id}] no contradictions found within the specification.")
         return 0
-    printer(f"[{task_id}] {len(findings)} possible contradiction(s). "
-            f"Each one is a stage that will burn its whole budget without converging:")
+    printer(
+        f"[{task_id}] {len(findings)} possible contradiction(s). "
+        f"Each one is a stage that will burn its whole budget without converging:"
+    )
     for f in findings:
         printer(f"  criterion : {f['criterion']}")
         printer(f"  conflicts : {f['conflicts_with']}")

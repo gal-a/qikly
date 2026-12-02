@@ -5,6 +5,7 @@ Two signals with different blind spots, so each is pinned separately, and one
 test holds the reason both exist: pytest names a helper's file when the helper
 raises and never names it when the helper merely returns the wrong value.
 """
+
 import os
 import subprocess
 import sys
@@ -35,17 +36,23 @@ def project(tmp_path, monkeypatch):
     code = root / "outputs" / "agent_src" / "code" / "PRICING"
     tests = root / "outputs" / "tests" / "PRICING"
     _write(str(root / "helpers" / "__init__.py"), "")
-    _write(str(root / "helpers" / "money.py"), """
+    _write(
+        str(root / "helpers" / "money.py"),
+        """
         def to_cents(amount):
             return int(amount * 100)
-    """)
-    _write(str(code / "pricing.py"), """
+    """,
+    )
+    _write(
+        str(code / "pricing.py"),
+        """
         from helpers.money import to_cents
 
 
         def total_cents(amount):
             return to_cents(amount)
-    """)
+    """,
+    )
     _write(str(tests / "test_pricing.py"), "def test_nothing():\n    pass\n")
     monkeypatch.chdir(root)
     return {"root": str(root), "code": str(code), "tests": str(tests)}
@@ -53,43 +60,53 @@ def project(tmp_path, monkeypatch):
 
 # --- the static signal -------------------------------------------------------
 
+
 def test_a_helper_imported_from_outside_the_task_is_named(project):
     assert unwritable_imports(project["code"]) == ["helpers/money.py"]
 
 
 def test_a_task_that_imports_nothing_local_reports_nothing(project):
-    _write(os.path.join(project["code"], "pricing.py"), """
+    _write(
+        os.path.join(project["code"], "pricing.py"),
+        """
         import json
 
 
         def total_cents(amount):
             return json.dumps(amount)
-    """)
+    """,
+    )
     assert unwritable_imports(project["code"]) == []
 
 
 def test_a_sibling_inside_the_task_is_not_out_of_scope(project):
     """The task owns its whole directory, so a module it wrote is writable."""
     _write(os.path.join(project["code"], "rounding.py"), "def half_up(x):\n    return x\n")
-    _write(os.path.join(project["code"], "pricing.py"), """
+    _write(
+        os.path.join(project["code"], "pricing.py"),
+        """
         import rounding
 
 
         def total_cents(amount):
             return rounding.half_up(amount)
-    """)
+    """,
+    )
     assert unwritable_imports(project["code"]) == []
 
 
 def test_a_relative_import_is_never_out_of_scope(project):
     """`from .x import y` cannot reach outside the package it is written in."""
-    _write(os.path.join(project["code"], "pricing.py"), """
+    _write(
+        os.path.join(project["code"], "pricing.py"),
+        """
         from .rounding import half_up
 
 
         def total_cents(amount):
             return half_up(amount)
-    """)
+    """,
+    )
     assert unwritable_imports(project["code"]) == []
 
 
@@ -130,6 +147,7 @@ def test_a_missing_code_directory_reports_nothing(project):
 
 # --- the dynamic signal ------------------------------------------------------
 
+
 def test_a_frame_in_a_helper_is_reported(project):
     raw = "helpers/money.py:2: in to_cents\n    raise ValueError('x')\n"
     assert implicated_files(raw, project["code"], project["tests"]) == ["helpers/money.py"]
@@ -148,7 +166,8 @@ def test_the_generated_tests_are_never_reported(project):
 def test_a_file_outside_the_project_is_never_reported(project):
     """pytest's own frames and every installed dependency stay out."""
     raw = "%s:404: in call\n" % os.path.join(
-        os.path.dirname(project["root"]), "site-packages", "pluggy", "_hooks.py")
+        os.path.dirname(project["root"]), "site-packages", "pluggy", "_hooks.py"
+    )
     assert implicated_files(raw, project["code"], project["tests"]) == []
 
 
@@ -160,7 +179,8 @@ def test_a_path_that_does_not_exist_is_not_invented(project):
 def test_an_unnormalised_absolute_path_still_matches(project):
     """pytest prints one when the helper is reached through sys.path."""
     raw = "%s:2: ValueError: bad amount\n" % os.path.join(
-        project["root"], "outputs", "..", "helpers", "money.py")
+        project["root"], "outputs", "..", "helpers", "money.py"
+    )
     assert implicated_files(raw, project["code"], project["tests"]) == ["helpers/money.py"]
 
 
@@ -171,8 +191,7 @@ def test_a_conftest_is_test_infrastructure_wherever_it_sits(project):
 
 
 def test_the_same_helper_named_twice_is_reported_once(project):
-    raw = ("helpers/money.py:2: in to_cents\n"
-           "helpers/money.py:7: in to_cents\n")
+    raw = "helpers/money.py:2: in to_cents\nhelpers/money.py:7: in to_cents\n"
     assert implicated_files(raw, project["code"], project["tests"]) == ["helpers/money.py"]
 
 
@@ -256,31 +275,52 @@ def test_the_answer_does_not_depend_on_the_working_directory(tmp_path, monkeypat
 
 # --- why there are two of them ----------------------------------------------
 
+
 @pytest.mark.parametrize("tb_mode", ["line", "short", "auto"])
 def test_a_helper_that_raises_is_named_at_every_traceback_rung(tmp_path, tb_mode):
     root = tmp_path / "raises"
-    _write(str(root / "util.py"), """
+    _write(
+        str(root / "util.py"),
+        """
         def to_cents(amount):
             raise ValueError("bad amount")
-    """)
-    _write(str(root / "test_it.py"), """
+    """,
+    )
+    _write(
+        str(root / "test_it.py"),
+        """
         from util import to_cents
 
 
         def test_cents():
             assert to_cents(0.125) == 13
-    """)
+    """,
+    )
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "test_it.py", "-q", "--tb=" + tb_mode,
-         "-p", "no:cacheprovider", "-o", "addopts="],
-        cwd=str(root), capture_output=True, text=True)
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "test_it.py",
+            "-q",
+            "--tb=" + tb_mode,
+            "-p",
+            "no:cacheprovider",
+            "-o",
+            "addopts=",
+        ],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+    )
     assert "util.py" in proc.stdout, proc.stdout
     # And the module reads it out of that real output, rather than this test
     # only confirming something about pytest. Without this line the test
     # would pass with `implicated_files` deleted, which an audit pointed out
     # on 2026-09-29.
-    assert implicated_files(proc.stdout, str(root / "code"), str(root / "t"),
-                            str(root)) == ["util.py"]
+    assert implicated_files(proc.stdout, str(root / "code"), str(root / "t"), str(root)) == [
+        "util.py"
+    ]
 
 
 @pytest.mark.parametrize("tb_mode", ["line", "short", "auto"])
@@ -291,31 +331,50 @@ def test_a_helper_that_returns_the_wrong_value_is_named_at_none_of_them(tmp_path
     file at all: the only frame is the assertion in the test.
     """
     root = tmp_path / "quiet"
-    _write(str(root / "util.py"), """
+    _write(
+        str(root / "util.py"),
+        """
         def to_cents(amount):
             return int(amount * 100)
-    """)
-    _write(str(root / "test_it.py"), """
+    """,
+    )
+    _write(
+        str(root / "test_it.py"),
+        """
         from util import to_cents
 
 
         def test_cents():
             assert to_cents(0.125) == 13
-    """)
+    """,
+    )
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "test_it.py", "-q", "--tb=" + tb_mode,
-         "-p", "no:cacheprovider", "-o", "addopts="],
-        cwd=str(root), capture_output=True, text=True)
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            "test_it.py",
+            "-q",
+            "--tb=" + tb_mode,
+            "-p",
+            "no:cacheprovider",
+            "-o",
+            "addopts=",
+        ],
+        cwd=str(root),
+        capture_output=True,
+        text=True,
+    )
     assert "1 failed" in proc.stdout, proc.stdout
     frames = [l for l in proc.stdout.splitlines() if "util.py:" in l]
     assert frames == [], proc.stdout
     # The module agrees with that, which is the half that matters: there is
     # nothing here for the dynamic signal to find, whatever it does.
-    assert implicated_files(proc.stdout, str(root / "code"), str(root / "t"),
-                            str(root)) == []
+    assert implicated_files(proc.stdout, str(root / "code"), str(root / "t"), str(root)) == []
 
 
 # --- the sentences -----------------------------------------------------------
+
 
 def test_no_files_means_no_sentence():
     assert blocked_fault_message([], "outputs/agent_src/code/X") == ""

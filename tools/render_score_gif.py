@@ -19,6 +19,7 @@ To show the published release rather than the source tree, run it from a fresh
 venv with that release installed. Needs only Pillow, and a monospace font
 (Consolas, Cascadia Mono or DejaVu Sans Mono).
 """
+
 import glob
 import io
 import os
@@ -34,19 +35,24 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXAMPLE = os.path.join(ROOT, "docs", "examples", "pricing")
 OUTPUT = os.path.join(ROOT, "docs", "images", "qikly_score.gif")
-QUESTIONS = (1, 3, 8)   # a boundary, the other boundary, letter case: three kinds of gap
+QUESTIONS = (1, 3, 8)  # a boundary, the other boundary, letter case: three kinds of gap
 COMMAND = "qikly --score pricing.py"
 
 W, H = 1000, 590
 BG, BAR, FG, DIM = (13, 17, 23), (22, 27, 34), (230, 237, 243), (139, 148, 158)
 ORANGE, TEAL, PROMPT = (240, 136, 62), (43, 168, 175), (63, 184, 175)
 
-REGULAR = (r"C:\Windows\Fonts\consola.ttf", r"C:\Windows\Fonts\CascadiaMono.ttf",
-           "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
-           "/System/Library/Fonts/Menlo.ttc")
-BOLD_FONTS = (r"C:\Windows\Fonts\consolab.ttf",
-              "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
-              "/System/Library/Fonts/Menlo.ttc")
+REGULAR = (
+    r"C:\Windows\Fonts\consola.ttf",
+    r"C:\Windows\Fonts\CascadiaMono.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+    "/System/Library/Fonts/Menlo.ttc",
+)
+BOLD_FONTS = (
+    r"C:\Windows\Fonts\consolab.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+    "/System/Library/Fonts/Menlo.ttc",
+)
 
 
 def _font(candidates):
@@ -71,11 +77,22 @@ def run_the_real_thing():
         # A project marker, so the run behaves as it does in a real project.
         with open(os.path.join(work, "pyproject.toml"), "w", encoding="utf-8") as f:
             f.write('[project]\nname = "pricing-demo"\n')
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", QIKLY_NO_VERSION_CHECK="1",
-                   PYTHONUNBUFFERED="1", NO_COLOR="1",
-                   PYTHONPATH=os.path.join(ROOT, "src") + os.pathsep + os.environ.get("PYTHONPATH", ""))
-        done = subprocess.run([sys.executable, "-m", "qikly.cli", "--score", "pricing.py"], cwd=work,
-                              capture_output=True, text=True, encoding="utf-8", env=env)
+        env = dict(
+            os.environ,
+            PYTHONIOENCODING="utf-8",
+            QIKLY_NO_VERSION_CHECK="1",
+            PYTHONUNBUFFERED="1",
+            NO_COLOR="1",
+            PYTHONPATH=os.path.join(ROOT, "src") + os.pathsep + os.environ.get("PYTHONPATH", ""),
+        )
+        done = subprocess.run(
+            [sys.executable, "-m", "qikly.cli", "--score", "pricing.py"],
+            cwd=work,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            env=env,
+        )
         lines = done.stdout.splitlines()
         reports = sorted(glob.glob(os.path.join(work, "qikly-suite-score", "pricing*.md")))
         if len(lines) < 6 or not reports:
@@ -107,8 +124,10 @@ def main():
     scoring = next(l for l in lines if l.startswith("Scoring against"))
     tagged = [l for l in lines if l.startswith("[pricing.py]")]
     headline, missed, opened, nxt = tagged[0], tagged[1], tagged[2], tagged[3]
-    missed = re.sub(r"one line each: .*$", "one line each: ./qikly-suite-score/pricing.py_%s.md" % stamp, missed)
-    section = report[report.index("## Questions your tests leave open"):]
+    missed = re.sub(
+        r"one line each: .*$", "one line each: ./qikly-suite-score/pricing.py_%s.md" % stamp, missed
+    )
+    section = report[report.index("## Questions your tests leave open") :]
     found = {}
     for m in re.finditer(r"(?m)^(\d+)\. (.*)$", section):
         found.setdefault(int(m.group(1)), m.group(2))
@@ -165,7 +184,7 @@ def main():
         add(frame(k, 0, 0, 0, 0, True), 70)
     add(frame(n, 0, 0, 0, 0, True), 450)
     add(frame(n, 1, 0, 0, 0, True), 700)
-    for i in range(4):                       # the real wait was about five seconds
+    for i in range(4):  # the real wait was about five seconds
         add(frame(n, 1, 0, 0, 0, i % 2 == 1), 400)
     add(frame(n, 1, 1, 0, 0, False), 1800)
     add(frame(n, 1, 1, 1, 0, False), 700)
@@ -174,10 +193,19 @@ def main():
 
     palette = frames[-1].quantize(colors=128, method=Image.Quantize.MEDIANCUT)
     quantised = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
-    quantised[0].save(OUTPUT, save_all=True, append_images=quantised[1:], duration=durations,
-                      loop=0, optimize=True, disposal=1)
-    print("wrote %s: %d frames, %.1f s, %d KB" % (OUTPUT, len(frames), sum(durations) / 1000,
-                                                  os.path.getsize(OUTPUT) // 1024))
+    quantised[0].save(
+        OUTPUT,
+        save_all=True,
+        append_images=quantised[1:],
+        duration=durations,
+        loop=0,
+        optimize=True,
+        disposal=1,
+    )
+    print(
+        "wrote %s: %d frames, %.1f s, %d KB"
+        % (OUTPUT, len(frames), sum(durations) / 1000, os.path.getsize(OUTPUT) // 1024)
+    )
     print(headline)
 
 

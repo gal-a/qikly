@@ -10,6 +10,7 @@ The Jira module is the clearest case. `parse_issue` is a dict in and criteria
 out, so every case worth getting right is tested here with no network. What is
 left to break when Atlassian changes something is one GET.
 """
+
 import json
 import os
 
@@ -21,6 +22,7 @@ from qikly.orchestrator.reports import trend_report
 
 # ================================================================ jira ======
 
+
 def _issue(description=None, fields=None):
     payload = {"fields": {"description": description}}
     payload["fields"].update(fields or {})
@@ -28,8 +30,9 @@ def _issue(description=None, fields=None):
 
 
 def test_a_plain_description_with_a_criteria_heading():
-    criteria, where = jira.parse_issue(_issue(
-        "Some background.\n\n## Acceptance Criteria\n- one\n- two\n"))
+    criteria, where = jira.parse_issue(
+        _issue("Some background.\n\n## Acceptance Criteria\n- one\n- two\n")
+    )
     assert criteria == ["one", "two"]
     assert where == "description"
 
@@ -41,7 +44,8 @@ def test_a_named_field_wins_over_the_description():
     """
     criteria, where = jira.parse_issue(
         _issue("- background bullet", {"customfield_10038": "- the real rule"}),
-        field_names={"customfield_10038": "Acceptance Criteria"})
+        field_names={"customfield_10038": "Acceptance Criteria"},
+    )
     assert criteria == ["the real rule"]
     assert where == "Acceptance Criteria"
 
@@ -54,7 +58,8 @@ def test_a_custom_field_id_is_never_guessed_at():
     the alternative is reading an arbitrary field into somebody's bar.
     """
     criteria, where = jira.parse_issue(
-        _issue("- from the description", {"customfield_10038": "- from a field"}))
+        _issue("- from the description", {"customfield_10038": "- from a field"})
+    )
     assert criteria == ["from the description"]
     assert where == "description"
 
@@ -62,7 +67,8 @@ def test_a_custom_field_id_is_never_guessed_at():
 def test_a_field_with_a_different_name_is_not_treated_as_criteria():
     criteria, _ = jira.parse_issue(
         _issue("- real one", {"customfield_1": "- a QA note"}),
-        field_names={"customfield_1": "QA Notes"})
+        field_names={"customfield_1": "QA Notes"},
+    )
     assert criteria == ["real one"]
 
 
@@ -72,16 +78,39 @@ def test_atlassian_document_format_becomes_text_the_parser_understands():
     survive the flattening, because finding a criteria section is the whole
     reason the text is being rebuilt.
     """
-    adf = {"type": "doc", "content": [
-        {"type": "heading", "attrs": {"level": 2},
-         "content": [{"type": "text", "text": "Acceptance Criteria"}]},
-        {"type": "bulletList", "content": [
-            {"type": "listItem", "content": [
-                {"type": "paragraph", "content": [{"type": "text", "text": "first rule"}]}]},
-            {"type": "listItem", "content": [
-                {"type": "paragraph", "content": [{"type": "text", "text": "second rule"}]}]},
-        ]},
-    ]}
+    adf = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "heading",
+                "attrs": {"level": 2},
+                "content": [{"type": "text", "text": "Acceptance Criteria"}],
+            },
+            {
+                "type": "bulletList",
+                "content": [
+                    {
+                        "type": "listItem",
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "content": [{"type": "text", "text": "first rule"}],
+                            }
+                        ],
+                    },
+                    {
+                        "type": "listItem",
+                        "content": [
+                            {
+                                "type": "paragraph",
+                                "content": [{"type": "text", "text": "second rule"}],
+                            }
+                        ],
+                    },
+                ],
+            },
+        ],
+    }
     text = jira.adf_to_text(adf)
     assert "Acceptance Criteria" in text
     criteria, _ = jira.parse_issue({"fields": {"description": adf}})
@@ -94,8 +123,9 @@ def test_an_issue_with_no_criteria_returns_nothing_rather_than_prose():
     standard this project argues against, and a ticket description is mostly
     prose.
     """
-    criteria, _ = jira.parse_issue(_issue(
-        "This should merge the files correctly and handle errors sensibly."))
+    criteria, _ = jira.parse_issue(
+        _issue("This should merge the files correctly and handle errors sensibly.")
+    )
     assert criteria == []
 
 
@@ -142,13 +172,24 @@ def test_the_same_parser_serves_both_importers():
 
 # =============================================================== trends =====
 
+
 def _summary(tmp_path, task, stamp, passed, model="m", batch=0):
-    (tmp_path / f"{task}_{stamp}.json").write_text(json.dumps({
-        "schema_version": 4, "task_id": task, "run_timestamp": stamp,
-        "passed_overall": passed,
-        "provenance": {"model": model, "criteria_per_batch": batch,
-                       "max_retries_per_stage": 10},
-    }), encoding="utf-8")
+    (tmp_path / f"{task}_{stamp}.json").write_text(
+        json.dumps(
+            {
+                "schema_version": 4,
+                "task_id": task,
+                "run_timestamp": stamp,
+                "passed_overall": passed,
+                "provenance": {
+                    "model": model,
+                    "criteria_per_batch": batch,
+                    "max_retries_per_stage": 10,
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def test_runs_are_bucketed_in_time_order(tmp_path):
@@ -187,9 +228,8 @@ def test_no_trend_line_is_drawn(tmp_path):
     are printed instead.
     """
     for i, passed in enumerate([True, True, False, False]):
-        _summary(tmp_path, "T", f"2026010{i+1}_000000", passed)
-    text = trend_report.render(
-        trend_report.collect(grain="day", summary_dir=str(tmp_path)), "day")
+        _summary(tmp_path, "T", f"2026010{i + 1}_000000", passed)
+    text = trend_report.render(trend_report.collect(grain="day", summary_dir=str(tmp_path)), "day")
     for verdict in ("improving", "declining", "getting worse", "upward", "downward"):
         assert verdict not in text.lower()
     assert "no trend line is drawn" in text.lower()
@@ -214,11 +254,16 @@ def test_an_unreadable_summary_is_skipped_not_fatal(tmp_path):
 
 # =========================================================== pr comment =====
 
+
 def _payload(task, passed, stages, model="gemini-3.5-flash-lite"):
-    return {"schema_version": 4, "task_id": task, "run_timestamp": "20260101_000000",
-            "passed_overall": passed, "stage_iterations": stages,
-            "provenance": {"model": model, "criteria_per_batch": 0,
-                           "qikly_version": "0.1.0"}}
+    return {
+        "schema_version": 4,
+        "task_id": task,
+        "run_timestamp": "20260101_000000",
+        "passed_overall": passed,
+        "stage_iterations": stages,
+        "provenance": {"model": model, "criteria_per_batch": 0, "qikly_version": "0.1.0"},
+    }
 
 
 def test_a_converged_run_says_so_in_the_first_line():
@@ -238,8 +283,9 @@ def test_a_stall_is_framed_as_an_outcome_not_a_broken_build():
 
 
 def test_several_tasks_render_as_a_table():
-    body = pr_comment.render([_payload("A", True, {"unit": 1}),
-                              _payload("B", False, {"integration": 4})])
+    body = pr_comment.render(
+        [_payload("A", True, {"unit": 1}), _payload("B", False, {"integration": 4})]
+    )
     assert "1 of 2 task(s) converged" in body
     assert "| `A` |" in body and "| `B` |" in body
 
@@ -271,14 +317,16 @@ def test_only_the_newest_run_per_task_is_reported(tmp_path):
     """
     for stamp, passed in (("20260101_000000", False), ("20260301_000000", True)):
         (tmp_path / f"T_{stamp}.json").write_text(
-            json.dumps(_payload("T", passed, {"unit": 1})
-                       | {"run_timestamp": stamp}), encoding="utf-8")
+            json.dumps(_payload("T", passed, {"unit": 1}) | {"run_timestamp": stamp}),
+            encoding="utf-8",
+        )
     runs = pr_comment.latest_runs(summary_dir=str(tmp_path))
     assert len(runs) == 1
     assert runs[0]["run_timestamp"] == "20260301_000000"
 
 
 # ============================================== the PR workflow template ====
+
 
 def test_the_pr_workflow_validates_before_it_spends():
     """
@@ -288,8 +336,9 @@ def test_the_pr_workflow_validates_before_it_spends():
     import yaml
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"),
-              encoding="utf-8") as handle:
+    with open(
+        os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"), encoding="utf-8"
+    ) as handle:
         workflow = yaml.safe_load(handle)
 
     steps = workflow["jobs"]["qikly"]["steps"]
@@ -304,8 +353,9 @@ def test_the_pr_workflow_validates_before_it_spends():
 def test_the_pr_workflow_updates_one_comment_rather_than_adding_many():
     """A pull request with fourteen bot comments is one nobody reads."""
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"),
-              encoding="utf-8") as handle:
+    with open(
+        os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"), encoding="utf-8"
+    ) as handle:
         text = handle.read()
     assert "updateComment" in text
     assert "qikly-run" in text, "the marker that finds the previous comment"
@@ -315,7 +365,8 @@ def test_the_pr_workflow_asks_for_the_least_permission_it_needs():
     import yaml
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"),
-              encoding="utf-8") as handle:
+    with open(
+        os.path.join(root, ".github", "workflows", "qikly-pr-example.yml"), encoding="utf-8"
+    ) as handle:
         workflow = yaml.safe_load(handle)
     assert workflow["permissions"] == {"contents": "read", "pull-requests": "write"}

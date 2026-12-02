@@ -13,8 +13,12 @@ MAX_ROWS_PER_FILE = 40
 _SNIFF_BYTES = 8192
 
 # Longest first, because the UTF-32 little-endian mark begins with UTF-16's.
-_BOMS = ((b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"),
-         (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"))
+_BOMS = (
+    (b"\xff\xfe\x00\x00", "utf-32"),
+    (b"\x00\x00\xfe\xff", "utf-32"),
+    (b"\xff\xfe", "utf-16"),
+    (b"\xfe\xff", "utf-16"),
+)
 
 
 def _head(path):
@@ -70,8 +74,10 @@ def read_fixtures(paths, max_rows=MAX_ROWS_PER_FILE):
         if looks_binary(path):
             # Named, so the model knows the input exists, and said to hold no
             # rows, so it does not propose one for a file it cannot append to.
-            blocks.append(f"### {name}\n(binary or non-UTF-8 file, {os.path.getsize(path)} "
-                          f"bytes: contents not shown, and no row can be proposed for it)")
+            blocks.append(
+                f"### {name}\n(binary or non-UTF-8 file, {os.path.getsize(path)} "
+                f"bytes: contents not shown, and no row can be proposed for it)"
+            )
             continue
         try:
             with open(path, encoding=text_encoding(path), errors="replace") as handle:
@@ -79,7 +85,7 @@ def read_fixtures(paths, max_rows=MAX_ROWS_PER_FILE):
         except OSError as e:
             blocks.append(f"### {name}\n(could not be read: {type(e).__name__})")
             continue
-        shown = lines[: max_rows + 1]          # +1 for the header
+        shown = lines[: max_rows + 1]  # +1 for the header
         body = "\n".join(shown)
         if len(lines) > len(shown):
             body += f"\n... {len(lines) - len(shown)} more row(s) not shown"

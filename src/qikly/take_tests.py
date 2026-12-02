@@ -27,6 +27,7 @@ line, and only a file carrying it is replaced. Copies left over from an
 earlier take that this one did not write are removed, so a rerun leaves no
 duplicates.
 """
+
 import json
 import os
 import re
@@ -42,9 +43,20 @@ STAGES = ("integration", "system", "unit")
 MARKER = "# Written by qikly from your answers"
 FOLDER = "qikly_generated"
 # Folders that are qikly's or the environment's, never the user's tests.
-_NOT_TESTS = {"outputs", "inputs_private", "inputs_public", "qikly-suite-score",
-              "venv", ".venv", "env", "__pycache__", "node_modules", "build",
-              "dist", FOLDER}
+_NOT_TESTS = {
+    "outputs",
+    "inputs_private",
+    "inputs_public",
+    "qikly-suite-score",
+    "venv",
+    ".venv",
+    "env",
+    "__pycache__",
+    "node_modules",
+    "build",
+    "dist",
+    FOLDER,
+}
 
 
 def _read(path):
@@ -98,6 +110,7 @@ def task_config(cwd, task_id):
 
 def _project_root(cwd, path):
     from qikly.start import project_root
+
     return project_root(path, cwd)
 
 
@@ -126,7 +139,9 @@ def own_import(cwd, task, test_dir):
     pattern = re.compile(
         r"^\s*(?:from\s+([\w.]+)\s+import\s+(?:\(?\s*)?[^\n]*\b%s\b"
         r"|from\s+([\w.]*\b%s)\s+import|import\s+([\w.]*\b%s)\b)"
-        % (re.escape(stem), re.escape(stem), re.escape(stem)), re.M)
+        % (re.escape(stem), re.escape(stem), re.escape(stem)),
+        re.M,
+    )
     for here, dirs, names in os.walk(test_dir):
         dirs[:] = sorted(d for d in dirs if d not in _NOT_TESTS and not d.startswith("."))
         for name in sorted(names):
@@ -137,8 +152,11 @@ def own_import(cwd, task, test_dir):
                     candidate = f"{found.group(1)}.{stem}"
                 else:
                     candidate = found.group(2) or found.group(3)
-                if candidate and not candidate.startswith("outputs.") \
-                        and candidate.split(".")[-1] == stem:
+                if (
+                    candidate
+                    and not candidate.startswith("outputs.")
+                    and candidate.split(".")[-1] == stem
+                ):
                     return module, candidate
     return module, start_probe.dotted_name(path, _project_root(cwd, path))
 
@@ -166,8 +184,12 @@ def rewrite(text, theirs, ours, task_id):
                     out.append(f"from {package} import {n}")
             return "\n".join(out)
 
-        text = re.sub(r"^from\s+%s\s+import\s+(\(?[^\n]+\)?)\s*$" % re.escape(package),
-                      from_package, text, flags=re.M)
+        text = re.sub(
+            r"^from\s+%s\s+import\s+(\(?[^\n]+\)?)\s*$" % re.escape(package),
+            from_package,
+            text,
+            flags=re.M,
+        )
         text = text.replace(theirs, ours)
     else:
         # A package seed: the copy holds the package under the task folder.
@@ -176,8 +198,9 @@ def rewrite(text, theirs, ours, task_id):
 
 
 def _still_reaches_outputs(text):
-    return "outputs.agent_src" in text or "outputs/agent_src" in text or \
-        "outputs\\agent_src" in text
+    return (
+        "outputs.agent_src" in text or "outputs/agent_src" in text or "outputs\\agent_src" in text
+    )
 
 
 def _conftest_for(cwd, task, folder):
@@ -192,13 +215,15 @@ def _conftest_for(cwd, task, folder):
     else:
         base = start_probe.import_base(path, _project_root(cwd, path))
     rel = os.path.relpath(base, folder)
-    return (f"{MARKER}.\n"
-            f'"""Puts the folder your code is imported from on the path, so the\n'
-            f'copied tests import your module wherever pytest is run from."""\n'
-            f"import os\nimport sys\n\n"
-            f"_BASE = os.path.normpath(os.path.join(os.path.dirname("
-            f"os.path.abspath(__file__)), {rel!r}))\n"
-            f"if _BASE not in sys.path:\n    sys.path.insert(0, _BASE)\n")
+    return (
+        f"{MARKER}.\n"
+        f'"""Puts the folder your code is imported from on the path, so the\n'
+        f'copied tests import your module wherever pytest is run from."""\n'
+        f"import os\nimport sys\n\n"
+        f"_BASE = os.path.normpath(os.path.join(os.path.dirname("
+        f"os.path.abspath(__file__)), {rel!r}))\n"
+        f"if _BASE not in sys.path:\n    sys.path.insert(0, _BASE)\n"
+    )
 
 
 def _write(path, text, written, skipped):
@@ -223,19 +248,21 @@ def take(cwd, task_id, test_dir, say=print):
         return None, f"there is no task {task_id} under inputs_private/config/tasks"
     names = own_import(cwd, task, test_dir)
     if names is None:
-        return None, (f"{task_id} does not test code of yours: it has no "
-                      f"`seed: implementation`")
+        return None, (f"{task_id} does not test code of yours: it has no `seed: implementation`")
     theirs, ours = names
     implementation = str((task.get("seed") or {}).get("implementation") or "")
     stem = os.path.splitext(os.path.basename(implementation))[0]
     if theirs and importable(stem) != stem:
-        return None, (f"{os.path.basename(implementation)} cannot be imported by "
-                      f"that name, so copied tests could not import it either. "
-                      f"Rename it to {importable(stem)}.py and run again")
+        return None, (
+            f"{os.path.basename(implementation)} cannot be imported by "
+            f"that name, so copied tests could not import it either. "
+            f"Rename it to {importable(stem)}.py and run again"
+        )
     source_root = os.path.join(cwd, "outputs", "tests", task_id)
     if not os.path.isdir(source_root):
-        return None, (f"{task_id} has no generated tests yet: run it first, "
-                      f"with  qikly --tasks {task_id}")
+        return None, (
+            f"{task_id} has no generated tests yet: run it first, with  qikly --tasks {task_id}"
+        )
     home = os.path.join(test_dir, FOLDER)
     dest_root = os.path.join(home, task_id.lower())
     written, skipped, refused, extras = [], [], [], []
@@ -250,20 +277,24 @@ def take(cwd, task_id, test_dir, say=print):
             if _still_reaches_outputs(text):
                 refused.append(f"{stage}/{name}")
                 continue
-            header = (f"{MARKER}, task {task_id}, {stage} stage.\n"
-                      f"# Copied from outputs/tests/{task_id}/{stage}/{name}"
-                      + (f", importing `{ours}` instead of qikly's copy" if theirs else "")
-                      + ".\n# Run qikly --take-tests again to refresh it; edits "
-                        "here are overwritten.\n\n")
+            header = (
+                f"{MARKER}, task {task_id}, {stage} stage.\n"
+                f"# Copied from outputs/tests/{task_id}/{stage}/{name}"
+                + (f", importing `{ours}` instead of qikly's copy" if theirs else "")
+                + ".\n# Run qikly --take-tests again to refresh it; edits "
+                "here are overwritten.\n\n"
+            )
             target = os.path.join(dest_root, stage, name)
-            bucket = written if name.startswith("test_") or name.endswith("_test.py") \
-                else extras
+            bucket = written if name.startswith("test_") or name.endswith("_test.py") else extras
             _write(target, header + text, bucket, skipped)
     if not written:
         for path in skipped:
             say(f"  left alone, because qikly did not write it: {path}")
-        return (written, None) if not refused else (None, "every generated test "
-                                                    "still refers to qikly's copy")
+        return (
+            (written, None)
+            if not refused
+            else (None, "every generated test still refers to qikly's copy")
+        )
     _write(os.path.join(home, "conftest.py"), _conftest_for(cwd, task, home), extras, skipped)
     # Packages all the way down, written by qikly: the same file names
     # (test_integration.py) repeat across stages and tasks, which pytest
@@ -278,8 +309,11 @@ def take(cwd, task_id, test_dir, say=print):
     # And the flat names an earlier version wrote, test_<task>_<stage>.py.
     for name in os.listdir(home):
         path = os.path.join(home, name)
-        if (name.startswith(f"test_{task_id.lower()}_") and name.endswith(".py")
-                and _read(path).startswith(MARKER)):
+        if (
+            name.startswith(f"test_{task_id.lower()}_")
+            and name.endswith(".py")
+            and _read(path).startswith(MARKER)
+        ):
             os.remove(path)
     for path in skipped:
         say(f"  left alone, because qikly did not write it: {path}")
@@ -290,10 +324,12 @@ def take(cwd, task_id, test_dir, say=print):
     # Counted as test generation saw them, the TODOs a run skips left out:
     # a test tagged with a number past that was not written from any criterion.
     from qikly.score_questions import drop_question_lines
+
     path = os.path.join(cwd, "inputs_private", "config", "tasks", task_id + ".yaml")
     try:
         seen = (yaml.safe_load(drop_question_lines(_read(path))) or {}).get(
-            "acceptance_criteria") or []
+            "acceptance_criteria"
+        ) or []
     except yaml.YAMLError:
         seen = task.get("acceptance_criteria") or []
     return written + extras, _run(cwd, written, len(seen))
@@ -352,6 +388,7 @@ def _tagged_tests(paths, criteria_count):
     test_sum in another read as tagged.
     """
     from qikly import traceability
+
     pairs = {}
     for path in paths:
         if not path.endswith(".py"):
@@ -363,8 +400,7 @@ def _tagged_tests(paths, criteria_count):
             continue
         stem = os.path.splitext(os.path.basename(path))[0]
         for name, indices in traced.items():
-            if isinstance(indices, list) and any(
-                    0 < i <= criteria_count for i in indices):
+            if isinstance(indices, list) and any(0 < i <= criteria_count for i in indices):
                 pairs[(stem, name)] = [i for i in indices if 0 < i <= criteria_count]
     return pairs
 
@@ -378,6 +414,7 @@ def criteria_with_origin(cwd, task_id):
     import yaml
 
     from qikly.score_questions import DROPPED, _ITEM, expand_answers, is_todo
+
     path = os.path.join(cwd, "inputs_private", "config", "tasks", task_id + ".yaml")
     text = expand_answers(_read(path), keep_dropped=True)[0]
     # The values come from YAML, as test generation reads them. Parsing each
@@ -395,13 +432,15 @@ def criteria_with_origin(cwd, task_id):
     # Who wrote each item, read from the notes above it, item by item in file
     # order: one entry for every top-level `- ` line, however its value parses.
     origins, origin, indent = [], "you", None
-    for line in lines[start + 1:]:
+    for line in lines[start + 1 :]:
         if line and not line[0].isspace() and not line.startswith("#"):
             break
         if "#? CHECK:" in line:
             origin = "check"
-        elif ("#? Answer below drafted by qikly from your README" in line
-              or "#? Drafted from your documentation" in line):
+        elif (
+            "#? Answer below drafted by qikly from your README" in line
+            or "#? Drafted from your documentation" in line
+        ):
             origin = "docs"
         item = _ITEM.match(line)
         if item and not line.lstrip().startswith("#"):
@@ -428,16 +467,35 @@ def _run(cwd, paths, criteria_count=0):
     xml_path = os.path.join(tempfile.mkdtemp(), "result.xml")
     try:
         done = subprocess.run(
-            [sys.executable, "-m", "pytest", "-q", "-o", "addopts=",
-             "-p", "no:cacheprovider", "--continue-on-collection-errors",
-             "--junitxml", xml_path] + paths,
-            cwd=cwd, capture_output=True, text=True, timeout=600,
-            encoding="utf-8", errors="replace")
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-o",
+                "addopts=",
+                "-p",
+                "no:cacheprovider",
+                "--continue-on-collection-errors",
+                "--junitxml",
+                xml_path,
+            ]
+            + paths,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=600,
+            encoding="utf-8",
+            errors="replace",
+        )
     except (subprocess.TimeoutExpired, OSError):
         return "the copied tests could not be run"
     lines = [l for l in done.stdout.splitlines() if l.strip()]
-    summary = next((l for l in reversed(lines)
-                    if re.search(r"\b(passed|failed|error)", l)), "").strip("= ").strip()
+    summary = (
+        next((l for l in reversed(lines) if re.search(r"\b(passed|failed|error)", l)), "")
+        .strip("= ")
+        .strip()
+    )
     disagree, missing, no_import, broken, unanswered = [], [], [], [], []
     tagged = _tagged_tests(paths, criteria_count)
     try:
@@ -450,24 +508,24 @@ def _run(cwd, paths, criteria_count=0):
             problem = case.find("error")
         if problem is None:
             continue
-        label = (case.get("classname", "").replace(".", "/") + "::" + case.get("name", "")
-                 ).strip(":")
+        label = (case.get("classname", "").replace(".", "/") + "::" + case.get("name", "")).strip(
+            ":"
+        )
         text = (problem.get("message") or "") + "\n" + (problem.text or "")
         # A file pytest could not collect is reported as a nameless case; it
         # says nothing about the user's code, whatever exception it carries.
         collection = problem.tag == "error" and (
-            problem.get("message") == "collection failure" or not case.get("name"))
+            problem.get("message") == "collection failure" or not case.get("name")
+        )
         if _MISSING.search(text):
             missing.append(label)
         elif re.search(r"ModuleNotFoundError|ImportError", text):
             no_import.append(label)
-        elif collection or "SyntaxError" in text or \
-                ("fixture '" in text and "not found" in text):
+        elif collection or "SyntaxError" in text or ("fixture '" in text and "not found" in text):
             broken.append(label)
         elif problem.tag == "error" and not case.get("name"):
             broken.append(label)
-        elif (_stem_of(case.get("classname", "")),
-              case.get("name", "").split("[")[0]) in tagged:
+        elif (_stem_of(case.get("classname", "")), case.get("name", "").split("[")[0]) in tagged:
             disagree.append(label)
         else:
             unanswered.append(label)
@@ -484,17 +542,22 @@ def _stem_of(classname):
 
 def report(say, cwd, written, result, task_id):
     tests = [p for p in written if os.path.basename(p).startswith("test_")]
-    say(f"Copied {len(tests)} test file{'' if len(tests) == 1 else 's'} into "
-        f"your tests, importing your own code:")
+    say(
+        f"Copied {len(tests)} test file{'' if len(tests) == 1 else 's'} into "
+        f"your tests, importing your own code:"
+    )
     for path in tests:
         say(f"  {os.path.relpath(path, cwd)}")
     others = len(written) - len(tests)
     if others:
-        home = os.path.relpath(os.path.dirname(os.path.dirname(os.path.dirname(tests[0])))
-                               if tests else cwd, cwd)
-        say(f"  and {others} supporting file{'' if others == 1 else 's'} under "
+        home = os.path.relpath(
+            os.path.dirname(os.path.dirname(os.path.dirname(tests[0]))) if tests else cwd, cwd
+        )
+        say(
+            f"  and {others} supporting file{'' if others == 1 else 's'} under "
             f"{home}{os.sep}: a conftest.py that makes your code importable, and "
-            f"__init__.py files")
+            f"__init__.py files"
+        )
     if not result:
         return
     if isinstance(result, str):
@@ -503,60 +566,76 @@ def report(say, cwd, written, result, task_id):
     summary, disagree, missing, no_import, broken, unanswered = result
     say(f"Run on your own code: {summary or 'no result'}.")
     if unanswered:
-        say("These fail on your code but were not written from any of your "
+        say(
+            "These fail on your code but were not written from any of your "
             "criteria: they are the test writer's own reading of your code or "
             "your requirements, which can be wrong. Check each one before "
-            "changing anything; if the test is wrong, delete it:")
+            "changing anything; if the test is wrong, delete it:"
+        )
         for name in unanswered:
             say(f"  {name}")
     if disagree:
         # Never "apply the same fix": on python-dotenv the test asserted more
         # than the answer said, and the copy's change to pass it altered a
         # documented default. Which side is wrong is for a person to judge.
-        say("These fail on your code and were written from your criteria. Either "
+        say(
+            "These fail on your code and were written from your criteria. Either "
             "your code disagrees with the criterion, or the test asserts more than "
             "the criterion said. Compare each with its criterion before changing "
             "anything. qikly's change to its own copy, which makes them pass, is "
-            "in " + os.path.join("outputs", "logs", "patches", task_id) + os.sep
-            + "; read it before taking any of it:")
-        tagged = _tagged_tests(tests, 10 ** 6)
+            "in "
+            + os.path.join("outputs", "logs", "patches", task_id)
+            + os.sep
+            + "; read it before taking any of it:"
+        )
+        tagged = _tagged_tests(tests, 10**6)
         criteria = criteria_with_origin(cwd, task_id)
         drafted = False
         for name in disagree:
             say(f"  {name}")
-            key = (_stem_of(name.split("::")[0].replace("/", ".")),
-                   name.split("::")[-1].split("[")[0])
+            key = (
+                _stem_of(name.split("::")[0].replace("/", ".")),
+                name.split("::")[-1].split("[")[0],
+            )
             for i in tagged.get(key, [])[:2]:
                 if 0 < i <= len(criteria):
                     text, origin = criteria[i - 1]
-                    note = {"docs": "  (drafted by qikly from your README, docs or docstrings)",
-                            "check": "  (qikly's guess: read it first)"
-                            }.get(origin, "")
+                    note = {
+                        "docs": "  (drafted by qikly from your README, docs or docstrings)",
+                        "check": "  (qikly's guess: read it first)",
+                    }.get(origin, "")
                     drafted = drafted or origin != "you"
                     say(f"      criterion {i}: {text}{note}")
         if drafted:
-            say("  A drafted criterion was written without your code. Where it and "
+            say(
+                "  A drafted criterion was written without your code. Where it and "
                 "your code disagree, which one is right is yours to decide: change "
-                "the criterion in the task file, or the code.")
+                "the criterion in the task file, or the code."
+            )
     if missing:
-        say("These call something your code does not have, usually a helper "
+        say(
+            "These call something your code does not have, usually a helper "
             "qikly's coding agent added to its copy while fixing it. Take the "
-            "helper from the same patch, or delete these tests:")
+            "helper from the same patch, or delete these tests:"
+        )
         for name in missing:
             say(f"  {name}")
     if no_import:
-        say("These could not import your module from where pytest ran. Run "
+        say(
+            "These could not import your module from where pytest ran. Run "
             "pytest from this folder, or set PYTHONPATH to the folder your "
-            "code is imported from:")
+            "code is imported from:"
+        )
         for name in no_import:
             say(f"  {name}")
     if broken:
-        say("These could not be collected at all, which says nothing about your "
-            "code; the step-by-step report shows why:")
+        say(
+            "These could not be collected at all, which says nothing about your "
+            "code; the step-by-step report shows why:"
+        )
         for name in broken:
             say(f"  {name}")
-    say("Some read the example data by a path relative to this folder, so run "
-        "pytest from here.")
+    say("Some read the example data by a path relative to this folder, so run pytest from here.")
 
 
 def main(task_ids, cwd, test_dir=None):
@@ -565,8 +644,7 @@ def main(task_ids, cwd, test_dir=None):
     for task_id in [t.strip() for t in task_ids.split(",") if t.strip()]:
         folder = test_dir or remembered_folder(cwd, task_id) or os.path.join(cwd, "tests")
         if not task_config(cwd, task_id):
-            print(f"Nothing copied: there is no task {task_id} under "
-                  f"inputs_private/config/tasks.")
+            print(f"Nothing copied: there is no task {task_id} under inputs_private/config/tasks.")
             status = 2
             continue
         os.makedirs(folder, exist_ok=True)
@@ -575,8 +653,7 @@ def main(task_ids, cwd, test_dir=None):
             print(f"Nothing copied for {task_id}: {result}.")
             status = 2
         elif not written:
-            print(f"Nothing copied for {task_id}: every target file is one qikly "
-                  f"did not write.")
+            print(f"Nothing copied for {task_id}: every target file is one qikly did not write.")
             status = 2
         else:
             report(print, cwd, written, result, task_id)

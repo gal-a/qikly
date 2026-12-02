@@ -9,6 +9,7 @@ merge base) to the files as they are on disk, so work not yet committed counts
 and commits that landed on REF afterwards do not. A file git does not track
 yet counts as changed on every line.
 """
+
 import os
 import re
 import subprocess
@@ -25,11 +26,14 @@ def _git(folder, *args):
     """(exit code, stdout, stderr) of one git command run in `folder`."""
     try:
         done = subprocess.run(
-            ["git", "-c", "core.quotepath=off"] + list(args), cwd=folder,
-            capture_output=True, encoding="utf-8", errors="replace")
+            ["git", "-c", "core.quotepath=off"] + list(args),
+            cwd=folder,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+        )
     except FileNotFoundError:
-        raise ChangedLinesError(
-            "--changed-since needs git, and no git command was found.")
+        raise ChangedLinesError("--changed-since needs git, and no git command was found.")
     return done.returncode, done.stdout, done.stderr
 
 
@@ -81,32 +85,42 @@ def changed_since(ref, where):
     code, out, err = _git(folder, "rev-parse", "--show-toplevel")
     if code:
         raise ChangedLinesError(
-            f"--changed-since needs a git repository, and git found none at "
-            f"{folder}: {err.strip()}")
+            f"--changed-since needs a git repository, and git found none at {folder}: {err.strip()}"
+        )
     root = out.strip()
 
     # A ref that starts with a dash would be read by git as an option.
-    if ref.startswith("-") or _git(root, "rev-parse", "--verify", "--quiet",
-                                   ref + "^{commit}")[0]:
+    if ref.startswith("-") or _git(root, "rev-parse", "--verify", "--quiet", ref + "^{commit}")[0]:
         raise ChangedLinesError(
             f"git knows no commit called {ref}. Name a branch, tag or commit, "
             f"such as  --changed-since origin/main. In CI, fetch the history "
-            f"first: with actions/checkout, set  fetch-depth: 0.")
+            f"first: with actions/checkout, set  fetch-depth: 0."
+        )
     code, out, _ = _git(root, "merge-base", ref, "HEAD")
     if code:
         raise ChangedLinesError(
             f"git found no commit that {ref} and the current branch share, "
             f"usually because the checkout is shallow. With actions/checkout, "
-            f"set  fetch-depth: 0.")
+            f"set  fetch-depth: 0."
+        )
     base = out.strip()
 
     code, diff, err = _git(
-        root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv",
-        "--find-renames", "--src-prefix=a/", "--dst-prefix=b/", base, "--")
+        root,
+        "diff",
+        "-U0",
+        "--no-color",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--find-renames",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        base,
+        "--",
+    )
     if code:
         raise ChangedLinesError(f"git diff failed: {err.strip()}")
-    changed = {key(os.path.join(root, name)): lines
-               for name, lines in parse_diff(diff).items()}
+    changed = {key(os.path.join(root, name)): lines for name, lines in parse_diff(diff).items()}
 
     code, out, err = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if code:
@@ -120,8 +134,9 @@ def changed_since(ref, where):
 def python_files_under(changed, where):
     """The changed .py files that `where`, a file or a folder, covers."""
     top = key(where)
-    return sorted(p for p in changed
-                  if p.endswith(".py") and (p == top or p.startswith(top + os.sep)))
+    return sorted(
+        p for p in changed if p.endswith(".py") and (p == top or p.startswith(top + os.sep))
+    )
 
 
 def touches(lines, span):
@@ -150,11 +165,17 @@ def provenance(ref, where, tests=None):
     root = out.strip()
     code, out, err = _git(root, "merge-base", ref, "HEAD")
     if code:
-        raise ChangedLinesError(f"git found no commit that {ref} and the current branch share: {err.strip()}")
+        raise ChangedLinesError(
+            f"git found no commit that {ref} and the current branch share: {err.strip()}"
+        )
     base = out.strip()
     code, head, _ = _git(root, "rev-parse", "HEAD")
-    info = {"commit": head.strip() if code == 0 and head.strip() else None, "base": base,
-            "tests_changed": None, "tests_deleted": None}
+    info = {
+        "commit": head.strip() if code == 0 and head.strip() else None,
+        "base": base,
+        "tests_changed": None,
+        "tests_deleted": None,
+    }
     if not tests:
         return info
     try:
@@ -165,12 +186,38 @@ def provenance(ref, where, tests=None):
         return info
     # --literal-pathspecs: a folder called tests/[ab] is that folder, not a pattern.
     found = {}
-    for key, args in (("changed", ("--literal-pathspecs", "diff", "--name-only", "-z", "--diff-filter=d",
-                                   base, "--", rel)),
-                      ("deleted", ("--literal-pathspecs", "diff", "--name-only", "-z", "--diff-filter=D",
-                                   base, "--", rel)),
-                      ("new", ("--literal-pathspecs", "ls-files", "--others", "--exclude-standard", "-z",
-                               "--", rel))):
+    for key, args in (
+        (
+            "changed",
+            (
+                "--literal-pathspecs",
+                "diff",
+                "--name-only",
+                "-z",
+                "--diff-filter=d",
+                base,
+                "--",
+                rel,
+            ),
+        ),
+        (
+            "deleted",
+            (
+                "--literal-pathspecs",
+                "diff",
+                "--name-only",
+                "-z",
+                "--diff-filter=D",
+                base,
+                "--",
+                rel,
+            ),
+        ),
+        (
+            "new",
+            ("--literal-pathspecs", "ls-files", "--others", "--exclude-standard", "-z", "--", rel),
+        ),
+    ):
         code, out, _ = _git(root, *args)
         if code:
             return info

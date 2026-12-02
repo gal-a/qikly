@@ -17,6 +17,7 @@ README quietly showing the old one.
 The stage lists have no include mechanism either, so those copies are
 maintained by hand, and this is the check that they have not drifted.
 """
+
 import hashlib
 import os
 import re
@@ -51,9 +52,9 @@ def _png_text_chunks(path):
     assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{path} is not a PNG"
     found, pos = {}, 8
     while pos + 8 <= len(data):
-        length, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        length, kind = struct.unpack(">I4s", data[pos : pos + 8])
         if kind == b"tEXt":
-            key, _, value = data[pos + 8:pos + 8 + length].partition(b"\0")
+            key, _, value = data[pos + 8 : pos + 8 + length].partition(b"\0")
             found[key.decode("latin-1")] = value.decode("latin-1")
         pos += 12 + length
     return found
@@ -67,7 +68,8 @@ def test_the_readme_shows_the_diagram_as_an_image():
     readme = _read("README.md")
     assert "```mermaid" not in readme, (
         "README.md has a mermaid block again; PyPI prints it as source, so "
-        "show the rendered image instead")
+        "show the rendered image instead"
+    )
     assert IMAGE_URL in readme, "README.md no longer shows the flow diagram"
 
 
@@ -77,7 +79,8 @@ def test_the_image_was_rendered_from_the_current_diagram():
     assert found == expected, (
         "docs/images/qikly_flow.png was drawn from a different version of the "
         "diagram in docs/design_1_case_study.md; run "
-        "`python tools/render_flow_diagram.py` and commit the image")
+        "`python tools/render_flow_diagram.py` and commit the image"
+    )
 
 
 def test_the_repair_loop_is_drawn_and_highlighted():
@@ -89,9 +92,12 @@ def test_the_repair_loop_is_drawn_and_highlighted():
     the wrong arrows.
     """
     diagram = _diagram()
-    edges = [line.strip() for line in diagram.split("\n")
-             if any(arrow in line for arrow in ("-->", ".->", ".-x"))
-             and not line.strip().startswith(("linkStyle", "class"))]
+    edges = [
+        line.strip()
+        for line in diagram.split("\n")
+        if any(arrow in line for arrow in ("-->", ".->", ".-x"))
+        and not line.strip().startswith(("linkStyle", "class"))
+    ]
 
     back = next((i for i, e in enumerate(edges) if e.startswith("FAIL")), None)
     assert back is not None, "no edge runs from the failure back to the agent"
@@ -102,7 +108,8 @@ def test_the_repair_loop_is_drawn_and_highlighted():
     highlighted = {int(n) for group in styled for n in group.split(",")}
     assert back in highlighted, (
         f"linkStyle highlights {sorted(highlighted)} but the repair loop is "
-        f"edge {back}; an edge was probably added above it")
+        f"edge {back}; an edge was probably added above it"
+    )
 
 
 def test_the_passing_path_is_drawn_in_its_own_colour():
@@ -111,7 +118,8 @@ def test_the_passing_path_is_drawn_in_its_own_colour():
     reader different things if they look different.
     """
     assert re.search(r"linkStyle \d+ stroke:#15803d", _diagram()), (
-        "the pass edge has lost its green")
+        "the pass edge has lost its green"
+    )
 
 
 def _stage_list(name):
@@ -132,8 +140,8 @@ def test_both_documents_describe_the_run_the_same_way():
     """
     readme, design = (_stage_list(name) for name in STAGES_DOCS)
     assert readme.split() == design.split(), (
-        "the stage list in README.md and docs/design_3_mechanism.md have "
-        "drifted apart")
+        "the stage list in README.md and docs/design_3_mechanism.md have drifted apart"
+    )
 
 
 @pytest.mark.parametrize("name", sorted({DIAGRAM_DOC} | set(STAGES_DOCS)))
@@ -155,5 +163,4 @@ def test_the_diagram_shows_what_a_stalled_run_still_gives_you():
     """
     diagram = _diagram()
     assert "STALL" in diagram, "the diagram no longer shows a non-converged run"
-    assert "audit trail" in diagram, (
-        "the stall outcome no longer says what you get from it")
+    assert "audit trail" in diagram, "the stall outcome no longer says what you get from it"

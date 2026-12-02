@@ -51,6 +51,7 @@ install, and anything already under that name is moved to a timestamped copy
 first, because `.github/instructions/` is a directory people write their own
 files into and the name is ours by convention rather than by right.
 """
+
 import os
 import shutil
 
@@ -85,7 +86,8 @@ POINTER = os.path.join(".github", "instructions", SKILL_NAME + ".instructions.md
 # whether rewriting the file is an upgrade or an overwrite.
 _POINTER_SIGNATURE = '---\napplyTo: "**"\n---\n\n# qikly\n'
 
-POINTER_TEXT = """---
+POINTER_TEXT = (
+    """---
 applyTo: "**"
 ---
 
@@ -104,7 +106,9 @@ a passing suite means something.
 that already exists: `qikly --score PATH --with-tests PATH`. It plants
 one fault at a time and reports which ones the tests did not notice. No API
 key, no model call, and nothing in the repository is modified.
-""" % SKILL_NAME
+"""
+    % SKILL_NAME
+)
 
 # Kept for callers that predate the other hosts.
 TARGET = TARGETS["claude"]
@@ -112,8 +116,7 @@ TARGET = TARGETS["claude"]
 
 def bundled_dir():
     """Where the Skill lives inside the installed package, or in a clone."""
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                        "skills", SKILL_NAME)
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "skills", SKILL_NAME)
 
 
 def _declared_version(path):
@@ -175,15 +178,17 @@ def detect(root):
     is already on disk: a project with `.cursor/` in it belongs to somebody
     using Cursor.
     """
-    found = [host for host in HOSTS
-             if host != "copilot"
-             and os.path.isdir(os.path.join(root, "." + host))]
+    found = [
+        host
+        for host in HOSTS
+        if host != "copilot" and os.path.isdir(os.path.join(root, "." + host))
+    ]
     # Copilot has no directory of its own to look for. `.github/` is in almost
     # every repository and proves nothing, so the signal is somebody already
     # writing Copilot instructions, which is a decision rather than a default.
-    if (os.path.isdir(os.path.join(root, ".github", "instructions"))
-            or os.path.isfile(os.path.join(root, ".github",
-                                           "copilot-instructions.md"))):
+    if os.path.isdir(os.path.join(root, ".github", "instructions")) or os.path.isfile(
+        os.path.join(root, ".github", "copilot-instructions.md")
+    ):
         found.append("copilot")
     # Never both. Gemini CLI reads its own directory and the cross-agent one,
     # and finding the Skill in both makes it report every skill as overriding
@@ -209,16 +214,21 @@ def install_all(root, hosts=None, force=False, dry_run=False):
     out = []
     for host in chosen:
         try:
-            destination, outcome, backup = install(
-                root, force=force, dry_run=dry_run, host=host)
+            destination, outcome, backup = install(root, force=force, dry_run=dry_run, host=host)
         except Exception as exc:
             # One host failing must not take the others with it, and must not
             # arrive as a traceback. A plain file sitting where `.cursor/`
             # should be raises from makedirs, and with `all` that abandoned
             # the run after two hosts had already been written, with no
             # summary of what had happened.
-            out.append((host, os.path.join(root, TARGETS[host]),
-                        "failed: %s: %s" % (type(exc).__name__, exc), None))
+            out.append(
+                (
+                    host,
+                    os.path.join(root, TARGETS[host]),
+                    "failed: %s: %s" % (type(exc).__name__, exc),
+                    None,
+                )
+            )
             continue
         out.append((host, destination, outcome, backup))
     return out

@@ -21,6 +21,7 @@ so a report written to a relative path goes there rather than to the user. That
 is not hypothetical: the first run of this feature wrote its report into this
 repository's own `outputs/`.
 """
+
 import io
 import re
 import os
@@ -34,7 +35,7 @@ import qikly.mutation_score as ms
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 
-MODULE = '''def line_total(quantity, unit_price):
+MODULE = """def line_total(quantity, unit_price):
     return quantity * unit_price
 
 
@@ -42,10 +43,10 @@ def apply_discount(subtotal, percent):
     if percent < 0 or percent > 100:
         raise ValueError("percent out of range")
     return subtotal - (subtotal * percent / 100)
-'''
+"""
 
 # Passes, and notices almost nothing: two examples and no boundary anywhere.
-WEAK_SUITE = '''from pricing import apply_discount, line_total
+WEAK_SUITE = """from pricing import apply_discount, line_total
 
 
 def test_line_total():
@@ -54,7 +55,7 @@ def test_line_total():
 
 def test_discount():
     assert apply_discount(100.0, 10) == 90.0
-'''
+"""
 
 
 @pytest.fixture
@@ -67,19 +68,33 @@ def project(tmp_path):
 def _run(arguments, cwd):
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
-    return subprocess.run([sys.executable, "-m", "qikly"] + arguments,
-                          cwd=cwd, env=environment, capture_output=True,
-                          text=True, timeout=600)
+    return subprocess.run(
+        [sys.executable, "-m", "qikly"] + arguments,
+        cwd=cwd,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=600,
+    )
 
 
 def _score(project, extra=()):
-    return _run(["--score-code", "pricing.py",
-                 "--with-tests", "test_pricing.py",
-                 "--score-mutants", "6", "--score-seed", "1"] + list(extra),
-                str(project))
+    return _run(
+        [
+            "--score-code",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "6",
+            "--score-seed",
+            "1",
+        ]
+        + list(extra),
+        str(project),
+    )
 
 
 def test_it_scores_a_project_qikly_has_never_seen(project):
@@ -100,12 +115,12 @@ def test_a_weak_suite_scores_badly_which_is_the_entire_point(project):
 
 
 def test_nothing_of_theirs_is_modified(project):
-    before = {p: (project / p).read_text(encoding="utf-8")
-              for p in ("pricing.py", "test_pricing.py")}
+    before = {
+        p: (project / p).read_text(encoding="utf-8") for p in ("pricing.py", "test_pricing.py")
+    }
     _score(project)
     for name, text in before.items():
-        assert (project / name).read_text(encoding="utf-8") == text, (
-            "%s was modified" % name)
+        assert (project / name).read_text(encoding="utf-8") == text, "%s was modified" % name
 
 
 def test_the_report_lands_where_the_user_is_not_in_the_project_root(project):
@@ -120,7 +135,8 @@ def test_the_report_lands_where_the_user_is_not_in_the_project_root(project):
     reports = list((project / "qikly-suite-score").glob("*.md"))
     assert reports, "no report next to the code:\n%s" % done.stdout
     assert not (project / "outputs").exists(), (
-        "it created an outputs/ tree in somebody else's project")
+        "it created an outputs/ tree in somebody else's project"
+    )
 
 
 def test_the_report_names_what_the_suite_missed(project):
@@ -142,13 +158,26 @@ def test_a_directory_of_code_works_as_well_as_one_file(tmp_path):
     tests = tmp_path / "tests"
     tests.mkdir()
     (tests / "test_pricing.py").write_text(
-        WEAK_SUITE.replace("from pricing import",
-                           "from src.billing.pricing import"), encoding="utf-8")
+        WEAK_SUITE.replace("from pricing import", "from src.billing.pricing import"),
+        encoding="utf-8",
+    )
 
-    done = _run(["--score-code", "src/billing", "--with-tests", "tests",
-                 "--score-mutants", "4", "--score-seed", "1"], str(tmp_path))
+    done = _run(
+        [
+            "--score-code",
+            "src/billing",
+            "--with-tests",
+            "tests",
+            "--score-mutants",
+            "4",
+            "--score-seed",
+            "1",
+        ],
+        str(tmp_path),
+    )
     assert "planted faults missed" in done.stdout or "not scored" in done.stdout.lower(), (
-        done.stdout + done.stderr)
+        done.stdout + done.stderr
+    )
 
 
 def test_score_tests_alone_is_refused_and_score_code_alone_finds_them(project):
@@ -167,17 +196,38 @@ def test_score_tests_alone_is_refused_and_score_code_alone_finds_them(project):
 
 def test_the_old_score_tests_name_still_works_as_an_alias(project):
     """`--with-tests` replaced `--score-tests` (2026-11-28); old commands and CI files keep working."""
-    old = _run(["--score", "pricing.py", "--score-tests", "test_pricing.py",
-                "--score-mutants", "2", "--score-seed", "1"], str(project))
-    new = _run(["--score", "pricing.py", "--with-tests", "test_pricing.py",
-                "--score-mutants", "2", "--score-seed", "1"], str(project))
+    old = _run(
+        [
+            "--score",
+            "pricing.py",
+            "--score-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "2",
+            "--score-seed",
+            "1",
+        ],
+        str(project),
+    )
+    new = _run(
+        [
+            "--score",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "2",
+            "--score-seed",
+            "1",
+        ],
+        str(project),
+    )
     assert old.returncode == new.returncode, (old.stdout + old.stderr, new.stdout + new.stderr)
     assert "unrecognized arguments" not in old.stderr
 
 
 def test_a_path_that_does_not_exist_is_reported_not_raised(project):
-    done = _run(["--score-code", "nope.py", "--with-tests", "test_pricing.py"],
-                str(project))
+    done = _run(["--score-code", "nope.py", "--with-tests", "test_pricing.py"], str(project))
     assert "Traceback" not in done.stdout + done.stderr
     assert done.returncode == 1
 
@@ -202,14 +252,21 @@ def test_a_label_from_a_path_cannot_become_a_directory():
     sys.path.insert(0, SRC)
     from qikly.mutation_score import write
 
-    result = {"task": "a/b\\c.py", "baseline": True, "caught": [],
-              "missed": [], "unscorable": 0, "total": 0}
+    result = {
+        "task": "a/b\\c.py",
+        "baseline": True,
+        "caught": [],
+        "missed": [],
+        "unscorable": 0,
+        "total": 0,
+    }
     import tempfile
 
     with tempfile.TemporaryDirectory() as tmp:
         path = write(result, [], out_dir=tmp)
         assert os.path.isfile(path)
         assert os.path.dirname(path) == tmp
+
 
 def test_the_saved_report_gives_advice_that_fits_the_mode(tmp_path):
     """
@@ -220,8 +277,15 @@ def test_the_saved_report_gives_advice_that_fits_the_mode(tmp_path):
     sys.path.insert(0, SRC)
     from qikly.mutation_score import render
 
-    foreign = {"task": "pricing.py", "baseline": False, "caught": [],
-               "missed": [], "unscorable": 0, "total": 0, "generated": False}
+    foreign = {
+        "task": "pricing.py",
+        "baseline": False,
+        "caught": [],
+        "missed": [],
+        "unscorable": 0,
+        "total": 0,
+        "generated": False,
+    }
     text = render(foreign, [])
     assert "converge" not in text, text
     assert "--with-tests" in text
@@ -251,12 +315,15 @@ def test_the_workspace_count_follows_links_like_the_copy_does(tmp_path):
             body = ast.dump(node)
             assert "followlinks" in body, (
                 "the count no longer follows links, so the ceiling can be "
-                "bypassed by a linked directory")
+                "bypassed by a linked directory"
+            )
             assert "symlinks" not in body, (
                 "the copy recreates links again, which puts the user's real "
-                "file inside the workspace")
+                "file inside the workspace"
+            )
             return
     raise AssertionError("_workspace is gone")
+
 
 def test_a_directory_link_that_loops_is_refused_not_followed(tmp_path):
     """
@@ -275,12 +342,11 @@ def test_a_directory_link_that_loops_is_refused_not_followed(tmp_path):
     (package / "sub").mkdir(parents=True)
     (package / "impl.py").write_text(MODULE, encoding="utf-8")
     (tmp_path / "test_impl.py").write_text(
-        WEAK_SUITE.replace("from pricing import", "from a.impl import"),
-        encoding="utf-8")
+        WEAK_SUITE.replace("from pricing import", "from a.impl import"), encoding="utf-8"
+    )
 
     try:
-        os.symlink(str(package), str(package / "sub" / "loop"),
-                   target_is_directory=True)
+        os.symlink(str(package), str(package / "sub" / "loop"), target_is_directory=True)
     except (OSError, NotImplementedError) as exc:
         pytest.skip("this machine will not create a symlink: %s" % exc)
     if not os.path.islink(str(package / "sub" / "loop")):
@@ -293,6 +359,7 @@ def test_a_directory_link_that_loops_is_refused_not_followed(tmp_path):
         with pytest.raises(ValueError) as caught:
             _workspace(target, tmp)
     assert "points back at" in str(caught.value)
+
 
 def test_a_byte_order_mark_does_not_stop_it(tmp_path):
     """
@@ -314,14 +381,26 @@ def test_a_byte_order_mark_does_not_stop_it(tmp_path):
 
     # The premise: Python itself is perfectly happy with this file.
     import ast
+
     ast.parse(module.read_text(encoding="utf-8-sig"))
 
-    done = _run(["--score-code", "pricing.py", "--with-tests",
-                 "test_pricing.py", "--score-mutants", "4", "--score-seed", "1"],
-                str(tmp_path))
+    done = _run(
+        [
+            "--score-code",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "4",
+            "--score-seed",
+            "1",
+        ],
+        str(tmp_path),
+    )
     output = done.stdout + done.stderr
     assert "U+FEFF" not in output, output[-400:]
     assert "planted faults missed" in output, output[-400:]
+
 
 def test_two_mutations_that_read_the_same_are_told_apart_by_line():
     """
@@ -341,7 +420,8 @@ def test_two_mutations_that_read_the_same_are_told_apart_by_line():
         "def apply_discount(subtotal, percent):\n"
         "    if percent < 0 or percent > 100:\n"
         "        raise ValueError('out of range')\n"
-        "    return subtotal - (subtotal * percent / 100)\n")
+        "    return subtotal - (subtotal * percent / 100)\n"
+    )
 
     described = [text for _, _, text in sites(source)]
     assert described, "nothing to mutate in a module with two comparisons"
@@ -355,7 +435,9 @@ def test_two_mutations_that_read_the_same_are_told_apart_by_line():
     assert len(hundreds) == 2, hundreds
     assert len(set(hundreds)) == 2, (
         "both 100s produced the same row, so the report cannot say which line "
-        "is which: %s" % hundreds)
+        "is which: %s" % hundreds
+    )
+
 
 # --------------------------------------------------- the invitation to report --
 #
@@ -365,14 +447,19 @@ def test_two_mutations_that_read_the_same_are_told_apart_by_line():
 # call sites could never fire. Since moved from the terminal to the report,
 # where it no longer competes with the next-step advice.
 
-_MISS = {"file": "pricing.py", "change": "> became >=, line 3",
-         "family": "arithmetic"}
+_MISS = {"file": "pricing.py", "change": "> became >=, line 3", "family": "arithmetic"}
 
 
 def _scored(**changes):
-    result = {"task": "pricing.py", "baseline": True, "caught": [],
-              "missed": [_MISS], "unscorable": 0, "total": 1,
-              "generated": False}
+    result = {
+        "task": "pricing.py",
+        "baseline": True,
+        "caught": [],
+        "missed": [_MISS],
+        "unscorable": 0,
+        "total": 1,
+        "generated": False,
+    }
     result.update(changes)
     return result
 
@@ -420,6 +507,7 @@ def test_the_terminal_carries_no_request(tmp_path, monkeypatch, capsys):
     assert "discussions" not in printed and "Optional" not in printed, printed
     assert "Optional: tell me" in io.open(path, encoding="utf-8").read()
 
+
 def test_the_project_root_line_is_not_shown_where_it_would_be_false(monkeypatch):
     """
     `--score-code` resolves its paths against where the command was typed and
@@ -446,15 +534,13 @@ def test_the_project_root_line_is_not_shown_where_it_would_be_false(monkeypatch)
     assert "run in" in scores_their_own_code.getvalue()
 
 
-
 def test_a_missing_tests_folder_names_the_test_file_beside_the_code(project):
     """
     A first run had test_pricing.py beside pricing.py and typed
     --with-tests tests/, as the docs show. "no suite at ...\\tests" said
     nothing about the file that was there; the message now names it.
     """
-    done = _run(["--score-code", "pricing.py", "--with-tests", "tests/"],
-                str(project))
+    done = _run(["--score-code", "pricing.py", "--with-tests", "tests/"], str(project))
     output = done.stdout + done.stderr
     assert "no suite at" in output
     assert "try --with-tests test_pricing.py" in output, output[-400:]
@@ -462,7 +548,7 @@ def test_a_missing_tests_folder_names_the_test_file_beside_the_code(project):
 
 # ------------------------------------------- tests that read outside the copy ----
 
-READS_ONE_FOLDER_UP = '''import json, pathlib
+READS_ONE_FOLDER_UP = """import json, pathlib
 from pricing import line_total
 
 SETTINGS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "settings.json").read_text())
@@ -470,7 +556,7 @@ SETTINGS = json.loads((pathlib.Path(__file__).resolve().parents[1] / "settings.j
 
 def test_line_total():
     assert line_total(SETTINGS["quantity"], 3) == 6
-'''
+"""
 
 
 def _reads_one_folder_up(tmp_path):
@@ -493,8 +579,19 @@ def test_a_suite_that_passes_at_home_is_not_blamed_on_the_environment(tmp_path):
     that said "1 passed". The user was sent to fix something that was fine.
     """
     lib = _reads_one_folder_up(tmp_path)
-    done = _run(["--score-code", "pricing.py", "--with-tests", "test_pricing.py",
-                 "--score-mutants", "3", "--score-seed", "1"], str(lib))
+    done = _run(
+        [
+            "--score-code",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "3",
+            "--score-seed",
+            "1",
+        ],
+        str(lib),
+    )
     out = done.stdout + done.stderr
     assert "fail in qikly's copy" in out
     assert "problem in your project's environment" not in out
@@ -505,8 +602,19 @@ def test_a_suite_that_passes_at_home_is_not_blamed_on_the_environment(tmp_path):
 
 def test_checking_at_home_leaves_nothing_behind(tmp_path):
     lib = _reads_one_folder_up(tmp_path)
-    _run(["--score-code", "pricing.py", "--with-tests", "test_pricing.py",
-          "--score-mutants", "3", "--score-seed", "1"], str(lib))
+    _run(
+        [
+            "--score-code",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "3",
+            "--score-seed",
+            "1",
+        ],
+        str(lib),
+    )
     left = {p.name for p in lib.rglob("*")} - {"pricing.py", "test_pricing.py"}
     assert not {n for n in left if n == "__pycache__" or n.endswith(".pyc")}
 
@@ -514,10 +622,22 @@ def test_checking_at_home_leaves_nothing_behind(tmp_path):
 def test_a_suite_that_fails_at_home_still_gets_the_setup_advice(tmp_path):
     (tmp_path / "pricing.py").write_text(MODULE, encoding="utf-8")
     (tmp_path / "test_pricing.py").write_text(
-        "from pricing import line_total\n\n\ndef test_wrong():\n"
-        "    assert line_total(2, 3) == 7\n", encoding="utf-8")
-    done = _run(["--score-code", "pricing.py", "--with-tests", "test_pricing.py",
-                 "--score-mutants", "3", "--score-seed", "1"], str(tmp_path))
+        "from pricing import line_total\n\n\ndef test_wrong():\n    assert line_total(2, 3) == 7\n",
+        encoding="utf-8",
+    )
+    done = _run(
+        [
+            "--score-code",
+            "pricing.py",
+            "--with-tests",
+            "test_pricing.py",
+            "--score-mutants",
+            "3",
+            "--score-seed",
+            "1",
+        ],
+        str(tmp_path),
+    )
     out = done.stdout + done.stderr
     assert "problem in your project's environment" in out
     assert "fail in qikly's copy" not in out

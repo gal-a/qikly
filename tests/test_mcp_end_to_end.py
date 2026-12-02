@@ -13,6 +13,7 @@ dependency-free. Install it with `pip install "qikly[mcp]"` to run this.
 
 Only the free tools are called. Nothing here spends a model call.
 """
+
 import asyncio
 import json
 import os
@@ -22,22 +23,26 @@ import pytest
 
 pytest.importorskip("mcp", reason="the MCP extra is not installed")
 
-from mcp import ClientSession, StdioServerParameters          # noqa: E402
-from mcp.client.stdio import stdio_client                     # noqa: E402
+from mcp import ClientSession, StdioServerParameters  # noqa: E402
+from mcp.client.stdio import stdio_client  # noqa: E402
 
-from qikly import paths                                       # noqa: E402
+from qikly import paths  # noqa: E402
 
 
 def _text(result):
     """The text payload of a CallToolResult, across SDK shapes."""
-    return "\n".join(getattr(item, "text", "") or ""
-                     for item in (getattr(result, "content", None) or []))
+    return "\n".join(
+        getattr(item, "text", "") or "" for item in (getattr(result, "content", None) or [])
+    )
 
 
 async def _session(run):
     params = StdioServerParameters(
-        command=sys.executable, args=["-m", "qikly.mcp_server"],
-        cwd=paths.project_root(), env=dict(os.environ))
+        command=sys.executable,
+        args=["-m", "qikly.mcp_server"],
+        cwd=paths.project_root(),
+        env=dict(os.environ),
+    )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
@@ -54,8 +59,14 @@ def test_the_server_starts_and_advertises_exactly_its_six_tools():
         return sorted(t.name for t in listed.tools), [t.description for t in listed.tools]
 
     names, descriptions = _run(go)
-    assert names == ["qikly_run", "qikly_scaffold", "qikly_score",
-                     "qikly_score_result", "qikly_status", "qikly_validate"]
+    assert names == [
+        "qikly_run",
+        "qikly_scaffold",
+        "qikly_score",
+        "qikly_score_result",
+        "qikly_status",
+        "qikly_validate",
+    ]
     assert all(descriptions), "a tool was advertised with no description"
 
 
@@ -64,6 +75,7 @@ def test_an_unknown_run_is_answered_rather_than_crashing_the_server():
     A host asking about a run that has been cleaned up is ordinary. An
     exception crossing the protocol boundary is not.
     """
+
     async def go(session):
         a = await session.call_tool("qikly_status", {"run_id": "NOPE_20260101_000000"})
         b = await session.call_tool("qikly_status", {"run_id": "garbage"})
@@ -79,6 +91,7 @@ def test_a_traversing_task_id_is_refused_over_the_wire():
     The unit test covers `check_task_id`. This covers the path a hostile value
     actually travels: through the host, the SDK's own validation, and the tool.
     """
+
     async def go(session):
         return _text(await session.call_tool("qikly_run", {"task_id": "../../evil"}))
 
@@ -91,8 +104,7 @@ def test_check_criteria_returns_counts_and_no_criterion_text():
     async def go(session):
         listed = await session.list_tools()
         assert listed.tools
-        return _text(await session.call_tool("qikly_validate",
-                                             {"task_id": "TEXT_PATCH"}))
+        return _text(await session.call_tool("qikly_validate", {"task_id": "TEXT_PATCH"}))
 
     body = _run(go)
     payload = json.loads(body)
@@ -105,8 +117,9 @@ def test_check_criteria_returns_counts_and_no_criterion_text():
 
 def test_scaffold_over_the_wire_carries_no_real_criteria():
     async def go(session):
-        return _text(await session.call_tool("qikly_scaffold",
-                                             {"file_path": "src/qikly/from_doc.py"}))
+        return _text(
+            await session.call_tool("qikly_scaffold", {"file_path": "src/qikly/from_doc.py"})
+        )
 
     payload = json.loads(_run(go))
     if not payload.get("ok"):

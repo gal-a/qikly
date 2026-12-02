@@ -11,6 +11,7 @@ That neighbour is the reason this file exists. `--runs`, plural, is a
 which costs money. Two flags one letter apart, doing very different things, is
 worth pinning rather than remembering.
 """
+
 import pytest
 
 from qikly import cli

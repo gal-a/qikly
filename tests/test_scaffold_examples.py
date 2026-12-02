@@ -26,6 +26,7 @@ checked. The prose around it had been written to match the invention.
 So this regenerates both files from the committed module and compares. Scaffold
 makes no model call, so this costs nothing and needs no key.
 """
+
 import os
 import shutil
 import tempfile
@@ -51,8 +52,7 @@ def _scaffold(fresh):
     try:
         module = os.path.join(workspace, "my_metrics.py")
         shutil.copy2(MODULE, module)
-        text, error = scaffold.build_task(
-            module, workspace, seed=None if fresh else "existing")
+        text, error = scaffold.build_task(module, workspace, seed=None if fresh else "existing")
         assert error is None, "scaffold refused to build the example: %s" % error
         assert text, "scaffold returned no text and no error"
         return text
@@ -72,16 +72,17 @@ def _committed(name):
 def _interface(task):
     """The interface as scaffold determines it, without the prose after `#`."""
     interface = task["interface"]
-    functions = [f.split("#")[0].strip()
-                 for f in interface.get("integration_functions") or []]
-    return (interface["module"], functions,
-            interface["system_entrypoint"].split("#")[0].strip())
+    functions = [f.split("#")[0].strip() for f in interface.get("integration_functions") or []]
+    return (interface["module"], functions, interface["system_entrypoint"].split("#")[0].strip())
 
 
-@pytest.mark.parametrize("fresh,name", [
-    (False, "MY_METRICS_VERIFY.yaml"),
-    (True, "MY_METRICS.yaml"),
-])
+@pytest.mark.parametrize(
+    "fresh,name",
+    [
+        (False, "MY_METRICS_VERIFY.yaml"),
+        (True, "MY_METRICS.yaml"),
+    ],
+)
 def test_the_committed_example_is_what_scaffold_writes_today(fresh, name):
     # No skip path on purpose. An earlier version of this test unpacked the
     # wrong element of build_task's (text, error) pair, got None, and skipped
@@ -91,15 +92,15 @@ def test_the_committed_example_is_what_scaffold_writes_today(fresh, name):
 
     written = yaml.safe_load(_scaffold(fresh))
     committed = yaml.safe_load(_committed(name))
-    regenerate = ("Regenerate %s rather than editing it by hand." % name)
+    regenerate = "Regenerate %s rather than editing it by hand." % name
 
     assert set(committed) == set(written), "a top level section came or went"
     assert committed["task_id"] == written["task_id"], regenerate
     assert committed["outputs"] == written["outputs"], regenerate
     assert committed.get("seed") == written.get("seed"), regenerate
     assert _interface(committed) == _interface(written), (
-        "the interface is no longer what scaffold reads out of my_metrics.py. "
-        + regenerate)
+        "the interface is no longer what scaffold reads out of my_metrics.py. " + regenerate
+    )
 
     # Scaffold names one input file because it cannot know how many you have,
     # and the example adds the second it ships. The first must still be the
@@ -124,9 +125,17 @@ def test_the_worked_example_has_nothing_left_to_fill_in(name):
     from qikly.validate import _TODO
 
     task = yaml.safe_load(_committed(name))
-    left = [field for field in ("task_name", "description", "interface",
-                                "requirements", "acceptance_criteria")
-            if _TODO.search(str(task.get(field)))]
+    left = [
+        field
+        for field in (
+            "task_name",
+            "description",
+            "interface",
+            "requirements",
+            "acceptance_criteria",
+        )
+        if _TODO.search(str(task.get(field)))
+    ]
     assert not left, "still to fill in: %s" % ", ".join(left)
 
 
@@ -144,22 +153,25 @@ def test_every_boundary_the_criteria_name_is_reachable_in_the_sample_data(name):
     task = yaml.safe_load(_committed(name))
     rows = ""
     for declared in task["inputs"]:
-        path = os.path.join(EXAMPLE, "data", os.path.basename(os.path.dirname(declared)),
-                            os.path.basename(declared))
+        path = os.path.join(
+            EXAMPLE, "data", os.path.basename(os.path.dirname(declared)), os.path.basename(declared)
+        )
         with open(path, encoding="utf-8") as handle:
             rows += handle.read()
 
     for value, criterion in (
-            ("100", "a humidity of 100 is usable"),
-            ("101", "a humidity of 101 is not"),
-            ("0.0", "0.0 is a measurement rather than a missing value"),
-            ("4.5", "the mean of 4.5 and 11.2 rounds away from zero"),
-            ("11.2", "the mean of 4.5 and 11.2 rounds away from zero"),
-            ("-1.0", "a negative temperature is usable"),
-            ("not-a-timestamp", "a malformed timestamp contributes to no record")):
-        assert value in rows, (
-            "no row reaches %r, so nothing checks the criterion that %s"
-            % (value, criterion))
+        ("100", "a humidity of 100 is usable"),
+        ("101", "a humidity of 101 is not"),
+        ("0.0", "0.0 is a measurement rather than a missing value"),
+        ("4.5", "the mean of 4.5 and 11.2 rounds away from zero"),
+        ("11.2", "the mean of 4.5 and 11.2 rounds away from zero"),
+        ("-1.0", "a negative temperature is usable"),
+        ("not-a-timestamp", "a malformed timestamp contributes to no record"),
+    ):
+        assert value in rows, "no row reaches %r, so nothing checks the criterion that %s" % (
+            value,
+            criterion,
+        )
 
 
 def test_the_two_examples_differ_only_in_the_seed_block_and_the_task_id():
@@ -183,9 +195,9 @@ def test_the_two_examples_differ_only_in_the_seed_block_and_the_task_id():
         return out
 
     only_verify = [l for l in meaningful(verify) if l not in meaningful(fresh)]
-    assert only_verify == ["seed:", 'implementation: "my_metrics.py"'] or \
-        all("seed" in l or "implementation" in l for l in only_verify), (
-            "the two examples now differ in more than the seed block: %r" % only_verify)
+    assert only_verify == ["seed:", 'implementation: "my_metrics.py"'] or all(
+        "seed" in l or "implementation" in l for l in only_verify
+    ), "the two examples now differ in more than the seed block: %r" % only_verify
 
 
 def test_the_sample_data_reaches_more_than_the_happy_path():
@@ -242,14 +254,16 @@ def test_the_example_installs_to_the_paths_its_own_task_files_name():
                 landed = os.path.join(workspace, declared.replace("/", os.sep))
                 assert os.path.isfile(landed), (
                     "%s says it reads %s, and --example does not put a file "
-                    "there" % (name, declared))
+                    "there" % (name, declared)
+                )
 
         # The seeded task names its implementation relative to the project root.
         seed = yaml.safe_load(_committed("MY_METRICS_VERIFY.yaml"))["seed"]
         landed = os.path.join(workspace, seed["implementation"].replace("/", os.sep))
         assert os.path.isfile(landed), (
             "MY_METRICS_VERIFY.yaml seeds from %s, which --example does not "
-            "write there" % seed["implementation"])
+            "write there" % seed["implementation"]
+        )
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 
@@ -272,15 +286,14 @@ def test_the_example_arrives_without_the_blank_starter_beside_it():
         scaffold.install_example(workspace)
 
         tasks = os.path.join(workspace, "inputs_private", "config", "tasks")
-        assert sorted(os.listdir(tasks)) == ["MY_METRICS.yaml",
-                                             "MY_METRICS_VERIFY.yaml"]
-        assert not os.path.exists(os.path.join(
-            workspace, "inputs_private", "data", "MY_FIRST_TASK"))
+        assert sorted(os.listdir(tasks)) == ["MY_METRICS.yaml", "MY_METRICS_VERIFY.yaml"]
+        assert not os.path.exists(
+            os.path.join(workspace, "inputs_private", "data", "MY_FIRST_TASK")
+        )
         # The layout itself still has to be there, or the example has nowhere
         # to land and a run has nowhere to write.
         assert os.path.isdir(os.path.join(workspace, "outputs"))
-        assert os.path.isfile(os.path.join(
-            workspace, "inputs_private", "config", "settings.yaml"))
+        assert os.path.isfile(os.path.join(workspace, "inputs_private", "config", "settings.yaml"))
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 
@@ -292,10 +305,12 @@ def test_init_on_its_own_still_writes_the_starter():
     workspace = tempfile.mkdtemp(prefix="qikly-init-starter-")
     try:
         scaffold.init_project(workspace)
-        assert os.path.isfile(os.path.join(
-            workspace, "inputs_private", "config", "tasks", "MY_FIRST_TASK.yaml"))
-        assert os.path.isfile(os.path.join(
-            workspace, "inputs_private", "data", "MY_FIRST_TASK", "input_01.csv"))
+        assert os.path.isfile(
+            os.path.join(workspace, "inputs_private", "config", "tasks", "MY_FIRST_TASK.yaml")
+        )
+        assert os.path.isfile(
+            os.path.join(workspace, "inputs_private", "data", "MY_FIRST_TASK", "input_01.csv")
+        )
     finally:
         shutil.rmtree(workspace, ignore_errors=True)
 

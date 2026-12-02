@@ -4,14 +4,15 @@
 The comment is built here, not in a workflow file, so it is tested with the
 rest of qikly and a workflow only has to post it.
 """
+
 import json
 import os
 import re
 
 SCHEMA = 1
 MARKER = "<!-- qikly-score -->"
-SHOWN = 10                  # questions in a comment; the report has the rest
-COMMENT_LIMIT = 60000       # GitHub refuses a comment over 65536 characters
+SHOWN = 10  # questions in a comment; the report has the rest
+COMMENT_LIMIT = 60000  # GitHub refuses a comment over 65536 characters
 # A code span as markdown reads it: closed by a run of exactly as many
 # backticks as opened it.
 _SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
@@ -27,8 +28,9 @@ def measured(record):
 
 def over_limit(record, limit):
     result = record.get("result")
-    return bool(limit is not None and result and result.get("baseline")
-                and len(result["missed"]) > limit)
+    return bool(
+        limit is not None and result and result.get("baseline") and len(result["missed"]) > limit
+    )
 
 
 def _shown_path(path, here):
@@ -53,23 +55,36 @@ def build(record, exit_code, since, limit, here, provenance=None):
         status = "not_scored"
         reason = record.get("reason") or (
             "The tests did not finish in time on the untouched code."
-            if result.get("baseline_timeout") else
-            "The tests do not pass on the untouched code. Run them with pytest "
+            if result.get("baseline_timeout")
+            else "The tests do not pass on the untouched code. Run them with pytest "
             "to see what fails."
-            if result and not result.get("baseline") else
-            "No fault could be planted and run. The log says why.")
+            if result and not result.get("baseline")
+            else "No fault could be planted and run. The log says why."
+        )
     scored = status == "scored"
     misses = []
     for item in result.get("missed", []) if scored else []:
         change, line = split_change(item.get("change"))
         path = item.get("path")
-        misses.append({"file": _shown_path(path, here) if path else item.get("file"),
-                       "line": line, "change": change, "family": item.get("family")})
-    questions = [{"file": _shown_path(q["path"], here) if q.get("path") else q.get("file"),
-                  "line": q.get("line"), "function": q.get("function"),
-                  "code": q.get("code"), "question": q.get("question"),
-                  "options": q.get("options")}
-                 for q in (result.get("questions") or [] if scored else [])]
+        misses.append(
+            {
+                "file": _shown_path(path, here) if path else item.get("file"),
+                "line": line,
+                "change": change,
+                "family": item.get("family"),
+            }
+        )
+    questions = [
+        {
+            "file": _shown_path(q["path"], here) if q.get("path") else q.get("file"),
+            "line": q.get("line"),
+            "function": q.get("function"),
+            "code": q.get("code"),
+            "question": q.get("question"),
+            "options": q.get("options"),
+        }
+        for q in (result.get("questions") or [] if scored else [])
+    ]
     document = {
         "schema": SCHEMA,
         "qikly_version": __version__,
@@ -95,8 +110,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "questions": questions,
         "command": record.get("command"),
         "next": (result.get("questions_advice") or []) if scored else [],
-        "report": (_shown_path(record["report"], here)
-                   if record.get("report") else None),
+        "report": (_shown_path(record["report"], here) if record.get("report") else None),
     }
     document["comment"] = comment(document)
     return document
@@ -117,9 +131,14 @@ def _plain(text):
     text = " ".join(str(text).split())
     out, at = [], 0
     for span in list(_SPAN.finditer(text)) + [None]:
-        piece = text[at:span.start() if span else len(text)]
-        for old, safe in (("\\", "\\\\"), ("`", "\\`"), ("[", "\\["),
-                          ("<", "&lt;"), ("@", "@\u200b")):
+        piece = text[at : span.start() if span else len(text)]
+        for old, safe in (
+            ("\\", "\\\\"),
+            ("`", "\\`"),
+            ("[", "\\["),
+            ("<", "&lt;"),
+            ("@", "@\u200b"),
+        ):
             piece = piece.replace(old, safe)
         out.append(piece)
         if span:
@@ -148,17 +167,22 @@ def _count(n, word):
 def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
-    where = (f"on the lines changed since {_code(since)}" if since
-             else "in the code scored")
+    where = f"on the lines changed since {_code(since)}" if since else "in the code scored"
     commit = document.get("commit")
-    footer = ["", "<sub>[qikly](https://qikly.com) plants one small fault at a time "
-                  "and runs your tests. No model is called."
-              + (f" Scored commit {_code(str(commit)[:7])}." if commit else "")
-              # Not said when there is no score: the command exits 1 then, and
-              # a check built on it fails.
-              + (" Missed faults are advice here and fail nothing."
-                 if document["max_missed"] is None
-                 and document["status"] != "not_scored" else "") + "</sub>"]
+    footer = [
+        "",
+        "<sub>[qikly](https://qikly.com) plants one small fault at a time "
+        "and runs your tests. No model is called."
+        + (f" Scored commit {_code(str(commit)[:7])}." if commit else "")
+        # Not said when there is no score: the command exits 1 then, and
+        # a check built on it fails.
+        + (
+            " Missed faults are advice here and fail nothing."
+            if document["max_missed"] is None and document["status"] != "not_scored"
+            else ""
+        )
+        + "</sub>",
+    ]
     lines = [MARKER]
     if document["status"] == "nothing_changed":
         lines += ["### qikly: nothing to score", "", _plain(document["reason"])]
@@ -166,20 +190,24 @@ def comment(document):
         reason = str(document["reason"])[:1500].replace("```", "'''")
         lines += ["### qikly: could not score", "", "```text", reason, "```"]
     elif not document["missed"]:
-        lines += [f"### qikly: the tests noticed all "
-                  f"{_count(document['planted'], 'planted fault')}", "",
-                  f"Every change planted {where} made a test fail. That says "
-                  f"nothing about a rule the code does not implement."]
+        lines += [
+            f"### qikly: the tests noticed all {_count(document['planted'], 'planted fault')}",
+            "",
+            f"Every change planted {where} made a test fail. That says "
+            f"nothing about a rule the code does not implement.",
+        ]
     else:
-        lines += [f"### qikly: the tests missed {document['missed']} of "
-                  f"{_count(document['planted'], 'planted fault')}", "",
-                  f"Each was a small change {where} that the tests still passed. "
-                  f"Some cannot be caught by any test."]
+        lines += [
+            f"### qikly: the tests missed {document['missed']} of "
+            f"{_count(document['planted'], 'planted fault')}",
+            "",
+            f"Each was a small change {where} that the tests still passed. "
+            f"Some cannot be caught by any test.",
+        ]
         if document["questions"]:
             lines.append("")
             for q in document["questions"][:SHOWN]:
-                lines.append(f"- {_code(q['file'])}, line {q['line']}: "
-                             f"{_plain(q['question'])}")
+                lines.append(f"- {_code(q['file'])}, line {q['line']}: {_plain(q['question'])}")
                 if q.get("code"):
                     lines.append(f"  {_code(q['code'][:200])}")
             more = len(document["questions"]) - SHOWN
@@ -188,23 +216,28 @@ def comment(document):
         else:
             lines.append("")
             for item in document["misses"][:SHOWN]:
-                lines.append(f"- {_code(item['file'])}, line {item['line']}: "
-                             f"{_code(item['change'])}")
+                lines.append(
+                    f"- {_code(item['file'])}, line {item['line']}: {_code(item['change'])}"
+                )
         if document["next"]:
             lines += ["", "**To turn the answers into tests,** on your own machine:", ""]
             if document["command"]:
                 lines.append(f"1. Run the same score: {_code(document['command'])}")
             for number, step in enumerate(document["next"], 2 if document["command"] else 1):
-                step = step[len("Next: "):] if step.startswith("Next: ") else step
+                step = step[len("Next: ") :] if step.startswith("Next: ") else step
                 lines.append(f"{number}. {_plain(step)}")
     if document["status"] == "scored":
         # Near the top: the lists below quote names the pull request chose, and a cut takes the end.
         notes = []
-        for key, sentence in (("tests_changed", "This pull request also changes tests that were scored: {}. "
-                                                "Faults were planted against those tests as the pull "
-                                                "request leaves them."),
-                              ("tests_deleted", "This pull request also deletes tests: {}. They were not "
-                                                "scored.")):
+        for key, sentence in (
+            (
+                "tests_changed",
+                "This pull request also changes tests that were scored: {}. "
+                "Faults were planted against those tests as the pull "
+                "request leaves them.",
+            ),
+            ("tests_deleted", "This pull request also deletes tests: {}. They were not scored."),
+        ):
             names = document.get(key) or []
             if names:
                 shown = ", ".join(_code(p) for p in names[:5])
@@ -213,9 +246,12 @@ def comment(document):
                 notes += ["", sentence.format(shown)]
         lines[4:4] = notes
     if document["status"] == "scored" and document["never_ran"]:
-        lines += ["", "The tests never ran "
-                  + ", ".join(_code(p) for p in document["never_ran"][:5])
-                  + ", so faults there could not be caught."]
+        lines += [
+            "",
+            "The tests never ran "
+            + ", ".join(_code(p) for p in document["never_ran"][:5])
+            + ", so faults there could not be caught.",
+        ]
     end = "\n".join(footer)
     # The footer says whether this can block a merge, so it is never cut off.
-    return "\n".join(lines)[:COMMENT_LIMIT - len(end) - 1] + "\n" + end
+    return "\n".join(lines)[: COMMENT_LIMIT - len(end) - 1] + "\n" + end

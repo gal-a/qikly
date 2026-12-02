@@ -19,6 +19,7 @@ QIKLY_MAX_TOKENS bound one process, and QIKLY_MAX_SWEEP_TOKENS bounds a
 `run_all` sweep, which the per-process ones cannot see because each task it
 spawns starts its own count at zero.
 """
+
 import os
 import threading
 
@@ -74,8 +75,7 @@ class Usage:
             self.calls += 1
             self.input_tokens += int(input_tokens or 0)
             self.output_tokens += int(output_tokens or 0)
-            slot = self.by_model.setdefault(model or "unknown",
-                                            {"calls": 0, "in": 0, "out": 0})
+            slot = self.by_model.setdefault(model or "unknown", {"calls": 0, "in": 0, "out": 0})
             slot["calls"] += 1
             slot["in"] += int(input_tokens or 0)
             slot["out"] += int(output_tokens or 0)
@@ -110,7 +110,8 @@ class Usage:
                 f"stopped after {self.calls} model calls, the limit set by "
                 f"{MAX_CALLS_ENV}. Nothing is lost: the run's outputs, reports and "
                 f"logs are on disk up to this point. Raise or unset {MAX_CALLS_ENV} "
-                f"to continue further next time.")
+                f"to continue further next time."
+            )
 
         # Checked after the call that crossed it rather than before, because
         # the size of the next call is not known until it is built. So this
@@ -125,7 +126,8 @@ class Usage:
                 f"{self.calls} model calls, the limit set by {MAX_TOKENS_ENV}. "
                 f"Nothing is lost: the run's outputs, reports and logs are on disk "
                 f"up to this point. Raise or unset {MAX_TOKENS_ENV} to continue "
-                f"further next time.")
+                f"further next time."
+            )
 
     @staticmethod
     def _money(usd):
@@ -141,14 +143,15 @@ class Usage:
     def summary(self):
         if not self.calls:
             return "No model calls were made."
-        parts = [f"{self.calls} model call(s)",
-                 f"{self.input_tokens:,} in / {self.output_tokens:,} out tokens"]
+        parts = [
+            f"{self.calls} model call(s)",
+            f"{self.input_tokens:,} in / {self.output_tokens:,} out tokens",
+        ]
         usd = self.estimated_usd()
         if usd:
             covered = self.priced_fraction()
             note = "" if covered > 0.99 else f", covering {covered:.0%} of calls"
-            parts.append(f"about {self._money(usd)} estimated from a "
-                         f"static price table{note}")
+            parts.append(f"about {self._money(usd)} estimated from a static price table{note}")
         return "Usage: " + "; ".join(parts) + "."
 
     def breakdown(self):
@@ -170,18 +173,21 @@ class Usage:
                 money = f"  about {self._money(cost)}"
             else:
                 money = "  unpriced"
-            lines.append(f"  {model:<24}{counts['calls']:>4} calls  "
-                         f"{counts['in']:>9,} in {counts['out']:>8,} out{money}")
+            lines.append(
+                f"  {model:<24}{counts['calls']:>4} calls  "
+                f"{counts['in']:>9,} in {counts['out']:>8,} out{money}"
+            )
         return lines
 
-
     def as_dict(self):
-        return {"calls": self.calls,
-                "input_tokens": self.input_tokens,
-                "output_tokens": self.output_tokens,
-                "estimated_usd": round(self.estimated_usd(), 4),
-                "priced_fraction": round(self.priced_fraction(), 4),
-                "by_model": {m: dict(v) for m, v in self.by_model.items()}}
+        return {
+            "calls": self.calls,
+            "input_tokens": self.input_tokens,
+            "output_tokens": self.output_tokens,
+            "estimated_usd": round(self.estimated_usd(), 4),
+            "priced_fraction": round(self.priced_fraction(), 4),
+            "by_model": {m: dict(v) for m, v in self.by_model.items()},
+        }
 
 
 USAGE = Usage()
@@ -210,7 +216,7 @@ def write_record(task_id, accumulator=None):
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
         path = os.path.join(REPORT_DIR, f"{task_id}_{stamp}.json")
         payload = {"task": task_id, **acc.as_dict()}
-        with open(path, "w", encoding="utf-8", newline='\n') as handle:
+        with open(path, "w", encoding="utf-8", newline="\n") as handle:
             json.dump(payload, handle, indent=2)
         return path
     except Exception:
@@ -308,6 +314,7 @@ def extract_tokens(response):
             block = response.get(attr)
         if block is None:
             continue
+
         def _get(*names):
             for n in names:
                 v = getattr(block, n, None)
@@ -316,8 +323,11 @@ def extract_tokens(response):
                 if isinstance(v, (int, float)):
                     return int(v)
             return 0
-        return (_get("prompt_token_count", "input_tokens", "prompt_tokens"),
-                _get("candidates_token_count", "output_tokens", "completion_tokens"))
+
+        return (
+            _get("prompt_token_count", "input_tokens", "prompt_tokens"),
+            _get("candidates_token_count", "output_tokens", "completion_tokens"),
+        )
     return (0, 0)
 
 

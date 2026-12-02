@@ -43,6 +43,7 @@ criteria-tuning stages out of the loop entirely.
     python -m orchestrator.run_all --repeat 10 --skip-eval --skip-refine  # convergence variance
     python -m orchestrator.run_all --yes                 # no confirmation prompt
 """
+
 import argparse
 import glob
 import json
@@ -96,27 +97,41 @@ def _run_timestamps_from(paths):
 def _parse_args():
     parser = argparse.ArgumentParser(
         description="Run run.py, gen_and_eval_acceptance_criteria.py, and refine_acceptance_criteria.py "
-                    "across every task in one sweep, to judge performance across the full catalog."
+        "across every task in one sweep, to judge performance across the full catalog."
     )
     parser.add_argument(
-        "--tasks", default=None,
+        "--tasks",
+        default=None,
         help="Comma-separated task_ids to scope every stage to, e.g. ETL_NAME_SPLIT,MERGE_SALES "
-             "(default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones)). Passed through as run.py's "
-             "--tasks, gen_and_eval_acceptance_criteria.py's --task, and refine_acceptance_criteria.py's "
-             "--task (replacing --all)."
+        "(default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones)). Passed through as run.py's "
+        "--tasks, gen_and_eval_acceptance_criteria.py's --task, and refine_acceptance_criteria.py's "
+        "--task (replacing --all).",
     )
-    parser.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS, help="Rounds for the refine_ stage")
     parser.add_argument(
-        "--repeat", type=int, default=1, metavar="N",
+        "--rounds", type=int, default=DEFAULT_ROUNDS, help="Rounds for the refine_ stage"
+    )
+    parser.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        metavar="N",
         help="Repeat the whole configured sweep N times and write an aggregate report "
-             "across the repetitions (convergence rate with a confidence interval, rather "
-             "than one sweep's pass count). Multiplies cost by N -- pair with --skip-eval "
-             "--skip-refine to repeat only the convergence stage."
+        "across the repetitions (convergence rate with a confidence interval, rather "
+        "than one sweep's pass count). Multiplies cost by N -- pair with --skip-eval "
+        "--skip-refine to repeat only the convergence stage.",
     )
     parser.add_argument("--seed", type=int, default=None)
     parser.add_argument("--skip-run", action="store_true", help="Skip the run.py stage")
-    parser.add_argument("--skip-eval", action="store_true", help="Skip the gen_and_eval_acceptance_criteria.py stage")
-    parser.add_argument("--skip-refine", action="store_true", help="Skip refine_acceptance_criteria.py (the expensive stage)")
+    parser.add_argument(
+        "--skip-eval",
+        action="store_true",
+        help="Skip the gen_and_eval_acceptance_criteria.py stage",
+    )
+    parser.add_argument(
+        "--skip-refine",
+        action="store_true",
+        help="Skip refine_acceptance_criteria.py (the expensive stage)",
+    )
     parser.add_argument("--yes", action="store_true", help="Skip the cost confirmation prompt")
     return parser.parse_args()
 
@@ -134,6 +149,7 @@ def _subprocess_env(extra=None):
     same as an install, and is a no-op when the package really is installed.
     """
     import qikly
+
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(qikly.__file__)))
     env = {**os.environ}
     existing = env.get("PYTHONPATH")
@@ -148,7 +164,9 @@ def _run_stage(label, cmd, env=None):
     print(f"$ {' '.join(cmd)}")
     result = subprocess.run(cmd, env=env)
     if result.returncode != 0:
-        print(f"[{label}] exited with code {result.returncode} -- continuing to the next stage anyway")
+        print(
+            f"[{label}] exited with code {result.returncode} -- continuing to the next stage anyway"
+        )
     return result.returncode
 
 
@@ -164,7 +182,9 @@ def main():
         task_ids = [t.strip() for t in args.tasks.split(",") if t.strip()]
         unknown = sorted(set(task_ids) - set(discover_task_ids()))
         if unknown:
-            print(f"Unknown task_id(s): {', '.join(unknown)} -- not found under config/tasks/ (yours in inputs_private/, plus the bundled ones)")
+            print(
+                f"Unknown task_id(s): {', '.join(unknown)} -- not found under config/tasks/ (yours in inputs_private/, plus the bundled ones)"
+            )
             return
     else:
         task_ids = discover_task_ids()
@@ -178,13 +198,19 @@ def main():
     print(f"{'Scoped to' if args.tasks else 'Discovered'} {n} task(s): {', '.join(task_ids)}")
     print(f"\nThis sweep runs, in order{f', {reps} times over' if reps > 1 else ''}:")
     if not args.skip_run:
-        print(f"  1. run.py                                  -- {n * reps} real convergence runs "
-              f"({n} per repetition)")
+        print(
+            f"  1. run.py                                  -- {n * reps} real convergence runs "
+            f"({n} per repetition)"
+        )
     if not args.skip_eval:
-        print(f"  2. gen_and_eval_acceptance_criteria.py      -- {n * reps} one-shot generation calls")
+        print(
+            f"  2. gen_and_eval_acceptance_criteria.py      -- {n * reps} one-shot generation calls"
+        )
     if not args.skip_refine:
-        print(f"  3. refine_acceptance_criteria.py            -- up to {n} x {args.rounds} x {reps} = "
-              f"{n * args.rounds * reps} additional full convergence runs -- the expensive stage")
+        print(
+            f"  3. refine_acceptance_criteria.py            -- up to {n} x {args.rounds} x {reps} = "
+            f"{n * args.rounds * reps} additional full convergence runs -- the expensive stage"
+        )
     if reps > 1:
         print("\n  Each repetition runs with its own seed, so the repetitions are independent")
         print(f"  draws rather than reruns of one seed. An aggregate report over all {reps} is")
@@ -221,6 +247,7 @@ def main():
     # repetitions would measure only the model's own nondeterminism, which is
     # a narrower question than "how often does this task converge".
     from qikly.cli import HARDCODED_SEED
+
     base_seed = args.seed if args.seed is not None else HARDCODED_SEED
 
     # Per-repetition summary accounting. A repetition is meant to produce one
@@ -247,9 +274,11 @@ def main():
     sweep_ceiling = usage.sweep_token_limit()
     tokens_before = usage.read_records(PROJECT_ROOT).total_tokens()
     if sweep_ceiling and reps < 2:
-        print(f"[run_all] {usage.MAX_SWEEP_TOKENS_ENV} is set but --repeat is "
-              f"{reps}, so there is no second repetition to stop and the ceiling "
-              f"will not fire. Use QIKLY_MAX_TOKENS to bound a single run.")
+        print(
+            f"[run_all] {usage.MAX_SWEEP_TOKENS_ENV} is set but --repeat is "
+            f"{reps}, so there is no second repetition to stop and the ceiling "
+            f"will not fire. Use QIKLY_MAX_TOKENS to bound a single run."
+        )
     stopped_early = None
 
     for rep in range(reps):
@@ -258,14 +287,20 @@ def main():
             if spent >= sweep_ceiling:
                 stopped_early = (rep, spent)
                 print(f"\n{'!' * 70}")
-                print(f"! SWEEP CEILING REACHED: {spent:,} tokens across {rep} of {reps} "
-                      f"repetitions,")
-                print(f"! the limit set by {usage.MAX_SWEEP_TOKENS_ENV}. The remaining "
-                      f"{reps - rep} repetition(s) were not started.")
-                print("! Everything the completed repetitions produced is on disk. Any "
-                      "rate below is")
-                print(f"! computed over {rep} repetitions, not {reps}, so do not quote it "
-                      f"as though it were.")
+                print(
+                    f"! SWEEP CEILING REACHED: {spent:,} tokens across {rep} of {reps} repetitions,"
+                )
+                print(
+                    f"! the limit set by {usage.MAX_SWEEP_TOKENS_ENV}. The remaining "
+                    f"{reps - rep} repetition(s) were not started."
+                )
+                print(
+                    "! Everything the completed repetitions produced is on disk. Any rate below is"
+                )
+                print(
+                    f"! computed over {rep} repetitions, not {reps}, so do not quote it "
+                    f"as though it were."
+                )
                 print(f"{'!' * 70}")
                 break
 
@@ -294,29 +329,41 @@ def main():
             seed_override = None
             if reps > 1 and base_seed is not None:
                 seed_override = {"AGENT_SEED": str(base_seed + rep)}
-            results["run.py"].append(_run_stage(
-                f"Stage 1: run.py ({scope_label}){rep_label}", cmd,
-                env=_subprocess_env(seed_override)
-            ))
+            results["run.py"].append(
+                _run_stage(
+                    f"Stage 1: run.py ({scope_label}){rep_label}",
+                    cmd,
+                    env=_subprocess_env(seed_override),
+                )
+            )
             now = _run_summary_files()
             produced = len(now - seen_summaries)
             seen_summaries = now
             rep_counts.append(produced)
             if produced != n:
-                print(f"  [accounting] repetition {rep + 1} produced {produced} run "
-                      f"summar{'y' if produced == 1 else 'ies'}, expected {n}. "
-                      f"{n - produced} run(s) will be missing from the aggregate.")
+                print(
+                    f"  [accounting] repetition {rep + 1} produced {produced} run "
+                    f"summar{'y' if produced == 1 else 'ies'}, expected {n}. "
+                    f"{n - produced} run(s) will be missing from the aggregate."
+                )
 
         if not args.skip_eval:
-            cmd = [sys.executable, "-m", "qikly.orchestrator.tuning.gen_and_eval_acceptance_criteria"]
+            cmd = [
+                sys.executable,
+                "-m",
+                "qikly.orchestrator.tuning.gen_and_eval_acceptance_criteria",
+            ]
             if args.tasks:
                 cmd += ["--task", args.tasks]
             if args.seed is not None:
                 cmd += ["--seed", str(args.seed)]
-            results["gen_and_eval_acceptance_criteria"].append(_run_stage(
-                f"Stage 2: gen_and_eval_acceptance_criteria.py ({scope_label}){rep_label}", cmd,
-                env=_subprocess_env()
-            ))
+            results["gen_and_eval_acceptance_criteria"].append(
+                _run_stage(
+                    f"Stage 2: gen_and_eval_acceptance_criteria.py ({scope_label}){rep_label}",
+                    cmd,
+                    env=_subprocess_env(),
+                )
+            )
 
         if not args.skip_refine:
             cmd = [sys.executable, "-m", "qikly.orchestrator.tuning.refine_acceptance_criteria"]
@@ -324,10 +371,13 @@ def main():
             cmd += ["--rounds", str(args.rounds)]
             if args.seed is not None:
                 cmd += ["--seed", str(args.seed)]
-            results["refine_acceptance_criteria"].append(_run_stage(
-                f"Stage 3: refine_acceptance_criteria.py ({scope_label}){rep_label}", cmd,
-                env=_subprocess_env()
-            ))
+            results["refine_acceptance_criteria"].append(
+                _run_stage(
+                    f"Stage 3: refine_acceptance_criteria.py ({scope_label}){rep_label}",
+                    cmd,
+                    env=_subprocess_env(),
+                )
+            )
 
     expected_runs = n * reps if not args.skip_run else 0
     observed_runs = sum(rep_counts)
@@ -335,10 +385,16 @@ def main():
     short_reps = [i + 1 for i, c in enumerate(rep_counts) if c != n]
     if shortfall:
         print(f"\n{'!' * 70}")
-        print(f"! ACCOUNTING GAP: {observed_runs} of {expected_runs} expected runs produced a summary.")
-        print(f"! {shortfall} run(s) ({100 * shortfall / expected_runs:.0f}%) are missing and are NOT")
+        print(
+            f"! ACCOUNTING GAP: {observed_runs} of {expected_runs} expected runs produced a summary."
+        )
+        print(
+            f"! {shortfall} run(s) ({100 * shortfall / expected_runs:.0f}%) are missing and are NOT"
+        )
         print("! counted as failures -- they are absent from the rate entirely, so any")
-        print(f"! convergence rate below is computed over {observed_runs} runs, not {expected_runs}.")
+        print(
+            f"! convergence rate below is computed over {observed_runs} runs, not {expected_runs}."
+        )
         print(f"! Short repetitions: {', '.join(str(r) for r in short_reps)}")
         print("! Check the console output above for those repetitions before quoting the rate.")
         print(f"{'!' * 70}")
@@ -348,8 +404,15 @@ def main():
     if reps > 1 and new_stamps:
         _run_stage(
             f"Aggregate: {len(new_stamps)} run timestamp(s) across {reps} repetitions",
-            [sys.executable, "-m", "qikly.orchestrator.reports.aggregate_report",
-             "--runs", ",".join(sorted(new_stamps)), "--label", run_timestamp],
+            [
+                sys.executable,
+                "-m",
+                "qikly.orchestrator.reports.aggregate_report",
+                "--runs",
+                ",".join(sorted(new_stamps)),
+                "--label",
+                run_timestamp,
+            ],
             env=_subprocess_env(),
         )
         aggregate_path = os.path.join(AGGREGATE_DIR, f"aggregate_{run_timestamp}.html")
@@ -367,17 +430,21 @@ def main():
             # above is not the count that ran, or they will quote a rate over
             # a denominator that never happened.
             done, spent = stopped_early
-            f.write(f"STOPPED EARLY: {usage.MAX_SWEEP_TOKENS_ENV} reached after "
-                    f"{spent:,} tokens. {done} of {reps} repetition(s) ran; the "
-                    f"remaining {reps - done} were never started, so any rate "
-                    f"below is over {done} repetition(s).\n")
+            f.write(
+                f"STOPPED EARLY: {usage.MAX_SWEEP_TOKENS_ENV} reached after "
+                f"{spent:,} tokens. {done} of {reps} repetition(s) ran; the "
+                f"remaining {reps - done} were never started, so any rate "
+                f"below is over {done} repetition(s).\n"
+            )
         if not args.skip_run:
             f.write(f"runs expected: {expected_runs} ({n} task(s) x {reps} repetition(s))\n")
             f.write(f"runs with a summary: {observed_runs}\n")
             if shortfall:
-                f.write(f"MISSING: {shortfall} run(s) produced no summary and are excluded from\n"
-                        f"  the aggregate rate entirely -- not counted as failures. Short\n"
-                        f"  repetitions: {', '.join(str(r) for r in short_reps)}\n")
+                f.write(
+                    f"MISSING: {shortfall} run(s) produced no summary and are excluded from\n"
+                    f"  the aggregate rate entirely -- not counted as failures. Short\n"
+                    f"  repetitions: {', '.join(str(r) for r in short_reps)}\n"
+                )
         f.write("\n")
         for stage, codes in results.items():
             rendered = ", ".join(str(c) for c in codes)
@@ -389,7 +456,9 @@ def main():
             "  outputs/reports/acceptance_criteria/  -- gen_and_eval_/refine_ logs (stages 2-3)\n"
         )
         if reps > 1 and new_stamps:
-            f.write(f"  outputs/reports/aggregate/         -- convergence rate across all {reps} repetitions\n")
+            f.write(
+                f"  outputs/reports/aggregate/         -- convergence rate across all {reps} repetitions\n"
+            )
 
     print(f"\nDone. Summary: {summary_path}")
     print("Real results are in outputs/reports/iterations/, outputs/reports/metrics/,")

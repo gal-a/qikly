@@ -8,6 +8,7 @@ as a U+FEFF character, and `ast.parse` then refused the file as "invalid
 non-printable character". Found by writing a throwaway test module in
 PowerShell, not by reading the code.
 """
+
 import io
 
 

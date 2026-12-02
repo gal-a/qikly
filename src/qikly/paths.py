@@ -42,6 +42,7 @@ Per *file*, not per directory. Dropping one task spec into
 agent definitions, knowledge files, and every other default in place. You
 never have to copy a tree you didn't want to change.
 """
+
 import os
 
 ENV_VAR = "QIKLY_PROJECT_ROOT"

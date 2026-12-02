@@ -10,6 +10,7 @@ stale copy, because nobody reads the copy.
 So the copies are asserted identical here. When this fails, the fix is to copy
 the docs over again, not to edit the copy.
 """
+
 import io
 import os
 import re
@@ -45,7 +46,8 @@ def test_a_bundled_reference_matches_the_doc_it_came_from(name):
     bundled = _read(os.path.join(SKILL_DIR, "references", name))
     assert bundled == doc, (
         "the bundled reference %s has drifted from docs/%s. Copy the doc "
-        "over the bundled reference; never edit the copy." % (name, name))
+        "over the bundled reference; never edit the copy." % (name, name)
+    )
 
 
 def test_the_frontmatter_has_a_name_and_a_description():
@@ -63,7 +65,8 @@ def test_the_frontmatter_has_a_name_and_a_description():
     described = re.search(r"^description:\s*(.+)$", front, re.MULTILINE)
     assert described, "no description, so nothing will ever load this skill"
     assert "Use when" in described.group(1), (
-        "the description must say when to use it, not only what it is")
+        "the description must say when to use it, not only what it is"
+    )
 
 
 def test_the_description_fits_the_budget_a_host_gives_it():
@@ -90,13 +93,14 @@ def test_the_description_fits_the_budget_a_host_gives_it():
     assert len(described) <= 800, (
         "the description is %d characters. The per-skill cap is 1536 and the "
         "trigger phrases are at the end, so they are what a truncation takes. "
-        "Cut it back under 800." % len(described))
+        "Cut it back under 800." % len(described)
+    )
 
     # And it has to still carry the phrases that do the loading.
     for phrase in ("Use when", "qikly"):
         assert phrase in described, (
-            "%r left the description, which is where loading is decided"
-            % phrase)
+            "%r left the description, which is where loading is decided" % phrase
+        )
 
 
 def test_the_skill_does_not_claim_to_enforce_the_withholding():
@@ -130,13 +134,16 @@ def test_the_honest_limit_is_in_the_skill():
     assert "open" in text and "six experiments" in text
     assert "refining" in text, "the six experiments were about refinement"
     assert "has not been run, here or anywhere" in text, (
-        "the withholding question is unmeasured, not disproved")
+        "the withholding question is unmeasured, not disproved"
+    )
     assert "9.8 points" in text, (
         "the adjacent Google result belongs here: an agent that says nobody "
         "has measured anything in this area will be contradicted by a reader "
-        "who has seen that paper")
+        "who has seen that paper"
+    )
     assert "six experiments have failed to show it" not in text, (
-        "that wording attaches the refinement result to withholding")
+        "that wording attaches the refinement result to withholding"
+    )
 
 
 def test_the_free_commands_named_are_really_free():
@@ -158,8 +165,11 @@ def test_the_free_commands_named_are_really_free():
     from qikly import cli
 
     text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
-    rows = [line for line in text.splitlines()
-            if line.startswith("| `qikly ") or line.startswith("| `--")]
+    rows = [
+        line
+        for line in text.splitlines()
+        if line.startswith("| `qikly ") or line.startswith("| `--")
+    ]
     assert rows, "no command table in the skill"
 
     free = set()
@@ -194,7 +204,8 @@ def test_the_free_commands_named_are_really_free():
         # proves nothing. Remove the denials first and see what is left.
         spends = helps[flag].replace("no model calls", "").replace("no model call", "")
         assert "model call" not in spends and "costs money" not in spends, (
-            "%s is listed as free but its own help says it spends" % flag)
+            "%s is listed as free but its own help says it spends" % flag
+        )
 
 
 def test_the_frontmatter_carries_the_metadata_directories_sort_on():
@@ -216,7 +227,8 @@ def test_the_frontmatter_carries_the_metadata_directories_sort_on():
     assert meta.get("author"), "no author in metadata"
     assert meta.get("version"), "no version in metadata"
     assert re.fullmatch(r"\d+\.\d+\.\d+", str(meta["version"])), (
-        "the skill version should be semantic, got %r" % meta["version"])
+        "the skill version should be semantic, got %r" % meta["version"]
+    )
     # Pre-1.0 on purpose. 1.0.0 asserts a stable interface, and this has never
     # loaded in a live session with a real user; two test rounds found seven
     # defects in it. It also ships inside a tool that is itself pre-1.0, so a
@@ -224,7 +236,8 @@ def test_the_frontmatter_carries_the_metadata_directories_sort_on():
     # it when real use has not moved it for a while, and delete this check
     # then rather than editing around it.
     assert meta["version"].startswith("0."), (
-        "the Skill reaches 1.0.0 when it has survived real use, not before")
+        "the Skill reaches 1.0.0 when it has survived real use, not before"
+    )
 
 
 # The body of each released Skill, by the version that shipped it. A version
@@ -307,15 +320,16 @@ def test_the_skill_version_moves_when_the_instructions_move():
         "SKILL.md declares version %s, which SKILL_BODY_HASHES does not know. "
         "If the instructions changed, that is the right thing to have done: "
         "add %r: %r to the table. If they did not, the version moved for no "
-        "reason." % (version, version, digest))
+        "reason." % (version, version, digest)
+    )
     assert digest == known, (
         "SKILL.md's body changed while metadata.version stayed at %s. Bump "
         "metadata.version, then add an entry to SKILL_BODY_HASHES keyed on the "
         "NEW version with this digest: %s\n"
         "Do not key it on %s. Re-using the current version is what this test "
         "exists to catch, and an earlier wording of this message suggested "
-        "exactly that."
-        % (version, digest, version))
+        "exactly that." % (version, digest, version)
+    )
 
 
 def test_every_frontmatter_key_is_one_the_spec_allows():
@@ -330,8 +344,7 @@ def test_every_frontmatter_key_is_one_the_spec_allows():
 
     text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
     front = yaml.safe_load(text.split("---", 2)[1])
-    allowed = {"name", "description", "license", "allowed-tools", "metadata",
-               "compatibility"}
+    allowed = {"name", "description", "license", "allowed-tools", "metadata", "compatibility"}
     unknown = sorted(set(front) - allowed)
     assert not unknown, "frontmatter keys outside the spec: %s" % unknown
 
@@ -347,7 +360,8 @@ def test_the_references_say_when_to_open_them():
     """
     text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
     assert re.search(r"Read `references/[^`]+`\*{0,2} when", text), (
-        "no reference carries a 'read it when' instruction")
+        "no reference carries a 'read it when' instruction"
+    )
     assert "Do not read these by default" in text
 
 
@@ -375,7 +389,8 @@ def test_the_skill_names_a_minimum_qikly_version_it_can_be_true_of():
     assert found, "metadata.requires should read like 'qikly >= 0.5.3'"
     assert found.group(1) in text, (
         "the body should state the same minimum version as the frontmatter, "
-        "since the frontmatter is not what an agent reads out to a user")
+        "since the frontmatter is not what an agent reads out to a user"
+    )
 
 
 def test_the_withholding_claim_is_scoped_to_a_run():
@@ -412,7 +427,8 @@ def test_the_description_leads_with_what_makes_it_different():
     opening = desc.split(".")[0].lower()
     assert "fail" in opening or "withhold" in opening, (
         "the first sentence should say what makes this different, not that it "
-        "writes tests, which every testing skill says")
+        "writes tests, which every testing skill says"
+    )
 
 
 def test_the_skill_says_what_to_do_when_the_project_disagrees():
@@ -461,7 +477,8 @@ def test_every_install_target_is_a_project_local_path():
     for host, target in TARGETS.items():
         assert not os.path.isabs(target), "%s target is absolute" % host
         assert ".." not in target.replace("\\", "/").split("/"), (
-            "%s target climbs out of the project" % host)
+            "%s target climbs out of the project" % host
+        )
         if host == "copilot":
             # Copilot reads no skills directory. Its target is the
             # instructions folder VS Code looks in, which is the whole reason
@@ -469,7 +486,8 @@ def test_every_install_target_is_a_project_local_path():
             assert target.replace("\\", "/") == ".github/instructions/qikly"
             continue
         assert target.replace("\\", "/").endswith("/skills/qikly"), (
-            "%s target does not end in skills/qikly" % host)
+            "%s target does not end in skills/qikly" % host
+        )
 
 
 def test_the_copilot_install_writes_the_file_copilot_actually_reads():
@@ -492,8 +510,8 @@ def test_the_copilot_install_writes_the_file_copilot_actually_reads():
 
         pointer = os.path.join(root, POINTER)
         assert os.path.isfile(pointer), (
-            "no %s, so Copilot has nothing to open and the folder beside it "
-            "is never read" % POINTER)
+            "no %s, so Copilot has nothing to open and the folder beside it is never read" % POINTER
+        )
         text = _read(pointer)
         assert text.startswith("---\n"), "no frontmatter, so applyTo is unset"
         assert "applyTo:" in text
@@ -503,7 +521,8 @@ def test_the_copilot_install_writes_the_file_copilot_actually_reads():
         # sentence for a person rather than a path for a tool.
         assert ".github/instructions/qikly/SKILL.md" in text, (
             "the pointer does not name the file it exists to point at, by a "
-            "path an agent can resolve")
+            "path an agent can resolve"
+        )
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -545,22 +564,21 @@ def test_rewriting_our_own_pointer_does_not_leave_a_backup(tmp_path):
     install(str(tmp_path), host="copilot")
 
     # Identical: no backup.
-    _destination, _outcome, backup = install(str(tmp_path), host="copilot",
-                                             force=True)
+    _destination, _outcome, backup = install(str(tmp_path), host="copilot", force=True)
     assert backup is None or "instructions" not in os.path.basename(backup), (
-        "an identical pointer was backed up anyway")
+        "an identical pointer was backed up anyway"
+    )
 
     # An older release's pointer: ours, different body, still no backup.
     pointer = tmp_path / POINTER
     from qikly.skill_install import _POINTER_SIGNATURE
 
-    pointer.write_text(_POINTER_SIGNATURE + "\nAn older release wrote this.\n",
-                       encoding="utf-8")
-    _destination, _outcome, backup = install(str(tmp_path), host="copilot",
-                                             force=True)
+    pointer.write_text(_POINTER_SIGNATURE + "\nAn older release wrote this.\n", encoding="utf-8")
+    _destination, _outcome, backup = install(str(tmp_path), host="copilot", force=True)
     assert backup is None or "instructions" not in os.path.basename(backup), (
         "a pointer from an earlier release was backed up, which litters the "
-        "directory on every upgrade")
+        "directory on every upgrade"
+    )
 
 
 def test_something_blocking_the_pointer_stops_before_anything_is_written(tmp_path):
@@ -580,8 +598,8 @@ def test_something_blocking_the_pointer_stops_before_anything_is_written(tmp_pat
 
     assert outcome == "blocked", outcome
     assert not (tmp_path / TARGETS["copilot"]).exists(), (
-        "the Skill folder was written even though the install was reported "
-        "as not written")
+        "the Skill folder was written even though the install was reported as not written"
+    )
 
 
 def test_a_folder_without_its_pointer_is_repaired_rather_than_called_fine(tmp_path):
@@ -648,16 +666,17 @@ def test_the_cli_offers_every_host_the_installer_knows():
     finally:
         monkey.undo()
 
-    action = next(a for a in captured["parser"]._actions
-                  if "--install-skill" in a.option_strings)
+    action = next(a for a in captured["parser"]._actions if "--install-skill" in a.option_strings)
     assert set(HOSTS) <= set(action.choices), (
-        "the CLI cannot reach every host the installer supports")
+        "the CLI cannot reach every host the installer supports"
+    )
     assert "all" in action.choices
     assert action.const == "auto", (
         "the bare flag should choose from what the project already uses. It "
         "meant claude, so somebody working in Cursor got a directory their "
         "editor does not read, with no error and no hint that three other "
-        "conventions existed")
+        "conventions existed"
+    )
 
 
 def test_one_host_failing_does_not_stop_the_others(tmp_path):
@@ -708,11 +727,15 @@ def test_two_backups_in_the_same_second_sit_side_by_side(tmp_path):
 
     assert first and second and first != second, "two backups shared a name"
     assert os.path.isfile(os.path.join(first, "MINE.txt")), (
-        "the first backup's content is not where its path says")
+        "the first backup's content is not where its path says"
+    )
     assert os.path.isfile(os.path.join(second, "MINE.txt")), (
-        "the second backup's content is not where its path says")
+        "the second backup's content is not where its path says"
+    )
     assert not os.path.isdir(os.path.join(first, "qikly")), (
-        "the second backup was nested inside the first")
+        "the second backup was nested inside the first"
+    )
+
 
 def test_an_older_installed_skill_is_reported_as_older(tmp_path):
     """
@@ -742,8 +765,7 @@ def test_an_older_installed_skill_is_reported_as_older(tmp_path):
     current = re.search(r"^  version: (\S+)$", text, re.M).group(1)
     older = "0.0.1"
     assert older < current
-    skill.write_text(text.replace("version: %s" % current, "version: %s" % older),
-                     encoding="utf-8")
+    skill.write_text(text.replace("version: %s" % current, "version: %s" % older), encoding="utf-8")
     assert is_stale(str(destination)) is True, "an older copy read as current"
 
 
@@ -756,13 +778,12 @@ def test_a_skill_whose_version_cannot_be_read_is_not_guessed_at(tmp_path):
 
     destination = tmp_path / "qikly"
     destination.mkdir()
-    (destination / "SKILL.md").write_text("no frontmatter here\n",
-                                          encoding="utf-8")
+    (destination / "SKILL.md").write_text("no frontmatter here\n", encoding="utf-8")
     assert is_stale(str(destination)) is None
 
-    (destination / "SKILL.md").write_text("version: not-a-number\n",
-                                          encoding="utf-8")
+    (destination / "SKILL.md").write_text("version: not-a-number\n", encoding="utf-8")
     assert is_stale(str(destination)) is None
+
 
 def test_a_bare_install_follows_the_agent_the_project_already_uses(tmp_path):
     """
@@ -785,7 +806,8 @@ def test_a_bare_install_follows_the_agent_the_project_already_uses(tmp_path):
 
     assert FALLBACK == ("claude", "agents"), (
         "the fallback should cover Claude Code and the cross-agent path, "
-        "which is three runtimes for two directories")
+        "which is three runtimes for two directories"
+    )
 
 
 def test_it_never_installs_to_both_gemini_paths(tmp_path):
@@ -815,8 +837,7 @@ def test_the_closing_note_never_substitutes_a_target_for_an_agent(tmp_path):
 
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
 
     for target in ([], ["all"], ["cursor"]):
@@ -824,13 +845,18 @@ def test_the_closing_note_never_substitutes_a_target_for_an_agent(tmp_path):
         where.mkdir()
         done = subprocess.run(
             [sys.executable, "-m", "qikly", "--install-skill"] + target,
-            cwd=str(where), env=environment, capture_output=True, text=True,
-            timeout=300)
-        for bad in ("path all documents", "path auto documents",
-                    "in auto,", "in all,"):
-            assert bad not in done.stdout, (
-                "%s leaked a target name into the prose:\n%s"
-                % (target or "bare", done.stdout))
+            cwd=str(where),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+        for bad in ("path all documents", "path auto documents", "in auto,", "in all,"):
+            assert bad not in done.stdout, "%s leaked a target name into the prose:\n%s" % (
+                target or "bare",
+                done.stdout,
+            )
+
 
 def test_a_stale_installed_skill_is_mentioned_by_any_command(tmp_path):
     """
@@ -847,22 +873,32 @@ def test_a_stale_installed_skill_is_mentioned_by_any_command(tmp_path):
 
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
 
     def run():
-        return subprocess.run([sys.executable, "-m", "qikly", "--validate"],
-                              cwd=str(tmp_path), env=environment,
-                              capture_output=True, text=True, timeout=300)
+        return subprocess.run(
+            [sys.executable, "-m", "qikly", "--validate"],
+            cwd=str(tmp_path),
+            env=environment,
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
 
-    subprocess.run([sys.executable, "-m", "qikly", "--install-skill"],
-                   cwd=str(tmp_path), env=environment, capture_output=True,
-                   text=True, timeout=300)
+    subprocess.run(
+        [sys.executable, "-m", "qikly", "--install-skill"],
+        cwd=str(tmp_path),
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
     fresh = run()
     assert "older than this qikly" not in (fresh.stdout + fresh.stderr), (
-        "it nags about a copy that is current")
+        "it nags about a copy that is current"
+    )
 
     skill = tmp_path / ".claude" / "skills" / "qikly" / "SKILL.md"
     text = skill.read_text(encoding="utf-8")
@@ -872,14 +908,15 @@ def test_a_stale_installed_skill_is_mentioned_by_any_command(tmp_path):
     current = re.search(r"^  version: (\S+)$", text, re.M).group(1)
     older = "0.0.1"
     assert older < current
-    skill.write_text(text.replace("version: %s" % current, "version: %s" % older),
-                     encoding="utf-8")
+    skill.write_text(text.replace("version: %s" % current, "version: %s" % older), encoding="utf-8")
 
     aged = run()
     assert "older than this qikly" in (aged.stdout + aged.stderr), (
-        "an upgrade can leave a stale Skill in place and say nothing")
+        "an upgrade can leave a stale Skill in place and say nothing"
+    )
     assert "--install-skill --force" in (aged.stdout + aged.stderr), (
-        "the notice must say what to do about it")
+        "the notice must say what to do about it"
+    )
 
 
 def test_the_repository_carries_the_skill_where_a_crawler_looks():
@@ -901,11 +938,13 @@ def test_the_repository_carries_the_skill_where_a_crawler_looks():
     discoverable = os.path.join(root, ".claude", "skills", "qikly", "SKILL.md")
 
     assert os.path.exists(discoverable), (
-        "no Skill at the path a crawler reads: .claude/skills/qikly/SKILL.md")
+        "no Skill at the path a crawler reads: .claude/skills/qikly/SKILL.md"
+    )
     with open(packaged, "rb") as handle:
         want = handle.read()
     with open(discoverable, "rb") as handle:
         got = handle.read()
     assert got == want, (
         "the root copy has drifted from the packaged one. The packaged copy "
-        "is canonical: copy it over .claude/skills/qikly/SKILL.md")
+        "is canonical: copy it over .claude/skills/qikly/SKILL.md"
+    )

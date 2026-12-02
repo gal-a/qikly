@@ -30,6 +30,7 @@ unreachable it says so above the score, in those terms.
 Mutants are written into a temporary workspace that is deleted afterwards.
 Your implementation, your suite and your fixtures are read and never written.
 """
+
 import os
 import random
 import re
@@ -92,15 +93,34 @@ def implementation(task_id, root=CODE_ROOT):
 
 def suite_dirs(task_id, root=TEST_ROOT):
     """The stage directories of the current suite."""
-    return [os.path.join(root, task_id, stage) for stage in STAGES
-            if os.path.isdir(os.path.join(root, task_id, stage))]
+    return [
+        os.path.join(root, task_id, stage)
+        for stage in STAGES
+        if os.path.isdir(os.path.join(root, task_id, stage))
+    ]
 
 
 # Directories never worth copying into a scratch workspace, and the ones most
 # likely to make a copy enormous rather than merely large.
-_SKIP = ("__pycache__", ".git", ".hg", ".svn", ".venv", "venv", "env",
-         "node_modules", ".tox", ".mypy_cache", ".pytest_cache", ".ruff_cache",
-         "site-packages", "dist", "build", ".idea", ".vscode")
+_SKIP = (
+    "__pycache__",
+    ".git",
+    ".hg",
+    ".svn",
+    ".venv",
+    "venv",
+    "env",
+    "node_modules",
+    ".tox",
+    ".mypy_cache",
+    ".pytest_cache",
+    ".ruff_cache",
+    "site-packages",
+    "dist",
+    "build",
+    ".idea",
+    ".vscode",
+)
 
 # A copy above this is a sign the wrong directory was chosen, not a sign of a
 # big project. Refusing with an explanation beats copying a gigabyte in silence.
@@ -119,10 +139,10 @@ class Target(object):
     """
 
     def __init__(self, label, files, suites, root, task_id=None):
-        self.label = label      # what the report calls this
-        self.files = files      # [(real path, path relative to root)]
-        self.suites = suites    # paths relative to root, passed to pytest
-        self.root = root        # the directory copied into the workspace
+        self.label = label  # what the report calls this
+        self.files = files  # [(real path, path relative to root)]
+        self.suites = suites  # paths relative to root, passed to pytest
+        self.root = root  # the directory copied into the workspace
         self.task_id = task_id  # only a qikly task has one
         # The same files copied from a wider root, tried only when this one
         # cannot run the code. See from_paths.
@@ -136,11 +156,13 @@ class Target(object):
 
 def from_task(task_id, code_root=CODE_ROOT):
     """The original shape: a converged run's own implementation and suite."""
-    return Target(label=task_id,
-                  files=implementation(task_id, code_root),
-                  suites=suite_dirs(task_id),
-                  root=os.getcwd(),
-                  task_id=task_id)
+    return Target(
+        label=task_id,
+        files=implementation(task_id, code_root),
+        suites=suite_dirs(task_id),
+        root=os.getcwd(),
+        task_id=task_id,
+    )
 
 
 def _nearby_suite(code, tests):
@@ -163,8 +185,10 @@ def _nearby_suite(code, tests):
                     seen.add(match)
                     found.append(match)
     if not found:
-        return (". Point --with-tests at a test file or a folder of them, "
-                "for example --with-tests tests/ or --with-tests test_my_module.py")
+        return (
+            ". Point --with-tests at a test file or a folder of them, "
+            "for example --with-tests tests/ or --with-tests test_my_module.py"
+        )
     names = ", ".join(os.path.basename(f) for f in found[:3])
     # Relative to where the command was typed, which is the folder the given
     # --with-tests path sits in: this process has moved to a project root by
@@ -175,8 +199,7 @@ def _nearby_suite(code, tests):
         pick = found[0] if rel.startswith("..") else rel
     except ValueError:
         pass
-    return (f". Found {names} next to it: try --with-tests "
-            f"{pick if ' ' not in pick else repr(pick)}")
+    return f". Found {names} next to it: try --with-tests {pick if ' ' not in pick else repr(pick)}"
 
 
 HEARTBEAT_SECONDS = 15
@@ -190,13 +213,15 @@ BASELINE_TIMEOUT = 900.0
 def has_code(path):
     """Whether a file defines a function or a class at top level."""
     import ast
+
     try:
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             tree = ast.parse(handle.read())
     except (OSError, SyntaxError, ValueError):
         return False
-    return any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-               for n in tree.body)
+    return any(
+        isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) for n in tree.body
+    )
 
 
 def from_paths(code, tests):
@@ -212,20 +237,25 @@ def from_paths(code, tests):
     code, tests = os.path.abspath(code), os.path.abspath(tests)
     for path, what in ((code, "implementation"), (tests, "suite")):
         if not os.path.exists(path):
-            raise ValueError(f"no {what} at {path}" + (
-                _nearby_suite(code, tests) if what == "suite" else ""))
+            raise ValueError(
+                f"no {what} at {path}" + (_nearby_suite(code, tests) if what == "suite" else "")
+            )
 
     try:
         root = os.path.commonpath(
-            [os.path.dirname(code) if os.path.isfile(code) else code,
-             os.path.dirname(tests) if os.path.isfile(tests) else tests])
+            [
+                os.path.dirname(code) if os.path.isfile(code) else code,
+                os.path.dirname(tests) if os.path.isfile(tests) else tests,
+            ]
+        )
     except ValueError:
         # Different drives on Windows. commonpath's own message is accurate
         # and says nothing about what to do, unlike every other failure here.
         raise ValueError(
             f"the code and the tests are on different drives, so there is no "
             f"directory holding both to copy.\n  code:  {code}\n"
-            f"  tests: {tests}")
+            f"  tests: {tests}"
+        )
 
     # The directory holding both can be a package itself, when the suite lives
     # inside it: `--score-code src/widget --with-tests src/widget/tests`.
@@ -242,8 +272,11 @@ def from_paths(code, tests):
     # root is kept as a fallback and `score` tries it only when the plain one
     # fails or never runs the code. An audit reproduced both cases.
     climbed = root
-    while (os.path.isdir(code) and _inside(tests, code)
-           and os.path.isfile(os.path.join(climbed, "__init__.py"))):
+    while (
+        os.path.isdir(code)
+        and _inside(tests, code)
+        and os.path.isfile(os.path.join(climbed, "__init__.py"))
+    ):
         parent = os.path.dirname(climbed)
         if parent == climbed:
             break
@@ -264,10 +297,11 @@ def from_paths(code, tests):
                 # `__init__.py` counts when it holds code: tabulate and
                 # inflection keep the whole library there, and skipping it
                 # scored only a stray cli.py, or nothing at all.
-                if (name.endswith(".py")
-                        and (not name.startswith("__")
-                             or name == "__init__.py" and has_code(path))
-                        and not _inside(path, tests)):
+                if (
+                    name.endswith(".py")
+                    and (not name.startswith("__") or name == "__init__.py" and has_code(path))
+                    and not _inside(path, tests)
+                ):
                     sources.append(path)
         sources.sort()
 
@@ -280,16 +314,19 @@ def from_paths(code, tests):
             f"every file in it counts as a test and there is nothing left to "
             f"mutate.\n  {code}\nPoint --with-tests at the test files "
             f"themselves, for example {os.path.join(code, 'test_*.py')}, or "
-            f"move them into a tests/ folder.")
+            f"move them into a tests/ folder."
+        )
     if not sources:
         raise ValueError(f"no Python files to mutate under {code}")
 
     def at(base):
-        return Target(label=os.path.basename(code.rstrip(os.sep)) or code,
-                      files=[(s, os.path.relpath(s, base)) for s in sources],
-                      suites=[os.path.relpath(tests, base)],
-                      root=base,
-                      task_id=None)
+        return Target(
+            label=os.path.basename(code.rstrip(os.sep)) or code,
+            files=[(s, os.path.relpath(s, base)) for s in sources],
+            suites=[os.path.relpath(tests, base)],
+            root=base,
+            task_id=None,
+        )
 
     if climbed == root:
         return at(root)
@@ -377,7 +414,8 @@ def _workspace(target, tmp, code_root=CODE_ROOT):
                     f"a directory link under {target.root} points back at "
                     f"something already inside it, so there is no finite tree "
                     f"to copy:\n  {base}\nPoint --score and --with-tests "
-                    f"at directories that do not contain that link.")
+                    f"at directories that do not contain that link."
+                )
             seen.add(real)
             dirs[:] = [d for d in dirs if d not in _SKIP]
             count += len(names)
@@ -386,7 +424,8 @@ def _workspace(target, tmp, code_root=CODE_ROOT):
                     f"{target.root} holds more than {_MAX_FILES} files, which "
                     f"is almost certainly wider than you meant. Point "
                     f"--score and --with-tests at directories closer to "
-                    f"the code.")
+                    f"the code."
+                )
         # Dereferencing, deliberately, now that the count above follows links
         # too. Recreating the links instead was tried and is worse: a link with
         # an absolute target is recreated pointing at the same place, so the
@@ -394,15 +433,19 @@ def _workspace(target, tmp, code_root=CODE_ROOT):
         # SameFileError. Worse than that, a mutant written through such a link
         # would land on the user's real source, which is the one thing this
         # module promises can never happen.
-        shutil.copytree(target.root, workspace, dirs_exist_ok=True,
-                        ignore=shutil.ignore_patterns(*_SKIP))
+        shutil.copytree(
+            target.root, workspace, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*_SKIP)
+        )
         return workspace
 
     for relative in ("inputs_private", "inputs_public", "outputs"):
         if os.path.isdir(relative):
-            shutil.copytree(relative, os.path.join(workspace, relative),
-                            dirs_exist_ok=True,
-                            ignore=shutil.ignore_patterns("__pycache__", "old"))
+            shutil.copytree(
+                relative,
+                os.path.join(workspace, relative),
+                dirs_exist_ok=True,
+                ignore=shutil.ignore_patterns("__pycache__", "old"),
+            )
     os.makedirs(os.path.join(workspace, code_root, target.task_id), exist_ok=True)
     return workspace
 
@@ -419,12 +462,20 @@ def _resolves_into(workspace, name, env):
         return None
     try:
         probe = subprocess.run(
-            [sys.executable, "-c",
-             "import importlib, sys; m = importlib.import_module(sys.argv[1]);"
-             " sys.stdout.buffer.write((getattr(m, '__file__', None) or '')"
-             ".encode('utf-8'))", name],
-            cwd=workspace, capture_output=True, env=env,
-            stdin=subprocess.DEVNULL, timeout=60)
+            [
+                sys.executable,
+                "-c",
+                "import importlib, sys; m = importlib.import_module(sys.argv[1]);"
+                " sys.stdout.buffer.write((getattr(m, '__file__', None) or '')"
+                ".encode('utf-8'))",
+                name,
+            ],
+            cwd=workspace,
+            capture_output=True,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            timeout=60,
+        )
     except (OSError, subprocess.SubprocessError):
         # A probe that cannot even start says nothing about the import, and
         # must not take the whole run down with it.
@@ -432,8 +483,7 @@ def _resolves_into(workspace, name, env):
     resolved = probe.stdout.decode("utf-8", "replace").strip()
     if probe.returncode != 0 or not resolved:
         return None
-    return os.path.realpath(resolved).startswith(
-        os.path.realpath(workspace) + os.sep)
+    return os.path.realpath(resolved).startswith(os.path.realpath(workspace) + os.sep)
 
 
 def _suite_env(workspace, target):
@@ -473,8 +523,9 @@ def _suite_env(workspace, target):
         # to be importable from. A loose module such as `utils/calc.py` is
         # not, and adding `utils` would expose every other file beside it,
         # including one named after a standard library module.
-        if not os.path.isfile(os.path.join(
-                target.root, *(parent.split("/") + [name, "__init__.py"]))):
+        if not os.path.isfile(
+            os.path.join(target.root, *(parent.split("/") + [name, "__init__.py"]))
+        ):
             continue
         if _resolves_into(workspace, name, env):
             continue
@@ -484,8 +535,7 @@ def _suite_env(workspace, target):
     if not roots:
         return env
     existing = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = os.pathsep.join(
-        roots + ([existing] if existing else []))
+    env["PYTHONPATH"] = os.pathsep.join(roots + ([existing] if existing else []))
     return env
 
 
@@ -538,20 +588,34 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
             continue
         try:
             result = subprocess.run(
-                [sys.executable, "-m", "pytest", where, "-q", "--tb=no",
-                 # Stop at the first failing test: one is enough for "fail", and
-                 # the verdict reads nothing else. packaging's selected suite is
-                 # 118 seconds of tests, and a fault that broke Version failed
-                 # thousands of them, each reported, before the run could end;
-                 # a sample estimated at 24 minutes ran past an hour.
-                 "-x",
-                 # The project's own addopts already carry -q, and -qq suppresses
-                 # the count line entirely, so every parsed count reads as zero,
-                 # which looks exactly like a suite that ran and passed.
-                 "-o", "addopts=", "-p", "no:cacheprovider"]
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    where,
+                    "-q",
+                    "--tb=no",
+                    # Stop at the first failing test: one is enough for "fail", and
+                    # the verdict reads nothing else. packaging's selected suite is
+                    # 118 seconds of tests, and a fault that broke Version failed
+                    # thousands of them, each reported, before the run could end;
+                    # a sample estimated at 24 minutes ran past an hour.
+                    "-x",
+                    # The project's own addopts already carry -q, and -qq suppresses
+                    # the count line entirely, so every parsed count reads as zero,
+                    # which looks exactly like a suite that ran and passed.
+                    "-o",
+                    "addopts=",
+                    "-p",
+                    "no:cacheprovider",
+                ]
                 + (["-p", plugin] if plugin else []),
-                cwd=workspace, capture_output=True, text=True, env=env,
-                timeout=timeout)
+                cwd=workspace,
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=timeout,
+            )
         except subprocess.TimeoutExpired:
             # A fault that makes the code loop forever. cachetools' scoring
             # stopped for good on one, with no time limit and no heartbeat.
@@ -579,19 +643,17 @@ def _import_roots(target):
             continue
         # Climb while the directory above is still a package.
         i = len(parts) - 1
-        while i > 0 and os.path.exists(
-                os.path.join(target.root, *(parts[:i] + ["__init__.py"]))):
+        while i > 0 and os.path.exists(os.path.join(target.root, *(parts[:i] + ["__init__.py"]))):
             i -= 1
         name = parts[i][:-3] if parts[i].endswith(".py") else parts[i]
         roots.add((name, "/".join(parts[:i])))
-        if (name == "src" and i + 1 < len(parts) - 1
-                and _suite_imports_bare(target, parts[i + 1])):
+        if name == "src" and i + 1 < len(parts) - 1 and _suite_imports_bare(target, parts[i + 1]):
             # A stray src/__init__.py, as sqltesting ships, carries the climb
             # past the real package, which its tests import from src/ all the
             # same (`import sql_testing_library`). Only when they do: a
             # project that imports itself as `src.app` and keeps a
             # src/logging.py had that put ahead of the real logging module.
-            roots.add((parts[i + 1], "/".join(parts[:i + 1])))
+            roots.add((parts[i + 1], "/".join(parts[: i + 1])))
     return sorted(roots)
 
 
@@ -600,9 +662,16 @@ def _suite_imports_bare(target, name):
     bare = re.compile(r"^\s*(?:from\s+%s[\s.]|import\s+%s\b)" % (name, name), re.M)
     for suite in target.suites:
         where = os.path.join(target.root, suite)
-        paths = [where] if os.path.isfile(where) else [
-            os.path.join(here, f) for here, _, names in os.walk(where)
-            for f in names if f.endswith(".py")]
+        paths = (
+            [where]
+            if os.path.isfile(where)
+            else [
+                os.path.join(here, f)
+                for here, _, names in os.walk(where)
+                for f in names
+                if f.endswith(".py")
+            ]
+        )
         for path in paths:
             try:
                 with open(path, encoding="utf-8", errors="replace") as handle:
@@ -621,10 +690,12 @@ def _suite_imports_bare(target, name):
 # missing directory when the path was not ASCII. builtins, because a module is
 # free to shadow `open`; every failure is swallowed so the marker can never be
 # the thing that breaks a run.
-MARKER = ("try:\n"
-          "    __import__('builtins').open(__file__ + '.qkhit', 'w').close()\n"
-          "except Exception:\n"
-          "    pass\n")
+MARKER = (
+    "try:\n"
+    "    __import__('builtins').open(__file__ + '.qkhit', 'w').close()\n"
+    "except Exception:\n"
+    "    pass\n"
+)
 HIT = ".qkhit"
 
 # A pytest plugin for the watching run, recording every file the suite's own
@@ -642,7 +713,8 @@ _WATCH_PLUGIN = (
     "        for module in list(sys.modules.values()):\n"
     "            name = getattr(module, '__file__', None)\n"
     "            if name:\n"
-    "                handle.write(os.path.realpath(name) + '\\n')\n")
+    "                handle.write(os.path.realpath(name) + '\\n')\n"
+)
 
 
 def _marker_line(source):
@@ -665,12 +737,14 @@ def _marker_line(source):
     except (SyntaxError, ValueError):
         body = []
     i = 0
-    if (body and isinstance(body[0], ast.Expr)
-            and isinstance(body[0].value, ast.Constant)
-            and isinstance(body[0].value.value, str)):
+    if (
+        body
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    ):
         i = 1
-    while (i < len(body) and isinstance(body[i], ast.ImportFrom)
-           and body[i].module == "__future__"):
+    while i < len(body) and isinstance(body[i], ast.ImportFrom) and body[i].module == "__future__":
         i += 1
     if i:
         at = body[i - 1].end_lineno
@@ -718,28 +792,24 @@ def _unreached(workspace, target, env=None):
             # U+FEFF, which put the marker in front of the mark, and Python
             # then refused the file.
             bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
-            raw = raw[len(bom):]
+            raw = raw[len(bom) :]
             at = _marker_line(raw.decode("utf-8", errors="replace"))
             chunks = raw.splitlines(keepends=True)
-            if at and chunks and not chunks[min(at, len(chunks)) - 1].endswith(
-                    (b"\n", b"\r")):
+            if at and chunks and not chunks[min(at, len(chunks)) - 1].endswith((b"\n", b"\r")):
                 chunks[min(at, len(chunks)) - 1] += b"\n"
             chunks.insert(at, MARKER.encode("ascii"))
             with open(planted, "wb") as handle:
                 handle.write(bom + b"".join(chunks))
-        with open(os.path.join(marks, "_qikly_watch.py"), "w",
-                  encoding="utf-8") as handle:
+        with open(os.path.join(marks, "_qikly_watch.py"), "w", encoding="utf-8") as handle:
             handle.write(_WATCH_PLUGIN)
         loaded_list = os.path.join(marks, "loaded.txt")
         # The marks directory holds only the plugin, so putting it first on
         # the path cannot shadow anything the suite imports.
         watching = dict(env if env is not None else os.environ)
         existing = watching.get("PYTHONPATH", "")
-        watching["PYTHONPATH"] = os.pathsep.join(
-            [marks] + ([existing] if existing else []))
+        watching["PYTHONPATH"] = os.pathsep.join([marks] + ([existing] if existing else []))
         watching["QIKLY_LOADED"] = loaded_list
-        if _suite_verdict(workspace, target, watching,
-                          plugin="_qikly_watch") != "pass":
+        if _suite_verdict(workspace, target, watching, plugin="_qikly_watch") != "pass":
             return None
         try:
             with open(loaded_list, encoding="utf-8") as handle:
@@ -813,8 +883,7 @@ class NeverRan(ValueError):
     """The suite passed without running the code being scored."""
 
 
-def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT,
-          workers=1, changed=None):
+def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT, workers=1, changed=None):
     """
     Plant faults one at a time and report which the suite caught.
 
@@ -859,16 +928,19 @@ def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT,
 # An import statement, not the string anywhere: a comment naming the path in
 # someone's own suite was enough to send them to a task they never ran.
 _GENERATED_IMPORT = re.compile(
-    r"^[ \t]*(?:from|import)[ \t]+outputs\.agent_src\.code\.(\w+)\.", re.M)
+    r"^[ \t]*(?:from|import)[ \t]+outputs\.agent_src\.code\.(\w+)\.", re.M
+)
 
 
 def _generated_suite_task(target):
     """The task whose generated suite this is, or None for anyone else's."""
     for suite in target.suites:
         path = os.path.join(target.root, suite)
-        names = ([path] if os.path.isfile(path) else
-                 [os.path.join(d, f) for d, _, fs in os.walk(path)
-                  for f in fs if f.endswith(".py")])
+        names = (
+            [path]
+            if os.path.isfile(path)
+            else [os.path.join(d, f) for d, _, fs in os.walk(path) for f in fs if f.endswith(".py")]
+        )
         for name in names:
             try:
                 with open(name, encoding="utf-8", errors="replace") as handle:
@@ -899,9 +971,9 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
             found = sites(source)
         else:
             from qikly.changed_lines import key
+
             where = key(path)
-            found = (sites_on(source, changed[where])
-                     if where in changed else [])
+            found = sites_on(source, changed[where]) if where in changed else []
         for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
     if not candidates:
@@ -925,9 +997,12 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
             shutil.copy2(path, os.path.join(workspace, relative))
         env = _suite_env(workspace, target)
         import time
+
         baseline_began = time.monotonic()
         try:
-            baseline_passed = _suite_passes(workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT))
+            baseline_passed = _suite_passes(
+                workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
+            )
             stuck = False
         except _Stuck:
             baseline_passed, stuck = False, True
@@ -936,10 +1011,16 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * (time.monotonic() - baseline_began))
         timed_out = 0
         if not baseline_passed:
-            return {"task": target.label, "baseline": False, "caught": [],
-                    "missed": [], "unscorable": 0, "total": 0,
-                    "baseline_timeout": stuck,
-                    "generated": target.task_id is not None}
+            return {
+                "task": target.label,
+                "baseline": False,
+                "caught": [],
+                "missed": [],
+                "unscorable": 0,
+                "total": 0,
+                "baseline_timeout": stuck,
+                "generated": target.task_id is not None,
+            }
 
         # A green baseline is not enough on its own: a suite that imports an
         # installed copy also passes, and then reports every mutant missed.
@@ -957,8 +1038,8 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
                     "these tests are the suite qikly generated for %s, and "
                     "they import qikly's copy of your code under "
                     "outputs/agent_src/, not your file. Score them where "
-                    "they run:\n  qikly --score-suite --tasks %s"
-                    % (generated, generated))
+                    "they run:\n  qikly --score-suite --tasks %s" % (generated, generated)
+                )
             raise NeverRan(
                 "the suite never ran the code being scored.\n"
                 "  planting faults in: %s\n"
@@ -968,8 +1049,8 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
                 "lead to. Every planted fault would run against untouched "
                 "code and read as missed, which would be wrong rather than "
                 "alarming. Score from an environment where the package is "
-                "not installed."
-                % ", ".join(sorted(unreached)[:5]))
+                "not installed." % ", ".join(sorted(unreached)[:5])
+            )
         # Kept in the score, which stays a floor: a module no test imports
         # really is untested. Named, so its misses are not read as weak tests.
         never_ran = sorted(unreached)
@@ -979,24 +1060,28 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         verdicts = None
         if workers > 1:
             verdicts, fault_timeout = _plant_in_parallel(
-                workspace, tmp, target, env, candidates, fault_timeout, workers)
+                workspace, tmp, target, env, candidates, fault_timeout, workers
+            )
             if verdicts is None:
                 fell_back = True
-                print(f"  your tests do not pass with {workers} copies running "
-                      f"at once, though they pass alone: they probably share a "
-                      f"file, a port or a database. Planting one fault at a "
-                      f"time instead, which takes longer. --score-workers 1 "
-                      f"skips this check.", flush=True)
+                print(
+                    f"  your tests do not pass with {workers} copies running "
+                    f"at once, though they pass alone: they probably share a "
+                    f"file, a port or a database. Planting one fault at a "
+                    f"time instead, which takes longer. --score-workers 1 "
+                    f"skips this check.",
+                    flush=True,
+                )
         if verdicts is None:
             workers = 1
-            verdicts = _plant_in_turn(workspace, target, env, candidates,
-                                      fault_timeout)
+            verdicts = _plant_in_turn(workspace, target, env, candidates, fault_timeout)
 
         # Tallied in the sampled order whatever order the runs finished in,
         # so a parallel score and a sequential one list the same faults the
         # same way.
-        for (path, relative, source, family, index, described), verdict in \
-                zip(candidates, verdicts):
+        for (path, relative, source, family, index, described), verdict in zip(
+            candidates, verdicts
+        ):
             if verdict is None:
                 unscorable += 1
                 continue
@@ -1014,8 +1099,13 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
                 # `path` is kept so a missed fault can be turned into a
                 # question that shows the line it was planted in.
                 (missed if verdict == "pass" else caught).append(
-                    {"file": os.path.basename(path), "family": family,
-                     "change": described, "path": path})
+                    {
+                        "file": os.path.basename(path),
+                        "family": family,
+                        "change": described,
+                        "path": path,
+                    }
+                )
 
     if unverified and missed and not caught:
         # The one combination that looks exactly like the bug this guards
@@ -1029,17 +1119,25 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
             "check. Together those look exactly like a suite importing an "
             "installed copy of the package, so no score is given. Score from "
             "an environment where the package is not installed, or with the "
-            "source-reading tests left out of --with-tests.")
+            "source-reading tests left out of --with-tests."
+        )
 
-    return {"task": target.label, "baseline": True, "caught": caught,
-            "missed": missed, "unscorable": unscorable,
-            "total": len(caught) + len(missed),
-            "generated": target.task_id is not None,
-            "unreached": never_ran,
-            "unverified": unverified,
-            "timed_out": timed_out,
-            "site_files": site_files, "sites": site_count,
-            "workers": workers, "parallel_fallback": fell_back}
+    return {
+        "task": target.label,
+        "baseline": True,
+        "caught": caught,
+        "missed": missed,
+        "unscorable": unscorable,
+        "total": len(caught) + len(missed),
+        "generated": target.task_id is not None,
+        "unreached": never_ran,
+        "unverified": unverified,
+        "timed_out": timed_out,
+        "site_files": site_files,
+        "sites": site_count,
+        "workers": workers,
+        "parallel_fallback": fell_back,
+    }
 
 
 def default_workers():
@@ -1076,11 +1174,17 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
 def _heartbeat(done_count, total, caught, began, now):
     """The progress line, the same for one fault at a time or several."""
     left = (now - began) / done_count * (total - done_count)
-    print(f"  still scoring: {done_count} of {total} faults "
-          f"planted, {caught} caught so far, about "
-          + (f"{left / 60:.0f} minute{'' if round(left / 60) == 1 else 's'}"
-             if left >= 90 else f"{left:.0f} seconds")
-          + " left", flush=True)
+    print(
+        f"  still scoring: {done_count} of {total} faults "
+        f"planted, {caught} caught so far, about "
+        + (
+            f"{left / 60:.0f} minute{'' if round(left / 60) == 1 else 's'}"
+            if left >= 90
+            else f"{left:.0f} seconds"
+        )
+        + " left",
+        flush=True,
+    )
 
 
 def _caught(verdict):
@@ -1097,6 +1201,7 @@ def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
     left, estimated from the faults so far.
     """
     import time
+
     verdicts, caught = [], 0
     began = last_beat = time.monotonic()
     for done_count, candidate in enumerate(candidates):
@@ -1124,14 +1229,13 @@ def _moved_env(env, old, new):
     moved = []
     for entry in entries.split(os.pathsep):
         if n(entry) == n(old) or n(entry).startswith(n(old) + os.sep):
-            entry = new + entry[len(old):]
+            entry = new + entry[len(old) :]
         moved.append(entry)
     env["PYTHONPATH"] = os.pathsep.join(moved)
     return env
 
 
-def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
-                       workers):
+def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers):
     """
     Several faults at once, each in its own copy of the workspace.
 
@@ -1156,8 +1260,7 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
     copies, envs = [workspace], [env]
     for number in range(1, workers):
         other = os.path.join(tmp, f"ws{number}")
-        shutil.copytree(workspace, other,
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
         copies.append(other)
         envs.append(_moved_env(env, workspace, other))
 
@@ -1166,17 +1269,20 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
         # port or writes a fixed file outside its folder fails here, on
         # untouched code, before any fault is credited to it.
         began = time.monotonic()
-        together = list(pool.map(
-            lambda i: _suite_verdict(copies[i], target, envs[i],
-                                     timeout=suite_limit(BASELINE_TIMEOUT)),
-            range(workers)))
+        together = list(
+            pool.map(
+                lambda i: _suite_verdict(
+                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                ),
+                range(workers),
+            )
+        )
         if any(v != "pass" for v in together):
             return None, fault_timeout
         # Runs side by side are slower than one alone, so the limit is ten
         # times the slower of the two baselines: a fault is not called stuck
         # because the machine was busy.
-        fault_timeout = max(fault_timeout,
-                            10 * (time.monotonic() - began))
+        fault_timeout = max(fault_timeout, 10 * (time.monotonic() - began))
 
         free = queue.Queue()
         for i in range(workers):
@@ -1185,8 +1291,7 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
         def job(candidate):
             slot = free.get()
             try:
-                return _plant_one(copies[slot], target, envs[slot], candidate,
-                                  fault_timeout)
+                return _plant_one(copies[slot], target, envs[slot], candidate, fault_timeout)
             finally:
                 free.put(slot)
 
@@ -1197,8 +1302,7 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
         began = last_beat = time.monotonic()
         try:
             while pending:
-                finished, pending = wait(pending, timeout=1.0,
-                                         return_when=FIRST_COMPLETED)
+                finished, pending = wait(pending, timeout=1.0, return_when=FIRST_COMPLETED)
                 for future in finished:
                     # A worker that raised is re-raised here, so the score
                     # fails loudly instead of counting that fault as caught.
@@ -1207,8 +1311,7 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout,
                     done_count += 1
                     caught += _caught(verdict)
                 now = time.monotonic()
-                if (pending and done_count
-                        and now - last_beat >= HEARTBEAT_SECONDS):
+                if pending and done_count and now - last_beat >= HEARTBEAT_SECONDS:
                     last_beat = now
                     _heartbeat(done_count, len(candidates), caught, began, now)
         except BaseException:
@@ -1270,47 +1373,64 @@ def headline(caught, total):
     One function, so the report and the console cannot say it differently.
     """
     missed = total - caught
-    return (f"{missed} of {total} planted faults missed "
-            f"({percent(missed, total)}%), {caught} caught")
+    return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
-    lines = [f"# Suite score for {task}", "",
-             f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}. "
-             f"No model calls, and nothing of yours was modified.", ""]
+    lines = [
+        f"# Suite score for {task}",
+        "",
+        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}. "
+        f"No model calls, and nothing of yours was modified.",
+        "",
+    ]
     if result.get("changed_since"):
-        lines += [f"Only faults on lines changed since `{result['changed_since']}` "
-                  f"were planted, so this says nothing about the rest of the code.",
-                  ""]
+        lines += [
+            f"Only faults on lines changed since `{result['changed_since']}` "
+            f"were planted, so this says nothing about the rest of the code.",
+            "",
+        ]
 
     if not result["baseline"]:
         # The console message was made mode-aware and this one was not, so the
         # file a user actually keeps and pastes into a pull request still told
         # them to converge a run they had never started.
-        nothing_yet = ("Check that the path given to `--with-tests` holds "
-                       "tests that run and pass on their own."
-                       if result.get("generated") is False
-                       else "Get the run to converge first.")
+        nothing_yet = (
+            "Check that the path given to `--with-tests` holds "
+            "tests that run and pass on their own."
+            if result.get("generated") is False
+            else "Get the run to converge first."
+        )
         if result.get("outside_copy"):
-            lines += ["**Not scored.** " + result["outside_copy"][0], "",
-                      result["outside_copy"][1].strip().lstrip("- ").capitalize() + ".", ""]
+            lines += [
+                "**Not scored.** " + result["outside_copy"][0],
+                "",
+                result["outside_copy"][1].strip().lstrip("- ").capitalize() + ".",
+                "",
+            ]
             return "\n".join(lines) + "\n"
-        lines += ["**Not scored.** The suite does not pass the untouched "
-                  "implementation, so a mutant failing says nothing: it would "
-                  "fail for the reason the original does. " + nothing_yet, ""]
+        lines += [
+            "**Not scored.** The suite does not pass the untouched "
+            "implementation, so a mutant failing says nothing: it would "
+            "fail for the reason the original does. " + nothing_yet,
+            "",
+        ]
         return "\n".join(lines) + "\n"
 
     if result.get("unverified"):
         # Above the score, not below it: this is the case where the number
         # may be invented, so it has to be read first.
-        lines += ["**Could not confirm the suite ran the code being "
-                  "scored.** The run that checks failed, which usually means "
-                  "a test reads the source files themselves, such as a "
-                  "line-length or snapshot check. If the score below is near "
-                  "zero, make sure the suite is not importing an installed "
-                  "copy of the package instead of this one.", ""]
+        lines += [
+            "**Could not confirm the suite ran the code being "
+            "scored.** The run that checks failed, which usually means "
+            "a test reads the source files themselves, such as a "
+            "line-length or snapshot check. If the score below is near "
+            "zero, make sure the suite is not importing an installed "
+            "copy of the package instead of this one.",
+            "",
+        ]
 
     total = result["total"]
     caught = len(result["caught"])
@@ -1318,39 +1438,55 @@ def render(result, gaps):
         # Both counts, each on its own line, so neither has to be worked out
         # from the other. The console keeps the one-line headline().
         missed = total - caught
-        lines += [f"**{caught} of {total} planted faults caught "
-                  f"({100 - percent(missed, total)}%).**", "",
-                  f"**{missed} of {total} planted faults missed "
-                  f"({percent(missed, total)}%).**", ""]
+        lines += [
+            f"**{caught} of {total} planted faults caught ({100 - percent(missed, total)}%).**",
+            "",
+            f"**{missed} of {total} planted faults missed ({percent(missed, total)}%).**",
+            "",
+        ]
         if result.get("timed_out"):
             n = result["timed_out"]
-            lines += [f"{n} of the caught {'fault' if n == 1 else 'faults'} made "
-                      f"the tests run on past ten times their usual time, so "
-                      f"{'it was' if n == 1 else 'they were'} stopped and "
-                      f"counted as caught: the tests did not pass with "
-                      f"{'it' if n == 1 else 'them'} in.", ""]
+            lines += [
+                f"{n} of the caught {'fault' if n == 1 else 'faults'} made "
+                f"the tests run on past ten times their usual time, so "
+                f"{'it was' if n == 1 else 'they were'} stopped and "
+                f"counted as caught: the tests did not pass with "
+                f"{'it' if n == 1 else 'them'} in.",
+                "",
+            ]
         if result.get("parallel_fallback"):
-            lines += ["The faults were planted one at a time: your tests did "
-                      "not pass with several copies running at once, though "
-                      "they pass alone, so they probably share a file, a port "
-                      "or a database.", ""]
+            lines += [
+                "The faults were planted one at a time: your tests did "
+                "not pass with several copies running at once, though "
+                "they pass alone, so they probably share a file, a port "
+                "or a database.",
+                "",
+            ]
 
     if gaps is None:
-        lines += ["Reachability could not be checked for this task, so read "
-                  "the score knowing that part of it may belong to the data "
-                  "rather than to the suite.", ""]
+        lines += [
+            "Reachability could not be checked for this task, so read "
+            "the score knowing that part of it may belong to the data "
+            "rather than to the suite.",
+            "",
+        ]
     elif gaps:
-        lines += [f"**Read the score with this first: {len(gaps)} "
-                  f"{'criterion' if len(gaps) == 1 else 'criteria'} name a "
-                  f"value your data never holds.** A suite cannot catch a "
-                  f"fault in behaviour no input row exercises, so those "
-                  f"criteria lower this number for a reason that is about "
-                  f"your fixtures, not your tests. "
-                  f"`qikly --propose-fixtures --tasks {task}` drafts the "
-                  f"rows.", ""]
+        lines += [
+            f"**Read the score with this first: {len(gaps)} "
+            f"{'criterion' if len(gaps) == 1 else 'criteria'} name a "
+            f"value your data never holds.** A suite cannot catch a "
+            f"fault in behaviour no input row exercises, so those "
+            f"criteria lower this number for a reason that is about "
+            f"your fixtures, not your tests. "
+            f"`qikly --propose-fixtures --tasks {task}` drafts the "
+            f"rows.",
+            "",
+        ]
         for index, criterion, missing, fields in gaps:
-            lines.append(f"- criterion {index} names {', '.join(missing[:3])} "
-                         f"for {' or '.join(fields[:2])}: {criterion[:70]}")
+            lines.append(
+                f"- criterion {index} names {', '.join(missing[:3])} "
+                f"for {' or '.join(fields[:2])}: {criterion[:70]}"
+            )
         lines.append("")
 
     if result.get("unreached"):
@@ -1359,18 +1495,25 @@ def render(result, gaps):
         # was missed" or "no tests at all": a file run only in a subprocess
         # can still have its faults caught, and a shadowed import is not the
         # same thing as an untested file.
-        lines += [f"**{len(result['unreached'])} scored file(s) never ran "
-                  f"during the suite** ({', '.join(result['unreached'][:5])}), "
-                  f"so faults planted there cannot be caught: either nothing "
-                  f"tests them, or the suite loaded them from somewhere else. "
-                  f"Their misses are counted, so the score stays a floor.", ""]
+        lines += [
+            f"**{len(result['unreached'])} scored file(s) never ran "
+            f"during the suite** ({', '.join(result['unreached'][:5])}), "
+            f"so faults planted there cannot be caught: either nothing "
+            f"tests them, or the suite loaded them from somewhere else. "
+            f"Their misses are counted, so the score stays a floor.",
+            "",
+        ]
 
     if result["missed"]:
-        lines += ["## What it missed", "",
-                  "Each line is a change to your code that the suite still "
-                  "passed. Some are equivalent to the original and cannot be "
-                  "caught by any test, which is why a miss is a question "
-                  "rather than a verdict.", ""]
+        lines += [
+            "## What it missed",
+            "",
+            "Each line is a change to your code that the suite still "
+            "passed. Some are equivalent to the original and cannot be "
+            "caught by any test, which is why a miss is a question "
+            "rather than a verdict.",
+            "",
+        ]
         for number, item in enumerate(result["missed"], 1):
             lines.append(f"{number}. `{item['file']}`: {item['change']} ({item['family']})")
         lines.append("")
@@ -1378,8 +1521,8 @@ def render(result, gaps):
             from qikly import score_questions
 
             lines += score_questions.report_lines(
-                result["questions"], len(result["missed"]),
-                result.get("questions_advice") or [])
+                result["questions"], len(result["missed"]), result.get("questions_advice") or []
+            )
 
     if result["caught"]:
         lines += ["## What it caught", ""]
@@ -1393,13 +1536,16 @@ def render(result, gaps):
         # tests notice changes to the code that exists, and nothing can plant a
         # fault in a rule nobody implemented. At the end, after the lists it
         # qualifies, so the counts are the first thing read.
-        lines += ["## What the score cannot tell you", "",
-                  "The score says how much of the code that **is** here your "
-                  "tests would notice being changed. It cannot say anything "
-                  "about a rule nobody implemented, because there is nothing "
-                  "there to break, so a high score is not a clean bill of "
-                  "health (read the result as a floor rather than a verdict).",
-                  ""]
+        lines += [
+            "## What the score cannot tell you",
+            "",
+            "The score says how much of the code that **is** here your "
+            "tests would notice being changed. It cannot say anything "
+            "about a rule nobody implemented, because there is nothing "
+            "there to break, so a high score is not a clean bill of "
+            "health (read the result as a floor rather than a verdict).",
+            "",
+        ]
     lines += _invite_lines(result)
     return "\n".join(lines) + "\n"
 
@@ -1434,16 +1580,18 @@ def write(result, gaps, out_dir=OUT_DIR, invoked_from=None, advice=None):
     # A task id is already a safe name; a label taken from a path is not, and
     # "src/pricing.py" in a filename is a directory that does not exist.
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", result["task"]) or "suite"
-    base = os.path.join(
-        out_dir, f"{safe}_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
+    base = os.path.join(out_dir, f"{safe}_{datetime.now().strftime('%Y%m%d_%H%M%S')}")
     # Two reports of the same thing inside one second overwrote each other in
     # silence, which is the one outcome a report is supposed to prevent.
     path, suffix = base + ".md", 2
     while os.path.exists(path):
         path = f"{base}_{suffix}.md"
         suffix += 1
-    scored = [item["path"] for item in result.get("caught", []) + result.get("missed", [])
-              if item.get("path")]
+    scored = [
+        item["path"]
+        for item in result.get("caught", []) + result.get("missed", [])
+        if item.get("path")
+    ]
     if result.get("generated") is False and scored:
         from qikly import score_questions
 
@@ -1452,13 +1600,17 @@ def write(result, gaps, out_dir=OUT_DIR, invoked_from=None, advice=None):
         # questions into the task file, which is where acceptance criteria
         # live. Saved even when there are none: a score that now catches
         # everything has to replace the older one that asked.
-        asked = path[:-len(".md")] + score_questions.QUESTIONS_SUFFIX
+        asked = path[: -len(".md")] + score_questions.QUESTIONS_SUFFIX
         score_questions.save(questions, asked, result["task"], scored)
         if questions:
-            result.update(questions=questions, questions_path=asked,
-                          # A caller can pass its own next step.
-                          questions_advice=advice if advice is not None
-                          else score_questions.advice(questions, invoked_from))
+            result.update(
+                questions=questions,
+                questions_path=asked,
+                # A caller can pass its own next step.
+                questions_advice=advice
+                if advice is not None
+                else score_questions.advice(questions, invoked_from),
+            )
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(render(result, gaps))
     return path
@@ -1484,10 +1636,25 @@ def passes_in_place(target, env=None):
     try:
         for suite in target.suites:
             result = subprocess.run(
-                [sys.executable, "-m", "pytest", os.path.join(target.root, suite),
-                 "-q", "--tb=no", "-x", "-o", "addopts=", "-p", "no:cacheprovider"],
-                cwd=target.root, capture_output=True, text=True, env=env,
-                timeout=suite_limit(BASELINE_TIMEOUT))
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    os.path.join(target.root, suite),
+                    "-q",
+                    "--tb=no",
+                    "-x",
+                    "-o",
+                    "addopts=",
+                    "-p",
+                    "no:cacheprovider",
+                ],
+                cwd=target.root,
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=suite_limit(BASELINE_TIMEOUT),
+            )
             if result.returncode != 0:
                 return False
         return bool(target.suites)
@@ -1511,10 +1678,11 @@ def outside_copy_lines(target):
 def _has_pip():
     """Whether the Python qikly runs in can install packages with pip."""
     import importlib.util
+
     try:
         return importlib.util.find_spec("pip") is not None
     except (ImportError, ValueError):
-        return True                      # cannot tell: keep the usual advice
+        return True  # cannot tell: keep the usual advice
 
 
 def setup_advice(said, target):
@@ -1527,36 +1695,50 @@ def setup_advice(said, target):
 
     text = "\n".join(said or [])
     tests = " ".join(target.suites) or "your tests"
-    lines = ["This is a problem in your project's environment (not a problem with "
-             "qikly): your tests fail on their own, before any fault is planted. "
-             "To fix it:"]
+    lines = [
+        "This is a problem in your project's environment (not a problem with "
+        "qikly): your tests fail on their own, before any fault is planted. "
+        "To fix it:"
+    ]
     missing = re.search(r"No module named '([\w.]+)'", text)
     if missing:
         package = missing.group(1).split(".")[0]
         if _has_pip():
-            lines.append(f"  - install the missing package in the Python qikly runs in: "
-                         f"{sys.executable} -m pip install {package}")
-            lines.append("    (if it is your own package, install your project instead: "
-                         "pip install -e .)")
+            lines.append(
+                f"  - install the missing package in the Python qikly runs in: "
+                f"{sys.executable} -m pip install {package}"
+            )
+            lines.append(
+                "    (if it is your own package, install your project instead: pip install -e .)"
+            )
         else:
             # A uv tool install lives in its own environment with no pip, so
             # the pip command above would fail with "No module named pip".
-            lines.append(f"  - qikly runs in its own environment here, which has no pip. "
-                         f"Give it the package:  uv tool install --force --with {package} "
-                         f"qikly   (or run  uvx --with {package} qikly ...)")
-            lines.append("    or install qikly into your project's environment "
-                         "instead:  pip install qikly")
+            lines.append(
+                f"  - qikly runs in its own environment here, which has no pip. "
+                f"Give it the package:  uv tool install --force --with {package} "
+                f"qikly   (or run  uvx --with {package} qikly ...)"
+            )
+            lines.append(
+                "    or install qikly into your project's environment instead:  pip install qikly"
+            )
     if re.search(r"requires a different Python", text):
-        lines.append(f"  - check the Python version: qikly runs Python "
-                     f"{sys.version.split()[0]}; your project may need another")
+        lines.append(
+            f"  - check the Python version: qikly runs Python "
+            f"{sys.version.split()[0]}; your project may need another"
+        )
     elif re.search(r"SyntaxError|invalid syntax", text):
         # A typo in a test file is far likelier than a version mismatch, so
         # the version is offered as the second explanation, not the only one.
-        lines.append(f"  - fix the syntax error pytest names; if that code is valid, "
-                     f"it may need a newer Python than the {sys.version.split()[0]} qikly "
-                     f"runs in")
-    lines.append(f"  - from your project's root folder, run  python -m pytest {tests}  "
-                 f"and fix what it reports until it passes, then score again")
+        lines.append(
+            f"  - fix the syntax error pytest names; if that code is valid, "
+            f"it may need a newer Python than the {sys.version.split()[0]} qikly "
+            f"runs in"
+        )
+    lines.append(
+        f"  - from your project's root folder, run  python -m pytest {tests}  "
+        f"and fix what it reports until it passes, then score again"
+    )
     return lines
 
 
@@ -1583,11 +1765,15 @@ def _invite_lines(result):
     result = result or {}
     if not result.get("missed") or result.get("generated") is not False:
         return []
-    return ["## Optional: tell me what this found", "",
-            "If a miss above surprised you, a one-line note about it at "
-            "https://github.com/gal-a/qikly/discussions helps me make "
-            "qikly's own tests better, for example \"nothing checked "
-            "rate = 100\". Please don't post your code.", ""]
+    return [
+        "## Optional: tell me what this found",
+        "",
+        "If a miss above surprised you, a one-line note about it at "
+        "https://github.com/gal-a/qikly/discussions helps me make "
+        "qikly's own tests better, for example \"nothing checked "
+        "rate = 100\". Please don't post your code.",
+        "",
+    ]
 
 
 def suite_limit(default):
@@ -1598,6 +1784,7 @@ def suite_limit(default):
     """
     import math
     import threading
+
     try:
         value = float(os.environ.get("QIKLY_SUITE_TIMEOUT", ""))
     except ValueError:
@@ -1611,13 +1798,15 @@ def suite_limit(default):
 
 def stuck_message(label, suites, seconds):
     """What to say when the untouched suite does not finish."""
-    took = (f"{seconds / 60:.3g} minutes" if seconds >= 60 else f"{seconds:g} seconds")
-    return (f"[{label}] your tests did not finish within {took} on the untouched "
-            f"code, so nothing was planted. Either a test is waiting for input or "
-            f"a network connection, or stuck in a loop: run  python -m pytest "
-            f"{' '.join(suites)}  to see which one. Or the suite is just slow: "
-            f"allow it more time with QIKLY_SUITE_TIMEOUT=<seconds>, or name a "
-            f"smaller set with --with-tests <file>.")
+    took = f"{seconds / 60:.3g} minutes" if seconds >= 60 else f"{seconds:g} seconds"
+    return (
+        f"[{label}] your tests did not finish within {took} on the untouched "
+        f"code, so nothing was planted. Either a test is waiting for input or "
+        f"a network connection, or stuck in a loop: run  python -m pytest "
+        f"{' '.join(suites)}  to see which one. Or the suite is just slow: "
+        f"allow it more time with QIKLY_SUITE_TIMEOUT=<seconds>, or name a "
+        f"smaller set with --with-tests <file>."
+    )
 
 
 class Unscored(str):
@@ -1629,8 +1818,16 @@ class Unscored(str):
     """
 
 
-def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
-        workers=1, changed=None, since=None, record=None):
+def run(
+    target,
+    mutants=DEFAULT_MUTANTS,
+    seed=None,
+    invoked_from=None,
+    workers=1,
+    changed=None,
+    since=None,
+    record=None,
+):
     """
     The command's body: score, report, and say what the number is worth.
 
@@ -1641,22 +1838,29 @@ def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
         target = from_task(target)
     task_id = target.label
 
-    result = score(target, mutants=mutants, seed=seed, workers=workers,
-                   changed=changed)
+    result = score(target, mutants=mutants, seed=seed, workers=workers, changed=changed)
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
         if target.task_id is None:
-            print(f"[{task_id}] nothing to score: no Python files to mutate, "
-                  f"or no tests at the path given.")
+            print(
+                f"[{task_id}] nothing to score: no Python files to mutate, "
+                f"or no tests at the path given."
+            )
         else:
-            print(f"[{task_id}] nothing to score: this needs an implementation "
-                  f"and a generated suite from a run that converged.")
+            print(
+                f"[{task_id}] nothing to score: this needs an implementation "
+                f"and a generated suite from a run that converged."
+            )
         return None
 
     gaps = unreachable_criteria(target.task_id)
-    if (not result["baseline"] and not result.get("baseline_timeout")
-            and target.task_id is None and passes_in_place(target)):
+    if (
+        not result["baseline"]
+        and not result.get("baseline_timeout")
+        and target.task_id is None
+        and passes_in_place(target)
+    ):
         # Decided before the report is written, so the file a user keeps
         # says the same as the console.
         result["outside_copy"] = outside_copy_lines(target)
@@ -1676,27 +1880,34 @@ def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
             # No run exists in this mode, so "get the run to converge" is
             # advice about something the user does not have. The usual cause
             # is that pytest collected nothing at all.
-            print(f"[{task_id}] your suite does not pass your untouched code, "
-                  f"so planting a fault would prove nothing: every mutant "
-                  f"would fail for the reason the original does. Check that "
-                  f"these tests run and pass on their own: {', '.join(target.suites)}. Report "
-                  f"at {path}")
+            print(
+                f"[{task_id}] your suite does not pass your untouched code, "
+                f"so planting a fault would prove nothing: every mutant "
+                f"would fail for the reason the original does. Check that "
+                f"these tests run and pass on their own: {', '.join(target.suites)}. Report "
+                f"at {path}"
+            )
             # What pytest itself said, so the cause is on screen: on a real
             # library it was a module generated at build time, which no
             # amount of checking --with-tests would have found.
             try:
                 from qikly.start import _pytest_tail
+
                 # With the same source roots scoring adds, so the error shown
                 # is the one scoring met, not a different import failure.
                 env = dict(os.environ)
                 # This one runs in the user's own folder, so it must not
                 # leave __pycache__ there: nothing of theirs is modified.
                 env["PYTHONDONTWRITEBYTECODE"] = "1"
-                extra = [os.path.join(target.root, *parent.split("/"))
-                         for _, parent in _import_roots(target) if parent]
+                extra = [
+                    os.path.join(target.root, *parent.split("/"))
+                    for _, parent in _import_roots(target)
+                    if parent
+                ]
                 if extra:
-                    env["PYTHONPATH"] = os.pathsep.join(
-                        extra + [env.get("PYTHONPATH", "")]).rstrip(os.pathsep)
+                    env["PYTHONPATH"] = os.pathsep.join(extra + [env.get("PYTHONPATH", "")]).rstrip(
+                        os.pathsep
+                    )
                 said = []
                 for suite in target.suites:
                     where = os.path.join(target.root, suite)
@@ -1713,40 +1924,55 @@ def run(target, mutants=DEFAULT_MUTANTS, seed=None, invoked_from=None,
             except Exception:
                 pass
         else:
-            print(f"[{task_id}] the suite does not pass your current code, so a "
-                  f"score would mean nothing. Report at {path}")
+            print(
+                f"[{task_id}] the suite does not pass your current code, so a "
+                f"score would mean nothing. Report at {path}"
+            )
         return Unscored(path)
 
     total, caught = result["total"], len(result["caught"])
     scope = f", on the lines changed since {since}" if since else ""
-    print(f"[{task_id}] {headline(caught, total)}{scope}." if total
-          else f"[{task_id}] no faults planted.")
+    print(
+        f"[{task_id}] {headline(caught, total)}{scope}."
+        if total
+        else f"[{task_id}] no faults planted."
+    )
     site_files = result.get("site_files") or 0
     if total and site_files > 1 and result.get("sites", 0) > total:
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted
         # over files that had something to plant, and "plant more" only when
         # the sample left sites out.
-        more = (f" Plant more with --score-mutants, such as --score-mutants "
-                f"{min(result['sites'], total * 4)}.")
-        print(f"[{task_id}] those {total} were spread at random over "
-              f"{site_files} files, so a larger folder gets fewer per "
-              f"file.{more}")
+        more = (
+            f" Plant more with --score-mutants, such as --score-mutants "
+            f"{min(result['sites'], total * 4)}."
+        )
+        print(
+            f"[{task_id}] those {total} were spread at random over "
+            f"{site_files} files, so a larger folder gets fewer per "
+            f"file.{more}"
+        )
     if gaps is None:
-        print(f"[{task_id}] reachability could not be checked, so part of that "
-              f"number may belong to your data rather than to your suite.")
+        print(
+            f"[{task_id}] reachability could not be checked, so part of that "
+            f"number may belong to your data rather than to your suite."
+        )
     elif gaps:
-        print(f"[{task_id}] read that beside {len(gaps)} criteria your data "
-              f"never triggers: a suite cannot catch what no row exercises. "
-              f"Run --propose-fixtures --tasks {task_id} first.")
+        print(
+            f"[{task_id}] read that beside {len(gaps)} criteria your data "
+            f"never triggers: a suite cannot catch what no row exercises. "
+            f"Run --propose-fixtures --tasks {task_id} first."
+        )
     print(f"[{task_id}] what it missed, one line each: {path}")
     if result.get("questions_path"):
         # The step people stopped at was the blank task file. This is the
         # moment they know what their tests leave open, so the way from here
         # to a suite is printed in full rather than left to the docs.
         count = len(result["questions"])
-        print(f"[{task_id}] {count} question{'' if count == 1 else 's'} your "
-              f"tests leave open, in the same report.")
+        print(
+            f"[{task_id}] {count} question{'' if count == 1 else 's'} your "
+            f"tests leave open, in the same report."
+        )
         for line in result["questions_advice"]:
             print(f"[{task_id}] {line}")
     return path

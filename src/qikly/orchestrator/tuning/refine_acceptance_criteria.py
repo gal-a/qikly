@@ -1,4 +1,5 @@
 import sys
+
 """
 Iteratively refines auto-generated acceptance_criteria by actually running
 convergence against them and asking the model to adversarially review the
@@ -73,7 +74,11 @@ def _write_draft_task(task_id, criteria):
     are read-only and reusing them is the point. Replaces the
     acceptance_criteria: section with the criteria accumulated so far.
     """
-    from qikly.agent_api.agent_interface import task_config_path, _ACCEPTANCE_CRITERIA_RE, _format_criteria_block
+    from qikly.agent_api.agent_interface import (
+        task_config_path,
+        _ACCEPTANCE_CRITERIA_RE,
+        _format_criteria_block,
+    )
 
     draft_id = _draft_task_id(task_id)
     with open(task_config_path(task_id), encoding="utf-8") as fh:
@@ -128,7 +133,10 @@ def refine(task_id, rounds, f, seed=None):
                     orchestrate(draft_id, seed=seed)
             except RuntimeError as e:
                 _out(f, f"  convergence failed: {e}")
-                _out(f, "  stopping refinement -- can't review an implementation that never converged")
+                _out(
+                    f,
+                    "  stopping refinement -- can't review an implementation that never converged",
+                )
                 break
 
             implementation_code = load_codebase(agent_src_code_path(draft_id))
@@ -149,9 +157,11 @@ def refine(task_id, rounds, f, seed=None):
             _out(f, f"    - [{category}] {text}")
             round_counts[category] = round_counts.get(category, 0) + 1
             category_totals[category] = category_totals.get(category, 0) + 1
-        _out(f, "    categories this round: " + ", ".join(
-            f"{cat}={n}" for cat, n in sorted(round_counts.items())
-        ))
+        _out(
+            f,
+            "    categories this round: "
+            + ", ".join(f"{cat}={n}" for cat, n in sorted(round_counts.items())),
+        )
         criteria = criteria + [text for _category, text in new_findings]
     else:
         _out(f, f"\nReached round limit ({rounds}) without the model reporting a clean pass")
@@ -166,17 +176,25 @@ def refine(task_id, rounds, f, seed=None):
         # passes whatever the code does. Ask for rows while the added criteria
         # are in hand, and report them for review: nothing here writes data.
         from qikly.orchestrator.tuning.propose_fixtures import propose_for_refinement
+
         try:
             path, unreachable, added = propose_for_refinement(
-                task_id, criteria, first_new, seed=seed)
+                task_id, criteria, first_new, seed=seed
+            )
             _out(f, f"\n=== {task_id}: fixture rows for the {added} criteria refinement added ===")
-            _out(f, f"  {unreachable} of {added} have no data that reaches them. "
-                    f"Proposals written to {path}; no fixture was changed.")
+            _out(
+                f,
+                f"  {unreachable} of {added} have no data that reaches them. "
+                f"Proposals written to {path}; no fixture was changed.",
+            )
         except Exception as e:
             # Every convergence above went into these criteria. A failed
             # proposal call must not cost them.
-            _out(f, f"\n  fixture proposals failed ({type(e).__name__}: {e}); "
-                    f"the refined criteria are unaffected")
+            _out(
+                f,
+                f"\n  fixture proposals failed ({type(e).__name__}: {e}); "
+                f"the refined criteria are unaffected",
+            )
 
     return criteria, category_totals
 
@@ -187,14 +205,16 @@ def _parse_args():
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(
-        "--task", default=None,
-        help="Comma-separated task_id(s), e.g. ETL_ADDRESS or ETL_ADDRESS,ETL_EMAIL"
+        "--task",
+        default=None,
+        help="Comma-separated task_id(s), e.g. ETL_ADDRESS or ETL_ADDRESS,ETL_EMAIL",
     )
     group.add_argument(
-        "--all", action="store_true",
+        "--all",
+        action="store_true",
         help="Run against every task discovered under config/tasks/ (yours in inputs_private/, plus the bundled ones). Explicit "
-             "opt-in only -- there is no implicit default-to-all, since each task is "
-             "--rounds full multi-iteration convergence runs, not a single cheap call."
+        "opt-in only -- there is no implicit default-to-all, since each task is "
+        "--rounds full multi-iteration convergence runs, not a single cheap call.",
     )
     parser.add_argument("--rounds", type=int, default=DEFAULT_ROUNDS)
     parser.add_argument("--seed", type=int, default=None)
@@ -207,6 +227,7 @@ def main():
     args = _parse_args()
     if args.all:
         from qikly.orchestrator.orchestrator import discover_task_ids
+
         # Defensive filter: a *_DRAFT.yaml should never linger (see
         # _write_draft_task's finally-block cleanup), but --all iterates
         # over whatever's discovered rather than a hand-typed list, so an
@@ -228,7 +249,7 @@ def main():
         f"To watch this live in a second terminal:\n"
         f"  python -m orchestrator.live_view --tasks {','.join(draft_ids)}\n"
         f"(each task converges under its own _DRAFT task_id, one at a time -- "
-        f"other rows will show \"not started\" until it's their turn)\n"
+        f'other rows will show "not started" until it\'s their turn)\n'
     )
 
     os.makedirs(LOG_DIR, exist_ok=True)
@@ -284,7 +305,9 @@ def main():
                 if not counts:
                     continue
                 total = sum(counts.values())
-                breakdown = ", ".join(f"{cat}={n}" for cat, n in sorted(counts.items(), key=lambda kv: -kv[1]))
+                breakdown = ", ".join(
+                    f"{cat}={n}" for cat, n in sorted(counts.items(), key=lambda kv: -kv[1])
+                )
                 _out(f, f"  {t_type} ({total} total): {breakdown}")
 
     print(f"\nLog written to {log_path}")

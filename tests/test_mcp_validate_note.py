@@ -8,6 +8,7 @@ tool never looks for. The tool description already said so, but a host
 summarises the reply it received, not the description it read at startup, so
 the disclaimer has to travel in the reply.
 """
+
 from qikly import mcp_tools
 
 

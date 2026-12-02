@@ -11,6 +11,7 @@ The check must never raise. A run that has already produced code and a passing
 suite cannot be failed by a note about itself, so the error paths are tested as
 carefully as the happy one.
 """
+
 import os
 import subprocess
 
@@ -27,8 +28,11 @@ def _git(args, cwd, when=None, who="t@example.com"):
         env["GIT_COMMITTER_DATE"] = when
     subprocess.run(
         ["git", "-c", "user.email=%s" % who, "-c", "user.name=T"] + args,
-        cwd=str(cwd), env=env, check=True,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        cwd=str(cwd),
+        env=env,
+        check=True,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
     )
 
 
@@ -49,10 +53,10 @@ def _commit(repo, name, text, when, who="t@example.com"):
 
 def test_criteria_committed_before_the_code_are_evidenced(tmp_path):
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "tasks/T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
-    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n",
-                   "2026-02-05T09:00:00+00:00")
+    criteria = _commit(
+        repo, "tasks/T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00"
+    )
+    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n", "2026-02-05T09:00:00+00:00")
 
     out = independence.check(str(criteria), str(code))
 
@@ -66,10 +70,10 @@ def test_criteria_committed_before_the_code_are_evidenced(tmp_path):
 
 def test_code_that_came_first_is_not_evidenced(tmp_path):
     repo = _repo(tmp_path / "project")
-    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n",
-                   "2026-01-05T09:00:00+00:00")
-    criteria = _commit(repo, "tasks/T.yaml", "acceptance_criteria: []\n",
-                       "2026-02-05T09:00:00+00:00")
+    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n", "2026-01-05T09:00:00+00:00")
+    criteria = _commit(
+        repo, "tasks/T.yaml", "acceptance_criteria: []\n", "2026-02-05T09:00:00+00:00"
+    )
 
     out = independence.check(str(criteria), str(code))
 
@@ -84,10 +88,10 @@ def test_criteria_edited_after_the_code_lose_the_claim(tmp_path):
     there is no way to tell whether the change was shaped by what the code did.
     """
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "tasks/T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
-    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n",
-                   "2026-02-05T09:00:00+00:00")
+    criteria = _commit(
+        repo, "tasks/T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00"
+    )
+    code = _commit(repo, "src/calc.py", "def f():\n    return 1\n", "2026-02-05T09:00:00+00:00")
     criteria.write_text("acceptance_criteria: [one]\n", encoding="utf-8")
     _git(["add", "tasks/T.yaml"], repo)
     _git(["commit", "-q", "-m", "revise"], repo, when="2026-03-05T09:00:00+00:00")
@@ -102,19 +106,15 @@ def test_the_two_files_may_live_in_different_repositories(tmp_path):
     """A task kept beside the spec, code kept in the product repository."""
     specs = _repo(tmp_path / "specs")
     product = _repo(tmp_path / "product")
-    criteria = _commit(specs, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
-    code = _commit(product, "calc.py", "def f():\n    return 1\n",
-                   "2026-02-05T09:00:00+00:00")
+    criteria = _commit(specs, "T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00")
+    code = _commit(product, "calc.py", "def f():\n    return 1\n", "2026-02-05T09:00:00+00:00")
 
-    assert independence.check(str(criteria), str(code))["verdict"] == \
-        independence.CRITERIA_FIRST
+    assert independence.check(str(criteria), str(code))["verdict"] == independence.CRITERIA_FIRST
 
 
 def test_a_directory_seed_is_dated_by_its_earliest_commit(tmp_path):
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
+    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00")
     _commit(repo, "pkg/a.py", "a = 1\n", "2026-02-05T09:00:00+00:00")
     _commit(repo, "pkg/b.py", "b = 2\n", "2026-04-05T09:00:00+00:00")
 
@@ -126,8 +126,7 @@ def test_a_directory_seed_is_dated_by_its_earliest_commit(tmp_path):
 
 def test_an_untracked_file_evidences_nothing(tmp_path):
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
+    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00")
     loose = repo / "loose.py"
     loose.write_text("x = 1\n", encoding="utf-8")
 
@@ -162,12 +161,15 @@ def test_an_unseeded_run_says_so_rather_than_claiming_nothing_is_known():
     assert "generated its own implementation" in out["detail"]
 
 
-@pytest.mark.parametrize("criteria, code", [
-    (None, None),
-    ("", ""),
-    ("no/such/file.yaml", "no/such/code.py"),
-    ("\x00bad", "\x00bad"),
-])
+@pytest.mark.parametrize(
+    "criteria, code",
+    [
+        (None, None),
+        ("", ""),
+        ("no/such/file.yaml", "no/such/code.py"),
+        ("\x00bad", "\x00bad"),
+    ],
+)
 def test_it_never_raises(criteria, code):
     out = independence.check(criteria, code)
     assert out["verdict"] in independence.VERDICTS
@@ -183,8 +185,7 @@ def test_the_order_never_claims_the_author_had_not_read_them(tmp_path):
     lying, so the limit travels with the finding.
     """
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00")
+    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n", "2026-01-05T09:00:00+00:00")
     code = _commit(repo, "calc.py", "x = 1\n", "2026-02-05T09:00:00+00:00")
 
     out = independence.check(str(criteria), str(code))
@@ -199,10 +200,14 @@ def test_the_order_never_claims_the_author_had_not_read_them(tmp_path):
 
 def test_one_person_on_both_sides_is_reported_as_such(tmp_path):
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00", who="one@example.com")
-    code = _commit(repo, "calc.py", "x = 1\n",
-                   "2026-02-05T09:00:00+00:00", who="one@example.com")
+    criteria = _commit(
+        repo,
+        "T.yaml",
+        "acceptance_criteria: []\n",
+        "2026-01-05T09:00:00+00:00",
+        who="one@example.com",
+    )
+    code = _commit(repo, "calc.py", "x = 1\n", "2026-02-05T09:00:00+00:00", who="one@example.com")
 
     out = independence.check(str(criteria), str(code))
 
@@ -213,10 +218,14 @@ def test_one_person_on_both_sides_is_reported_as_such(tmp_path):
 
 def test_two_people_are_reported_as_the_separation_the_method_asks_for(tmp_path):
     repo = _repo(tmp_path / "project")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-01-05T09:00:00+00:00", who="spec@example.com")
-    code = _commit(repo, "calc.py", "x = 1\n",
-                   "2026-02-05T09:00:00+00:00", who="dev@example.com")
+    criteria = _commit(
+        repo,
+        "T.yaml",
+        "acceptance_criteria: []\n",
+        "2026-01-05T09:00:00+00:00",
+        who="spec@example.com",
+    )
+    code = _commit(repo, "calc.py", "x = 1\n", "2026-02-05T09:00:00+00:00", who="dev@example.com")
 
     out = independence.check(str(criteria), str(code))
 
@@ -228,8 +237,7 @@ def test_two_people_are_reported_as_the_separation_the_method_asks_for(tmp_path)
 def test_an_unevidenced_order_also_carries_its_limit(tmp_path):
     repo = _repo(tmp_path / "project")
     code = _commit(repo, "calc.py", "x = 1\n", "2026-01-05T09:00:00+00:00")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-02-05T09:00:00+00:00")
+    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n", "2026-02-05T09:00:00+00:00")
 
     out = independence.check(str(criteria), str(code))
 
@@ -245,12 +253,10 @@ def test_a_renamed_implementation_is_dated_from_before_its_rename(tmp_path):
     """
     repo = _repo(tmp_path / "project")
     _commit(repo, "calc.py", "x = 1\n", "2026-01-05T09:00:00+00:00")
-    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n",
-                       "2026-02-05T09:00:00+00:00")
+    criteria = _commit(repo, "T.yaml", "acceptance_criteria: []\n", "2026-02-05T09:00:00+00:00")
     (repo / "src").mkdir()
     _git(["mv", "calc.py", "src/calc.py"], repo)
-    _git(["commit", "-q", "-m", "move into src"], repo,
-         when="2026-03-05T09:00:00+00:00")
+    _git(["commit", "-q", "-m", "move into src"], repo, when="2026-03-05T09:00:00+00:00")
 
     out = independence.check(str(criteria), str(repo / "src" / "calc.py"))
 
@@ -327,14 +333,14 @@ EVENT = {
     "verdict": "criteria_first",
     "headline": "Criteria committed before this implementation",
     "detail": "the criteria were last changed on 2026-01-05, before this "
-              "implementation's first commit on 2026-02-05, so they were not "
-              "written against code that was already in the repository",
+    "implementation's first commit on 2026-02-05, so they were not "
+    "written against code that was already in the repository",
     "limit": "it evidences the order of two commits, not of two acts: code can "
-             "exist uncommitted long before its first commit, and criteria "
-             "committed first do not show whether the code's author read them. "
-             "The two sides were committed by different people "
-             "(spec@example.com and dev@example.com), which is the separation "
-             "the method asks for.",
+    "exist uncommitted long before its first commit, and criteria "
+    "committed first do not show whether the code's author read them. "
+    "The two sides were committed by different people "
+    "(spec@example.com and dev@example.com), which is the separation "
+    "the method asks for.",
     "criteria_file": "config/tasks/T.yaml",
     "implementation": "src/calc.py",
     "criteria_last_changed": "2026-01-05T09:00:00+00:00",
@@ -361,8 +367,9 @@ def test_the_event_reaches_the_summary_without_its_log_plumbing():
 def test_an_unseeded_run_carries_nothing():
     from qikly.orchestrator.reports.report import build_blocks, compute_summary
 
-    summary = compute_summary(build_blocks([
-        {"action": "test_run", "stage": "integration", "status": "pass"}]))
+    summary = compute_summary(
+        build_blocks([{"action": "test_run", "stage": "integration", "status": "pass"}])
+    )
 
     assert summary["criteria_independence"] is None
 
@@ -415,7 +422,8 @@ def test_the_run_summary_json_records_it(tmp_path, monkeypatch):
     logs.mkdir(parents=True)
     (logs / "transactions_T_20260916_100000.jsonl").write_text(
         json.dumps(EVENT) + "\n" + json.dumps({"action": "all_tests_passed"}) + "\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
 
     payload = run_summary.build_payload("T", "20260916_100000")
 
@@ -436,6 +444,6 @@ def test_the_orchestrator_asks_only_when_the_implementation_was_supplied():
 
     source = inspect.getsource(orchestrator)
     where = source.index("if seed_implementation:")
-    nearby = source[where:where + 700]
+    nearby = source[where : where + 700]
     assert "check_independence" in nearby
     assert "criteria_independence" in nearby

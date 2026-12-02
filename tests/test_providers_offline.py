@@ -25,6 +25,7 @@ upstream would pass here and fail in the wild. The way to catch that is a live
 smoke test per provider, which needs four paid keys, and is worth doing once
 before a release rather than on every commit.
 """
+
 import sys
 import types
 
@@ -32,6 +33,7 @@ import pytest
 
 
 # ------------------------------------------------------------ fake SDKs ----
+
 
 class FakeAPIError(Exception):
     """Stands in for the SDK's own error type, which the code catches by name."""
@@ -138,8 +140,9 @@ def sdk(monkeypatch):
     # `router` included, while the package kept its `router` attribute: a later
     # test that patched `router` then patched a module nothing used any more,
     # and failed only when xdist happened to run it after this one.
-    for name in [n for n in sys.modules
-                 if n.startswith("qikly.agent_api.providers.") and n not in before]:
+    for name in [
+        n for n in sys.modules if n.startswith("qikly.agent_api.providers.") and n not in before
+    ]:
         sys.modules.pop(name, None)
         parent, _, child = name.rpartition(".")
         if parent == package.__name__ and hasattr(package, child):
@@ -154,9 +157,11 @@ CASES = [
 
 # ----------------------------------------------------- the request shape ----
 
+
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_the_response_text_is_unwrapped_from_the_right_place(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     Each SDK buries the text somewhere different: `choices[0].message.content`
     for OpenAI, `content[0].text` for Anthropic. Getting this wrong returns a
@@ -169,7 +174,8 @@ def test_the_response_text_is_unwrapped_from_the_right_place(
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_the_default_model_is_used_when_nothing_overrides_it(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     monkeypatch.delenv("LLM_MODEL", raising=False)
     module, recorder = sdk(provider)
     getattr(module, fn_name)("a prompt")
@@ -178,8 +184,7 @@ def test_the_default_model_is_used_when_nothing_overrides_it(
 
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
-def test_llm_model_overrides_the_default(
-        provider, fn_name, default_model, sdk, monkeypatch):
+def test_llm_model_overrides_the_default(provider, fn_name, default_model, sdk, monkeypatch):
     monkeypatch.setenv("LLM_MODEL", "some-other-model")
     module, recorder = sdk(provider)
     getattr(module, fn_name)("a prompt")
@@ -187,8 +192,7 @@ def test_llm_model_overrides_the_default(
 
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
-def test_the_request_timeout_is_applied(
-        provider, fn_name, default_model, sdk, monkeypatch):
+def test_the_request_timeout_is_applied(provider, fn_name, default_model, sdk, monkeypatch):
     """
     The setting that exists because a sweep once sat silent for two hours. A
     provider that forgot to pass it would reintroduce that failure for anyone
@@ -201,10 +205,12 @@ def test_the_request_timeout_is_applied(
     assert recorder.init_kwargs["timeout"]
 
 
-@pytest.mark.parametrize("provider,fn_name,default_model",
-                         [c for c in CASES if c[0] != "anthropic"])
+@pytest.mark.parametrize(
+    "provider,fn_name,default_model", [c for c in CASES if c[0] != "anthropic"]
+)
 def test_a_seed_sets_temperature_zero_where_the_api_has_one(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     Determinism is best-effort and applied the same way wherever it is
     available, which is what makes two runs comparable at all.
@@ -249,8 +255,7 @@ def test_only_the_providers_with_a_seed_parameter_send_one(sdk, monkeypatch):
 
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
-def test_no_seed_means_no_temperature_override(
-        provider, fn_name, default_model, sdk, monkeypatch):
+def test_no_seed_means_no_temperature_override(provider, fn_name, default_model, sdk, monkeypatch):
     module, recorder = sdk(provider)
     getattr(module, fn_name)("a prompt")
     assert "temperature" not in recorder.call_kwargs
@@ -289,9 +294,11 @@ def test_a_nonsense_budget_falls_back_rather_than_failing_the_run(sdk, monkeypat
 
 # --------------------------------------------------------- the failures ----
 
+
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_a_missing_api_key_names_the_variable_and_the_provider(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     The most common first failure with any of these. A message naming both the
     variable and which provider wanted it is the difference between a fix and
@@ -307,7 +314,8 @@ def test_a_missing_api_key_names_the_variable_and_the_provider(
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_an_sdk_error_becomes_a_message_that_suggests_a_cause(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     A raw SDK traceback tells a user nothing actionable. Every provider catches
     its own error type and re-raises with the likeliest cause named, which for
@@ -324,7 +332,8 @@ def test_an_sdk_error_becomes_a_message_that_suggests_a_cause(
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_the_error_names_the_variable_the_key_actually_came_from(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     The assertion above is `"API_KEY" in message`, which is satisfied by
     "GEMINI_API_KEY" too, so it cannot tell a right answer from a wrong one.
@@ -355,7 +364,8 @@ def test_the_error_names_the_variable_the_key_actually_came_from(
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
 def test_usage_is_recorded_so_a_run_can_report_what_it_spent(
-        provider, fn_name, default_model, sdk, monkeypatch):
+    provider, fn_name, default_model, sdk, monkeypatch
+):
     """
     Recorded inside each provider, because the router only ever sees the text
     and the token counts live on the SDK response object. A provider that
@@ -370,6 +380,7 @@ def test_usage_is_recorded_so_a_run_can_report_what_it_spent(
 
 
 # ------------------------------------------------------------ the router ----
+
 
 def test_a_missing_sdk_names_the_package_to_install(monkeypatch):
     """
@@ -401,15 +412,17 @@ def test_an_unknown_provider_lists_the_ones_that_exist(monkeypatch):
         assert known in message
     assert "azure" not in message, (
         "azure was dropped; a provider listed as supported but absent sends "
-        "someone down a path that ends in ImportError")
+        "someone down a path that ends in ImportError"
+    )
 
 
 # ------------------------------- the Anthropic response shape --------------
 
+
 def _blocks(*specs):
     return types.SimpleNamespace(
-        content=[types.SimpleNamespace(**spec) for spec in specs],
-        stop_reason="end_turn")
+        content=[types.SimpleNamespace(**spec) for spec in specs], stop_reason="end_turn"
+    )
 
 
 def test_text_is_found_after_a_thinking_block():
@@ -423,8 +436,9 @@ def test_text_is_found_after_a_thinking_block():
     pytest.importorskip("anthropic", reason="anthropic SDK not installed")
     from qikly.agent_api.providers.anthropic import _text_from
 
-    got = _text_from(_blocks({"type": "thinking", "thinking": "hmm"},
-                             {"type": "text", "text": "the answer"}))
+    got = _text_from(
+        _blocks({"type": "thinking", "thinking": "hmm"}, {"type": "text", "text": "the answer"})
+    )
     assert got == "the answer"
 
 
@@ -436,9 +450,13 @@ def test_blocks_are_selected_by_type_not_position():
     pytest.importorskip("anthropic", reason="anthropic SDK not installed")
     from qikly.agent_api.providers.anthropic import _text_from
 
-    got = _text_from(_blocks({"type": "redacted_thinking"},
-                             {"type": "tool_use"},
-                             {"type": "text", "text": "the answer"}))
+    got = _text_from(
+        _blocks(
+            {"type": "redacted_thinking"},
+            {"type": "tool_use"},
+            {"type": "text", "text": "the answer"},
+        )
+    )
     assert got == "the answer"
 
 
@@ -451,8 +469,9 @@ def test_text_split_across_blocks_arrives_whole():
     pytest.importorskip("anthropic", reason="anthropic SDK not installed")
     from qikly.agent_api.providers.anthropic import _text_from
 
-    got = _text_from(_blocks({"type": "text", "text": "part one"},
-                             {"type": "text", "text": "part two"}))
+    got = _text_from(
+        _blocks({"type": "text", "text": "part one"}, {"type": "text", "text": "part two"})
+    )
     assert got == "part one\npart two"
 
 
@@ -468,8 +487,8 @@ def test_a_reply_with_no_text_names_the_likely_cause():
     from qikly.agent_api.providers.anthropic import _text_from
 
     response = types.SimpleNamespace(
-        content=[types.SimpleNamespace(type="thinking", thinking="x")],
-        stop_reason="max_tokens")
+        content=[types.SimpleNamespace(type="thinking", thinking="x")], stop_reason="max_tokens"
+    )
     with _pytest.raises(RuntimeError) as caught:
         _text_from(response)
     message = str(caught.value)
@@ -506,8 +525,13 @@ def test_a_key_for_another_provider_is_named_when_the_chosen_one_has_none(monkey
 def test_no_key_anywhere_still_says_only_where_to_get_one(monkeypatch):
     from qikly.agent_api.providers import router
 
-    for var in ("API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                "ANTHROPIC_API_KEY"):
+    for var in (
+        "API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+    ):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     with pytest.raises(RuntimeError) as caught:

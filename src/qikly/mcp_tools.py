@@ -37,6 +37,7 @@ What the responses cannot do is stop a determined or careless reader, so
 `docs/mcp.md` tells the user to exclude `outputs/tests/` from their agent's
 reach. A mechanism where one exists, and a plain warning where none can.
 """
+
 import os
 import re
 
@@ -45,8 +46,14 @@ from qikly import runs
 # Every tool, in one place, so the withholding tests can assert the list they
 # cover matches the list that exists. A tool added without a test is a tool
 # nobody has shown is safe.
-TOOLS = ("qikly_run", "qikly_status", "qikly_validate", "qikly_scaffold",
-         "qikly_score", "qikly_score_result")
+TOOLS = (
+    "qikly_run",
+    "qikly_status",
+    "qikly_validate",
+    "qikly_scaffold",
+    "qikly_score",
+    "qikly_score_result",
+)
 
 
 def _error(message, **extra):
@@ -79,25 +86,29 @@ def where_we_looked(task_id):
     # would both bury it and invite the caller to go looking for the path.
     try:
         runs.check_task_id(task_id)
-    except Exception as exc:                         # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return str(exc)
     try:
         from qikly.agent_api.agent_interface import task_config_path
+
         # It returns where the file *would* be and does not check, so the
         # existence test has to happen here or every id looks findable.
         if os.path.isfile(task_config_path(task_id)):
             return None
-    except Exception:                                # noqa: BLE001
+    except Exception:  # noqa: BLE001
         pass
     try:
         from qikly import paths
+
         root = paths.project_root()
-    except Exception:                                # noqa: BLE001
+    except Exception:  # noqa: BLE001
         root = "(could not be resolved)"
-    return ("no task %r under %s. An MCP host starts the server in the folder "
-            "your editor has open, which is often not the qikly project: if "
-            "that is the wrong directory, set QIKLY_PROJECT_ROOT in the "
-            "server's env to the one holding your tasks." % (task_id, root))
+    return (
+        "no task %r under %s. An MCP host starts the server in the folder "
+        "your editor has open, which is often not the qikly project: if "
+        "that is the wrong directory, set QIKLY_PROJECT_ROOT in the "
+        "server's env to the one holding your tasks." % (task_id, root)
+    )
 
 
 def qikly_run(task_id, provider=None, model=None):
@@ -125,19 +136,24 @@ def qikly_run(task_id, provider=None, model=None):
     # of here. An agent fills these in with no person reading them, and an
     # empty string is how many hosts say "not given".
     from qikly.agent_api.providers.router import _PROVIDERS
+
     if provider in (None, ""):
         provider = None
     elif not isinstance(provider, str) or provider.strip().lower() not in _PROVIDERS:
-        return _error("provider must be one of %s, or left out for the project's "
-                      "setting, not %r" % (", ".join(_PROVIDERS), provider))
+        return _error(
+            "provider must be one of %s, or left out for the project's "
+            "setting, not %r" % (", ".join(_PROVIDERS), provider)
+        )
     else:
         provider = provider.strip().lower()
     if model in (None, ""):
         model = None
     elif not isinstance(model, str) or not model.strip() or re.search(r"\s", model.strip()):
-        return _error("model must be one model name with no spaces, such as "
-                      "gemini-2.5-pro, or left out for the provider's default, "
-                      "not %r" % (model,))
+        return _error(
+            "model must be one model name with no spaces, such as "
+            "gemini-2.5-pro, or left out for the provider's default, "
+            "not %r" % (model,)
+        )
     else:
         model = model.strip()
 
@@ -156,11 +172,15 @@ def qikly_run(task_id, provider=None, model=None):
 
     try:
         run_id = runs.start(task_id, env=env)
-    except Exception as exc:                       # noqa: BLE001 - reported, not raised
+    except Exception as exc:  # noqa: BLE001 - reported, not raised
         return _error("could not start the run: %s" % exc)
 
-    return {"ok": True, "run_id": run_id, "state": "running",
-            "next": "call qikly_status with this run_id"}
+    return {
+        "ok": True,
+        "run_id": run_id,
+        "state": "running",
+        "next": "call qikly_status with this run_id",
+    }
 
 
 def qikly_status(run_id):
@@ -176,7 +196,7 @@ def qikly_status(run_id):
         return _error("run_id is required")
     try:
         info = dict(runs.status(run_id))
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not read that run: %s" % exc)
 
     info["ok"] = info.get("state") != "unknown"
@@ -197,34 +217,47 @@ def qikly_validate(task_id):
     if problem:
         # Not an _error: the verdict is still "this bar is unusable", which is
         # what the caller asked. The detail says why without quoting anything.
-        return _redact({"ok": True, "task_id": task_id, "valid": False,
-                        "error_count": 1, "warning_count": 0,
-                        "detail": problem})
+        return _redact(
+            {
+                "ok": True,
+                "task_id": task_id,
+                "valid": False,
+                "error_count": 1,
+                "warning_count": 0,
+                "detail": problem,
+            }
+        )
     try:
         from qikly import validate
+
         results = validate.check_all([task_id])
         errors, warnings = results.get(task_id, ([], []))
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not check that task: %s" % exc)
 
     # Counts, not text. A validation message can quote the criterion it is
     # complaining about, which is precisely what must not cross this boundary,
     # so the messages are counted and dropped rather than returned.
-    return _redact({"ok": True, "task_id": task_id,
-                    "valid": not errors,
-                    "error_count": len(errors),
-                    "warning_count": len(warnings),
-                    # The first sentence travels with the data because a host
-                    # summarises the reply, not the tool description it read at
-                    # startup: Copilot relayed these counts as "no contradictions".
-                    "note": "This is the free offline check of the task file: "
-                            "structure, fixture paths, placeholders and vague "
-                            "criteria. It does not look for contradictions; "
-                            "`qikly --check-criteria` does. Counts and a verdict "
-                            "only. Validation messages can "
-                            "quote the criterion they are about, so they are not "
-                            "returned to an MCP host. Run `qikly --validate` in a "
-                            "terminal to read them."})
+    return _redact(
+        {
+            "ok": True,
+            "task_id": task_id,
+            "valid": not errors,
+            "error_count": len(errors),
+            "warning_count": len(warnings),
+            # The first sentence travels with the data because a host
+            # summarises the reply, not the tool description it read at
+            # startup: Copilot relayed these counts as "no contradictions".
+            "note": "This is the free offline check of the task file: "
+            "structure, fixture paths, placeholders and vague "
+            "criteria. It does not look for contradictions; "
+            "`qikly --check-criteria` does. Counts and a verdict "
+            "only. Validation messages can "
+            "quote the criterion they are about, so they are not "
+            "returned to an MCP host. Run `qikly --validate` in a "
+            "terminal to read them.",
+        }
+    )
 
 
 def qikly_scaffold(file_path):
@@ -243,8 +276,9 @@ def qikly_scaffold(file_path):
         return _error("file_path is required")
     try:
         from qikly import paths, scaffold
+
         root = paths.project_root()
-    except Exception as exc:                         # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not resolve a project root: %s" % exc)
 
     # A relative path used to be resolved against the process's own working
@@ -255,26 +289,35 @@ def qikly_scaffold(file_path):
     # first, since that is the one the caller named, and fall back to the
     # working directory so an absolute or genuinely cwd-relative path still
     # works.
-    candidates = [file_path] if os.path.isabs(file_path) else [
-        os.path.join(root, file_path), os.path.abspath(file_path)]
+    candidates = (
+        [file_path]
+        if os.path.isabs(file_path)
+        else [os.path.join(root, file_path), os.path.abspath(file_path)]
+    )
     found = next((c for c in candidates if os.path.isfile(c)), None)
     folder = next((c for c in candidates if os.path.isdir(c)), None)
     if found is None and folder is not None:
-        return _error("%s is a folder. Pass one Python file in it, such as "
-                      "%s" % (file_path, os.path.join(file_path, "module.py")))
+        return _error(
+            "%s is a folder. Pass one Python file in it, such as "
+            "%s" % (file_path, os.path.join(file_path, "module.py"))
+        )
     if found is not None and not found.lower().endswith(".py"):
-        return _error("%s is not a Python file. qikly_scaffold reads a .py "
-                      "module and returns a task that tests it" % file_path)
+        return _error(
+            "%s is not a Python file. qikly_scaffold reads a .py "
+            "module and returns a task that tests it" % file_path
+        )
     if found is None:
         return _error(
             "no such file: %s. Looked under the project root %s and under the "
             "server's working directory %s, which an MCP host sets to the "
             "folder your editor has open. Pass an absolute path, or set "
             "QIKLY_PROJECT_ROOT to the project this file belongs to."
-            % (file_path, root, os.getcwd()))
+            % (file_path, root, os.getcwd())
+        )
     file_path = found
     try:
         from qikly import scaffold
+
         # The same task `qikly --scaffold` writes by default: one that tests the
         # code in the file, which is why someone points a tool at a file.
         yaml_text, problem = scaffold.build_task(file_path, root, seed="existing")
@@ -282,8 +325,9 @@ def qikly_scaffold(file_path):
             # As `qikly --scaffold` does: a module that imports its siblings
             # is seeded as its whole package, or qikly's copy cannot import.
             from qikly import start
+
             yaml_text = start.package_seed(yaml_text, file_path, root)
-    except Exception as exc:                       # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not scaffold that file: %s" % exc)
     if problem:
         return _error(problem)
@@ -292,18 +336,24 @@ def qikly_scaffold(file_path):
 
     named = re.search(r'task_id:\s*"([^"]+)"', yaml_text)
     task_id = named.group(1) if named else "<task_id>"
-    return _redact({"ok": True, "task_yaml": yaml_text,
-                    "note": "This task tests the code in that file. Save it as "
-                            "inputs_private/config/tasks/%s.yaml. acceptance_criteria "
-                            "is left as TODO on purpose, since criteria taken from code "
-                            "can only restate it, and requirements is a starting line "
-                            "for the person to replace in their own words" % task_id})
+    return _redact(
+        {
+            "ok": True,
+            "task_yaml": yaml_text,
+            "note": "This task tests the code in that file. Save it as "
+            "inputs_private/config/tasks/%s.yaml. acceptance_criteria "
+            "is left as TODO on purpose, since criteria taken from code "
+            "can only restate it, and requirements is a starting line "
+            "for the person to replace in their own words" % task_id,
+        }
+    )
 
 
 def _existing_path(path, root):
     """The one place `path` exists: under the project root, else as given."""
-    candidates = [path] if os.path.isabs(path) else [
-        os.path.join(root, path), os.path.abspath(path)]
+    candidates = (
+        [path] if os.path.isabs(path) else [os.path.join(root, path), os.path.abspath(path)]
+    )
     return next((c for c in candidates if os.path.exists(c)), None)
 
 
@@ -315,10 +365,10 @@ def _plain(path):
     bs = chr(92)
     unc = bs * 2 + "?" + bs + "UNC" + bs
     if path.startswith(unc):
-        return bs * 2 + path[len(unc):]
+        return bs * 2 + path[len(unc) :]
     for prefix in (bs * 2 + "?" + bs, bs * 2 + "." + bs):
         if path.startswith(prefix):
-            return path[len(prefix):]
+            return path[len(prefix) :]
     return path
 
 
@@ -342,7 +392,7 @@ def _identities_under(top):
         except OSError:
             continue
         if mark in seen:
-            dirs[:] = []                              # a loop through a link
+            dirs[:] = []  # a loop through a link
             continue
         seen.add(mark)
         found.add(mark)
@@ -419,8 +469,9 @@ def qikly_score(code_path, tests_path=None, mutants=None):
         return _error("code_path is required")
     try:
         from qikly import paths
+
         root = paths.project_root()
-    except Exception as exc:                         # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not resolve a project root: %s" % exc)
 
     code = _existing_path(code_path, root)
@@ -429,35 +480,44 @@ def qikly_score(code_path, tests_path=None, mutants=None):
             "no such path: %s. Looked under the project root %s and under the "
             "server's working directory %s. Pass an absolute path, or set "
             "QIKLY_PROJECT_ROOT to the project this code belongs to."
-            % (code_path, root, os.getcwd()))
+            % (code_path, root, os.getcwd())
+        )
     if os.path.isfile(code) and not code.lower().endswith(".py"):
-        return _error("%s is not a Python file. qikly_score plants faults in a "
-                      ".py module or a folder of them" % code_path)
+        return _error(
+            "%s is not a Python file. qikly_score plants faults in a "
+            ".py module or a folder of them" % code_path
+        )
 
     tests = None
     if tests_path not in (None, ""):
         if not isinstance(tests_path, str):
-            return _error("tests_path must be a path, or left out so qikly "
-                          "finds the test files that import the code")
+            return _error(
+                "tests_path must be a path, or left out so qikly "
+                "finds the test files that import the code"
+            )
         tests = _existing_path(tests_path, root)
         if tests is None:
-            return _error("no such tests path: %s. Name a test file or a "
-                          "folder of them, or leave it out so qikly finds the "
-                          "tests that import the code" % tests_path)
+            return _error(
+                "no such tests path: %s. Name a test file or a "
+                "folder of them, or leave it out so qikly finds the "
+                "tests that import the code" % tests_path
+            )
 
     if tests is None:
         # Left out, the command looks for the test files that import the code,
         # following links. What it would pick is checked here, before it runs.
         try:
             from qikly.start import auto_tests
+
             picked = auto_tests(os.path.abspath(code), root)
-        except Exception as exc:                     # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
             return _error("could not look for the tests: %s" % exc)
         if picked and _touches_outputs(picked, root):
             return _error(
                 "the tests found for that code lead into qikly's outputs/ "
                 "folder, which holds the generated tests. Name your own tests "
-                "with tests_path.")
+                "with tests_path."
+            )
 
     for given, found in ((code_path, code), (tests_path, tests)):
         if found and _touches_outputs(found, root):
@@ -466,23 +526,32 @@ def qikly_score(code_path, tests_path=None, mutants=None):
                 "folder holds the generated tests, which are written from the "
                 "acceptance criteria and are kept from the agent, so "
                 "qikly_score does not read it. Score your own module and your "
-                "own tests." % given)
+                "own tests." % given
+            )
 
     if mutants in (None, ""):
         mutants = None
     elif isinstance(mutants, bool) or not isinstance(mutants, int) or not 1 <= mutants <= 1000:
-        return _error("mutants must be a whole number from 1 to 1000, or left "
-                      "out so qikly plants every fault it can up to its cap, "
-                      "not %r" % (mutants,))
+        return _error(
+            "mutants must be a whole number from 1 to 1000, or left "
+            "out so qikly plants every fault it can up to its cap, "
+            "not %r" % (mutants,)
+        )
 
     try:
-        score_id = runs.start_score(os.path.abspath(code),
-                                    os.path.abspath(tests) if tests else None,
-                                    mutants=mutants)
-    except Exception as exc:                         # noqa: BLE001 - reported, not raised
+        score_id = runs.start_score(
+            os.path.abspath(code), os.path.abspath(tests) if tests else None, mutants=mutants
+        )
+    except Exception as exc:  # noqa: BLE001 - reported, not raised
         return _error("could not start the score: %s" % exc)
-    return _redact({"ok": True, "score_id": score_id, "state": "running",
-                    "next": "call qikly_score_result with this score_id"})
+    return _redact(
+        {
+            "ok": True,
+            "score_id": score_id,
+            "state": "running",
+            "next": "call qikly_score_result with this score_id",
+        }
+    )
 
 
 def qikly_score_result(score_id):
@@ -498,7 +567,7 @@ def qikly_score_result(score_id):
         return _error("score_id is required")
     try:
         info = dict(runs.score_result(score_id))
-    except Exception as exc:                         # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001
         return _error("could not read that score: %s" % exc)
     info["ok"] = info.get("state") not in ("unknown",)
     return _redact(info)
@@ -519,7 +588,8 @@ _FORBIDDEN_KEYS = ("acceptance_criteria", "criteria", "criterion")
 _CRITERIA_BLOCK_IN_TEXT = re.compile(
     r"^(?P<key>acceptance_criteria:[ \t]*\n)"
     r"(?P<items>(?:[ \t]+-[ \t]*.*\n?)+)",
-    re.M)
+    re.M,
+)
 _PLACEHOLDER = re.compile(r"""^[ \t]+-[ \t]*["']?TODO\b""", re.I)
 
 
@@ -532,13 +602,16 @@ def _scrub_text(text):
     whole point of that section. Anything that is not a placeholder is somebody
     real's answer key and does not cross this boundary.
     """
+
     def scrub(match):
         kept = []
         for line in match.group("items").splitlines(True):
             if line.strip() and not _PLACEHOLDER.match(line):
-                indent = line[:len(line) - len(line.lstrip())]
-                kept.append('%s- "[withheld: qikly does not return acceptance '
-                            'criteria to an MCP host]"\n' % indent)
+                indent = line[: len(line) - len(line.lstrip())]
+                kept.append(
+                    '%s- "[withheld: qikly does not return acceptance '
+                    'criteria to an MCP host]"\n' % indent
+                )
             else:
                 kept.append(line)
         return match.group("key") + "".join(kept)
@@ -555,10 +628,10 @@ def _redact(payload):
     Belt and braces is right here: the cost of the belt is one dict walk, and
     the cost of being wrong is the product's central claim.
     """
+
     def walk(value):
         if isinstance(value, dict):
-            return {k: walk(v) for k, v in value.items()
-                    if k.lower() not in _FORBIDDEN_KEYS}
+            return {k: walk(v) for k, v in value.items() if k.lower() not in _FORBIDDEN_KEYS}
         if isinstance(value, list):
             return [walk(v) for v in value]
         if isinstance(value, str):

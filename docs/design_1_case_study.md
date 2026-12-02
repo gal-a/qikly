@@ -246,8 +246,7 @@ inputs:
 ```python
 invalid_rates = ["-0.01", "-5", "100.01", "150", "abc", ""]
 for tr in invalid_rates:
-    res = transform([{"order_id": "F1", "item_price": "10.00",
-                      "quantity": "1", "tax_rate": tr}])
+    res = transform([{"order_id": "F1", "item_price": "10.00", "quantity": "1", "tax_rate": tr}])
     assert len(res["accepted"]) == 0
 ```
 

@@ -36,14 +36,21 @@ invented bar this project argues against. If a file has no list and no
 scenarios, the honest answer is that it contains none, and that is what comes
 back.
 """
+
 import re
 
 # Lines that mark the start of a criteria section. Matched case-insensitively
 # against the line with markdown decoration stripped, so "## Acceptance
 # Criteria", "**Acceptance criteria:**" and "AC:" all land here.
 _SECTION_HEADS = (
-    "acceptance criteria", "acceptance critera", "acceptance_criteria",
-    "criteria", "ac", "definition of done", "dod", "requirements to accept",
+    "acceptance criteria",
+    "acceptance critera",
+    "acceptance_criteria",
+    "criteria",
+    "ac",
+    "definition of done",
+    "dod",
+    "requirements to accept",
 )
 
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\(?\d+[.)])\s+(.*\S)\s*$")
@@ -68,7 +75,8 @@ def _looks_like_heading(line):
         return True
     # A short bolded line on its own is a heading in most ticket templates.
     if (stripped.startswith("**") and stripped.endswith("**")) or (
-            stripped.startswith("__") and stripped.endswith("__")):
+        stripped.startswith("__") and stripped.endswith("__")
+    ):
         return True
     # "Acceptance Criteria:" with no decoration at all.
     return bool(re.match(r"^[A-Za-z][A-Za-z /_-]{1,40}:$", stripped))

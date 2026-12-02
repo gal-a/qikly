@@ -8,6 +8,7 @@ differ only in case, and a user's own task with the same id replaces the
 bundled one without a word. CONTRIBUTING.md states these rules for people; this
 states them for the build.
 """
+
 import os
 
 import pytest
@@ -43,8 +44,10 @@ def _folders(kind):
 
 def test_every_bundled_task_id_follows_the_naming_convention():
     bad = [t for t in _ids() if not NAME.match(t) or len(t) > MAX_LENGTH]
-    assert not bad, ("these task ids are not FAMILY_SUBJECT in upper case, at most %d "
-                     "characters: %s. See Naming in CONTRIBUTING.md." % (MAX_LENGTH, bad))
+    assert not bad, (
+        "these task ids are not FAMILY_SUBJECT in upper case, at most %d "
+        "characters: %s. See Naming in CONTRIBUTING.md." % (MAX_LENGTH, bad)
+    )
 
 
 def test_no_bundled_task_id_ends_in_the_scaffold_suffix():
@@ -76,6 +79,8 @@ def test_every_task_has_its_data_and_no_folder_is_left_behind():
     ids = set(_ids())
     data = set(_folders("data"))
     assert ids == data, "tasks without data: %s; data without a task: %s" % (
-        sorted(ids - data), sorted(data - ids))
+        sorted(ids - data),
+        sorted(data - ids),
+    )
     orphans = sorted(set(_folders("reference")) - ids)
     assert not orphans, "reference implementations without a task: %s" % orphans

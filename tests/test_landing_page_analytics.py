@@ -9,6 +9,7 @@ consent banner.
 The GoatCounter site code contains the project's old name, which CI's tree-wide
 grep rejects, so the page and this test both assemble it from two pieces.
 """
+
 import os
 import re
 
@@ -34,9 +35,10 @@ def test_the_counter_loads_only_after_the_page_has():
     25.7 seconds. Deferred to the load event, the page finished in 1.5.
     """
     page = _page()
-    loader = page[page.index('window.addEventListener("load"'):]
+    loader = page[page.index('window.addEventListener("load"') :]
     assert loader.index('s.src = "https://gc.zgo.at/count.js"') < loader.index("</script>"), (
-        "the counter script is no longer loaded from inside the page's load event")
+        "the counter script is no longer loaded from inside the page's load event"
+    )
 
 
 def test_every_outbound_link_is_counted_under_its_own_name():

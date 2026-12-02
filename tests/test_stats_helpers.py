@@ -9,6 +9,7 @@ interval that is plausible, publishable, and false.
 The sign test is checked against values that can be computed by hand, so the
 test does not merely restate the implementation.
 """
+
 import math
 
 import pytest
@@ -17,6 +18,7 @@ from stats_helpers import bootstrap_ci, sign_test_p, wilson
 
 
 # ----------------------------------------------------------- sign test ----
+
 
 def test_no_pairs_is_no_evidence():
     assert sign_test_p(0, 0) == 1.0
@@ -62,6 +64,7 @@ def test_ten_pairs_one_way_is_significant_at_five_percent():
 
 # ----------------------------------------------------------- bootstrap ----
 
+
 def test_too_few_pairs_returns_nan_rather_than_a_fake_interval():
     lo, hi = bootstrap_ci([3])
     assert math.isnan(lo) and math.isnan(hi)
@@ -98,6 +101,7 @@ def test_the_percentile_index_stays_in_range():
 
 
 # -------------------------------------------------------------- wilson ----
+
 
 def test_wilson_handles_the_empty_and_the_zero_cases():
     assert wilson(0, 0) == (0.0, 0.0)

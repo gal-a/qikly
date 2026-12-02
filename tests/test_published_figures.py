@@ -15,22 +15,25 @@ with that derivation.
 Skipped when the outputs tree is absent, which is the normal state of a fresh
 clone. This guards the maintainer's copy, not the user's.
 """
+
 import os
 
 import pytest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-AGGREGATE = os.path.join(ROOT, "outputs", "reports", "aggregate",
-                         "aggregate_remeasure_20260831.json")
+AGGREGATE = os.path.join(
+    ROOT, "outputs", "reports", "aggregate", "aggregate_remeasure_20260831.json"
+)
 
 pytestmark = pytest.mark.skipif(
-    not os.path.exists(AGGREGATE),
-    reason="the sweep's outputs tree is not present in this checkout")
+    not os.path.exists(AGGREGATE), reason="the sweep's outputs tree is not present in this checkout"
+)
 
 
 @pytest.fixture(scope="module")
 def figures():
     import sys
+
     sys.path.insert(0, os.path.join(ROOT, "research"))
     from stage_breakdown import breakdown
 
@@ -52,7 +55,8 @@ def test_the_third_sweep_is_the_size_the_documents_claim(figures):
     assert figures["runs"] == 400
     assert figures["missing_summaries"] == 0, (
         "run summaries are missing, so the rates below are over a subset and "
-        "the documents would be quoting a different denominator")
+        "the documents would be quoting a different denominator"
+    )
 
 
 def test_design_quotes_the_derived_rates(figures):
@@ -67,7 +71,8 @@ def test_design_quotes_the_derived_rates(figures):
     assert row in design, (
         f"the sweep table's 31 August row should read {row!r}, from "
         f"{figures['converged']} and {figures['cleared_integration_and_system']} "
-        f"of {figures['runs']} runs")
+        f"of {figures['runs']} runs"
+    )
 
 
 def test_the_rounded_claims_in_readme_match_the_same_data(figures):
@@ -77,9 +82,11 @@ def test_the_rounded_claims_in_readme_match_the_same_data(figures):
     """
     readme = _doc("README.md")
     assert round(10 * figures["cleared_rate"]) == 8, (
-        "integration+system no longer rounds to 8 in 10")
+        "integration+system no longer rounds to 8 in 10"
+    )
     assert round(10 * figures["converged_rate"]) == 6, (
-        "end-to-end convergence no longer rounds to 6 in 10")
+        "end-to-end convergence no longer rounds to 6 in 10"
+    )
     assert "8 runs in 10" in readme or "8 in 10" in readme
     assert "6 in 10" in readme
 

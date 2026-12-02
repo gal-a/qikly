@@ -14,6 +14,7 @@ changes how a run behaves. Every failure path must be silent and none of them
 may raise. That is easy to write and easy to break later, because the broken
 version works fine on a machine with a working connection.
 """
+
 import os
 import re
 import string
@@ -32,6 +33,7 @@ def _bundled_templates():
 
 
 # ------------------------------------------------------------ prompts ----
+
 
 def test_there_are_bundled_prompts_to_check():
     """Guards the guard: an empty list would make every case below vacuous."""
@@ -87,8 +89,9 @@ def test_a_private_copy_overrides_one_prompt_without_copying_the_rest(tmp_path, 
     (private / "fix_prompt.md").write_text("OVERRIDDEN {task_id}", encoding="utf-8")
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(paths, "PRIVATE_INPUTS_DIR", str(tmp_path / "inputs_private"),
-                        raising=False)
+    monkeypatch.setattr(
+        paths, "PRIVATE_INPUTS_DIR", str(tmp_path / "inputs_private"), raising=False
+    )
 
     resolved = resolve_input("agent_defs/fix_prompt.md")
     if os.path.abspath(resolved) != os.path.abspath(private / "fix_prompt.md"):
@@ -97,6 +100,7 @@ def test_a_private_copy_overrides_one_prompt_without_copying_the_rest(tmp_path, 
 
 
 # ----------------------------------------------------- version compare ----
+
 
 def test_release_segments_compare_numerically():
     """A string comparison puts 1.0.10 below 1.0.9 and nags on every run."""
@@ -117,6 +121,7 @@ def test_an_unparseable_version_does_not_raise():
 
 
 # ------------------------------------------------------- update check ----
+
 
 def test_the_opt_out_flag_prevents_the_request(monkeypatch):
     called = []
@@ -151,8 +156,7 @@ def test_malformed_index_data_is_silent(monkeypatch):
 
 def test_the_same_version_says_nothing(monkeypatch, capsys):
     monkeypatch.delenv(vc.NO_CHECK_ENV, raising=False)
-    monkeypatch.setattr(vc, "_get_json",
-                        lambda url: {"info": {"version": vc.__version__}})
+    monkeypatch.setattr(vc, "_get_json", lambda url: {"info": {"version": vc.__version__}})
     assert vc.check_for_update() is None
     assert capsys.readouterr().out == ""
 
@@ -212,6 +216,7 @@ def test_the_distribution_name_matches_the_package_metadata():
 
 
 # --------------------------------------------------------------- --version ---
+
 
 def test_the_cli_reports_its_version(capsys):
     """
@@ -278,8 +283,11 @@ def test_every_invocation_checks_for_a_new_release():
     check_at = source.index("check_for_update()")
     # Spelled as the source spells them. `--example` shares --init's branch,
     # because it needs the same layout, so that condition now names both.
-    for early_return in ("if args.init or args.example:", "if args.scaffold:",
-                         "if args.check_criteria:"):
+    for early_return in (
+        "if args.init or args.example:",
+        "if args.scaffold:",
+        "if args.check_criteria:",
+    ):
         assert check_at < source.index(early_return), (
             f"{early_return} returns before the version check runs"
         )
@@ -351,8 +359,7 @@ def test_every_prompt_template_gets_every_placeholder_it_asks_for():
 
         # Which template each load_template call names, and what it passes.
         for call in ast.walk(ast.parse(source)):
-            if not (isinstance(call, ast.Call)
-                    and getattr(call.func, "id", "") == "load_template"):
+            if not (isinstance(call, ast.Call) and getattr(call.func, "id", "") == "load_template"):
                 continue
             if not call.args or not isinstance(call.args[0], ast.Constant):
                 continue
@@ -368,7 +375,8 @@ def test_every_prompt_template_gets_every_placeholder_it_asks_for():
             missing = wanted - supplied
             if missing:
                 problems.append(
-                    f"{template} asks for {sorted(missing)} and {name} does not pass it")
+                    f"{template} asks for {sorted(missing)} and {name} does not pass it"
+                )
 
     assert not problems, "; ".join(problems)
 
@@ -393,9 +401,9 @@ def test_the_package_version_matches_pyproject():
     text = (root / "pyproject.toml").read_text(encoding="utf-8")
     declared = re.search(r'^version\s*=\s*"([^"]+)"', text, re.M).group(1)
     assert qikly.__version__ == declared, (
-        f"qikly.__version__ is {qikly.__version__} but pyproject.toml says "
-        f"{declared}. Bump both."
+        f"qikly.__version__ is {qikly.__version__} but pyproject.toml says {declared}. Bump both."
     )
+
 
 def test_a_quick_command_does_not_repeat_the_notice():
     """
@@ -419,6 +427,7 @@ def test_a_quick_command_does_not_repeat_the_notice():
         slow = _io.StringIO()
         assert vc.repeat_notice(stream=slow, elapsed=120.0) is not None
         assert "9.9.9" in slow.getvalue(), (
-            "a run long enough to scroll the first line should still repeat it")
+            "a run long enough to scroll the first line should still repeat it"
+        )
     finally:
         monkey.undo()

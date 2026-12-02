@@ -2,6 +2,7 @@
 PyYAML's two safe loaders: CSafeLoader (libyaml) and SafeLoader (pure Python).
 load_all is lazy, so list() makes it read every document.
 """
+
 import yaml
 
 
