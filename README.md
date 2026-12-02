@@ -198,6 +198,9 @@ implementation of the same interface.
   that cannot run beside a copy of themselves, because they share a file, a
   port or a database, are noticed before anything is planted, and then the
   faults go one at a time, with a line saying so.
+- On a branch, `--changed-since origin/main` plants faults only on the lines
+  you changed. With `--json` and `--max-missed`, it also runs on each pull
+  request: see [scoring pull requests](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md).
 - `--demo` works in a throwaway `demo/throwaway_<timestamp>/` folder it expects you to
   delete. It is for watching, not for building in. `--example` and `--scaffold`
   create a real project in the directory you are standing in, and those are the
@@ -873,6 +876,9 @@ runs on demand, and
 [`qikly-pr-example.yml`](https://github.com/gal-a/qikly/blob/main/.github/workflows/qikly-pr-example.yml)
 comments the result on a pull request.
 
+To check a pull request's tests without a model or a key, use
+[`qikly --score` on the changed lines](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md).
+
 Three things worth knowing before you wire it up.
 
 **It does not fail your build by default.** A run that does not converge is a
@@ -887,7 +893,7 @@ a run.
 
 **Two ways to pin, and the choice is yours.** `@v0` is a moving alias that
 this project repoints at every release, so you receive fixes without receiving
-a breaking change. `@v0.6.7` is an exact pin that never moves, so nothing
+a breaking change. `@v0.6.8` is an exact pin that never moves, so nothing
 changes under you and nothing reaches you either. The templates use `@v0`
 because most people want the fixes; use the exact form if your policy requires
 it.
@@ -941,7 +947,7 @@ left holding afterwards.
 | **Fixture proposals** | A separate agent names the criteria no input row can trigger and proposes the smallest row that would. It never edits your data |
 | **Convergence trends** | `--trends` shows each task's rate over time from summaries already on disk, marking any period where the model or settings changed |
 | **Did editing a prompt help?** | `--compare-prompts TASK` groups that task's runs by the prompts that produced them and prints both arms. Free, and reads what is already on disk. `--repeats N` runs N more of each arm first, alternating. Counts and ranges only, and it declines to compare arms too small to mean anything |
-| **Machine-readable output** | `--json` on `--explain` and `--validate` |
+| **Machine-readable output** | `--json` on `--explain`, `--validate`, `--trends`, `--compare-criteria` and `--score` |
 
 ### What you keep
 
@@ -953,7 +959,7 @@ left holding afterwards.
 | **Cost forecast** | Printed before a run starts, from your own history when you have any, labelled as a projection rather than a price |
 | **PR comments** | `--pr-comment` renders the latest run as markdown; the template workflow updates one comment in place rather than adding many |
 | **Pre-commit hook** | `qikly-validate`, the free check, so a hook never bills you for typing `git commit` |
-| **GitHub Action** | `gal-a/qikly@v0.6.7`, uploading the suite, the code and the JUnit XML |
+| **GitHub Action** | `gal-a/qikly@v0.6.8`, uploading the suite, the code and the JUnit XML |
 
 ## Where it fits today
 
