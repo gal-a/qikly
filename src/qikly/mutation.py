@@ -35,10 +35,19 @@ _CMP_SWAP = {
 }
 _BOOL_SWAP = {ast.And: ast.Or, ast.Or: ast.And}
 # The "behaviour" family: faults in what a function computes or returns. Only the
-# swaps that stay valid and that a test of the result can see; a changed string
+# swaps that compile and that a test of the result can see; a changed string
 # or a dropped break are left out on purpose, because most of those change
 # nothing a test could be expected to pin and would bury the real misses.
+# A swap on a string, bytes, list or tuple operand is left out too: `"a" - x`
+# compiles but always raises, so any test that merely runs the line catches it.
 _ARITH_SWAP = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult}
+
+
+def _sequence_operand(node):
+    """A literal string, bytes, list or tuple, which a numeric swap would only break."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (str, bytes))
+    return isinstance(node, (ast.JoinedStr, ast.List, ast.Tuple, ast.ListComp))
 
 
 _NORMALISERS = {"strip", "lstrip", "rstrip", "lower", "upper", "casefold", "title"}
@@ -310,7 +319,8 @@ class _Mutator(ast.NodeTransformer):
 
     def visit_BinOp(self, node):
         self.generic_visit(node)
-        if self.family == "behaviour" and type(node.op) in _ARITH_SWAP:
+        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
+                and not _sequence_operand(node.left) and not _sequence_operand(node.right)):
             old = type(node.op)
             if self._hit("%s became %s" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
                 node.op = _ARITH_SWAP[old]()
@@ -318,7 +328,8 @@ class _Mutator(ast.NodeTransformer):
 
     def visit_AugAssign(self, node):
         self.generic_visit(node)
-        if self.family == "behaviour" and type(node.op) in _ARITH_SWAP:
+        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
+                and not _sequence_operand(node.value)):
             old = type(node.op)
             if self._hit("%s= became %s=" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
                 node.op = _ARITH_SWAP[old]()

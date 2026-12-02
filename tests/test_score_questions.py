@@ -638,7 +638,7 @@ def test_a_score_saved_without_options_still_gets_them_from_its_kind():
 
 
 def test_the_new_kinds_of_fault_are_asked_about_in_their_own_words():
-    assert "`not` removed" in sq.ask("not removed")
+    assert "`not` removed here" in sq.ask("not removed")
     assert "calculation uses `+` or `-`" in sq.ask("+ became -")
     assert "calculation uses `-=` or `+=`" in sq.ask("-= became +=")
     assert "returns nothing instead of its value" in sq.ask("return value replaced by None")

@@ -552,7 +552,7 @@ def enrich(questions, missed):
                 # Found once per file: worked out again for every question,
                 # tabulate's 3,000 lines took five and a half minutes here.
                 if path not in sites:
-                    sites[path] = ms.sites(source or "")
+                    sites[path] = ms.sites_on(source or "", None)
                 for family, index, described in sites[path]:
                     if described == item["change"]:
                         q["mutant"] = make_mutant(source, index, family)[0]

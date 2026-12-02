@@ -333,20 +333,19 @@ def sites(source):
 
 def sites_on(source, lines):
     """
-    The faults from `sites` that sit on these line numbers; every one of them
-    when `lines` is None, which is a file git does not track yet.
+    The faults that sit on these line numbers, from the two families `sites` has and
+    from the behaviour family, which is planted only here. Every one of them when
+    `lines` is None, which is a file git does not track yet and so counts in full.
     """
     from qikly.changed_lines import touches
     from qikly.mutation import site_spans
 
-    if lines is None:
-        return sites(source)
     out = []
     for family in PR_FAMILIES:
         # Filtered before any mutant is built: building every one first took
         # minutes on a large module when a single line had changed.
         for index, span in enumerate(site_spans(source, family)):
-            if span is None or touches(lines, span):
+            if lines is None or span is None or touches(lines, span):
                 mutant, described = make_mutant(source, index, family)
                 if mutant is not None and mutant != source:
                     out.append((family, index, described))

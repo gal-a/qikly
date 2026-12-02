@@ -409,8 +409,9 @@ def _behaviour(source, lines=None):
 def test_a_whole_module_score_does_not_plant_the_behaviour_family():
     source = "def r(a):\n    if not a.ok:\n        return a.name()\n    return a.value + 1\n"
     assert {f for f, _i, _d in ms.sites(source)} <= {"arithmetic", "validation"}
-    assert ms.sites_on(source, None) == ms.sites(source)
-    assert _behaviour(source), "the changed-lines path should plant it"
+    # A file git does not track yet counts in full, so it gets the behaviour family too.
+    assert [s for s in ms.sites_on(source, None) if s[0] != "behaviour"] == ms.sites(source)
+    assert _behaviour(source, None) and _behaviour(source), "the changed-lines path should plant it"
 
 
 def test_the_family_order_and_the_first_two_families_are_unchanged():
@@ -461,3 +462,22 @@ def test_every_behaviour_fault_compiles_and_changes_the_source():
         mutant, _ = make_mutant(source, index, "behaviour")
         assert mutant and mutant != source
         compile(mutant, "<mutant>", "exec")
+
+
+def test_a_swap_on_a_string_or_list_operand_is_not_planted():
+    # `"a" - x` always raises, so any test that runs the line would "catch" it.
+    source = ("def f(a, items):\n    s = 'x' + a\n    t = [1] + items\n    u = f'{a}' + a\n"
+              "    v = 'ab' * 3\n    s += 'y'\n    t += (1,)\n    return a + 1\n")
+    found = [d for _i, d in _behaviour(source) if "became" in d]
+    assert found == ["+ became -, line 8"]
+
+
+def test_the_behaviour_family_never_plants_on_a_regex_constant():
+    source = "import re\nP = re.compile(r\"^\\d+$\")\n"
+    assert _behaviour(source) == []
+    assert [d for f, _i, d in ms.sites(source) if f == "validation"] == ["regex anchors stripped, line 2"]
+
+
+def test_a_file_git_does_not_track_yet_counts_in_full_with_the_behaviour_family():
+    source = "def f(x):\n    if not x:\n        return x.name()\n    return 0\n"
+    assert {"not removed, line 2"} <= {d for _i, d in _behaviour(source, None)}

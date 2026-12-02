@@ -104,8 +104,8 @@ def _comparison(source, line, old, new):
 def ask(kind, source=None, line=None):
     """The question for one planted change, worded for whoever owns the code."""
     if kind.startswith("not removed"):
-        return ("Your tests pass with the `not` removed from this condition, so "
-                "neither outcome is checked. What should happen in each case?")
+        return ("Your tests pass with the `not` removed here, so neither outcome "
+                "is checked. What should happen in each case?")
     if kind.startswith("return value replaced by None"):
         return ("Your tests pass if this line returns nothing instead of its value. "
                 "What should it return, and which input would show the difference?")
