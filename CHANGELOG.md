@@ -6,7 +6,7 @@ packaging tools would read as `1.1`.
 
 ## 0.6.8
 
-> Score only the lines a pull request changed, with a copy-paste workflow that comments the questions, and five more catalogs from the community.
+> Score just the lines a pull request changes, and comment the questions on it.
 
 ### Added: scoring pull requests
 - **`--score --changed-since REF` plants faults only on the lines a branch changed**, including uncommitted work, so the questions are about the new code. When nothing qikly can change was touched, it says so and runs no tests.
