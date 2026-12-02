@@ -51,7 +51,7 @@ def test_sites_reports_family_and_description():
     # Both families have to be productive on this source, not merely allowed:
     # asserting the set is a subset of FAMILIES cannot fail, because `sites`
     # only ever iterates FAMILIES.
-    assert families == {"arithmetic", "validation"}
+    assert families == {"arithmetic", "validation", "behaviour"}
     assert all(described for _f, _i, described in found)
 
 
@@ -393,3 +393,42 @@ def test_an_escaped_dollar_is_not_stripped():
     mutants = [make_mutant(source, i, "validation")[0]
                for i in range(count_sites(source, "validation"))]
     assert mutants and all("\\\\$'" in m for m in mutants), mutants
+
+
+# ------------------------------------------------------------------ behaviour --
+
+def _kinds(source):
+    return sorted({d.split(",")[0] for _f, _i, d in ms.sites(source)})
+
+
+def test_a_negation_is_a_fault_you_can_plant():
+    source = "def r(a):\n    if not a.ok:\n        return 'bad'\n    return 'good'\n"
+    assert "not removed" in _kinds(source)
+    index = [i for f, i, d in ms.sites(source) if d.startswith("not removed")][0]
+    mutant, described = make_mutant(source, index, "behaviour")
+    assert "if a.ok:" in mutant and described.startswith("not removed")
+
+
+def test_arithmetic_operators_swap_in_expressions_and_augmented_assignments():
+    source = "def f(a, b):\n    x = a + b\n    x -= 1\n    return x * 2 / 4\n"
+    assert {"+ became -", "-= became +=", "* became /", "/ became *"} <= set(_kinds(source))
+
+
+def test_a_returned_value_can_be_dropped_but_a_bare_or_none_return_cannot():
+    source = "def f(x):\n    if x:\n        return\n    if x is None:\n        return None\n    return x\n"
+    found = [d for _f, _i, d in ms.sites(source) if d.startswith("return value")]
+    assert found == ["return value replaced by None, line 6"]
+
+
+def test_the_new_family_comes_last_so_the_first_two_keep_their_numbering():
+    from qikly.mutation import FAMILIES
+    assert FAMILIES == ("arithmetic", "validation", "behaviour")
+    source = "def f(a, b):\n    if a > 1 and b:\n        raise ValueError('x')\n    return a + b\n"
+    order = [f for f, _i, _d in ms.sites(source)]
+    assert order == sorted(order, key=FAMILIES.index)
+
+
+def test_the_behaviour_family_leaves_strings_and_docstrings_alone():
+    source = "def f(x):\n    '''doc'''\n    msg = 'text'\n    return msg\n"
+    assert not [d for f, _i, d in ms.sites(source) if f == "behaviour" and "text" in d]
+    assert not [d for _f, _i, d in ms.sites(source) if "regex" in d]

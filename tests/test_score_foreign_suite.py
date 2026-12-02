@@ -93,10 +93,13 @@ def test_a_weak_suite_scores_badly_which_is_the_entire_point(project):
     be measuring nothing, which is the failure mode it exists to detect in
     other people's suites.
     """
-    done = _score(project)
+    # A larger sample than the other tests: the catalogue also plants faults in what a
+    # function returns, which even two examples notice, so the boundary faults this test
+    # is about need more draws to show up.
+    done = _score(project, ["--score-mutants", "16"])
     line = [l for l in done.stdout.splitlines() if "planted faults missed" in l][0]
-    caught = int(re.search(r"(\d+) caught", line).group(1))
-    assert caught <= 3, "a suite with no boundary tests scored well: %s" % line
+    missed = int(re.search(r"(\d+) of \d+ planted faults missed", line).group(1))
+    assert missed >= 3, "a suite with no boundary tests scored well: %s" % line
 
 
 def test_nothing_of_theirs_is_modified(project):
