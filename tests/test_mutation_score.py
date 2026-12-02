@@ -393,3 +393,91 @@ def test_an_escaped_dollar_is_not_stripped():
     mutants = [make_mutant(source, i, "validation")[0]
                for i in range(count_sites(source, "validation"))]
     assert mutants and all("\\\\$'" in m for m in mutants), mutants
+
+
+# ------------------------------------------------------------------ behaviour --
+# Planted only on the lines a pull request changes, so a whole-module score keeps the
+# two families it had and stays comparable with earlier releases.
+
+ALL_LINES = set(range(1, 1000))
+
+
+def _behaviour(source, lines=None):
+    return [(i, d) for f, i, d in ms.sites_on(source, lines or ALL_LINES) if f == "behaviour"]
+
+
+def test_a_whole_module_score_does_not_plant_the_behaviour_family():
+    source = "def r(a):\n    if not a.ok:\n        return a.name()\n    return a.value + 1\n"
+    assert {f for f, _i, _d in ms.sites(source)} <= {"arithmetic", "validation"}
+    # A file git does not track yet counts in full, so it gets the behaviour family too.
+    assert [s for s in ms.sites_on(source, None) if s[0] != "behaviour"] == ms.sites(source)
+    assert _behaviour(source, None) and _behaviour(source), "the changed-lines path should plant it"
+
+
+def test_the_family_order_and_the_first_two_families_are_unchanged():
+    from qikly.mutation import FAMILIES, PR_FAMILIES
+    assert FAMILIES == ("arithmetic", "validation")
+    assert PR_FAMILIES == ("arithmetic", "validation", "behaviour")
+    source = "def f(a, b):\n    if a > 1 and b:\n        raise ValueError('x')\n    return a\n"
+    assert [d for f, _i, d in ms.sites(source)] == [
+        "int 1 -> 2, line 2", "> became >=, line 2", "and became or, line 2",
+        "raise swallowed, line 3", "guard disabled, line 2"]
+
+
+def test_a_negation_on_a_changed_line_is_found_where_nothing_was_before():
+    source = ("def r(attempts):\n    last_ok = next(a for a in reversed(attempts) if a.parse_ok)\n"
+              "    if not last_ok.passed_validation:\n        return 'validation'\n    return 'confidence'\n")
+    assert ms.sites_on(source, {2, 3}) == [("behaviour", 0, "not removed, line 3")]
+    mutant, described = make_mutant(source, 0, "behaviour")
+    assert "if last_ok.passed_validation:" in mutant and described.startswith("not removed")
+
+
+def test_not_not_x_has_one_site_not_two_that_read_the_same():
+    found = [d for _i, d in _behaviour("def f(x):\n    return not not x\n")]
+    assert [d for d in found if d.startswith("not removed")] == ["not removed, line 2"]
+
+
+def test_arithmetic_operators_swap_in_expressions_and_augmented_assignments():
+    source = "def f(a, b):\n    x = a + b\n    x -= 1\n    y = x * 2 / 4\n    return y\n"
+    kinds = {d.split(",")[0] for _i, d in _behaviour(source)}
+    assert {"+ became -", "-= became +=", "* became /", "/ became *"} <= kinds
+
+
+def test_a_returned_value_is_dropped_only_when_it_is_computed():
+    source = ("def f(x, self):\n    if x:\n        return\n    if x is None:\n        return None\n"
+              "    if x == 1:\n        return 7\n    if x == 2:\n        return x\n"
+              "    if x == 3:\n        return self\n    return x.strip()\n")
+    assert [d for _i, d in _behaviour(source) if d.startswith("return value")] == [
+        "return value replaced by None, line 12"]
+
+
+def test_every_behaviour_fault_compiles_and_changes_the_source():
+    source = ("import os\n\n\nclass C:\n    def m(self, a, b):\n        if not a and not b:\n"
+              "            return os.path.join(a, b)\n        total = 0\n        for i in range(a):\n"
+              "            total += i * b\n        return total / 2 - self.k\n\n\n"
+              "def g(xs):\n    return (yield) if not xs else [x + 1 for x in xs if not x]\n")
+    found = _behaviour(source)
+    assert len(found) >= 6
+    for index, _described in found:
+        mutant, _ = make_mutant(source, index, "behaviour")
+        assert mutant and mutant != source
+        compile(mutant, "<mutant>", "exec")
+
+
+def test_a_swap_on_a_string_or_list_operand_is_not_planted():
+    # `"a" - x` always raises, so any test that runs the line would "catch" it.
+    source = ("def f(a, items):\n    s = 'x' + a\n    t = [1] + items\n    u = f'{a}' + a\n"
+              "    v = 'ab' * 3\n    s += 'y'\n    t += (1,)\n    return a + 1\n")
+    found = [d for _i, d in _behaviour(source) if "became" in d]
+    assert found == ["+ became -, line 8"]
+
+
+def test_the_behaviour_family_never_plants_on_a_regex_constant():
+    source = "import re\nP = re.compile(r\"^\\d+$\")\n"
+    assert _behaviour(source) == []
+    assert [d for f, _i, d in ms.sites(source) if f == "validation"] == ["regex anchors stripped, line 2"]
+
+
+def test_a_file_git_does_not_track_yet_counts_in_full_with_the_behaviour_family():
+    source = "def f(x):\n    if not x:\n        return x.name()\n    return 0\n"
+    assert {"not removed, line 2"} <= {d for _i, d in _behaviour(source, None)}

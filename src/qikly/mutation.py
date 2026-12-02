@@ -34,6 +34,20 @@ _CMP_SWAP = {
     ast.Is: ast.IsNot, ast.IsNot: ast.Is,
 }
 _BOOL_SWAP = {ast.And: ast.Or, ast.Or: ast.And}
+# The "behaviour" family: faults in what a function computes or returns. Only the
+# swaps that compile and that a test of the result can see; a changed string
+# or a dropped break are left out on purpose, because most of those change
+# nothing a test could be expected to pin and would bury the real misses.
+# A swap on a string, bytes, list or tuple operand is left out too: `"a" - x`
+# compiles but always raises, so any test that merely runs the line catches it.
+_ARITH_SWAP = {ast.Add: ast.Sub, ast.Sub: ast.Add, ast.Mult: ast.Div, ast.Div: ast.Mult}
+
+
+def _sequence_operand(node):
+    """A literal string, bytes, list or tuple, which a numeric swap would only break."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (str, bytes))
+    return isinstance(node, (ast.JoinedStr, ast.List, ast.Tuple, ast.ListComp))
 
 
 _NORMALISERS = {"strip", "lstrip", "rstrip", "lower", "upper", "casefold", "title"}
@@ -60,6 +74,7 @@ _SYMBOL = {
     "Eq": "==", "NotEq": "!=", "Lt": "<", "LtE": "<=", "Gt": ">", "GtE": ">=",
     "Is": "is", "IsNot": "is not", "In": "in", "NotIn": "not in",
     "And": "and", "Or": "or",
+    "Add": "+", "Sub": "-", "Mult": "*", "Div": "/",
 }
 
 
@@ -69,6 +84,12 @@ def _reads_as(name):
 
 
 FAMILIES = ("arithmetic", "validation")
+# "behaviour" is planted only on the lines a pull request changes (`--changed-since`),
+# which is where a change that touched only a `not` or a returned value used to read as
+# "nothing to score". On a whole module most of its faults are caught by any test that
+# merely runs the line, which would lower every score made before it, so a whole-module
+# score keeps the two families above and stays comparable with earlier releases.
+PR_FAMILIES = FAMILIES + ("behaviour",)
 
 
 def _is_guard(node):
@@ -236,6 +257,8 @@ class _Mutator(ast.NodeTransformer):
                 if self._hit(f"int {node.value} -> {node.value + 1}", node):
                     return ast.copy_location(ast.Constant(value=node.value + 1), node)
             return node
+        if self.family != "validation":
+            return node
 
         # validation: a regex that no longer anchors matches substrings, so a
         # malformed value with a valid fragment inside it starts passing.
@@ -281,6 +304,45 @@ class _Mutator(ast.NodeTransformer):
             return node
         if self._hit("raise swallowed", node):
             return ast.copy_location(ast.Pass(), node)
+        return node
+
+    # ------------------------------------------------------- behaviour ------
+    def visit_UnaryOp(self, node):
+        self.generic_visit(node)
+        # `not not x` has two sites that would read the same; the inner one is enough.
+        if (isinstance(node.operand, ast.UnaryOp) and isinstance(node.operand.op, ast.Not)):
+            return node
+        if self.family == "behaviour" and isinstance(node.op, ast.Not):
+            if self._hit("not removed", node):
+                return ast.copy_location(node.operand, node)
+        return node
+
+    def visit_BinOp(self, node):
+        self.generic_visit(node)
+        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
+                and not _sequence_operand(node.left) and not _sequence_operand(node.right)):
+            old = type(node.op)
+            if self._hit("%s became %s" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
+                node.op = _ARITH_SWAP[old]()
+        return node
+
+    def visit_AugAssign(self, node):
+        self.generic_visit(node)
+        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
+                and not _sequence_operand(node.value)):
+            old = type(node.op)
+            if self._hit("%s= became %s=" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
+                node.op = _ARITH_SWAP[old]()
+        return node
+
+    def visit_Return(self, node):
+        self.generic_visit(node)
+        # A constant or a bare name (`self`, a local) is left alone: replacing it with None is
+        # often the same behaviour, and a computed value is what a test should pin.
+        if (self.family == "behaviour" and node.value is not None
+                and not isinstance(node.value, (ast.Constant, ast.Name))):
+            if self._hit("return value replaced by None", node):
+                return ast.copy_location(ast.Return(value=ast.Constant(value=None)), node)
         return node
 
 

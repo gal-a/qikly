@@ -635,3 +635,13 @@ def test_a_score_saved_without_options_still_gets_them_from_its_kind():
     q = {"file": "m.py", "path": "/x/m.py", "line": 2, "function": "label",
          "question": sq.ask(".strip() dropped"), "kind": ".strip() dropped"}
     assert "#?   1 = `label` treats two inputs" in sq.yaml_block([q])
+
+
+def test_the_new_kinds_of_fault_are_asked_about_in_their_own_words():
+    assert "`not` removed here" in sq.ask("not removed")
+    assert "calculation uses `+` or `-`" in sq.ask("+ became -")
+    assert "calculation uses `-=` or `+=`" in sq.ask("-= became +=")
+    assert "returns nothing instead of its value" in sq.ask("return value replaced by None")
+    # None of them is worded as an inverted condition or a boundary.
+    for kind in ("not removed", "+ became -", "* became /", "return value replaced by None"):
+        assert "inverted" not in sq.ask(kind) and "boundary" not in sq.ask(kind)

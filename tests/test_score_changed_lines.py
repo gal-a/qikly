@@ -124,7 +124,7 @@ def test_a_change_inside_a_wrapped_condition_is_found():
     assert kinds == {"and became or", "guard disabled"}
     # The body of the guard is not its condition.
     assert [d for _, _, d in ms.sites_on(source, {4})] == ["raise swallowed, line 4"]
-    assert ms.sites_on(source, None) == ms.sites(source)
+    assert [s for s in ms.sites_on(source, None) if s[0] != "behaviour"] == ms.sites(source)
 
 
 def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):

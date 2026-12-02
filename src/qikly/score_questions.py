@@ -52,6 +52,7 @@ _DROPPED = re.compile(r"^\.(\w+)\(\) dropped$")
 
 _BOUNDARY = {"<", "<=", ">", ">="}
 _CONNECTIVE = {"and", "or"}
+_ARITHMETIC = {"+", "-", "*", "/"}
 _NORMALISED = {
     "strip": "only by spaces around them", "lstrip": "only by leading spaces",
     "rstrip": "only by trailing spaces", "lower": "only by letter case",
@@ -102,9 +103,18 @@ def _comparison(source, line, old, new):
 
 def ask(kind, source=None, line=None):
     """The question for one planted change, worded for whoever owns the code."""
+    if kind.startswith("not removed"):
+        return ("Your tests pass with the `not` removed here, so neither outcome "
+                "is checked. What should happen in each case?")
+    if kind.startswith("return value replaced by None"):
+        return ("Your tests pass if this line returns nothing instead of its value. "
+                "What should it return, and which input would show the difference?")
     swap = _SWAP.match(kind)
     if swap:
         old, new = swap.group(1).strip(), swap.group(2).strip()
+        if old.rstrip("=") in _ARITHMETIC and new.rstrip("=") in _ARITHMETIC:
+            return (f"Your tests pass whether this calculation uses `{old}` or `{new}`. "
+                    f"What should it compute, and which input would show the difference?")
         named = _comparison(source, line, old, new)
         if old in _BOUNDARY and new in _BOUNDARY:
             if named:
