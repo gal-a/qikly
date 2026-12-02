@@ -44,3 +44,9 @@ def test_the_hook_runs_the_check_and_ci_runs_the_same_one():
     assert re.search(r"id:\s*ruff-check\b", _read(".pre-commit-config.yaml"))
     assert re.search(r"^\s*ruff check\s*$", _lint_job(), re.M)
     assert "ruff check" in _read("CONTRIBUTING.md")
+
+
+def test_the_hook_and_ci_both_check_the_layout():
+    assert re.search(r"id:\s*ruff-format\b", _read(".pre-commit-config.yaml"))
+    assert re.search(r"^\s*ruff format --check\s*$", _lint_job(), re.M)
+    assert "ruff format" in _read("CONTRIBUTING.md")

@@ -8,3 +8,4 @@ repos:
     rev: v0.17.6
     hooks:
       - id: ruff-check
+      - id: ruff-format

@@ -44,6 +44,7 @@ jobs:
         run: |
           python -m pip install "ruff==0.17.6"
           ruff check
+          ruff format --check
 
   test:
     # A push to a branch of this repository and the pull request opened from it
