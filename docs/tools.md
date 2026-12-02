@@ -10,6 +10,25 @@ This page is a community list. It helps anyone who wants to make Python software
 
 **Found a mistake?** Please [let me know](https://github.com/gal-a/qikly/issues/new), or send a pull request with the fix. Licences, limits and maintenance status change, and I check them by hand.
 
+## Why run several of these
+
+No single check catches every kind of mistake. Each tool below is cheap to run on its own, and each fails in a different way, so the mistake one of them lets through is often the one another is built to see. A serious bug usually gets through because every check the team ran was looking at the same thing.
+
+| Kind of check | Tends to catch | Tends to miss |
+|---|---|---|
+| Reading the code (static analysis) | Wrong types, unused names, known insecure patterns | Behaviour that is wrong but well typed |
+| Running the code (property tests, fuzzing, symbolic execution) | Inputs nobody thought of, crashes, a broken rule you stated | Behaviour you did not state as a rule |
+| Checking the tests (mutation testing, coverage) | Tests that would not notice a change | Whether the code was right in the first place |
+| Writing tests | Behaviour no test covers yet | A test that copies the mistake of the code it was written from |
+| AI review of pull requests | What a reader of the diff would notice | Problems that only show when the code runs |
+
+The team behind Claude Code makes a related argument about its own work. In [How the Claude Code team thinks about verification](https://claude.dev/blog/how-the-claude-code-team-thinks-about-verification) (Addy Osmani, 2026-11-16) they write that "the vast majority of our code (~90%) is written and reviewed by Claude", and that property libraries "are a great way to keep agents honest by using edge cases that aren't created with the same bias as the agent that created the original code." A check made differently from the thing it checks is worth more than another check of the same kind.
+
+Two limits:
+
+- **Cheap is not free.** Every check adds false alarms and time spent sorting them. The same article says that "test suites, verification steps and .md files only grow if you let them, so we tidy them up on a routine." Keep the checks that are quick and quiet, and drop the ones nobody reads.
+- **Different matters more than many.** Three tools that catch the same kind of mistake add little. Pick tools from different rows of the table above.
+
 ## How to read the tables
 
 - **Licence and cost:** the licence of the tool's source code, linked from the tool's own repository. "Free" means no fee for the tool itself. Where the tool calls a language model, you pay your own model provider, and the row says so.
