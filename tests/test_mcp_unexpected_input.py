@@ -7,7 +7,6 @@ schema's enum for `provider` is advice to the host, not a check: before this,
 `qikly_run` started a run with provider "evil", 5 or a list.
 """
 import json
-import os
 
 import pytest
 

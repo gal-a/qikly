@@ -9,7 +9,6 @@ Both defaults are unchanged. Patches still apply, and files under the threshold
 are still loaded whole. What changed is that there is now a third option in
 each case, where before there was none.
 """
-import os
 
 import pytest
 

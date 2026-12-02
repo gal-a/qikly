@@ -447,7 +447,6 @@ def guess_entrypoint(functions, stem=None):
     takes both an input and an output. It is a guess and the generated file
     says so.
     """
-    names = [f.name for f in functions]
     plain = [f for f in functions if not isinstance(f, Member)]
     if not plain:
         # Only classes: a constructor, where every use starts. The class named

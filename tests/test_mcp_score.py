@@ -7,10 +7,8 @@ checks, the reading of a finished score back from its log, and one real score
 of a tiny module, because a parser that only ever saw hand-written logs is a
 parser nobody has shown works on what the command prints.
 """
-import io
 import json
 import os
-import sys
 import time
 
 import pytest

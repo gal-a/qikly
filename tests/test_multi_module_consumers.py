@@ -13,8 +13,6 @@ and reported it the same way it reports a trivial module. This file exists so
 the next one is found here instead.
 """
 import os
-import subprocess
-import sys
 import textwrap
 
 import pytest

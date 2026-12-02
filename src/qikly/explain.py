@@ -106,7 +106,6 @@ def _restated_lines(task_id):
     """
     import yaml
 
-    from qikly.agent_api.agent_interface import task_config_path
     from qikly.validate import _restated_outside_requirements
 
     # Only the file being unreadable is survivable here. A bare `except` around
@@ -186,8 +185,6 @@ def render(facts):
         lines.append(f"  REMOVED  {line.strip()[:104]}")
     if len(removed) > 5:
         lines.append(f"  ... and {len(removed) - 5} more removed line(s)")
-    added = [l for l in difflib.unified_diff(before, after, lineterm="", n=0)
-             if l.startswith("+") and not l.startswith("+++")]
     lines.append("")
     # Said as criteria first, because that is the unit the reader was just
     # given and the line count is not the same number: on 11 criteria the diff

@@ -461,7 +461,8 @@ def _demo_facts(demo_root, task_id):
     Best-effort by design: every lookup is guarded, because a missing file
     should cost a line of the summary, never the run's real exit status.
     """
-    import glob, json
+    import glob
+    import json
     f = {"reqs": None, "crits": None, "spec": None, "fixtures": [], "impl": [],
          "impl_lines": 0, "suites": {}, "log": None, "events": 0, "patches": 0,
          "reports": [], "calls": 0}
@@ -575,7 +576,8 @@ def _print_demo_note(task_ids, converged):
 def _print_demo_facts(demo_root, task_id, elapsed):
     """The INPUTS/OUTPUTS block. One input, three outputs, and what each cost."""
     f = _demo_facts(demo_root, task_id)
-    rel = lambda p: os.path.relpath(p, demo_root) if p and p.startswith(demo_root) else p
+    def rel(p):
+        return os.path.relpath(p, demo_root) if p and p.startswith(demo_root) else p
 
     spec_note = ""
     if f["reqs"] is not None:
@@ -1617,7 +1619,7 @@ def _do_install_skill(agent, force, dry_run):
     `--install-mcp` does: printing a path is not consent, and `cd` is a
     clearer way to mean somewhere else.
     """
-    from qikly.skill_install import (FALLBACK, HOSTS, bundled_dir, detect,
+    from qikly.skill_install import (bundled_dir, detect,
                                      files_in, install_all)
 
     root = os.path.abspath(INVOKED_FROM)

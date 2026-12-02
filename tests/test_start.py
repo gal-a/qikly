@@ -196,11 +196,12 @@ def test_the_presented_order_does_not_depend_on_the_input_order(monkeypatch):
     monkeypatch.setattr(start, "_read", lambda module: "")
     monkeypatch.setattr(start, "enrich", lambda qs, missed: qs)
     monkeypatch.setattr(start, "group", lambda qs: qs)
-    options = lambda call: [
-        {"kind": so.BEHAVIOUR, "call": call, "pins": {"raises": "ValueError"},
-         "label": "raise ValueError"},
-        {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 1}, "label": "return 1"},
-        {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 0}, "label": "return 0"}]
+    def options(call):
+        return [
+            {"kind": so.BEHAVIOUR, "call": call, "pins": {"raises": "ValueError"},
+             "label": "raise ValueError"},
+            {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 1}, "label": "return 1"},
+            {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 0}, "label": "return 0"}]
     questions = [{"path": "m.py", "line": n} for n in range(40)]
 
     def presented(arrange):

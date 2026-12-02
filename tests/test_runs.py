@@ -296,7 +296,8 @@ def test_the_child_gets_the_timestamp_the_parent_chose(monkeypatch, tmp_path):
         pid = 1234
 
     def fake_popen(cmd, **kwargs):
-        captured.update(kwargs); captured["cmd"] = cmd
+        captured.update(kwargs)
+        captured["cmd"] = cmd
         return _Proc()
 
     monkeypatch.setattr(runs.subprocess, "Popen", fake_popen)

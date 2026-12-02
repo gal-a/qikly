@@ -6,7 +6,6 @@ it, and whether it has a header line. For code called with values the header
 is one column per argument, so it is written for them; the rows have to be
 real and are left to them.
 """
-import os
 
 from qikly import cli, scaffold
 

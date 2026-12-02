@@ -20,7 +20,6 @@ smoke test that scored the wrong project, and this report.
 in there is thrown away. Someone who has just watched it work is standing in
 something that looks exactly like a working project.
 """
-import io
 import os
 import re
 import subprocess

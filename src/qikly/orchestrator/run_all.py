@@ -186,7 +186,7 @@ def main():
         print(f"  3. refine_acceptance_criteria.py            -- up to {n} x {args.rounds} x {reps} = "
               f"{n * args.rounds * reps} additional full convergence runs -- the expensive stage")
     if reps > 1:
-        print(f"\n  Each repetition runs with its own seed, so the repetitions are independent")
+        print("\n  Each repetition runs with its own seed, so the repetitions are independent")
         print(f"  draws rather than reruns of one seed. An aggregate report over all {reps} is")
         print(f"  written to {AGGREGATE_DIR}/ at the end.")
     elif not args.skip_run:
@@ -262,8 +262,8 @@ def main():
                       f"repetitions,")
                 print(f"! the limit set by {usage.MAX_SWEEP_TOKENS_ENV}. The remaining "
                       f"{reps - rep} repetition(s) were not started.")
-                print(f"! Everything the completed repetitions produced is on disk. Any "
-                      f"rate below is")
+                print("! Everything the completed repetitions produced is on disk. Any "
+                      "rate below is")
                 print(f"! computed over {rep} repetitions, not {reps}, so do not quote it "
                       f"as though it were.")
                 print(f"{'!' * 70}")
@@ -337,10 +337,10 @@ def main():
         print(f"\n{'!' * 70}")
         print(f"! ACCOUNTING GAP: {observed_runs} of {expected_runs} expected runs produced a summary.")
         print(f"! {shortfall} run(s) ({100 * shortfall / expected_runs:.0f}%) are missing and are NOT")
-        print(f"! counted as failures -- they are absent from the rate entirely, so any")
+        print("! counted as failures -- they are absent from the rate entirely, so any")
         print(f"! convergence rate below is computed over {observed_runs} runs, not {expected_runs}.")
         print(f"! Short repetitions: {', '.join(str(r) for r in short_reps)}")
-        print(f"! Check the console output above for those repetitions before quoting the rate.")
+        print("! Check the console output above for those repetitions before quoting the rate.")
         print(f"{'!' * 70}")
 
     aggregate_path = None

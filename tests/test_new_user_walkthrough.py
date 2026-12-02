@@ -2,7 +2,6 @@
 Messages fixed after a new-user walkthrough of the landing page's three steps
 on 2026-10-15, each at a point where the user's obvious next move went wrong.
 """
-import os
 
 import pytest
 

@@ -40,7 +40,6 @@ phrased "reject large amounts" produces a test at some arbitrary large number;
 highest-leverage habit in writing a bar, and it is invisible until you measure
 what the suite misses.
 """
-import json
 import os
 import re
 

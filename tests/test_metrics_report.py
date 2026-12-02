@@ -17,7 +17,6 @@ would roughly double the reported cost of every stage after the first.
 """
 from datetime import timedelta
 
-import pytest
 
 from qikly.orchestrator.reports import metrics_report as mr
 from qikly.orchestrator.reports import report as rp

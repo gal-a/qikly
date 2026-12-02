@@ -15,9 +15,7 @@ No run is ever started: `run_arms` takes an injected runner, which is the
 only reason the alternation and the environment can be tested at all.
 """
 import json
-import os
 
-import pytest
 
 from qikly.orchestrator import compare_prompts as cp
 

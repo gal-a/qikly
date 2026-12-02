@@ -3,7 +3,6 @@ A file whose questions are answered "doesn't matter" must read the same on
 every path, not as raw YAML where a bare `3` looks like a criterion:
 --criteria-from, --explain and --generate-criteria.
 """
-import os
 
 import pytest
 
@@ -80,7 +79,7 @@ def test_explain_says_everything_is_decided_not_that_nothing_is_declared(task):
 
 
 def test_explain_of_a_file_with_no_questions_is_unchanged(task):
-    path = _write_bare(task)
+    _write_bare(task)
     text = explain.render(explain.build("X_VERIFY"))
     assert "declares no acceptance_criteria" in text
 
