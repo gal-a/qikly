@@ -191,8 +191,8 @@ def test_a_suite_that_cannot_run_beside_itself_falls_back(tmp_path,
     assert result["parallel_fallback"] is True
     assert result["workers"] == 1
     assert "one fault at a time" in out
-    # The file holds two sites, so asking for three plants both.
-    assert result["total"] + result["unscorable"] == 2
+    # The file holds more than three sites, so asking for three plants three.
+    assert result["total"] + result["unscorable"] == 3
     assert result["total"] and len(result["caught"]) == result["total"]
     assert "planted one at a time" in ms.render(result, [])
     assert not os.path.exists(lock)
