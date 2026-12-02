@@ -296,6 +296,46 @@ def _resolve(spec, sys_path):
     return obj
 
 
+def _under(path, folder):
+    """Whether `path` is `folder` or inside it, by real path and platform case rules."""
+    a = os.path.normcase(os.path.realpath(path))
+    b = os.path.normcase(os.path.realpath(folder))
+    return a == b or a.startswith(b.rstrip("/\\") + os.sep)
+
+
+def _origin(func):
+    """The file the target's code came from, or None when it cannot be told."""
+    func = getattr(func, "__func__", func)
+    code = getattr(func, "__code__", None)
+    if code is not None:
+        return code.co_filename
+    module = sys.modules.get(getattr(func, "__module__", None) or "")
+    return getattr(module, "__file__", None)
+
+
+def _check_origin(func, expect):
+    """
+    Why the target did not come from where this run says it must, or None.
+    `expect` is {"under": the folder the target must be loaded from, "forbid":
+    folders no loaded module may come from}. A target that imports a sibling
+    from the other tree would otherwise pass for the tree it was meant to be.
+    """
+    origin = _origin(func)
+    if not origin:
+        return "qikly cannot tell which file the target was loaded from, so it cannot check it."
+    if not _under(origin, expect["under"]):
+        return ("the target was loaded from %s, which is not inside %s. A copy of the package installed "
+                "elsewhere may be answering instead of this tree." % (origin, expect["under"]))
+    for name, module in list(sys.modules.items()):
+        if name == "__main__":
+            continue
+        where = getattr(module, "__file__", None)
+        if where and not _under(where, expect["under"]) and any(_under(where, f) for f in expect.get("forbid", [])):
+            return ("%s was loaded from %s, which belongs to the other tree, so this run would mix the two."
+                    % (name, where))
+    return None
+
+
 def _work_main(spec_path, variants_path, start):
     with open(spec_path, encoding="utf-8") as handle:
         spec = json.load(handle)
@@ -327,17 +367,31 @@ def _work_main(spec_path, variants_path, start):
     except BaseException as exc:
         say({"fatal": "%s: %s" % (type(exc).__name__, exc), "what": what, "name": name})
         return 3
-    say({"ready": 1})
+    expect = spec.get("expect")
+    if expect:
+        problem = _check_origin(func, expect)
+        if problem:
+            say({"fatal": problem, "what": "origin check", "name": spec["target"]})
+            return 3
+    say({"ready": 1, "origin": _origin(func)})
     names = set(spec.get("reject") or ["ValueError"])
     for i in range(start, len(texts)):
+        raised = None
         try:
             result = func(texts[i])
             if after:
                 result = getattr(result, after[1:])() if after.startswith(".") else hook(result)
             status = "accepted"
         except (Exception, SystemExit) as exc:
+            raised = type(exc).__name__
             status = "rejected" if any(c.__name__ in names for c in type(exc).__mro__) else "other_error"
-        say({"i": i, "r": status})
+        say({"i": i, "r": status, "x": raised} if raised else {"i": i, "r": status})
+        if expect and i == start:
+            # Imports a target makes lazily happen on its first call, so look again once.
+            problem = _check_origin(func, expect)
+            if problem:
+                say({"fatal": problem, "what": "origin check", "name": spec["target"]})
+                return 3
     return 0
 
 
@@ -371,7 +425,8 @@ def _kill_tree(proc):
         pass
 
 
-def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, progress=None):
+def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, progress=None,
+             detail=None, info=None):
     """
     One status per input: accepted, rejected, other_error, crashed, timeout or
     not_run. A hang or a crash is charged to the input that caused it and the
@@ -382,6 +437,10 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
     FIRST_RESULT_GRACE seconds and every input gets `timeout`, so how long an
     import takes never changes what an input is charged. The worker runs in an
     empty temporary folder, and is killed however this function ends.
+
+    `detail`, if given, is a dict that receives {input number: exception class
+    name} for the inputs that raised, and `info` a dict that receives the file
+    the target was loaded from as "origin".
     """
     statuses = [None] * len(texts)
     aborted = False
@@ -428,14 +487,21 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                     if not isinstance(msg, dict):
                         continue
                     if "fatal" in msg:
+                        if msg.get("what") == "origin check":
+                            raise BadInputsError("The code under test is not the code this run says it is: %s"
+                                                 % msg["fatal"])
                         raise BadInputsError("Could not load the %s %s: %s" % (msg.get("what", "target"),
                                                          msg.get("name", spec["target"]), msg["fatal"]))
                     if msg.get("ready"):
                         ready, budget = True, timeout
+                        if info is not None:
+                            info["origin"] = msg.get("origin")
                         continue
                     if "i" not in msg:
                         continue
                     statuses[msg["i"]] = msg["r"]
+                    if detail is not None and msg.get("x"):
+                        detail[msg["i"]] = msg["x"]
                     if on_result:
                         on_result(msg["i"], msg["r"])
                     i = msg["i"] + 1
@@ -489,8 +555,114 @@ def read_seeds(path):
     return seeds
 
 
+# --------------------------------------------------------------------------
+# Comparing with the code as it was at a base: `against=REF`
+# --------------------------------------------------------------------------
+
+CLEAN = ("accepted", "rejected", "other_error")
+DEPENDENCY_FILES = ("*requirements*.txt", "*pyproject.toml", "*setup.cfg", "*setup.py", "*poetry.lock",
+                    "*uv.lock", "*Pipfile", "*Pipfile.lock")
+
+
+def _remap_dir(path, root, tree, outside=None):
+    """`path` moved from the repository into the copy of the base, or unchanged when it is elsewhere."""
+    if _under(path, root):
+        return os.path.join(tree, os.path.relpath(os.path.realpath(path), os.path.realpath(root)))
+    if outside is not None and path not in outside:
+        outside.append(path)
+    return path
+
+
+def _remap_word(word, root, tree, outside):
+    """A MODULE:FUNCTION or FILE.py:FUNCTION word, with a file path moved into the base copy."""
+    if not word or not _looks_like_path(word):
+        return word
+    head, _, attr = word.rpartition(":")
+    return _remap_dir(head, root, tree, outside) + ":" + attr
+
+
+def _verdict_differences(now, base):
+    """(inputs whose verdicts differ and both ran cleanly, inputs where either run did not)."""
+    differ, unsure = [], []
+    for k, (a, b) in enumerate(zip(now, base)):
+        if a == b:
+            continue
+        (differ if a in CLEAN and b in CLEAN else unsure).append(k)
+    return differ, unsure
+
+
+def _against_passes(spec, texts, against, where, python, timeout, writer, progress):
+    """
+    The target's statuses on the working tree and on the code at the point the
+    branch left `against`, and what differs. Returns (statuses, aborted,
+    comparison, exception names). Both runs must really import their own tree:
+    each worker checks the file the target came from and that nothing was loaded
+    from the other tree.
+    """
+    from qikly import changed_lines as cl
+
+    try:
+        root, sha = cl.merge_base(against, where or os.getcwd(), flag="against", example="against=origin/main")
+    except cl.ChangedLinesError as exc:
+        raise BadInputsError(str(exc))
+    comparison = {"ref": against, "base": sha, "status": None, "message": None}
+    with tempfile.TemporaryDirectory(prefix="qikly-against-", ignore_cleanup_errors=True) as tmp:
+        tree = os.path.join(tmp, "base")
+        try:
+            cl.export_tree(root, sha, tree)
+        except cl.ChangedLinesError as exc:
+            raise BadInputsError(str(exc))
+        now_spec = dict(spec, expect={"under": root, "forbid": [tree]})
+        info, now_detail = {}, {}
+        statuses, aborted = run_pass(now_spec, texts, python, timeout, writer("target"),
+                                     (lambda d, n: progress("target", d, n)) if progress else None,
+                                     detail=now_detail, info=info)
+        origin = info.get("origin")
+        rel = os.path.relpath(os.path.realpath(origin), os.path.realpath(root)).replace(os.sep, "/")
+        if cl._git(root, "cat-file", "-e", "%s:%s" % (sha, rel), flag="against")[0]:
+            comparison.update(status="new_file", message="%s is not in %s, so it is new in this change and there "
+                              "is nothing to compare." % (rel, against))
+            return statuses, aborted, comparison, now_detail
+
+        outside = []
+        base_spec = dict(spec)
+        base_spec["target"] = _remap_word(spec["target"], root, tree, outside)
+        after = spec.get("after")
+        base_spec["after"] = _remap_word(after, root, tree, outside) if after and not after.startswith(".") else after
+        base_spec["sys_path"] = [_remap_dir(p, root, tree, outside) for p in spec.get("sys_path") or []]
+        base_spec["expect"] = {"under": tree, "forbid": [root]}
+        base_detail = {}
+        try:
+            base_statuses, base_aborted = run_pass(
+                base_spec, texts, python, timeout, writer("base"),
+                (lambda d, n: progress("base", d, n)) if progress else None, detail=base_detail)
+        except BadInputsError as exc:
+            text = str(exc)
+            hint = (" If the function is new in this change, there is nothing to compare." if "AttributeError" in text
+                    and "not the code this run says" not in text else "")
+            comparison.update(status="error", message="The code could not be run as it was at %s: %s%s"
+                              % (against, text, hint))
+            return statuses, aborted, comparison, now_detail
+
+        differ, unsure = _verdict_differences(statuses, base_statuses)
+        kept = differ
+        if differ:
+            # A difference that does not come back on a second run is noise, not a change.
+            subset = [texts[k] for k in differ]
+            again_now, _ = run_pass(now_spec, subset, python, timeout)
+            again_base, _ = run_pass(base_spec, subset, python, timeout)
+            kept = [k for j, k in enumerate(differ)
+                    if again_now[j] == statuses[k] and again_base[j] == base_statuses[k]]
+        code, out, _ = cl._git(root, "diff", "--name-only", sha, "--", *DEPENDENCY_FILES, flag="against")
+        comparison.update(status="compared", base_status=base_statuses, base_detail=base_detail,
+                          differing=kept, unstable=len(differ) - len(kept), unsure=unsure, outside=outside,
+                          dependency_files=[n for n in out.split("\n") if n.strip()] if not code else [])
+        return statuses, aborted or base_aborted, comparison, now_detail
+
+
 def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, reference=None,
-                   timeout=DEFAULT_TIMEOUT, python=None, sys_path=None, out_dir=None, progress=None):
+                   timeout=DEFAULT_TIMEOUT, python=None, sys_path=None, out_dir=None, progress=None,
+                   against=None, where=None):
     """
     Build the edited inputs, run the target (and the reference, if any) on each,
     and return everything the report needs. `out_dir` receives results.jsonl,
@@ -499,6 +671,8 @@ def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, ref
     check_catalog(items)
     if not seeds:
         raise BadInputsError("No seeds.")
+    if against and reference:
+        raise BadInputsError("against and reference cannot be used together yet. Give one of them.")
     # The build always runs on qikly's own interpreter (it is qikly's code);
     # `python` chooses only the interpreter that runs your target.
     variants = build_in_subprocess(seeds, items, python=None)
@@ -525,8 +699,13 @@ def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, ref
             return write
 
         spec = {"target": target, "after": after, "reject": list(reject), "sys_path": sys_path or []}
-        t_status, aborted = run_pass(spec, texts, python, timeout, writer("target"),
-                                     (lambda d, n: progress("target", d, n)) if progress else None)
+        comparison, t_detail = None, {}
+        if against:
+            t_status, aborted, comparison, t_detail = _against_passes(spec, texts, against, where, python,
+                                                                       timeout, writer, progress)
+        else:
+            t_status, aborted = run_pass(spec, texts, python, timeout, writer("target"),
+                                         (lambda d, n: progress("target", d, n)) if progress else None)
         r_status, r_aborted = None, False
         if reference:
             rspec = {"target": reference, "after": None, "reject": list(reject), "sys_path": sys_path or []}
@@ -534,7 +713,8 @@ def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, ref
                                            (lambda d, n: progress("reference", d, n)) if progress else None)
     return {"target": target, "reference": reference, "seeds": len(seeds), "seed_texts": seeds, "items": items,
             "variants": variants, "target_status": t_status, "reference_status": r_status,
-            "aborted": aborted or r_aborted, "out_dir": out_dir, "results_path": results_path}
+            "aborted": aborted or r_aborted, "out_dir": out_dir, "results_path": results_path,
+            "against": comparison, "target_detail": t_detail}
 
 
 def _show_edit(seed, edited, radius=30):
@@ -588,7 +768,11 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
             out.append("  ... and %d more families (every edited input is in the results file below)"
                        % (len(listed) - MAX_FAMILIES_SHOWN))
 
-    if r is None:
+    compared = bool(result.get("against") and result["against"]["status"] == "compared")
+    if compared:
+        out.append("Showing only what changed against %s. Every edited input the code accepted, one by one, "
+                   "is in the results file below." % result["against"]["ref"])
+    elif r is None:
         out.append("No reference was given, so nothing below is called a bug. Accepting an edited "
                    "input is only a problem when a rule says it must be rejected, and a lenient but "
                    "correct implementation accepts many of them."
@@ -643,6 +827,60 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
             for k in ks[:examples]:
                 out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
         more_line(listed)
+    a = result.get("against")
+    if a:
+        out.append("")
+        out.append("Compared with %s, the point where your branch left it (commit %s):" % (a["ref"], a["base"][:8]))
+        if a["status"] in ("new_file", "error"):
+            out.append("  " + a["message"])
+        else:
+            base, names, now_names = a["base_status"], a["base_detail"], result.get("target_detail") or {}
+            differing = a["differing"]
+            out.append("  %d of %d edited inputs changed verdict." % (len(differing), len(variants)))
+            if a["unstable"]:
+                out.append("  %d more differed on one run and not on a repeat, so they are not counted." % a["unstable"])
+            if a["unsure"]:
+                out.append("  %d were a timeout, a crash or not run in one of the two runs, and are not compared."
+                           % len(a["unsure"]))
+            if not differing:
+                out.append("  Your code and the code at %s accept and reject the same edited inputs." % a["ref"])
+            else:
+                widened = [k for k in differing if base[k] == "rejected" and t[k] == "accepted"]
+                narrowed = [k for k in differing if base[k] == "accepted" and t[k] == "rejected"]
+                other = [k for k in differing if k not in widened and k not in narrowed]
+                moves = {}
+                for k in differing:
+                    key = (base[k], names.get(k), t[k], now_names.get(k))
+                    moves[key] = moves.get(key, 0) + 1
+
+                def label(status, exc):
+                    return status.replace("_", " ") + (" (%s)" % exc if exc else "")
+                for (bs, bx, ns, nx), count in sorted(moves.items(), key=lambda kv: -kv[1])[:5]:
+                    out.append("  %d: %s at %s, now %s" % (count, label(bs, bx), a["ref"], label(ns, nx)))
+                for title, group in (("Accepted now, rejected at %s (the change widened what the code accepts)"
+                                      % a["ref"], widened),
+                                     ("Rejected now, accepted at %s (the change narrowed it)" % a["ref"], narrowed),
+                                     ("Other changes (an error that differs)", other)):
+                    if not group:
+                        continue
+                    out.append("")
+                    out.append("%s: %d" % (title, len(group)))
+                    listed = families(group)
+                    for e, ks in listed[:MAX_FAMILIES_SHOWN]:
+                        out.append("  %s: %d" % (items[e]["name"], len(ks)))
+                        for k in ks[:examples]:
+                            out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]],
+                                                                variants[k]["text"]))
+                    more_line(listed)
+                out.append("")
+                out.append("A change in what is accepted is not a bug by itself: it may be what the change is for. "
+                           "Check the ones you did not intend.")
+            if a["dependency_files"]:
+                out.append("Dependency files changed since %s (%s). Both runs used the packages installed now, so "
+                           "a difference may come from them." % (a["ref"], ", ".join(a["dependency_files"][:5])))
+            if a["outside"]:
+                out.append("Used as they are for both runs, because they are outside the repository: %s."
+                           % ", ".join(a["outside"][:5]))
     out.append("")
     out.append("Every edited input and its result: %s" % result["results_path"])
     return "\n".join(out)
@@ -658,6 +896,8 @@ SPEC_KEYS = {
     "reject": "comma-separated exception class names that mean rejected (default ValueError)",
     "after": "something to do with the result inside the timed call: MODULE:FUNCTION, or .method",
     "reference": "a trusted implementation of the same rules, MODULE:FUNCTION, called the same way",
+    "against": "a git ref, such as origin/main or a release tag: also runs your code as it was where your branch "
+               "left that ref, and lists the edited inputs whose verdict changed (not with reference)",
     "catalog": "a YAML or JSON file of extra edit families, added to the built-in ones",
     "timeout": "the time limit for one input, in whole seconds (default 5)",
     "name": "a label for the report heading (config files with several runs)",
@@ -685,9 +925,12 @@ def _resolve_run(raw, base):
     for needed in ("target", "seeds"):
         if not raw.get(needed):
             raise BadInputsError("Missing %r.\n%s" % (needed, SPEC_USAGE))
-    for key in ("target", "seeds", "after", "reference", "catalog", "name"):
+    for key in ("target", "seeds", "after", "reference", "catalog", "name", "against"):
         if raw.get(key) is not None and not isinstance(raw[key], str):
             raise BadInputsError("%s must be text, not %r." % (key, raw[key]))
+    against = (raw.get("against") or "").strip() or None
+    if against and raw.get("reference"):
+        raise BadInputsError("against and reference cannot be used together yet. Give one of them.")
 
     def where(path):
         return path if os.path.isabs(path) else os.path.join(base, path)
@@ -723,7 +966,7 @@ def _resolve_run(raw, base):
         head, _, attr = str(reference).rpartition(":")
         reference = where(head) + ":" + attr
     return {"name": raw.get("name"), "target": target, "seeds": where(str(raw["seeds"])), "reject": reject,
-            "after": after, "reference": reference or None,
+            "after": after, "reference": reference or None, "against": against,
             "catalog": where(str(raw["catalog"])) if raw.get("catalog") else None, "timeout": timeout,
             "base": base}
 

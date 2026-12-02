@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
+## Unreleased
+
+### Added
+- **`--bad-inputs ... against=REF` shows what a change did to the inputs your code accepts.** It runs the same edited inputs on your code now and on your code as it was where your branch left REF (a branch, a tag such as the previous release, or a commit), and lists the inputs whose verdict changed: accepted now and rejected then, rejected now and accepted then, and other differences, with the exception names. Each run checks that it loaded its own tree, so a base that pulls in files from your working tree, or a copy of the package installed elsewhere, is refused instead of compared. A timeout, a crash, or a difference that does not repeat on a second run is not counted. A file that is new in the change, or a base that cannot be loaded, is said so. Your repository, index and `.git` folder are not touched. Not combined with `reference` yet. Free, no model call.
+
 ## 0.6.8
 
 > Score only the lines a pull request changed, with a copy-paste workflow that comments the questions, and five more catalogs from the community.

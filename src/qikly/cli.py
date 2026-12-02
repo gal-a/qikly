@@ -1845,7 +1845,8 @@ def _do_bad_inputs(args):
             result = bi.run_bad_inputs(
                 run["target"], seeds, items, reject=run["reject"], after=run["after"],
                 reference=run["reference"], timeout=run["timeout"],
-                sys_path=list(dict.fromkeys([run["base"], base])), progress=progress)
+                sys_path=list(dict.fromkeys([run["base"], base])), progress=progress,
+                against=run["against"], where=run["base"])
         except bi.BadInputsError as exc:
             print(str(exc), file=sys.stderr)
             status = 1

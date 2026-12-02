@@ -792,6 +792,7 @@ modified.
 ```bash
 qikly --bad-inputs target=parser:parse seeds=samples/
 qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10
+qikly --bad-inputs target=parser:parse seeds=samples/ against=origin/main
 qikly --bad-inputs my_check.yaml
 ```
 
@@ -799,6 +800,12 @@ Accepting an edited input is not a bug by itself, so with no reference the repor
 calls nothing a bug. Give a `reference`, a trusted implementation of the same rules,
 and the inputs it rejects and your code accepts are listed as candidates to check by
 hand. A target that accepts almost everything gets a notice instead of a long list.
+With `against=REF` (a branch, a tag such as a release, or a commit) your code is also run as it was
+where your branch left REF, on the same edited inputs, and the report lists the inputs whose verdict
+changed: accepted now and rejected then, rejected now and accepted then, and other differences. A
+change in what is accepted is not a bug by itself, so it is listed for you to read. Run it from inside
+the git repository, with the code under test in the repository; it runs the named ref's code, so use a
+ref you trust. Timeouts and differences that do not repeat on a second run are not counted.
 Four parser pairs are ready to run from a clone, in
 [docs/bad_input_pairs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_pairs).
 
@@ -809,6 +816,7 @@ Four parser pairs are ready to run from a clone, in
 | `reject` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
 | `after` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
 | `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way (the `after` hook is not applied to it) |
+| `against` | a git ref to compare with, such as `origin/main` or `v0.6.7`: also runs your code as it was where your branch left that ref and lists the edited inputs whose verdict changed (not together with `reference`) |
 | `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_catalogs) |
 | `timeout` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
 

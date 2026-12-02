@@ -21,15 +21,15 @@ class ChangedLinesError(ValueError):
     """Git could not say what changed. The message says what to do."""
 
 
-def _git(folder, *args):
+def _git(folder, *args, flag="--changed-since", env=None):
     """(exit code, stdout, stderr) of one git command run in `folder`."""
     try:
         done = subprocess.run(
             ["git", "-c", "core.quotepath=off"] + list(args), cwd=folder,
-            capture_output=True, encoding="utf-8", errors="replace")
+            capture_output=True, encoding="utf-8", errors="replace", env=env)
     except FileNotFoundError:
         raise ChangedLinesError(
-            "--changed-since needs git, and no git command was found.")
+            f"{flag} needs git, and no git command was found.")
     return done.returncode, done.stdout, done.stderr
 
 
@@ -71,34 +71,68 @@ def parse_diff(text):
     return changed
 
 
-def changed_since(ref, where):
+def merge_base(ref, where, flag="--changed-since", example=None):
     """
-    {key(file): set of changed line numbers, or None for every line} for the
-    repository holding `where`.
+    (repository root, the commit where the current branch left `ref`) for the
+    repository holding `where`. `flag` names the option in the messages, so
+    --score and --bad-inputs each tell the user about their own flag.
     """
     where = os.path.abspath(where)
     folder = where if os.path.isdir(where) else os.path.dirname(where)
-    code, out, err = _git(folder, "rev-parse", "--show-toplevel")
+    code, out, err = _git(folder, "rev-parse", "--show-toplevel", flag=flag)
     if code:
         raise ChangedLinesError(
-            f"--changed-since needs a git repository, and git found none at "
+            f"{flag} needs a git repository, and git found none at "
             f"{folder}: {err.strip()}")
     root = out.strip()
 
     # A ref that starts with a dash would be read by git as an option.
     if ref.startswith("-") or _git(root, "rev-parse", "--verify", "--quiet",
-                                   ref + "^{commit}")[0]:
+                                   ref + "^{commit}", flag=flag)[0]:
         raise ChangedLinesError(
             f"git knows no commit called {ref}. Name a branch, tag or commit, "
-            f"such as  --changed-since origin/main. In CI, fetch the history "
+            f"such as  {example or flag + ' origin/main'}. In CI, fetch the history "
             f"first: with actions/checkout, set  fetch-depth: 0.")
-    code, out, _ = _git(root, "merge-base", ref, "HEAD")
+    code, out, _ = _git(root, "merge-base", ref, "HEAD", flag=flag)
     if code:
         raise ChangedLinesError(
             f"git found no commit that {ref} and the current branch share, "
             f"usually because the checkout is shallow. With actions/checkout, "
             f"set  fetch-depth: 0.")
-    base = out.strip()
+    return root, out.strip()
+
+
+def export_tree(root, commit, destination):
+    """
+    Write every tracked file as it was at `commit` into the new folder
+    `destination`, using a temporary index so the user's own index, working
+    tree and `.git` folder are not touched and no hook runs.
+    """
+    os.makedirs(destination, exist_ok=True)
+    index = os.path.join(destination + ".index")
+    env = dict(os.environ, GIT_INDEX_FILE=index)
+    try:
+        code, _, err = _git(root, "read-tree", commit, flag="--bad-inputs", env=env)
+        if code:
+            raise ChangedLinesError(f"git read-tree failed: {err.strip()}")
+        prefix = destination.rstrip("/\\") + os.sep
+        code, _, err = _git(root, "checkout-index", "-a", "--prefix=" + prefix,
+                            flag="--bad-inputs", env=env)
+        if code:
+            raise ChangedLinesError(f"git checkout-index failed: {err.strip()}")
+    finally:
+        try:
+            os.remove(index)
+        except OSError:
+            pass
+
+
+def changed_since(ref, where):
+    """
+    {key(file): set of changed line numbers, or None for every line} for the
+    repository holding `where`.
+    """
+    root, base = merge_base(ref, where)
 
     code, diff, err = _git(
         root, "diff", "-U0", "--no-color", "--no-ext-diff", "--no-textconv",
