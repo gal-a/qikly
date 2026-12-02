@@ -147,8 +147,8 @@ qikly --tasks my_module.py       # 3. the run                      a cent or so
    and shows each short answer as the criterion it becomes.
 3. **`--tasks` runs it**, which needs an API key (Google Gemini, Anthropic or
    OpenAI). A test agent writes tests from your criteria before any code is
-   shown to it, and a separate coding agent, which never sees them, repairs a
-   copy of your code until they pass. Your files are never edited. It ends by
+   shown to it, and a separate coding agent, which never sees your criteria, repairs a
+   copy of your code until the tests pass. Your files are never edited. It ends by
    pointing at **`qikly --take-tests my_module.py`**, which copies the new
    tests into your own tests folder, under `qikly_generated/`, rewritten to
    import your module rather than qikly's copy, and runs them on your code. A
