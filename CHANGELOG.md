@@ -8,6 +8,7 @@ packaging tools would read as `1.1`.
 
 ### Added
 - **`--score --changed-since` plants more kinds of fault.** A third family, `behaviour`, adds: `not` removed from a condition, `+` and `-` swapped (also `+=` and `-=`), `*` and `/` swapped, and a returned value replaced by `None`. Until now a change that touched only such lines, a fix to a negated test for example, read as "nothing to score". The family is planted only on the changed lines: a whole-module score, its sample and `--max-missed` on it are exactly as in 0.6.8. With `--changed-since` there are now more faults on a pull request's lines, so a `--max-missed N` gate can exit 3 where it did not. A file git does not track yet counts in full, this family included. A returned constant or bare name is left alone, so is a swap on a string or list operand (it would only raise), and so are changed strings and dropped `break` and `continue`: most of those change nothing a test could be expected to pin and would bury the real misses.
+- **The pull request score names the commit it scored and the tests the branch changed.** `--score --changed-since REF --json` gains `commit`, `base_commit` and `tests_changed`, and the comment says "Scored commit abc1234" and, when the pull request also edits or deletes tests under the scored folder, names them. `docs/SCORE_PULL_REQUESTS.md` has a new section on who controls the check on a pull request, and what to protect when the score is required to merge.
 
 ## 0.6.8
 

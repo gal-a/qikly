@@ -175,8 +175,8 @@ folder, and every step takes the same path:
    ```
 
    A test agent writes tests from your criteria before any code is shown to
-   it, and a separate coding agent, which never sees them, repairs a copy of
-   your code until they pass. Your files are never edited. It ends by
+   it, and a separate coding agent, which never sees your criteria, repairs a copy of
+   your code until the tests pass. Your files are never edited. It ends by
    pointing at the last command:
 
    ```bash

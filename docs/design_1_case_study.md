@@ -79,8 +79,8 @@ flowchart TD
 **Purple is what the coding agent can see. Teal is what the standard is
 written from.** They never touch. The purple arrows are the repair loop, and
 that is where almost all of a run happens. A run that never converges is still worth having: it exits
-non-zero, names the blocking tests, and keeps the same complete record. A failing suite sends the coding agent the failure text and nothing
-else, it produces a fix and a patch, and the suite runs again. That cycle
+non-zero, names the blocking tests, and keeps the same complete record. A failing suite sends the coding agent pytest's output for the failing test, including its
+source, and nothing else, it produces a fix and a patch, and the suite runs again. That cycle
 repeats until the stage passes or the retry budget runs out, and each stage
 clears before the next is generated.
 
