@@ -7,7 +7,6 @@ criterion "1)" or "option 1", with no error anywhere; and a field of the
 wrong kind, `interface: text` or `inputs: 1.5`, that ended `--validate` in a
 traceback. Every case here gets one message that names the fix.
 """
-import os
 
 import pytest
 import yaml

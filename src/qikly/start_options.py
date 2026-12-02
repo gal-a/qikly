@@ -906,7 +906,6 @@ def menu(question, source, test_sources, root, mutant=None):
     decisions and free text, in a fixed order after the shuffled behaviours.
     """
     built = None
-    kind = question.get("kind") or ""
     if question.get("edge"):
         built = boundary_options(question, source, test_sources, root)
     elif _on_a_comparison(question, source):

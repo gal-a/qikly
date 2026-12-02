@@ -7,7 +7,6 @@ not a sentence", and neither said what had happened. It is the mistake a new
 user makes while answering numbered questions for the first time, so it gets
 one message that names the fix.
 """
-import os
 
 from qikly.score_questions import expand_answers
 

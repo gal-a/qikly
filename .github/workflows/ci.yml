@@ -25,6 +25,22 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    # Seconds, on every push and pull request. Ruff is pinned, so a new release of it
+    # cannot turn this red on a day nobody touched the code; the version is raised by hand,
+    # together with `rev` in .pre-commit-config.yaml (a test holds the two together).
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Ruff
+        run: |
+          python -m pip install "ruff==0.17.6"
+          ruff check src tests tools
+
   test:
     # A push to a branch of this repository and the pull request opened from it
     # test the same commit, so running both paid for the whole matrix twice.

@@ -12,7 +12,6 @@ implementation already does, and a bar that agrees with the code by
 construction is exactly the failure the whole tool exists to prevent. It has
 its own test.
 """
-import os
 
 import pytest
 import yaml

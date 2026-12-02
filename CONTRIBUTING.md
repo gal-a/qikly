@@ -177,6 +177,18 @@ CI runs this on Python 3.10 to 3.14, on Linux, plus Windows and macOS. Keep
 on different workers and fail for reasons that are not bugs. Serial runs take
 8 to 12 minutes.
 
+### Lint it
+
+```bash
+pip install ruff==0.17.6
+ruff check src tests tools
+```
+
+CI runs the same command in a `lint` job and fails on new errors. The rules are the
+ones in `pyproject.toml`: syntax and runtime errors and unused or undefined names, not
+formatting. To run it before each commit, `prek install` (or `pre-commit install`) reads
+`.pre-commit-config.yaml`, which pins the same Ruff version.
+
 ### Where things are
 
 - `src/qikly/` is the package. `cli.py` is the entry point, `mutation.py` and

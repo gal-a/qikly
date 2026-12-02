@@ -10,7 +10,7 @@ import os
 
 import yaml
 
-from qikly import cli, scaffold, score_questions, spec_draft, take_tests
+from qikly import scaffold, score_questions, spec_draft, take_tests
 from qikly.mutation_score import setup_advice
 
 

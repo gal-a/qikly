@@ -14,7 +14,6 @@ the way to a fixture set that no longer resembles real data.
 """
 import os
 
-import pytest
 
 from qikly.agent_api.agent_interface import _extract_fixture_proposals
 from qikly.orchestrator.tuning import propose_fixtures as pf

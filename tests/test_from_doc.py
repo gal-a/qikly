@@ -17,8 +17,6 @@ mechanically if somebody pastes them in later.
 That is the same shape as `scaffold` refusing to derive criteria from an
 implementation: the convenient thing is the thing that destroys the property.
 """
-import io
-import os
 
 import pytest
 
