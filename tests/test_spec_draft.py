@@ -42,6 +42,11 @@ BODY_LINES = ["rate < 0 or rate > 100", "round(price * (1 - rate / 100), 2)",
               'raise ValueError("rate out of range")', 'code.strip().lower() == "vip"']
 
 
+# One worker for the whole file, so the scoring below runs once: spread over
+# four workers, each ran its own, about 16 seconds each.
+pytestmark = pytest.mark.xdist_group("spec_draft")
+
+
 @pytest.fixture(scope="module")
 def _scored_once(tmp_path_factory):
     """Step 1 run once for the whole file: about 10 seconds a run, and every

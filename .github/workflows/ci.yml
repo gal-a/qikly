@@ -52,15 +52,22 @@ jobs:
         # nothing else closes, and a private repository bills macOS minutes at
         # ten times the Linux rate, so one is the honest number until the
         # repository is public and they are free.
-        include:
-          - { os: ubuntu-latest, python-version: "3.10" }
-          - { os: ubuntu-latest, python-version: "3.11" }
-          - { os: ubuntu-latest, python-version: "3.12" }
-          - { os: ubuntu-latest, python-version: "3.13" }
-          - { os: ubuntu-latest, python-version: "3.14" }
-          - { os: windows-latest, python-version: "3.10" }
-          - { os: windows-latest, python-version: "3.13" }
-          - { os: macos-latest, python-version: "3.12" }
+        #
+        # It runs on main, on a fork's pull request, weekly and by hand, not on
+        # every branch push: its runner often started 5 to 7 minutes after the
+        # others, and the whole run waited for it. The list is built as text
+        # because a matrix cannot drop one entry on a condition.
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"os":"ubuntu-latest","python-version":"3.10"},
+          {"os":"ubuntu-latest","python-version":"3.11"},
+          {"os":"ubuntu-latest","python-version":"3.12"},
+          {"os":"ubuntu-latest","python-version":"3.13"},
+          {"os":"ubuntu-latest","python-version":"3.14"},
+          {"os":"windows-latest","python-version":"3.10"},
+          {"os":"windows-latest","python-version":"3.13"}',
+          (github.event_name != 'push' || github.ref == 'refs/heads/main')
+          && ',{"os":"macos-latest","python-version":"3.12"}' || '')) }}
 
     steps:
       - uses: actions/checkout@v5
