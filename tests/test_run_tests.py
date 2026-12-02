@@ -13,6 +13,7 @@ path: a summary with something after it, a collection error where no test ever
 ran, plural nouns, and zero output at all.
 """
 import os
+import re
 
 import pytest
 
@@ -275,7 +276,8 @@ def test_the_projects_own_addopts_are_neutralised():
     """
     import inspect
     src = inspect.getsource(rt.run_tests)
-    assert '"-o", "addopts="' in src or "'-o', 'addopts='" in src
+    # The two arguments, in this order, however the formatter lays them out.
+    assert re.search(r"""["']-o["'],\s*["']addopts=["']""", src)
 
 
 def test_this_project_does_not_set_quiet_on_its_own_contributors():
