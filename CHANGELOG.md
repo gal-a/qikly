@@ -7,7 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Added
-- **`--score` plants more kinds of fault.** A third family, `behaviour`, adds: `not` removed from a condition, `+` and `-` swapped (also `+=` and `-=`), `*` and `/` swapped, and a returned value replaced by `None`. Until now a change that touched only such lines, a fix to a negated test for example, read as "nothing to score" under `--changed-since`. Changed strings, dropped `break` and `continue` and the like are left out on purpose: most of them change nothing a test could be expected to pin and would bury the real misses. The new family comes last, so the first two keep their numbering, but a score of the same code with the same seed now draws from more faults and can differ from one made with 0.6.8.
+- **`--score --changed-since` plants more kinds of fault.** A third family, `behaviour`, adds: `not` removed from a condition, `+` and `-` swapped (also `+=` and `-=`), `*` and `/` swapped, and a returned value replaced by `None`. Until now a change that touched only such lines, a fix to a negated test for example, read as "nothing to score". The family is planted only on the changed lines: a whole-module score, its sample and `--max-missed` on it are exactly as in 0.6.8. With `--changed-since` there are now more faults on a pull request's lines, so a `--max-missed N` gate can exit 3 where it did not. A returned constant or bare name is left alone, and so are changed strings and dropped `break` and `continue`: most of those change nothing a test could be expected to pin and would bury the real misses.
 
 ## 0.6.8
 

@@ -39,7 +39,7 @@ import sys
 import tempfile
 from datetime import datetime
 
-from qikly.mutation import FAMILIES, count_sites, make_mutant
+from qikly.mutation import FAMILIES, PR_FAMILIES, count_sites, make_mutant
 
 CODE_ROOT = os.path.join("outputs", "agent_src", "code")
 TEST_ROOT = os.path.join("outputs", "tests")
@@ -342,7 +342,7 @@ def sites_on(source, lines):
     if lines is None:
         return sites(source)
     out = []
-    for family in FAMILIES:
+    for family in PR_FAMILIES:
         # Filtered before any mutant is built: building every one first took
         # minutes on a large module when a single line had changed.
         for index, span in enumerate(site_spans(source, family)):

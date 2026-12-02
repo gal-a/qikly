@@ -51,7 +51,7 @@ def test_sites_reports_family_and_description():
     # Both families have to be productive on this source, not merely allowed:
     # asserting the set is a subset of FAMILIES cannot fail, because `sites`
     # only ever iterates FAMILIES.
-    assert families == {"arithmetic", "validation", "behaviour"}
+    assert families == {"arithmetic", "validation"}
     assert all(described for _f, _i, described in found)
 
 
@@ -396,39 +396,68 @@ def test_an_escaped_dollar_is_not_stripped():
 
 
 # ------------------------------------------------------------------ behaviour --
+# Planted only on the lines a pull request changes, so a whole-module score keeps the
+# two families it had and stays comparable with earlier releases.
 
-def _kinds(source):
-    return sorted({d.split(",")[0] for _f, _i, d in ms.sites(source)})
+ALL_LINES = set(range(1, 1000))
 
 
-def test_a_negation_is_a_fault_you_can_plant():
-    source = "def r(a):\n    if not a.ok:\n        return 'bad'\n    return 'good'\n"
-    assert "not removed" in _kinds(source)
-    index = [i for f, i, d in ms.sites(source) if d.startswith("not removed")][0]
-    mutant, described = make_mutant(source, index, "behaviour")
-    assert "if a.ok:" in mutant and described.startswith("not removed")
+def _behaviour(source, lines=None):
+    return [(i, d) for f, i, d in ms.sites_on(source, lines or ALL_LINES) if f == "behaviour"]
+
+
+def test_a_whole_module_score_does_not_plant_the_behaviour_family():
+    source = "def r(a):\n    if not a.ok:\n        return a.name()\n    return a.value + 1\n"
+    assert {f for f, _i, _d in ms.sites(source)} <= {"arithmetic", "validation"}
+    assert ms.sites_on(source, None) == ms.sites(source)
+    assert _behaviour(source), "the changed-lines path should plant it"
+
+
+def test_the_family_order_and_the_first_two_families_are_unchanged():
+    from qikly.mutation import FAMILIES, PR_FAMILIES
+    assert FAMILIES == ("arithmetic", "validation")
+    assert PR_FAMILIES == ("arithmetic", "validation", "behaviour")
+    source = "def f(a, b):\n    if a > 1 and b:\n        raise ValueError('x')\n    return a\n"
+    assert [d for f, _i, d in ms.sites(source)] == [
+        "int 1 -> 2, line 2", "> became >=, line 2", "and became or, line 2",
+        "raise swallowed, line 3", "guard disabled, line 2"]
+
+
+def test_a_negation_on_a_changed_line_is_found_where_nothing_was_before():
+    source = ("def r(attempts):\n    last_ok = next(a for a in reversed(attempts) if a.parse_ok)\n"
+              "    if not last_ok.passed_validation:\n        return 'validation'\n    return 'confidence'\n")
+    assert ms.sites_on(source, {2, 3}) == [("behaviour", 0, "not removed, line 3")]
+    mutant, described = make_mutant(source, 0, "behaviour")
+    assert "if last_ok.passed_validation:" in mutant and described.startswith("not removed")
+
+
+def test_not_not_x_has_one_site_not_two_that_read_the_same():
+    found = [d for _i, d in _behaviour("def f(x):\n    return not not x\n")]
+    assert [d for d in found if d.startswith("not removed")] == ["not removed, line 2"]
 
 
 def test_arithmetic_operators_swap_in_expressions_and_augmented_assignments():
-    source = "def f(a, b):\n    x = a + b\n    x -= 1\n    return x * 2 / 4\n"
-    assert {"+ became -", "-= became +=", "* became /", "/ became *"} <= set(_kinds(source))
+    source = "def f(a, b):\n    x = a + b\n    x -= 1\n    y = x * 2 / 4\n    return y\n"
+    kinds = {d.split(",")[0] for _i, d in _behaviour(source)}
+    assert {"+ became -", "-= became +=", "* became /", "/ became *"} <= kinds
 
 
-def test_a_returned_value_can_be_dropped_but_a_bare_or_none_return_cannot():
-    source = "def f(x):\n    if x:\n        return\n    if x is None:\n        return None\n    return x\n"
-    found = [d for _f, _i, d in ms.sites(source) if d.startswith("return value")]
-    assert found == ["return value replaced by None, line 6"]
+def test_a_returned_value_is_dropped_only_when_it_is_computed():
+    source = ("def f(x, self):\n    if x:\n        return\n    if x is None:\n        return None\n"
+              "    if x == 1:\n        return 7\n    if x == 2:\n        return x\n"
+              "    if x == 3:\n        return self\n    return x.strip()\n")
+    assert [d for _i, d in _behaviour(source) if d.startswith("return value")] == [
+        "return value replaced by None, line 12"]
 
 
-def test_the_new_family_comes_last_so_the_first_two_keep_their_numbering():
-    from qikly.mutation import FAMILIES
-    assert FAMILIES == ("arithmetic", "validation", "behaviour")
-    source = "def f(a, b):\n    if a > 1 and b:\n        raise ValueError('x')\n    return a + b\n"
-    order = [f for f, _i, _d in ms.sites(source)]
-    assert order == sorted(order, key=FAMILIES.index)
-
-
-def test_the_behaviour_family_leaves_strings_and_docstrings_alone():
-    source = "def f(x):\n    '''doc'''\n    msg = 'text'\n    return msg\n"
-    assert not [d for f, _i, d in ms.sites(source) if f == "behaviour" and "text" in d]
-    assert not [d for _f, _i, d in ms.sites(source) if "regex" in d]
+def test_every_behaviour_fault_compiles_and_changes_the_source():
+    source = ("import os\n\n\nclass C:\n    def m(self, a, b):\n        if not a and not b:\n"
+              "            return os.path.join(a, b)\n        total = 0\n        for i in range(a):\n"
+              "            total += i * b\n        return total / 2 - self.k\n\n\n"
+              "def g(xs):\n    return (yield) if not xs else [x + 1 for x in xs if not x]\n")
+    found = _behaviour(source)
+    assert len(found) >= 6
+    for index, _described in found:
+        mutant, _ = make_mutant(source, index, "behaviour")
+        assert mutant and mutant != source
+        compile(mutant, "<mutant>", "exec")

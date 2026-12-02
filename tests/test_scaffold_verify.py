@@ -301,8 +301,7 @@ def test_validate_and_the_run_agree_on_what_a_todo_is(scored):
     sent = read_acceptance_criteria("PRICING_VERIFY")
     assert sent == ["label('VIP') returns 'gold' (TODO: confirm with sales)"]
     errors, warnings = check_task(str(path))
-    # One question per kind of fault the score planted; the count moves when a kind is added.
-    assert not errors and any(re.search(r"1 of its \d+", w) for w in warnings), (errors, warnings)
+    assert not errors and any("1 of its 6" in w for w in warnings), (errors, warnings)
 
 
 @pytest.mark.parametrize("text, kept", [
@@ -433,16 +432,14 @@ def test_a_number_and_a_value_become_criteria_with_or_without_quotes(scored):
             ("label('VIP')", "label('VIP') returns 'gold' always")):
         text = _answer(text, call, answer)
     path.write_text(text, encoding="utf-8")
-    # The order follows the questions in the file, which moves when a kind of fault is added,
-    # so what is asserted is that each answer became its criterion.
-    assert sorted(read_acceptance_criteria("PRICING_VERIFY")) == sorted([
+    assert read_acceptance_criteria("PRICING_VERIFY") == [
         "apply_discount(100, 0) returns 100.0",
         "apply_discount(100, -11) raises ValueError",
         "apply_discount(100, 100) raises ValueError",
         "apply_discount(100, 10.333) returns 89.67",
         "label(' vip ') returns 'gold'",
         "label('VIP') returns 'gold' always",
-    ])
+    ]
     # The file keeps what was typed.
     assert f"  - {value}: 100.0\n" in path.read_text(encoding="utf-8")
 

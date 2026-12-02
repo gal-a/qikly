@@ -74,9 +74,13 @@ def _reads_as(name):
     return _SYMBOL.get(name, name)
 
 
-# "behaviour" comes last so the first two keep their numbering, and a score made
-# with the same seed on the same code picks the same faults from them.
-FAMILIES = ("arithmetic", "validation", "behaviour")
+FAMILIES = ("arithmetic", "validation")
+# "behaviour" is planted only on the lines a pull request changes (`--changed-since`),
+# which is where a change that touched only a `not` or a returned value used to read as
+# "nothing to score". On a whole module most of its faults are caught by any test that
+# merely runs the line, which would lower every score made before it, so a whole-module
+# score keeps the two families above and stays comparable with earlier releases.
+PR_FAMILIES = FAMILIES + ("behaviour",)
 
 
 def _is_guard(node):
@@ -296,6 +300,9 @@ class _Mutator(ast.NodeTransformer):
     # ------------------------------------------------------- behaviour ------
     def visit_UnaryOp(self, node):
         self.generic_visit(node)
+        # `not not x` has two sites that would read the same; the inner one is enough.
+        if (isinstance(node.operand, ast.UnaryOp) and isinstance(node.operand.op, ast.Not)):
+            return node
         if self.family == "behaviour" and isinstance(node.op, ast.Not):
             if self._hit("not removed", node):
                 return ast.copy_location(node.operand, node)
@@ -319,8 +326,10 @@ class _Mutator(ast.NodeTransformer):
 
     def visit_Return(self, node):
         self.generic_visit(node)
+        # A constant or a bare name (`self`, a local) is left alone: replacing it with None is
+        # often the same behaviour, and a computed value is what a test should pin.
         if (self.family == "behaviour" and node.value is not None
-                and not (isinstance(node.value, ast.Constant) and node.value.value is None)):
+                and not isinstance(node.value, (ast.Constant, ast.Name))):
             if self._hit("return value replaced by None", node):
                 return ast.copy_location(ast.Return(value=ast.Constant(value=None)), node)
         return node
