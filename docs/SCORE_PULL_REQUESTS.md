@@ -34,6 +34,10 @@ It comments on the pull request and updates that comment on each push.
 - Each planted fault runs your tests once, up to four at a time. A slow suite
   makes a slow check: point `--with-tests` at the fast tests.
 - A pull request from a fork gets the text in the run summary, not a comment.
+- It needs no secret and no API key, and no model is called. The workflow asks
+  for `contents: read` and `pull-requests: write`, the second only to post or
+  update one comment. It runs on `pull_request`, not `pull_request_target`, so a
+  fork's run never gets a write token. It changes no file.
 - Missed faults leave the check green. It turns red when qikly cannot score.
 
 To act on a question, run the same score on your own machine, then
