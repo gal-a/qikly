@@ -11,6 +11,10 @@
 #
 # A pull request from a fork gets no comment, because GitHub gives its run a
 # read-only token. The same text is in the run's summary.
+#
+# What it needs: no secrets and no API key. Permissions: contents: read, and
+# pull-requests: write, used only to post or update one comment. On a pull request
+# from a fork GitHub makes the token read-only. It does not change any file.
 
 name: qikly score
 
@@ -56,7 +60,7 @@ jobs:
       # Some planted faults cannot be caught by any test, so watch it for a few
       # weeks first. A failed check blocks a merge only if your branch rules
       # require it; if they do, also delete the "paths" filter above, or a pull
-      # request with no Python change waits for this check for ever.
+      # request with no Python change waits for this check forever.
       - name: Score the changed lines
         env:
           BASE: ${{ github.base_ref }}
@@ -66,7 +70,7 @@ jobs:
 
       # One comment, updated on each push.
       - name: Comment on the pull request
-        if: always()
+        if: ${{ !cancelled() }}
         uses: actions/github-script@v7
         with:
           script: |
