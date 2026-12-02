@@ -129,4 +129,4 @@ def touches(lines, span):
     if lines is None:
         return True
     first, last = span
-    return any(first <= n <= last for n in lines)
+    return any(n in range(first, last + 1) for n in lines)
