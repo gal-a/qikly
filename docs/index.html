@@ -1431,8 +1431,8 @@ def test_label():
           <code class="cmd"><span>qikly</span> <span>--tasks</span> <span>your_module.py</span><span class="or">or</span><span>qikly</span> <span>--tasks</span> <span>your_project_folder</span></code>
           <p>A test agent writes tests from your answers
             before any code is shown to it, and a separate coding agent,
-            which never sees them, repairs a copy of your code until they
-            pass. Your files are never edited. Then
+            which never sees your answers, repairs a copy of your code until the
+            tests pass. Your files are never edited. Then
             <code>qikly --take-tests</code> with the same path copies the new tests
             into your own tests folder, importing your code, and runs them on
             it: a test that fails there is one to compare with your answer.</p>

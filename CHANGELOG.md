@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
+## Unreleased
+
+### Added
+- **The pull request score names the commit it scored and the tests the branch changed.** `--score --changed-since REF --json` gains `commit`, `base_commit` and `tests_changed`, and the comment says "Scored commit abc1234" and, when the pull request also edits or deletes tests under the scored folder, names them. `docs/SCORE_PULL_REQUESTS.md` has a new section on who controls the check on a pull request, and what to protect when the score is required to merge.
+
 ## 0.6.8
 
 > Score just the lines a pull request changes, and comment the questions on it.

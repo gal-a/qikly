@@ -294,3 +294,121 @@ def test_the_workflow_template_matches_what_qikly_prints():
     assert "pull_request_target" not in text
     # A score that could not be taken turns the check red.
     assert "||" not in command["run"]
+
+
+def head(folder, ref="HEAD"):
+    done = subprocess.run(["git", "rev-parse", ref], cwd=str(folder), capture_output=True,
+                          encoding="utf-8", check=True)
+    return done.stdout.strip()
+
+
+def test_provenance_names_the_commit_the_base_and_the_tests_the_branch_changed(project):
+    info = cl.provenance("main", str(project / "src"), str(project / "tests"))
+    assert info["commit"] == head(project)
+    assert info["base"] == head(project, "main")
+    assert info["tests_changed"] == ["tests/test_discount.py"]
+
+
+def test_provenance_counts_uncommitted_and_new_test_files_and_ignores_the_rest(project):
+    put(project, "tests/test_pricing.py", "# edited, not committed\n")
+    put(project, "tests/test_new.py", "def test_x():\n    pass\n")
+    put(project, "tests/data.txt", "not python\n")
+    info = cl.provenance("main", str(project / "src"), str(project / "tests"))
+    assert info["tests_changed"] == ["tests/test_discount.py", "tests/test_new.py", "tests/test_pricing.py"]
+
+
+def test_a_branch_that_leaves_the_tests_alone_changes_none(project):
+    git(project, "checkout", "-q", "-b", "src-only", "main")
+    put(project, "src/shop/pricing.py", OLD + NEW)
+    git(project, "add", "-A")
+    git(project, "commit", "-qm", "src only")
+    assert cl.provenance("main", str(project / "src"), str(project / "tests"))["tests_changed"] == []
+
+
+def test_tests_that_are_not_given_or_are_outside_the_repository_are_not_known(project, tmp_path):
+    assert cl.provenance("main", str(project / "src"))["tests_changed"] is None
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    assert cl.provenance("main", str(project / "src"), str(outside))["tests_changed"] is None
+
+
+def test_json_names_the_commit_and_the_tests_the_branch_changed(project):
+    done = qikly(project, *SCORE, "--changed-since", "main", "--json")
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["commit"] == head(project) and out["base_commit"] == head(project, "main")
+    assert out["tests_changed"] == ["tests/test_discount.py"]
+    assert "Scored commit `%s`" % head(project)[:7] in out["comment"]
+    assert ("also changes tests that were scored: `tests/test_discount.py`" in out["comment"])
+    assert out["comment"].rstrip().endswith("</sub>")
+
+
+def test_without_changed_since_the_new_fields_are_empty_and_the_comment_unchanged(project):
+    out = json.loads(qikly(project, *SCORE, "--json").stdout)
+    assert out["commit"] is None and out["base_commit"] is None and out["tests_changed"] is None
+    assert "Scored commit" not in out["comment"] and "also changes tests" not in out["comment"]
+
+
+def _prov_document(**more):
+    doc = {"status": "scored", "reason": None, "changed_since": "main", "max_missed": None,
+           "planted": 4, "missed": 0, "misses": [], "questions": [], "never_ran": [], "next": [],
+           "command": None, "commit": "a" * 40, "tests_changed": []}
+    doc.update(more)
+    return doc
+
+
+def test_the_comment_names_the_commit_and_says_nothing_about_tests_when_none_changed():
+    text = so.comment(_prov_document())
+    assert "Scored commit `aaaaaaa`." in text and "also changes tests" not in text
+
+
+def test_the_comment_lists_at_most_five_changed_tests_and_cannot_mention_anyone():
+    names = ["tests/test_%d.py" % n for n in range(7)] + ["tests/@alice`.py"]
+    text = so.comment(_prov_document(tests_changed=names[:7]))
+    assert "and 2 more" in text and "`tests/test_0.py`" in text and "test_5.py" not in text
+    hostile = so.comment(_prov_document(tests_changed=["tests/@alice`.py"]))
+    line = [l for l in hostile.splitlines() if "also changes tests" in l][0]
+    assert so._code("tests/@alice`.py") in line
+    assert "<" not in line
+
+
+def test_there_is_no_tests_line_when_nothing_was_scored():
+    for status in ("not_scored", "nothing_changed"):
+        text = so.comment(_prov_document(status=status, reason="x", tests_changed=["tests/test_a.py"]))
+        assert "also changes tests" not in text
+
+
+def test_a_deleted_test_is_listed_apart_from_the_changed_ones(project):
+    git(project, "rm", "-q", "tests/test_pricing.py")
+    git(project, "commit", "-qm", "drop a test")
+    info = cl.provenance("main", str(project / "src"), str(project / "tests"))
+    assert info["tests_deleted"] == ["tests/test_pricing.py"]
+    assert info["tests_changed"] == ["tests/test_discount.py"]
+
+
+def test_the_comment_says_deleted_tests_were_not_scored_and_says_it_before_the_lists():
+    doc = _prov_document(missed=1, planted=4, tests_changed=["tests/test_a.py"],
+                         tests_deleted=["tests/test_gone.py"],
+                         questions=[{"file": "src/a.py", "line": 3, "question": "What at 100?", "code": "x"}])
+    text = so.comment(doc)
+    assert "also changes tests that were scored: `tests/test_a.py`" in text
+    assert "also deletes tests: `tests/test_gone.py`. They were not scored." in text
+    assert text.index("also deletes tests") < text.index("What at 100?")
+
+
+def test_provenance_refuses_what_it_cannot_read(tmp_path, monkeypatch, project):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    with pytest.raises(cl.ChangedLinesError, match="no repository"):
+        cl.provenance("main", str(tmp_path / "nowhere-in-git"))
+    with pytest.raises(cl.ChangedLinesError, match="share"):
+        cl.provenance("no-such-ref", str(project / "src"))
+
+
+def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
+    put(project, "tests/[ab]/test_x.py", "def test_x():\n    pass\n")
+    put(project, "tests/a/test_y.py", "def test_y():\n    pass\n")
+    git(project, "add", "-A")
+    git(project, "commit", "-qm", "two folders")
+    info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
+    assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
+

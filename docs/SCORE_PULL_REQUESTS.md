@@ -40,6 +40,32 @@ To act on a question, run the same score on your own machine, then
 `qikly --scaffold` as the comment says. `--scaffold` does not rewrite a task
 file that already exists: add new questions to it by hand.
 
+## Who controls the check
+
+On a `pull_request` run, GitHub uses the workflow file and the tests as the pull
+request leaves them. So the pull request can edit the check that scores it: it
+can change the workflow, including `--max-missed` and the qikly version it
+installs, or weaken the tests it is scored with. As advice this is harmless. The
+comment helps a reviewer with the second case:
+
+- It names the commit it scored. On a `pull_request` run that is GitHub's merge
+  commit, the pull request merged into its base, as the run checked it out.
+- It lists the test files under `--with-tests` that the pull request also
+  changed, and the ones it deletes.
+
+Both lines are written by the workflow, so they can be trusted only when the
+pull request does not itself change `.github/workflows/`. They also say nothing
+about tests weakened from outside the test folder.
+
+If you make the score a required check that blocks merging, protect what it
+runs, for example with a code owners file and a branch rule that requires their
+review of: `.github/workflows/`, your test folder, a root `conftest.py`, the
+pytest settings (`pytest.ini`, `pyproject.toml`, `setup.cfg`, `tox.ini`) and your
+requirements files, since a pytest plugin can change what a test does. Do not
+move the workflow to `pull_request_target` to get around this: it runs with a
+write token next to code from the pull request. qikly does not yet read its
+settings from the base branch.
+
 ## Exit codes and `--max-missed`
 
 | Code | Meaning |
@@ -75,6 +101,8 @@ prints a `not_scored` document with the reason.
 | `never_ran` | Scored files the tests did not run |
 | `unverified` | `true` if qikly could not confirm the tests ran this code |
 | `report` | The path of the full Markdown report |
+| `commit`, `base_commit` | The commit that was checked out, and the commit the branch left `REF` at |
+| `tests_changed`, `tests_deleted` | The test files under `--with-tests` that the branch also changed or added, and the ones it deleted; `null` when that cannot be told |
 | `comment` | Markdown ready to post on a pull request |
 | `schema` | `1`; it changes if a field changes meaning |
 
