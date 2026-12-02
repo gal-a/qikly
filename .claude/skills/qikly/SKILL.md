@@ -6,7 +6,7 @@ metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
   version: 0.3.16
-  requires: qikly >= 0.6.7
+  requires: qikly >= 0.6.8
 ---
 
 # qikly: tests written from a spec the coder never read

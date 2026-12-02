@@ -61,7 +61,9 @@ not be merged.
 ## `--json`
 
 `qikly --score ... --json` prints one JSON document on stdout; everything else
-goes to stderr. A command that needs correcting (code 2) prints no JSON.
+goes to stderr. A command that is not valid, such as `--changed-since` without
+`--score`, prints no JSON. When qikly cannot find any tests it exits 2 and still
+prints a `not_scored` document with the reason.
 
 | Field | What it holds |
 |---|---|
