@@ -1,7 +1,8 @@
 # Checks that run before each commit, with pre-commit or with prek (a faster runner that
 # reads the same file): `prek install`, then `prek run --all-files` to try it.
 #
-# Ruff is the same version CI pins, and a test keeps the two equal.
+# Ruff is the same version CI pins, and a test keeps the two equal. This file is for working on
+# qikly itself; `.pre-commit-hooks.yaml` is the one other projects use to run qikly.
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

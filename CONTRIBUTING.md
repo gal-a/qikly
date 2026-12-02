@@ -181,12 +181,12 @@ on different workers and fail for reasons that are not bugs. Serial runs take
 
 ```bash
 pip install ruff==0.17.6
-ruff check src tests tools
+ruff check
 ```
 
 CI runs the same command in a `lint` job and fails on new errors. The rules are the
-ones in `pyproject.toml`: syntax and runtime errors and unused or undefined names, not
-formatting. To run it before each commit, `prek install` (or `pre-commit install`) reads
+ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names and a few
+statement-level slips, not formatting. To run it before each commit, `prek install` (or `pre-commit install`) reads
 `.pre-commit-config.yaml`, which pins the same Ruff version.
 
 ### Where things are
