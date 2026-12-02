@@ -377,3 +377,38 @@ def test_there_is_no_tests_line_when_nothing_was_scored():
         text = so.comment(_prov_document(status=status, reason="x", tests_changed=["tests/test_a.py"]))
         assert "also changes tests" not in text
 
+
+def test_a_deleted_test_is_listed_apart_from_the_changed_ones(project):
+    git(project, "rm", "-q", "tests/test_pricing.py")
+    git(project, "commit", "-qm", "drop a test")
+    info = cl.provenance("main", str(project / "src"), str(project / "tests"))
+    assert info["tests_deleted"] == ["tests/test_pricing.py"]
+    assert info["tests_changed"] == ["tests/test_discount.py"]
+
+
+def test_the_comment_says_deleted_tests_were_not_scored_and_says_it_before_the_lists():
+    doc = _prov_document(missed=1, planted=4, tests_changed=["tests/test_a.py"],
+                         tests_deleted=["tests/test_gone.py"],
+                         questions=[{"file": "src/a.py", "line": 3, "question": "What at 100?", "code": "x"}])
+    text = so.comment(doc)
+    assert "also changes tests that were scored: `tests/test_a.py`" in text
+    assert "also deletes tests: `tests/test_gone.py`. They were not scored." in text
+    assert text.index("also deletes tests") < text.index("What at 100?")
+
+
+def test_provenance_refuses_what_it_cannot_read(tmp_path, monkeypatch, project):
+    monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
+    with pytest.raises(cl.ChangedLinesError, match="no repository"):
+        cl.provenance("main", str(tmp_path / "nowhere-in-git"))
+    with pytest.raises(cl.ChangedLinesError, match="share"):
+        cl.provenance("no-such-ref", str(project / "src"))
+
+
+def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
+    put(project, "tests/[ab]/test_x.py", "def test_x():\n    pass\n")
+    put(project, "tests/a/test_y.py", "def test_y():\n    pass\n")
+    git(project, "add", "-A")
+    git(project, "commit", "-qm", "two folders")
+    info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
+    assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
+

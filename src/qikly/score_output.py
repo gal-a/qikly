@@ -81,6 +81,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "commit": (provenance or {}).get("commit"),
         "base_commit": (provenance or {}).get("base"),
         "tests_changed": (provenance or {}).get("tests_changed"),
+        "tests_deleted": (provenance or {}).get("tests_deleted"),
         "max_missed": limit,
         "planted": result.get("total", 0) if scored else 0,
         "caught": len(result.get("caught", [])) if scored else 0,
@@ -196,13 +197,21 @@ def comment(document):
             for number, step in enumerate(document["next"], 2 if document["command"] else 1):
                 step = step[len("Next: "):] if step.startswith("Next: ") else step
                 lines.append(f"{number}. {_plain(step)}")
-    edited = document.get("tests_changed") or []
-    if document["status"] == "scored" and edited:
-        names = ", ".join(_code(p) for p in edited[:5])
-        if len(edited) > 5:
-            names += f" and {len(edited) - 5} more"
-        lines += ["", f"This pull request also changes tests that were scored: {names}. "
-                      f"Faults were planted against those tests as the pull request leaves them."]
+    if document["status"] == "scored":
+        # Near the top: the lists below quote names the pull request chose, and a cut takes the end.
+        notes = []
+        for key, sentence in (("tests_changed", "This pull request also changes tests that were scored: {}. "
+                                                "Faults were planted against those tests as the pull "
+                                                "request leaves them."),
+                              ("tests_deleted", "This pull request also deletes tests: {}. They were not "
+                                                "scored.")):
+            names = document.get(key) or []
+            if names:
+                shown = ", ".join(_code(p) for p in names[:5])
+                if len(names) > 5:
+                    shown += f" and {len(names) - 5} more"
+                notes += ["", sentence.format(shown)]
+        lines[4:4] = notes
     if document["status"] == "scored" and document["never_ran"]:
         lines += ["", "The tests never ran "
                   + ", ".join(_code(p) for p in document["never_ran"][:5])

@@ -343,8 +343,8 @@ identically and every test passes first try, which proves nothing.
 **Purple is what the coding agent can see. Teal is what the standard is
 written from.** They never touch. A run that never converges is still worth having: it exits
 non-zero, names the blocking tests, and keeps the same complete record. The purple arrows are the repair loop, and that is where
-almost all of a run happens: a failing suite sends the agent the failure text
-and nothing else, it produces a FIX and a PATCH, and the suite runs again,
+almost all of a run happens: a failing suite sends the agent pytest's output for the failing test,
+including its source, it produces a FIX and a PATCH, and the suite runs again,
 until the stage passes or the retry budget runs out. It never sees the criteria
 themselves, so it cannot write code shaped to a bar it was handed.
 `tests/test_withholding.py` fails the build if any call site lets one through.
@@ -366,7 +366,7 @@ A run works through three stages, `integration` then `system` then `unit`:
    silently break something that already passed.
 
 
-Every arrow back into **FIX** carries the pytest error text and nothing else,
+Every arrow back into **FIX** carries pytest's output for the failing test and nothing else,
 which means the failing tests and not the specification they came from.
 Unit tests come last because they are the only ones that need to name real
 functions, which makes them the only stage allowed to read the implementation.

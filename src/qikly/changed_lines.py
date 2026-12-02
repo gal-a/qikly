@@ -136,10 +136,11 @@ def provenance(ref, where, tests=None):
     """
     What was scored, for `--json` and the pull request comment: the commit that
     was checked out, the commit the branch left `ref` at, and the Python test
-    files under `tests` that this branch also changed (None when that cannot be
-    told: no `tests` given, or they are outside the repository). A reader of a
-    pull request can then see whether the tests it was scored with are the
-    tests the pull request itself edited.
+    files under `tests` that this branch also changed or deleted (None when that
+    cannot be told: no `tests` given, or they are outside the repository). A
+    reader of a pull request can then see whether the tests it was scored with
+    are the tests the pull request itself edited. A deleted file was not scored,
+    so it is listed apart from the changed ones.
     """
     where = os.path.abspath(where)
     folder = where if os.path.isdir(where) else os.path.dirname(where)
@@ -153,7 +154,7 @@ def provenance(ref, where, tests=None):
     base = out.strip()
     code, head, _ = _git(root, "rev-parse", "HEAD")
     info = {"commit": head.strip() if code == 0 and head.strip() else None, "base": base,
-            "tests_changed": None}
+            "tests_changed": None, "tests_deleted": None}
     if not tests:
         return info
     try:
@@ -162,12 +163,18 @@ def provenance(ref, where, tests=None):
         return info
     if rel == ".." or rel.startswith("../"):
         return info
-    names = set()
-    for args in (("diff", "--name-only", "-z", base, "--", rel),
-                 ("ls-files", "--others", "--exclude-standard", "-z", "--", rel)):
+    # --literal-pathspecs: a folder called tests/[ab] is that folder, not a pattern.
+    found = {}
+    for key, args in (("changed", ("--literal-pathspecs", "diff", "--name-only", "-z", "--diff-filter=d",
+                                   base, "--", rel)),
+                      ("deleted", ("--literal-pathspecs", "diff", "--name-only", "-z", "--diff-filter=D",
+                                   base, "--", rel)),
+                      ("new", ("--literal-pathspecs", "ls-files", "--others", "--exclude-standard", "-z",
+                               "--", rel))):
         code, out, _ = _git(root, *args)
         if code:
             return info
-        names.update(n for n in out.split("\0") if n)
-    info["tests_changed"] = sorted(n for n in names if n.endswith(".py"))
+        found[key] = {n for n in out.split("\0") if n and n.endswith(".py")}
+    info["tests_changed"] = sorted(found["changed"] | found["new"])
+    info["tests_deleted"] = sorted(found["deleted"])
     return info
