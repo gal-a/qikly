@@ -39,7 +39,7 @@ def _shown_path(path, here):
     return (path if relative.startswith("..") else relative).replace("\\", "/")
 
 
-def build(record, exit_code, since, limit, here):
+def build(record, exit_code, since, limit, here, provenance=None):
     """The document `--json` prints, as a dict."""
     from qikly import __version__
     from qikly.score_questions import split_change
@@ -78,6 +78,9 @@ def build(record, exit_code, since, limit, here):
         "exit_code": exit_code,
         "target": result.get("task"),
         "changed_since": since,
+        "commit": (provenance or {}).get("commit"),
+        "base_commit": (provenance or {}).get("base"),
+        "tests_changed": (provenance or {}).get("tests_changed"),
         "max_missed": limit,
         "planted": result.get("total", 0) if scored else 0,
         "caught": len(result.get("caught", [])) if scored else 0,
@@ -98,8 +101,8 @@ def build(record, exit_code, since, limit, here):
     return document
 
 
-def dumps(record, exit_code, since, limit, here):
-    return json.dumps(build(record, exit_code, since, limit, here), indent=2)
+def dumps(record, exit_code, since, limit, here, provenance=None):
+    return json.dumps(build(record, exit_code, since, limit, here, provenance), indent=2)
 
 
 def _plain(text):
@@ -146,8 +149,10 @@ def comment(document):
     since = document["changed_since"]
     where = (f"on the lines changed since {_code(since)}" if since
              else "in the code scored")
+    commit = document.get("commit")
     footer = ["", "<sub>[qikly](https://qikly.com) plants one small fault at a time "
                   "and runs your tests. No model is called."
+              + (f" Scored commit {_code(str(commit)[:7])}." if commit else "")
               # Not said when there is no score: the command exits 1 then, and
               # a check built on it fails.
               + (" Missed faults are advice here and fail nothing."
@@ -191,6 +196,13 @@ def comment(document):
             for number, step in enumerate(document["next"], 2 if document["command"] else 1):
                 step = step[len("Next: "):] if step.startswith("Next: ") else step
                 lines.append(f"{number}. {_plain(step)}")
+    edited = document.get("tests_changed") or []
+    if document["status"] == "scored" and edited:
+        names = ", ".join(_code(p) for p in edited[:5])
+        if len(edited) > 5:
+            names += f" and {len(edited) - 5} more"
+        lines += ["", f"This pull request also changes tests that were scored: {names}. "
+                      f"Faults were planted against those tests as the pull request leaves them."]
     if document["status"] == "scored" and document["never_ran"]:
         lines += ["", "The tests never ran "
                   + ", ".join(_code(p) for p in document["never_ran"][:5])

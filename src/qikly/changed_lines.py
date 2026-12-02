@@ -130,3 +130,44 @@ def touches(lines, span):
         return True
     first, last = span
     return any(first <= n <= last for n in lines)
+
+
+def provenance(ref, where, tests=None):
+    """
+    What was scored, for `--json` and the pull request comment: the commit that
+    was checked out, the commit the branch left `ref` at, and the Python test
+    files under `tests` that this branch also changed (None when that cannot be
+    told: no `tests` given, or they are outside the repository). A reader of a
+    pull request can then see whether the tests it was scored with are the
+    tests the pull request itself edited.
+    """
+    where = os.path.abspath(where)
+    folder = where if os.path.isdir(where) else os.path.dirname(where)
+    code, out, err = _git(folder, "rev-parse", "--show-toplevel")
+    if code:
+        raise ChangedLinesError(f"git found no repository at {folder}: {err.strip()}")
+    root = out.strip()
+    code, out, err = _git(root, "merge-base", ref, "HEAD")
+    if code:
+        raise ChangedLinesError(f"git found no commit that {ref} and the current branch share: {err.strip()}")
+    base = out.strip()
+    code, head, _ = _git(root, "rev-parse", "HEAD")
+    info = {"commit": head.strip() if code == 0 and head.strip() else None, "base": base,
+            "tests_changed": None}
+    if not tests:
+        return info
+    try:
+        rel = os.path.relpath(os.path.realpath(tests), os.path.realpath(root)).replace(os.sep, "/")
+    except ValueError:
+        return info
+    if rel == ".." or rel.startswith("../"):
+        return info
+    names = set()
+    for args in (("diff", "--name-only", "-z", base, "--", rel),
+                 ("ls-files", "--others", "--exclude-standard", "-z", "--", rel)):
+        code, out, _ = _git(root, *args)
+        if code:
+            return info
+        names.update(n for n in out.split("\0") if n)
+    info["tests_changed"] = sorted(n for n in names if n.endswith(".py"))
+    return info

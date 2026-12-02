@@ -1898,8 +1898,20 @@ def _do_score(args):
                   file=sys.stderr)
             status = 1
     if args.json:
+        provenance = None
+        if args.changed_since:
+            from qikly import changed_lines
+
+            def from_here(path):
+                return (path if not path or os.path.isabs(path)
+                        else os.path.join(INVOKED_FROM, path))
+            try:
+                provenance = changed_lines.provenance(args.changed_since, from_here(args.score_code),
+                                                      from_here(args.score_tests))
+            except changed_lines.ChangedLinesError:
+                provenance = None
         print(score_output.dumps(record, status, args.changed_since, limit,
-                                 INVOKED_FROM))
+                                 INVOKED_FROM, provenance))
     return status
 
 
