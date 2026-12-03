@@ -50,3 +50,11 @@ def test_the_hook_and_ci_both_check_the_layout():
     assert re.search(r"id:\s*ruff-format\b", _read(".pre-commit-config.yaml"))
     assert re.search(r"^\s*ruff format --check\s*$", _lint_job(), re.M)
     assert "ruff format" in _read("CONTRIBUTING.md")
+
+
+def test_the_blame_ignore_file_lists_only_full_commit_hashes():
+    lines = _read(".git-blame-ignore-revs").splitlines()
+    hashes = [line.split("#")[0].strip() for line in lines if line.strip()]
+    hashes = [h for h in hashes if h]
+    assert hashes, "the file lists no commit"
+    assert all(re.fullmatch(r"[0-9a-f]{40}", h) for h in hashes), hashes

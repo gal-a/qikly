@@ -186,6 +186,9 @@ ruff format --check
 ```
 
 `ruff format` (without `--check`) fixes the layout in place, at 100 characters a line.
+The commit that first formatted the code is listed in `.git-blame-ignore-revs`, so
+`git blame` can skip it: run `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+once in your clone (GitHub's blame view already does).
 
 CI runs the same command in a `lint` job and fails on new errors. The rules are the
 ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names and a few
