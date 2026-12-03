@@ -509,3 +509,31 @@ def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
     git(project, "commit", "-qm", "two folders")
     info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
     assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
+
+
+def test_a_long_comment_shows_the_checks_that_were_disabled_first():
+    questions = [
+        {
+            "file": "a.py",
+            "line": n,
+            "code": None,
+            "question": f"question {n}",
+            "family": "validation" if n in (15, 16) else "arithmetic",
+        }
+        for n in range(1, 21)
+    ]
+    text = so.comment(_document(questions=questions, planted=20, missed=20))
+    assert "question 15" in text and "question 16" in text
+    assert text.count("- `a.py`, line") == so.SHOWN
+    assert "question 11" not in text, "the rest stay in the report"
+    # shown in file order, not in the order of priority
+    assert text.index("question 1\n") < text.index("question 15")
+
+
+def test_a_short_comment_keeps_every_question_in_order():
+    questions = [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}", "family": "arithmetic"}
+        for n in range(1, 4)
+    ]
+    text = so.comment(_document(questions=questions, planted=3, missed=3))
+    assert text.index("q1") < text.index("q2") < text.index("q3")

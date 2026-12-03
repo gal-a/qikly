@@ -81,6 +81,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
             "function": q.get("function"),
             "code": q.get("code"),
             "question": q.get("question"),
+            "family": q.get("family"),
             "options": q.get("options"),
         }
         for q in (result.get("questions") or [] if scored else [])
@@ -164,6 +165,21 @@ def _count(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+def _first_shown(questions):
+    """
+    The questions a comment shows when there are more than fit. Faults that
+    disable a check or swallow an error come first: in a sample of 157 misses
+    judged by reading the code, 1 of 10 of those was a change no test could
+    catch, against 20 of 68 of the others. A heuristic from a small sample,
+    so the report keeps every question. The ones shown stay in file order.
+    """
+    if len(questions) <= SHOWN:
+        return questions
+    chosen = sorted(questions, key=lambda q: q.get("family") != "validation")[:SHOWN]
+    keep = {id(q) for q in chosen}
+    return [q for q in questions if id(q) in keep]
+
+
 def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
@@ -206,7 +222,7 @@ def comment(document):
         ]
         if document["questions"]:
             lines.append("")
-            for q in document["questions"][:SHOWN]:
+            for q in _first_shown(document["questions"]):
                 lines.append(f"- {_code(q['file'])}, line {q['line']}: {_plain(q['question'])}")
                 if q.get("code"):
                     lines.append(f"  {_code(q['code'][:200])}")
