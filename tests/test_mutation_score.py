@@ -536,3 +536,41 @@ def test_the_behaviour_family_never_plants_on_a_regex_constant():
 def test_a_file_git_does_not_track_yet_counts_in_full_with_the_behaviour_family():
     source = "def f(x):\n    if not x:\n        return x.name()\n    return 0\n"
     assert {"not removed, line 2"} <= {d for _i, d in _behaviour(source, None)}
+
+
+# ----------------------------------------- the report says it planted a sample --
+
+
+def _two_fault_result(**extra):
+    result = {
+        "task": "T",
+        "baseline": True,
+        "unscorable": 0,
+        "total": 2,
+        "caught": [{"file": "impl.py", "family": "arithmetic", "change": "Lt -> LtE"}],
+        "missed": [{"file": "impl.py", "family": "validation", "change": "guard disabled"}],
+    }
+    result.update(extra)
+    return result
+
+
+def test_the_report_says_when_it_planted_a_sample():
+    text = ms.render(_two_fault_result(sites=40), [])
+    assert "This is a sample: 2 of 40 possible faults were planted." in text
+    assert "`--score-mutants 40` plants them all" in text
+
+
+def test_the_report_says_nothing_when_every_fault_was_planted():
+    for sites in (None, 0, 2):
+        assert "sample" not in ms.render(_two_fault_result(sites=sites), [])
+
+
+def test_a_single_file_score_says_it_planted_a_sample(tmp_path, monkeypatch, capsys):
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
+    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=40)
+    monkeypatch.setattr(ms, "score", lambda *a, **k: result)
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+    ms.run(target, invoked_from=str(tmp_path))
+    out = capsys.readouterr().out
+    assert "This is a sample: 2 of 40 possible faults were planted." in out
+    assert "spread at random" not in out

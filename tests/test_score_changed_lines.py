@@ -509,3 +509,9 @@ def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
     git(project, "commit", "-qm", "two folders")
     info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
     assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
+
+
+def test_the_comment_says_when_the_faults_are_a_sample():
+    assert "A sample: 20 of 90 possible faults were planted." in so.comment(_document(possible=90))
+    assert "sample" not in so.comment(_document(possible=20)).lower()
+    assert "sample" not in so.comment(_document(possible=None)).lower()

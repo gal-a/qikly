@@ -1376,6 +1376,20 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+def sampled(total, possible):
+    """
+    One sentence saying the run planted a sample, or "" when it planted every
+    fault it could. A short list reads as the whole picture unless it says how
+    much of the picture it is.
+    """
+    if not total or not possible or possible <= total:
+        return ""
+    return (
+        f"This is a sample: {total} of {possible} possible faults were planted. "
+        f"`--score-mutants {possible}` plants them all, and takes longer."
+    )
+
+
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
@@ -1444,6 +1458,9 @@ def render(result, gaps):
             f"**{missed} of {total} planted faults missed ({percent(missed, total)}%).**",
             "",
         ]
+        note = sampled(total, result.get("sites"))
+        if note:
+            lines += [note, ""]
         if result.get("timed_out"):
             n = result["timed_out"]
             lines += [
@@ -1938,6 +1955,8 @@ def run(
         else f"[{task_id}] no faults planted."
     )
     site_files = result.get("site_files") or 0
+    if site_files <= 1 and sampled(total, result.get("sites")):
+        print(f"[{task_id}] {sampled(total, result.get('sites'))}")
     if total and site_files > 1 and result.get("sites", 0) > total:
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted
@@ -1948,7 +1967,8 @@ def run(
             f"{min(result['sites'], total * 4)}."
         )
         print(
-            f"[{task_id}] those {total} were spread at random over "
+            f"[{task_id}] those {total} of {result['sites']} possible faults were "
+            f"spread at random over "
             f"{site_files} files, so a larger folder gets fewer per "
             f"file.{more}"
         )

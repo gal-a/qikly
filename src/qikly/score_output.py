@@ -164,6 +164,14 @@ def _count(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+def _sample_lines(document):
+    """A line saying this was a sample, when more faults were possible."""
+    planted, possible = document.get("planted") or 0, document.get("possible") or 0
+    if planted and possible > planted:
+        return ["", f"A sample: {planted} of {possible} possible faults were planted."]
+    return []
+
+
 def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
@@ -196,6 +204,7 @@ def comment(document):
             f"Every change planted {where} made a test fail. That says "
             f"nothing about a rule the code does not implement.",
         ]
+        lines += _sample_lines(document)
     else:
         lines += [
             f"### qikly: the tests missed {document['missed']} of "
@@ -204,6 +213,7 @@ def comment(document):
             f"Each was a small change {where} that the tests still passed. "
             f"Some cannot be caught by any test.",
         ]
+        lines += _sample_lines(document)
         if document["questions"]:
             lines.append("")
             for q in document["questions"][:SHOWN]:
