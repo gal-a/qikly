@@ -60,6 +60,25 @@ The problem was never that nothing was checking. It is that everything checking 
 
 One more difference, and it is the one that outlasts the run: a reviewer emits a verdict, and this emits a pytest suite that is still there in six months, running against tomorrow's commit.
 
+### Two ways to get a test suite, and what each can prove
+
+<!-- Two columns, with each row's label inside its cells, so the table stays
+     narrow enough to wrap on a phone instead of scrolling sideways. -->
+| Code-derived suite<br><sub>most commercial test generators, and qikly's own unit tests</sub> | Spec-derived suite<br><sub>qikly's integration and system tests</sub> |
+|---|---|
+| **Written from** the code as it is today | **Written from** the acceptance criteria you wrote |
+| **You supply** nothing but the repository | **You supply** a written statement of what correct means |
+| **Catches** behaviour changing tomorrow | **Catches** behaviour being wrong today |
+| **Cannot catch** the code being wrong now: today's bug becomes tomorrow's assertion | **Cannot catch** anything nobody wrote down |
+| **Right choice when** nobody wrote the intent down and you need a safety net | **Right choice when** the intent exists in a ticket, a spec page or a Gherkin file |
+
+Both are useful and they answer different questions. qikly is not purely one
+or the other: integration and system tests are written from the criteria
+before any code exists, the unit stage is written last from the code that just
+passed them, and `--refine-criteria` reads a converged implementation to
+propose criteria the first draft missed. Each of those reads the code on
+purpose, and none of them can question it.
+
 ## The mechanism
 
 A task file has **three** parts, and the cut runs between the third and the
@@ -253,7 +272,7 @@ of the tool: **your suite, its code.** The bar was written by a person and the
 implementation has to satisfy it without ever having read it.
 
 Setup, the exact YAML, and what `--scaffold` writes are in
-[README.md](https://github.com/gal-a/qikly#bringing-acceptance-criteria-you-have-already-written).
+[the task file reference](https://github.com/gal-a/qikly/blob/main/docs/TASK_FILE_REFERENCE.md).
 
 ### Measuring rather than producing
 
