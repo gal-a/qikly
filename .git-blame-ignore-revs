@@ -1,0 +1,4 @@
+# Commits that only changed layout. GitHub's blame view reads this file by itself;
+# for `git blame` on your machine, run once:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+221c1e912421e92f9bc880b15d16b0ddee498865  # style: format the code with ruff format
