@@ -6,6 +6,7 @@ about them, then `--scaffold` said they had "no public top level functions"
 and stopped, leaving the questions with nowhere to be answered. A class is
 called as its constructor and its methods, so those are its interface.
 """
+
 import yaml
 
 from qikly import scaffold, score_questions, spec_draft
@@ -109,42 +110,54 @@ def test_score_no_longer_sends_a_class_module_to_init(tmp_path):
 
 
 def test_starter_columns_read_the_constructor_and_methods():
-    source = "class Rate:\n    def __init__(self, amount, rate):\n        pass\n" \
-             "    def apply(self, discount):\n        pass\n"
+    source = (
+        "class Rate:\n    def __init__(self, amount, rate):\n        pass\n"
+        "    def apply(self, discount):\n        pass\n"
+    )
     assert scaffold.starter_columns(source) == ["amount", "rate", "discount"]
 
 
 def test_a_module_of_private_helpers_names_the_module_that_imports_it(tmp_path):
     _write(tmp_path, "def _wrapper(func):\n    return func\n", name="_cached.py")
-    _write(tmp_path, "def cached(func):\n    from ._cached import _wrapper\n"
-                     "    return _wrapper(func)\n", name="__init__.py")
+    _write(
+        tmp_path,
+        "def cached(func):\n    from ._cached import _wrapper\n    return _wrapper(func)\n",
+        name="__init__.py",
+    )
     task, problem = scaffold.build_task(str(tmp_path / "pkg" / "_cached.py"), str(tmp_path))
     assert task is None
     assert "Tests reach it through __init__.py" in problem
 
 
 def test_questions_name_a_method_with_its_class():
-    questions = [{"function": "get", "line": 13, "question": "q"},
-                 {"function": "__init__", "line": 9, "question": "q"},
-                 {"function": "lineof", "line": 37, "question": "q"}]
+    questions = [
+        {"function": "get", "line": 13, "question": "q"},
+        {"function": "__init__", "line": 9, "question": "q"},
+        {"function": "lineof", "line": 37, "question": "q"},
+    ]
     named = [q["function"] for q in spec_draft.in_classes(questions, CLASSES)]
     assert named == ["Config.get", "Config", "Section.lineof"]
-    again = [q["function"] for q in spec_draft.in_classes(
-        spec_draft.in_classes(questions, CLASSES), CLASSES)]
+    again = [
+        q["function"]
+        for q in spec_draft.in_classes(spec_draft.in_classes(questions, CLASSES), CLASSES)
+    ]
     assert again == named, "naming twice changes nothing"
     assert questions[0]["function"] == "get", "the saved questions are not changed"
 
 
 # ------------------------------------------- found by running qikly on itself --
 
+
 def test_the_class_named_as_the_module_wins_whatever_its_case_and_size(tmp_path):
     """iniconfig: IniConfig over SectionWrapper, though SectionWrapper has more methods."""
-    source = ("class SectionWrapper:\n"
-              "    def get(self, k):\n        pass\n"
-              "    def items(self):\n        pass\n"
-              "    def lineof(self, k):\n        pass\n\n"
-              "class IniConfig:\n"
-              "    def __init__(self, path):\n        pass\n")
+    source = (
+        "class SectionWrapper:\n"
+        "    def get(self, k):\n        pass\n"
+        "    def items(self):\n        pass\n"
+        "    def lineof(self, k):\n        pass\n\n"
+        "class IniConfig:\n"
+        "    def __init__(self, path):\n        pass\n"
+    )
     entry = _lines(tmp_path, source, name="iniconfig.py")["system_entrypoint"]
     assert entry == "IniConfig(path)", "matched as the module is named, ignoring case"
 
@@ -157,6 +170,9 @@ def test_used_by_reads_only_the_other_python_files(tmp_path):
 
 def test_a_commented_out_import_is_not_a_use(tmp_path):
     _write(tmp_path, "def _wrapper(f):\n    return f\n", name="_cached.py")
-    _write(tmp_path, "# from ._cached import _wrapper\n\ndef cached(f):\n    return f\n",
-           name="__init__.py")
+    _write(
+        tmp_path,
+        "# from ._cached import _wrapper\n\ndef cached(f):\n    return f\n",
+        name="__init__.py",
+    )
     assert scaffold.used_by(str(tmp_path / "pkg" / "_cached.py")) == []

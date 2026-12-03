@@ -5,6 +5,7 @@ A seed is the exact bytes of a file, so the rules here are about bytes: a
 trailing newline, a carriage return or a byte order mark would silently become
 part of every edited input.
 """
+
 import os
 
 import pytest

@@ -4,6 +4,7 @@ The parser pairs in docs/bad_input_pairs/.
 The compared libraries are not dependencies of qikly, so nothing here imports a
 wrapper. The configs are read the way the command reads them.
 """
+
 import ast
 import os
 

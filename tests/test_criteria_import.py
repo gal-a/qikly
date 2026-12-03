@@ -12,6 +12,7 @@ be chopped into sentences and offered up as rules. A criterion nobody wrote is
 exactly the invented bar this project exists to argue against, and it would be
 invisible afterwards: it would look like every other line in the file.
 """
+
 import textwrap
 
 from qikly.criteria_import import parse_criteria
@@ -22,6 +23,7 @@ def _t(text):
 
 
 # ------------------------------------------------------- the common case ----
+
 
 def test_a_plain_bullet_list_is_read_in_order():
     """Far and away what real acceptance criteria look like."""
@@ -48,6 +50,7 @@ def test_a_checkbox_is_markup_rather_than_a_criterion():
 
 # ------------------------------------------- pasting a whole ticket in ------
 
+
 def test_only_the_criteria_section_of_a_ticket_is_read():
     """
     The property that makes copy-paste usable. A ticket has a description and
@@ -68,8 +71,7 @@ def test_only_the_criteria_section_of_a_ticket_is_read():
         ## Notes
         - ask finance about rounding
     """)
-    assert got == ["a transaction in both files appears once",
-                   "a negative amount is rejected"]
+    assert got == ["a transaction in both files appears once", "a negative amount is rejected"]
 
 
 def test_a_bolded_heading_works_as_well_as_a_markdown_one():
@@ -104,6 +106,7 @@ def test_a_file_that_is_only_a_list_needs_no_heading():
 
 
 # ------------------------------------------------------------- gherkin ------
+
 
 def test_a_scenario_becomes_one_criterion():
     """
@@ -149,6 +152,7 @@ def test_feature_and_background_lines_are_not_criteria():
 
 # ---------------------------------------------------------- the restraint ---
 
+
 def test_prose_produces_nothing_rather_than_guessed_criteria():
     """
     The most important test in this file.
@@ -159,10 +163,13 @@ def test_prose_produces_nothing_rather_than_guessed_criteria():
     built to prevent, committed by the tool itself. An empty result is a real
     answer: it says nobody wrote criteria here.
     """
-    assert _t("""\
+    assert (
+        _t("""\
         This should merge the files correctly and handle errors. Amounts must
         be valid. Dates should be sensible.
-    """) == []
+    """)
+        == []
+    )
 
 
 def test_an_empty_input_is_not_an_error():
@@ -175,6 +182,7 @@ def test_windows_line_endings_are_handled():
 
 
 # ------------------------------------------------------------- the CLI -----
+
 
 def test_only_yaml_reaches_stdout(tmp_path, capsys, monkeypatch):
     """
@@ -190,8 +198,7 @@ def test_only_yaml_reaches_stdout(tmp_path, capsys, monkeypatch):
     from qikly import cli
 
     ticket = tmp_path / "ticket.md"
-    ticket.write_text("## Acceptance Criteria\n- a rule\n- another rule\n",
-                      encoding="utf-8")
+    ticket.write_text("## Acceptance Criteria\n- a rule\n- another rule\n", encoding="utf-8")
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
 
     assert cli._do_criteria_from(str(ticket), None) == 0
@@ -240,8 +247,7 @@ def test_criteria_are_appended_to_a_task_that_has_none(tmp_path, capsys, monkeyp
 
     tasks = tmp_path / "inputs_private" / "config" / "tasks"
     tasks.mkdir(parents=True)
-    (tasks / "T.yaml").write_text('task_id: "T"\nrequirements: "do a thing"\n',
-                                  encoding="utf-8")
+    (tasks / "T.yaml").write_text('task_id: "T"\nrequirements: "do a thing"\n', encoding="utf-8")
     ticket = tmp_path / "t.md"
     ticket.write_text("- one\n- two\n", encoding="utf-8")
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
@@ -281,16 +287,19 @@ def test_a_scaffolded_placeholder_does_not_block_an_import(tmp_path, monkeypatch
     (tasks / "T.yaml").write_text(
         'task_id: "T"@requirements: "r"@acceptance_criteria:@'
         '  - "TODO: one checkable statement, with its boundary value"@'.replace("@", chr(10)),
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     ticket = tmp_path / "t.md"
-    ticket.write_text("- 100 is accepted and 101 is rejected@".replace("@", chr(10)),
-                      encoding="utf-8")
+    ticket.write_text(
+        "- 100 is accepted and 101 is rejected@".replace("@", chr(10)), encoding="utf-8"
+    )
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
 
     assert cli._do_criteria_from(str(ticket), "T") == 0
     written = yaml.safe_load((tasks / "T.yaml").read_text(encoding="utf-8"))
     assert written["acceptance_criteria"] == ["100 is accepted and 101 is rejected"], (
-        "the placeholder should be replaced, not kept alongside")
+        "the placeholder should be replaced, not kept alongside"
+    )
     assert written["requirements"] == "r", "the rest of the task survived"
 
 
@@ -300,8 +309,7 @@ def test_real_criteria_are_still_protected(tmp_path, monkeypatch):
 
     tasks = tmp_path / "inputs_private" / "config" / "tasks"
     tasks.mkdir(parents=True)
-    original = ('task_id: "T"@acceptance_criteria:@  - "a real rule"@'
-                .replace("@", chr(10)))
+    original = 'task_id: "T"@acceptance_criteria:@  - "a real rule"@'.replace("@", chr(10))
     (tasks / "T.yaml").write_text(original, encoding="utf-8")
     ticket = tmp_path / "t.md"
     ticket.write_text("- a new rule" + chr(10), encoding="utf-8")

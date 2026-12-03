@@ -48,6 +48,7 @@ to a named field is what makes the check quiet enough to be worth reading, and
 on the bundled tasks it reports nothing at all, which is the correct answer
 for tasks whose fixtures were audited for exactly this.
 """
+
 import csv
 import io
 import json
@@ -79,7 +80,8 @@ _VALUE = re.compile(
     r"(?!\s*(?:digits?|characters?|chars?|letters?|files?|rows?|fields?|items?"
     r"|entries|states|days?|months?|years?|hours?|minutes?|seconds?|decimals?"
     r"|places?|columns?|lists?|keys?))",
-    re.IGNORECASE)
+    re.IGNORECASE,
+)
 
 # A parenthetical opened with e.g. or the like is an illustration, and its
 # numbers are worked examples rather than values any field holds.
@@ -87,8 +89,8 @@ _VALUE = re.compile(
 # "(e.g. January 1 to January 5 is 5 billed days, not 4)", and those were
 # the last false positive left on the bundled tasks.
 _ILLUSTRATION = re.compile(
-    r"\((?:e\.g\.|eg\.|i\.e\.|for example|such as|for instance)[^)]*\)",
-    re.IGNORECASE)
+    r"\((?:e\.g\.|eg\.|i\.e\.|for example|such as|for instance)[^)]*\)", re.IGNORECASE
+)
 
 # How far after a field name a value can sit and still belong to it. Long
 # enough for "gap_m must be a distance the radar can measure, up to 250", and
@@ -135,8 +137,9 @@ def columns(path):
 
 def _parse(text, lower, found):
     if lower.endswith(".csv") or lower.endswith(".tsv"):
-        rows = list(csv.reader(io.StringIO(text),
-                               delimiter="\t" if lower.endswith(".tsv") else ","))
+        rows = list(
+            csv.reader(io.StringIO(text), delimiter="\t" if lower.endswith(".tsv") else ",")
+        )
         if not rows:
             return {}
         header = [cell.strip() for cell in rows[0]]
@@ -163,8 +166,7 @@ def _collect(node, found):
             if isinstance(value, (dict, list, tuple)):
                 _collect(value, found)
             else:
-                found.setdefault(str(key), []).append(
-                    "" if value is None else str(value))
+                found.setdefault(str(key), []).append("" if value is None else str(value))
     elif isinstance(node, (list, tuple)):
         for value in node:
             _collect(value, found)
@@ -180,10 +182,12 @@ def _as_number(text):
 def fields_named(criterion, known):
     """The input fields this criterion mentions, by their own names."""
     lowered = criterion.lower()
-    return [name for name in known
-            if len(name) >= _MIN_FIELD
-            and re.search(r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(name.lower()),
-                          lowered)]
+    return [
+        name
+        for name in known
+        if len(name) >= _MIN_FIELD
+        and re.search(r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(name.lower()), lowered)
+    ]
 
 
 def values_for(criterion, fields):
@@ -207,9 +211,7 @@ def values_for(criterion, fields):
     lowered = criterion.lower()
     spans = []
     for name in fields:
-        for hit in re.finditer(
-                r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(name.lower()),
-                lowered):
+        for hit in re.finditer(r"(?<![a-z0-9_])%s(?![a-z0-9_])" % re.escape(name.lower()), lowered):
             # Both directions. "a gap_m of exactly 250" and "reject any
             # reading of at least 250 in the gap_m column" say the same thing,
             # and a forward-only window silently skipped the second, so a
@@ -256,8 +258,9 @@ def unreachable(task, resolve=None):
     until a run copies them out. Passing it in keeps the path rules out of
     here, and makes the whole thing testable without a project tree.
     """
-    criteria = [c for c in (task.get("acceptance_criteria") or [])
-                if isinstance(c, str) and c.strip()]
+    criteria = [
+        c for c in (task.get("acceptance_criteria") or []) if isinstance(c, str) and c.strip()
+    ]
     inputs = [p for p in (task.get("inputs") or []) if isinstance(p, str)]
     if not criteria or not inputs:
         return []
@@ -282,8 +285,7 @@ def unreachable(task, resolve=None):
         values = values_for(criterion, named)
         if not values:
             continue
-        missing = [v for v in values
-                   if not any(_held(v, data[name]) for name in named)]
+        missing = [v for v in values if not any(_held(v, data[name]) for name in named)]
         if len(missing) == len(values):
             found.append((index, criterion, missing, sorted(named)))
     return found
@@ -309,5 +311,6 @@ def describe(task, name, resolve=None):
             f"test that passes whatever the code does. "
             f"`qikly --propose-fixtures --tasks {task_id}` drafts the rows it "
             f"would take; adding one by hand works too. "
-            f"criterion: {criterion[:60]!r}")
+            f"criterion: {criterion[:60]!r}"
+        )
     return lines

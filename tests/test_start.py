@@ -7,6 +7,7 @@ the code beside a question.
 The values never read the answer off the code: a boundary is never run at the
 value in question, and their order carries no signal.
 """
+
 import sys
 
 import pytest
@@ -14,17 +15,21 @@ import pytest
 from qikly import start
 from qikly import start_options as so
 
-PRICING = ('def apply_discount(price, rate):\n'
-           '    if rate < 0 or rate > 100:\n'
-           '        raise ValueError("rate out of range")\n'
-           '    return round(price * (1 - rate / 100), 2)\n\n\n'
-           'def label(code):\n'
-           '    if code.strip().lower() == "vip":\n'
-           '        return "gold"\n'
-           '    return "standard"\n')
-TESTS = ('from pricing import apply_discount, label\n\n\n'
-         'def test_discount():\n    assert apply_discount(100, 10) == 90\n\n\n'
-         'def test_label():\n    assert label("vip") == "gold"\n')
+PRICING = (
+    "def apply_discount(price, rate):\n"
+    "    if rate < 0 or rate > 100:\n"
+    '        raise ValueError("rate out of range")\n'
+    "    return round(price * (1 - rate / 100), 2)\n\n\n"
+    "def label(code):\n"
+    '    if code.strip().lower() == "vip":\n'
+    '        return "gold"\n'
+    '    return "standard"\n'
+)
+TESTS = (
+    "from pricing import apply_discount, label\n\n\n"
+    "def test_discount():\n    assert apply_discount(100, 10) == 90\n\n\n"
+    'def test_label():\n    assert label("vip") == "gold"\n'
+)
 
 
 class Script(object):
@@ -32,8 +37,7 @@ class Script(object):
 
     def __init__(self, answers, interactive=True):
         self.answers, self.seen = list(answers), []
-        self.console = start.Console(ask=self.ask, say=self.seen.append,
-                                     interactive=interactive)
+        self.console = start.Console(ask=self.ask, say=self.seen.append, interactive=interactive)
 
     def ask(self, prompt):
         self.seen.append(prompt)
@@ -47,6 +51,7 @@ class Script(object):
 
 
 # ------------------------------------------------------------ wrong input --
+
 
 @pytest.mark.parametrize("typed,expected", [("2", 2), (" 2 ", 2), ("2.", 2), ("2)", 2)])
 def test_a_menu_takes_a_number_however_it_is_typed(typed, expected):
@@ -86,12 +91,19 @@ def test_free_text_refuses_empty():
 
 # ------------------------------------------------- the answer is theirs --
 
+
 def _question(tmp_path, **extra):
     module = tmp_path / "pricing.py"
     module.write_text(PRICING, encoding="utf-8")
-    q = {"file": "pricing.py", "path": str(module), "line": 2,
-         "function": "apply_discount", "question": "What at exactly 100?",
-         "edge": "100", "kind": "> became >="}
+    q = {
+        "file": "pricing.py",
+        "path": str(module),
+        "line": 2,
+        "function": "apply_discount",
+        "question": "What at exactly 100?",
+        "edge": "100",
+        "kind": "> became >=",
+    }
     q.update(extra)
     return q
 
@@ -116,34 +128,41 @@ def test_a_boundary_is_never_run_at_the_value_in_question(tmp_path, monkeypatch)
 
 
 def test_the_order_of_the_two_behaviours_comes_from_the_question_not_the_code(
-        tmp_path, monkeypatch):
-    monkeypatch.setattr(so.start_probe, "run_calls",
-                        lambda *a, **k: [{"returns": "1.0"}, {"raises": "ValueError"}])
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(
+        so.start_probe, "run_calls", lambda *a, **k: [{"returns": "1.0"}, {"raises": "ValueError"}]
+    )
     orders = set()
     for text in ("one", "two", "three", "four", "five", "six"):
-        _, options = so.menu(_question(tmp_path, question=text), PRICING, [TESTS],
-                             str(tmp_path))
+        _, options = so.menu(_question(tmp_path, question=text), PRICING, [TESTS], str(tmp_path))
         orders.add(options[0]["label"].startswith("raise"))
-        again = so.menu(_question(tmp_path, question=text), PRICING, [TESTS],
-                        str(tmp_path))[1]
+        again = so.menu(_question(tmp_path, question=text), PRICING, [TESTS], str(tmp_path))[1]
         assert [o["label"] for o in again] == [o["label"] for o in options]
     assert orders == {True, False}, "option 1 must not always be one reading"
 
 
 @pytest.mark.parametrize("kind", ["guard disabled", "raise swallowed"])
 def test_where_the_input_cannot_be_known_only_skip_and_own_are_offered(tmp_path, kind):
-    prompt, options = so.menu(_question(tmp_path, edge=None, kind=kind), PRICING,
-                              [TESTS], str(tmp_path))
+    prompt, options = so.menu(
+        _question(tmp_path, edge=None, kind=kind), PRICING, [TESTS], str(tmp_path)
+    )
     assert prompt is None
-    assert [o["label"] for o in options] == ["skip this question for now",
-                                             "type my own answer"]
+    assert [o["label"] for o in options] == ["skip this question for now", "type my own answer"]
 
 
 def test_a_difference_is_offered_with_neither_one_marked_as_current(tmp_path):
     from qikly.mutation import make_mutant
     from qikly import mutation_score as ms
-    q = _question(tmp_path, edge=None, line=8, function="label",
-                  kind=".lower() dropped", question="Without .lower()?")
+
+    q = _question(
+        tmp_path,
+        edge=None,
+        line=8,
+        function="label",
+        kind=".lower() dropped",
+        question="Without .lower()?",
+    )
     family, index, _ = next(s for s in ms.sites(PRICING) if ".lower()" in s[2])
     mutant = make_mutant(PRICING, index, family)[0]
     prompt, options = so.menu(q, PRICING, [TESTS], str(tmp_path), mutant)
@@ -170,11 +189,19 @@ def test_the_codes_own_behaviour_is_not_always_option_1(monkeypatch):
 
     def menu(q, source, tests, root, mutant):
         call = f"f({q['line']})"
-        return (f"What should {call} do?",
-                [{"kind": so.BEHAVIOUR, "call": call, "pins": {"raises": "ValueError"},
-                  "label": "raise ValueError"},
-                 {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 1},
-                  "label": "return 1"}])
+        return (
+            f"What should {call} do?",
+            [
+                {
+                    "kind": so.BEHAVIOUR,
+                    "call": call,
+                    "pins": {"raises": "ValueError"},
+                    "label": "raise ValueError",
+                },
+                {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 1}, "label": "return 1"},
+            ],
+        )
+
     monkeypatch.setattr(so, "menu", menu)
     questions = [{"path": "m.py", "line": n} for n in range(40)]
     firsts = [q["hint_options"][0]["criterion"] for q in start.hinted(questions, "m.py", ".")]
@@ -196,21 +223,31 @@ def test_the_presented_order_does_not_depend_on_the_input_order(monkeypatch):
     monkeypatch.setattr(start, "_read", lambda module: "")
     monkeypatch.setattr(start, "enrich", lambda qs, missed: qs)
     monkeypatch.setattr(start, "group", lambda qs: qs)
+
     def options(call):
         return [
-            {"kind": so.BEHAVIOUR, "call": call, "pins": {"raises": "ValueError"},
-             "label": "raise ValueError"},
+            {
+                "kind": so.BEHAVIOUR,
+                "call": call,
+                "pins": {"raises": "ValueError"},
+                "label": "raise ValueError",
+            },
             {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 1}, "label": "return 1"},
-            {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 0}, "label": "return 0"}]
+            {"kind": so.BEHAVIOUR, "call": call, "pins": {"returns": 0}, "label": "return 0"},
+        ]
+
     questions = [{"path": "m.py", "line": n} for n in range(40)]
 
     def presented(arrange):
         def menu(q, source, tests, root, mutant):
             call = f"f({q['line']})"
             return f"What should {call} do?", arrange(options(call))
+
         monkeypatch.setattr(so, "menu", menu)
-        return [[o["criterion"] for o in q["hint_options"]]
-                for q in start.hinted(questions, "m.py", ".")]
+        return [
+            [o["criterion"] for o in q["hint_options"]]
+            for q in start.hinted(questions, "m.py", ".")
+        ]
 
     forward = presented(lambda opts: opts)
     assert presented(lambda opts: opts[::-1]) == forward
@@ -222,9 +259,12 @@ def test_the_presented_order_does_not_depend_on_the_input_order(monkeypatch):
 
 
 def test_rows_are_built_from_typed_answers_and_test_calls():
-    state = {"answers": {"a": {"status": "answered",
-                               "criterion": "apply_discount(100, 0) returns 100.0"}},
-             "extra": ["label(' vip ') returns 'gold'"]}
+    state = {
+        "answers": {
+            "a": {"status": "answered", "criterion": "apply_discount(100, 0) returns 100.0"}
+        },
+        "extra": ["label(' vip ') returns 'gold'"],
+    }
     rows = start.build_rows(state, ["price", "rate", "code"], PRICING, [TESTS])
     assert ["100", "0", "vip"] in rows
     assert ["100", "10", " vip "] in rows
@@ -241,7 +281,9 @@ def test_a_folder_beside_its_tests_finds_them_without_a_project_marker(tmp_path)
     (tmp_path / "tests").mkdir()
     (tmp_path / "tests" / "test_shop.py").write_text(
         "from shop.pricing import apply_discount\n\ndef test_a():\n"
-        "    assert apply_discount(100, 10) == 90\n", encoding="utf-8")
+        "    assert apply_discount(100, 10) == 90\n",
+        encoding="utf-8",
+    )
     assert start.auto_tests(str(shop), str(tmp_path)) == str(tmp_path / "tests" / "test_shop.py")
 
 
@@ -258,5 +300,3 @@ def test_the_interactive_variable_forces_prompts_for_a_terminal_python_cannot_se
 
 
 # ------------------------------------- the answers file, the sixth audit --
-
-

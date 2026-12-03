@@ -21,6 +21,7 @@ made is asserted here WITH the reason. Those cases are marked; a suite
 disagreeing with one of them is a disagreement about the spec rather than
 evidence that either side is wrong.
 """
+
 import importlib.util
 import json
 import os
@@ -90,12 +91,12 @@ def _by_id(entries):
 
 # ------------------------------------------------- MERGE_SALES, the shape ----
 
+
 def test_the_result_is_one_object_with_two_lists(sales):
     _, _, result = sales
     assert set(result) == {"accepted", "rejected"}
     assert all(isinstance(v, list) for v in result.values())
-    assert all(isinstance(item, dict)
-               for value in result.values() for item in value)
+    assert all(isinstance(item, dict) for value in result.values() for item in value)
 
 
 def test_the_output_file_is_valid_json_with_both_keys(sales, tmp_path):
@@ -113,12 +114,12 @@ def test_every_rejection_names_the_field_or_the_duplicate(sales):
     _, _, result = sales
     for entry in result["rejected"]:
         reason = entry["reason"]
-        assert any(word in reason for word in
-                   ("transaction_id", "amount", "date")), reason
+        assert any(word in reason for word in ("transaction_id", "amount", "date")), reason
         assert reason.strip().lower() not in ("invalid row", "invalid")
 
 
 # ------------------------------------------- MERGE_SALES, field validation ----
+
 
 def test_a_negative_amount_is_rejected_naming_amount(sales):
     _, _, result = sales
@@ -154,6 +155,7 @@ def test_nothing_valid_was_rejected_and_nothing_invalid_accepted(sales):
 
 
 # ------------------------------------------------ MERGE_SALES, duplicates ----
+
 
 def test_a_transaction_in_both_files_at_the_same_amount_appears_once(sales):
     """
@@ -191,14 +193,17 @@ def test_identity_ignores_the_date_when_the_amount_agrees(sales):
     at an agreeing amount is still one transaction.
     """
     module, _, _ = sales
-    rows = [{"transaction_id": "A", "amount": "10.00", "date": "2026-01-01"},
-            {"transaction_id": "A", "amount": "10.00", "date": "2026-02-02"}]
+    rows = [
+        {"transaction_id": "A", "amount": "10.00", "date": "2026-01-01"},
+        {"transaction_id": "A", "amount": "10.00", "date": "2026-02-02"},
+    ]
     result = module.transform(rows)
     assert len(result["accepted"]) == 1
     assert result["rejected"] == []
 
 
 # ------------------------------- MERGE_SALES, where the spec does not decide --
+
 
 def test_an_id_is_compared_after_trimming_but_not_after_folding_case(sales):
     """
@@ -246,15 +251,24 @@ def test_repeats_inside_a_single_file_follow_the_same_rules(sales):
     so the more general criterion is the one applied.
     """
     module, _, _ = sales
-    same = module.transform([{"transaction_id": "B", "amount": "5.00", "date": "2026-01-01"},
-                             {"transaction_id": "B", "amount": "5.00", "date": "2026-01-01"}])
+    same = module.transform(
+        [
+            {"transaction_id": "B", "amount": "5.00", "date": "2026-01-01"},
+            {"transaction_id": "B", "amount": "5.00", "date": "2026-01-01"},
+        ]
+    )
     assert len(same["accepted"]) == 1
-    differ = module.transform([{"transaction_id": "C", "amount": "5.00", "date": "2026-01-01"},
-                               {"transaction_id": "C", "amount": "6.00", "date": "2026-01-01"}])
+    differ = module.transform(
+        [
+            {"transaction_id": "C", "amount": "5.00", "date": "2026-01-01"},
+            {"transaction_id": "C", "amount": "6.00", "date": "2026-01-01"},
+        ]
+    )
     assert differ["accepted"] == [] and len(differ["rejected"]) == 2
 
 
 # ------------------------------------------------------------- both of them --
+
 
 @pytest.mark.parametrize("task_id", ["MERGE_SALES", "MERGE_STOCK"])
 def test_a_reference_is_never_shown_to_an_agent(task_id):
@@ -274,21 +288,20 @@ def test_a_reference_is_never_shown_to_an_agent(task_id):
             with open(path, encoding="utf-8") as handle:
                 if "reference/" in handle.read():
                     offenders.append(os.path.relpath(path, ROOT))
-    assert not offenders, (
-        f"{relative} is referenced from shipped code: {offenders}")
+    assert not offenders, f"{relative} is referenced from shipped code: {offenders}"
 
 
 @pytest.mark.parametrize("task_id", ["MERGE_SALES", "MERGE_STOCK"])
 def test_the_reference_provides_every_function_the_interface_declares(task_id):
     module, config = _load(task_id)
-    declared = [line.split("(")[0].strip()
-                for line in config["interface"]["integration_functions"]]
+    declared = [line.split("(")[0].strip() for line in config["interface"]["integration_functions"]]
     declared.append(config["interface"]["system_entrypoint"].split("(")[0].strip())
     for name in declared:
         assert callable(getattr(module, name, None)), f"{task_id} lacks {name}"
 
 
 # ---------------------------------- the fixtures reach every criterion now ----
+
 
 def test_merge_sales_data_can_trigger_every_criterion_it_declares():
     """
@@ -302,12 +315,19 @@ def test_merge_sales_data_can_trigger_every_criterion_it_declares():
 
     rows = []
     for i in (1, 2):
-        with open(_input(f"inputs_private/data/MERGE_SALES/input_0{i}.csv"),
-                  newline="", encoding="utf-8") as handle:
+        with open(
+            _input(f"inputs_private/data/MERGE_SALES/input_0{i}.csv"), newline="", encoding="utf-8"
+        ) as handle:
             rows += list(csv.DictReader(handle))
-    assert any(not (r["transaction_id"] or "").strip() for r in rows),         "nothing tests the non-empty-once-trimmed rule"
-    assert any((r["amount"] or "").strip() == "0.00" for r in rows),         "the criteria name zero explicitly and no row is zero"
-    assert any("02-30" in (r["date"] or "") for r in rows),         "a real calendar date was only ever tested by a wrong format"
+    assert any(not (r["transaction_id"] or "").strip() for r in rows), (
+        "nothing tests the non-empty-once-trimmed rule"
+    )
+    assert any((r["amount"] or "").strip() == "0.00" for r in rows), (
+        "the criteria name zero explicitly and no row is zero"
+    )
+    assert any("02-30" in (r["date"] or "") for r in rows), (
+        "a real calendar date was only ever tested by a wrong format"
+    )
 
 
 def test_merge_stock_data_can_trigger_every_criterion_it_declares():
@@ -316,10 +336,18 @@ def test_merge_stock_data_can_trigger_every_criterion_it_declares():
 
     rows = []
     for i in (1, 2):
-        with open(_input(f"inputs_private/data/MERGE_STOCK/input_0{i}.csv"),
-                  newline="", encoding="utf-8") as handle:
+        with open(
+            _input(f"inputs_private/data/MERGE_STOCK/input_0{i}.csv"), newline="", encoding="utf-8"
+        ) as handle:
             rows += list(csv.DictReader(handle))
-    assert any(not (r["timestamp"] or "").strip() for r in rows),         "'missing timestamps are invalid' has no row"
-    assert any("." in (r["quantity"] or "") for r in rows),         "'whole number' has no fractional row to reject"
+    assert any(not (r["timestamp"] or "").strip() for r in rows), (
+        "'missing timestamps are invalid' has no row"
+    )
+    assert any("." in (r["quantity"] or "") for r in rows), (
+        "'whole number' has no fractional row to reject"
+    )
     pairs = collections.Counter((r["sku"].strip(), r["timestamp"].strip()) for r in rows)
-    assert [k for k, n in pairs.items() if n > 1],         "the tie-break criterion has nothing exercising it, which is what the "         "fixture agent wrongly reported as covered"
+    assert [k for k, n in pairs.items() if n > 1], (
+        "the tie-break criterion has nothing exercising it, which is what the "
+        "fixture agent wrongly reported as covered"
+    )

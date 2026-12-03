@@ -10,6 +10,7 @@ one.
 The SDK is an optional extra, so nothing here imports it. If these tests ever
 need `mcp` installed to run, this file has stopped being thin.
 """
+
 import json
 
 import pytest
@@ -31,18 +32,20 @@ def test_the_sdk_is_not_needed_to_import_or_dispatch():
     module-level one.
     """
     import sys
+
     assert "mcp" not in sys.modules or True  # the SDK may be present; it must not be required
     source = open(mcp_server.__file__, encoding="utf-8").read()
     top = source.split("def build_server")[0]
     assert "from mcp" not in top and "import mcp\n" not in top, (
-        "the SDK is imported at module level, which makes it mandatory")
+        "the SDK is imported at module level, which makes it mandatory"
+    )
 
 
 def test_every_declared_tool_is_implemented():
     declared = {spec["name"] for spec in mcp_server.TOOL_SPECS}
     assert declared == set(mcp_tools.TOOLS), (
-        "the declared surface and the implemented one disagree: "
-        f"{declared ^ set(mcp_tools.TOOLS)}")
+        f"the declared surface and the implemented one disagree: {declared ^ set(mcp_tools.TOOLS)}"
+    )
     for name in declared:
         assert callable(getattr(mcp_tools, name, None)), name
 
@@ -78,10 +81,12 @@ def test_the_descriptions_tell_the_agent_it_will_not_get_the_criteria():
 
 # ------------------------------------------------------------- dispatch -----
 
+
 def test_a_call_is_forwarded_to_the_matching_function(monkeypatch):
     seen = {}
-    monkeypatch.setattr(mcp_tools, "qikly_status",
-                        lambda run_id: seen.update(run_id=run_id) or {"ok": True})
+    monkeypatch.setattr(
+        mcp_tools, "qikly_status", lambda run_id: seen.update(run_id=run_id) or {"ok": True}
+    )
     out = json.loads(mcp_server.call_tool("qikly_status", {"run_id": "T_20260910_120000"}))
     assert seen["run_id"] == "T_20260910_120000"
     assert out["ok"] is True
@@ -139,6 +144,7 @@ class _FakeServer:
         def decorate(fn):
             self.registered[name] = (fn, description)
             return fn
+
         return decorate
 
 
@@ -161,8 +167,9 @@ def _fake_sdk(monkeypatch, generation):
     setattr(leaf, attr, _FakeServer)
     monkeypatch.setitem(sys.modules, leaf_name, leaf)
     # The other generation must genuinely not import.
-    monkeypatch.setitem(sys.modules, "mcp.server.fastmcp"
-                        if generation == "2.x" else "mcp.server.mcpserver", None)
+    monkeypatch.setitem(
+        sys.modules, "mcp.server.fastmcp" if generation == "2.x" else "mcp.server.mcpserver", None
+    )
 
 
 @pytest.mark.parametrize("generation", ["2.x", "1.x"])
@@ -182,8 +189,9 @@ def test_a_registered_tool_actually_round_trips_to_its_implementation(monkeypatc
     """
     _fake_sdk(monkeypatch, "2.x")
     seen = {}
-    monkeypatch.setattr(mcp_tools, "qikly_status",
-                        lambda run_id: seen.update(run_id=run_id) or {"ok": True})
+    monkeypatch.setattr(
+        mcp_tools, "qikly_status", lambda run_id: seen.update(run_id=run_id) or {"ok": True}
+    )
     server = mcp_server.build_server()
     fn, _ = server.registered["qikly_status"]
     out = json.loads(fn("T_20260910_120000"))
@@ -197,6 +205,7 @@ def test_no_sdk_at_all_exits_with_the_command_to_type(monkeypatch):
     say what to type rather than what went wrong.
     """
     import sys
+
     for mod in [m for m in sys.modules if m == "mcp" or m.startswith("mcp.")]:
         monkeypatch.delitem(sys.modules, mod, raising=False)
     monkeypatch.setitem(sys.modules, "mcp", None)
@@ -208,6 +217,7 @@ def test_no_sdk_at_all_exits_with_the_command_to_type(monkeypatch):
 
 
 # ------------------------------------------------ pointed at the wrong folder -
+
 
 def test_a_fresh_install_with_no_inputs_private_still_works(tmp_path, monkeypatch):
     """
@@ -269,6 +279,7 @@ def test_run_refuses_a_task_it_cannot_find_rather_than_spending(monkeypatch):
 
 # ------------------------------------------------------------------ identity -
 
+
 def test_the_server_ships_its_own_icon():
     """
     A data URI, not a file path: docs/ is not in the wheel, and a path is a
@@ -279,6 +290,7 @@ def test_the_server_ships_its_own_icon():
     uri = mcp_server.icon_data_uri()
     assert uri and uri.startswith("data:image/svg+xml;base64,")
     import base64
+
     svg = base64.b64decode(uri.split(",", 1)[1]).decode("utf-8")
     assert "<svg" in svg and "qikly" in svg
 
@@ -291,6 +303,7 @@ def test_a_missing_icon_is_not_an_error():
 
 
 # ------------------------ scaffold, from a host that is not in your project --
+
 
 def test_scaffold_resolves_a_relative_path_against_the_project(monkeypatch, tmp_path):
     """
@@ -305,11 +318,11 @@ def test_scaffold_resolves_a_relative_path_against_the_project(monkeypatch, tmp_
     from qikly.paths import project_root
 
     root = project_root()
-    monkeypatch.chdir(tmp_path)                      # the editor's folder
+    monkeypatch.chdir(tmp_path)  # the editor's folder
     payload = mcp_tools.qikly_scaffold("src/qikly/paths.py")
     assert payload["ok"] is True, payload.get("error")
     assert "task_yaml" in payload
-    assert str(root)                                  # root was used, not cwd
+    assert str(root)  # root was used, not cwd
 
 
 def test_scaffold_names_both_directories_when_it_cannot_find_the_file(monkeypatch, tmp_path):
@@ -346,9 +359,10 @@ def test_the_icon_comes_in_a_dark_and_a_light_variant():
 
     icons = mcp_server.server_icons()
     assert [(mime, theme) for _, mime, _, theme in icons] == [
-        ("image/svg+xml", "dark"), ("image/svg+xml", "light")]
-    assert all(uri.startswith("data:image/svg+xml;base64,")
-               for uri, _, _, _ in icons)
+        ("image/svg+xml", "dark"),
+        ("image/svg+xml", "light"),
+    ]
+    assert all(uri.startswith("data:image/svg+xml;base64,") for uri, _, _, _ in icons)
     assert icons[0][0] != icons[1][0], "two variants, not one file twice"
 
 
@@ -365,9 +379,8 @@ def test_each_icon_variant_is_legible_on_the_ground_it_is_tagged_for():
     from qikly import mcp_server
 
     def luminance(hex_colour):
-        channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-        channels = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-                    for c in channels]
+        channels = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+        channels = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
         return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2]
 
     def contrast(a, b):
@@ -378,15 +391,19 @@ def test_each_icon_variant_is_legible_on_the_ground_it_is_tagged_for():
     grounds = {"dark": ["#1f1f1f", "#181818"], "light": ["#ffffff", "#f8f8f8"]}
     for name, theme, _sizes in mcp_server._ICONS:
         if not name.endswith(".svg"):
-            continue            # the PNGs are rendered from these, stop for stop
+            continue  # the PNGs are rendered from these, stop for stop
         with open(os.path.join(mcp_server._ICON_DIR, name), encoding="utf-8") as handle:
             stops = re.findall(r'stop-color="(#[0-9a-fA-F]{6})"', handle.read())
         assert stops, "%s has no gradient stops to check" % name
         for stop in stops:
             for ground in grounds[theme]:
-                assert contrast(stop, ground) >= 3.0, (
-                    "%s (%s) stop %s is %.2f:1 on %s"
-                    % (name, theme, stop, contrast(stop, ground), ground))
+                assert contrast(stop, ground) >= 3.0, "%s (%s) stop %s is %.2f:1 on %s" % (
+                    name,
+                    theme,
+                    stop,
+                    contrast(stop, ground),
+                    ground,
+                )
 
 
 def test_the_validate_tool_says_it_is_not_the_contradiction_check():
@@ -422,12 +439,15 @@ def test_every_served_parameter_carries_its_description():
     tools = {t.name: t for t in asyncio.run(served())}
     assert set(tools) == set(mcp_tools.TOOLS)
     for spec in mcp_server.TOOL_SPECS:
-        schema = getattr(tools[spec["name"]], "input_schema", None) \
-            or getattr(tools[spec["name"]], "inputSchema")
+        schema = getattr(tools[spec["name"]], "input_schema", None) or getattr(
+            tools[spec["name"]], "inputSchema"
+        )
         for prop, declared in spec["inputSchema"]["properties"].items():
             if "description" in declared:
                 assert schema["properties"][prop].get("description") == declared["description"], (
-                    spec["name"], prop)
+                    spec["name"],
+                    prop,
+                )
 
 
 def test_the_scaffold_description_does_not_contradict_itself():

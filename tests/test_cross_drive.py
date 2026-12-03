@@ -7,6 +7,7 @@ drive, and it is how GitHub's Windows runners are laid out by default: the
 checkout on D:, temporary directories on C:. The first sign was CI failing on
 Windows only. Simulated here by making relpath raise, so it runs everywhere.
 """
+
 import os
 
 import yaml
@@ -24,8 +25,7 @@ def test_scaffold_builds_a_task_for_a_module_on_another_drive(tmp_path, monkeypa
     module = tmp_path / "billing.py"
     module.write_text(MODULE, encoding="utf-8")
     monkeypatch.setattr(scaffold.os.path, "relpath", _no_relative_path)
-    text, problem = scaffold.build_task(str(module), str(tmp_path / "project"),
-                                        seed="existing")
+    text, problem = scaffold.build_task(str(module), str(tmp_path / "project"), seed="existing")
     assert problem is None
     task = yaml.safe_load(text)
     assert task["interface"]["module"] == "outputs.agent_src.code.BILLING_VERIFY.billing"

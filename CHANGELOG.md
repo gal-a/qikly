@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **The code is formatted with `ruff format`, and CI checks it.** The `lint` job and the pre-commit configuration now also run `ruff format --check`, at 100 characters a line. One commit reformats 220 files; it changes layout only, and the full test suite gives the same result. The task fixtures that ship with the package (`src/qikly/inputs_public`) are left as written, because other tests read and hash them. Suggested by @Goldziher (#10).
 - **The pull request workflow template and guide say what it needs.** `docs/SCORE_PULL_REQUESTS.md` and the header of `docs/examples/qikly-score-pr.yml` now state that it needs no secret or API key, the two permissions it asks for and why, and that a fork's run gets a read-only token. A cancelled run no longer posts a "could not run" comment. Prompted by a maintainer's questions before adding it.
 
 ### Added

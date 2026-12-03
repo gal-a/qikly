@@ -19,6 +19,7 @@ serialises it, and something always does.
 Written before the server existed, which is the only order that proves the
 guard was not fitted around the behaviour after the fact.
 """
+
 import json
 
 import pytest
@@ -66,31 +67,37 @@ def _wire(payload):
 
 def _assert_no_criteria(text, where):
     for sentinel in (SENTINEL_A, SENTINEL_B):
-        assert sentinel not in text, (
-            f"{where} leaked a criterion to the host's agent: {sentinel}")
-    assert "acceptance_criteria" not in text, (
-        f"{where} carries the acceptance_criteria key itself")
+        assert sentinel not in text, f"{where} leaked a criterion to the host's agent: {sentinel}"
+    assert "acceptance_criteria" not in text, f"{where} carries the acceptance_criteria key itself"
 
 
 # ------------------------------------------------------------- the tools ----
+
 
 def test_run_returns_an_id_and_no_criteria(project, monkeypatch):
     """
     The one that matters most. `qikly_run` names a task, and the temptation is
     to echo the task back so the host can see what it started.
     """
-    monkeypatch.setattr(mcp_tools.runs, "start",
-                        lambda task_id, **kw: "MCP_SENTINEL_20260910_120000")
+    monkeypatch.setattr(
+        mcp_tools.runs, "start", lambda task_id, **kw: "MCP_SENTINEL_20260910_120000"
+    )
     out = mcp_tools.qikly_run("MCP_SENTINEL")
     assert out["run_id"] == "MCP_SENTINEL_20260910_120000"
     _assert_no_criteria(_wire(out), "qikly_run")
 
 
 def test_status_reports_progress_and_no_criteria(project, monkeypatch):
-    monkeypatch.setattr(mcp_tools.runs, "status", lambda run_id: {
-        "run_id": run_id, "task_id": "MCP_SENTINEL", "state": "running",
-        "progress": {"stage": "integration", "action": "test_run"},
-    })
+    monkeypatch.setattr(
+        mcp_tools.runs,
+        "status",
+        lambda run_id: {
+            "run_id": run_id,
+            "task_id": "MCP_SENTINEL",
+            "state": "running",
+            "progress": {"stage": "integration", "action": "test_run"},
+        },
+    )
     out = mcp_tools.qikly_status("MCP_SENTINEL_20260910_120000")
     assert out["state"] == "running"
     _assert_no_criteria(_wire(out), "qikly_status")
@@ -102,12 +109,18 @@ def test_a_failing_run_reports_the_failure_without_the_rule_it_broke(project, mo
     *why*, and "why" is the criterion. The host's agent may see the error text;
     it may never see the rule.
     """
-    monkeypatch.setattr(mcp_tools.runs, "status", lambda run_id: {
-        "run_id": run_id, "task_id": "MCP_SENTINEL", "state": "failed",
-        "failed_tests": ["test_rejects_bad_rows"],
-        "failure_text": "AssertionError: expected a reason for the rejected row",
-        "progress": {"stage": "unit"},
-    })
+    monkeypatch.setattr(
+        mcp_tools.runs,
+        "status",
+        lambda run_id: {
+            "run_id": run_id,
+            "task_id": "MCP_SENTINEL",
+            "state": "failed",
+            "failed_tests": ["test_rejects_bad_rows"],
+            "failure_text": "AssertionError: expected a reason for the rejected row",
+            "progress": {"stage": "unit"},
+        },
+    )
     out = mcp_tools.qikly_status("MCP_SENTINEL_20260910_120000")
     wire = _wire(out)
     assert "AssertionError" in wire, "the error text is what the agent is allowed"
@@ -139,6 +152,7 @@ def test_scaffold_never_invents_criteria(project, tmp_path):
 
 # ------------------------------------------------- the guard, generalised ----
 
+
 def test_no_tool_response_may_carry_the_criteria_key(project, monkeypatch):
     """
     Every tool, one assertion, so a fifth tool added later is covered by
@@ -152,12 +166,15 @@ def test_no_tool_response_may_carry_the_criteria_key(project, monkeypatch):
         "qikly_validate": lambda: mcp_tools.qikly_validate("MCP_SENTINEL"),
         "qikly_score": lambda: mcp_tools.qikly_score(__file__),
         "qikly_score_result": lambda: mcp_tools.qikly_score_result(
-            "score-sample.py_20260910_120000"),
+            "score-sample.py_20260910_120000"
+        ),
     }
-    monkeypatch.setattr(mcp_tools.runs, "start_score",
-                        lambda *a, **k: "score-sample.py_20260910_120000")
-    monkeypatch.setattr(mcp_tools.runs, "score_result",
-                        lambda s: {"score_id": s, "state": "running"})
+    monkeypatch.setattr(
+        mcp_tools.runs, "start_score", lambda *a, **k: "score-sample.py_20260910_120000"
+    )
+    monkeypatch.setattr(
+        mcp_tools.runs, "score_result", lambda s: {"score_id": s, "state": "running"}
+    )
     for name, call in calls.items():
         _assert_no_criteria(_wire(call()), name)
 
@@ -167,11 +184,18 @@ def test_every_declared_tool_is_covered_here():
     The list of tools and the list of things this file checks must not drift.
     A tool added without a line here is a tool nobody proved is safe.
     """
-    covered = {"qikly_run", "qikly_status", "qikly_validate", "qikly_scaffold",
-               "qikly_score", "qikly_score_result"}
+    covered = {
+        "qikly_run",
+        "qikly_status",
+        "qikly_validate",
+        "qikly_scaffold",
+        "qikly_score",
+        "qikly_score_result",
+    }
     assert set(mcp_tools.TOOLS) == covered, (
         "a tool was added or removed without updating the withholding tests: "
-        f"{set(mcp_tools.TOOLS) ^ covered}")
+        f"{set(mcp_tools.TOOLS) ^ covered}"
+    )
 
 
 # ----------------------------------- criteria hiding inside a text blob ------
@@ -188,14 +212,18 @@ def test_every_declared_tool_is_covered_here():
 
 
 def test_criteria_inside_a_yaml_string_do_not_reach_the_host():
-    payload = {"ok": True, "task_yaml": (
-        'task_id: "X"\n'
-        'acceptance_criteria:\n'
-        '  - "%s tax is 0.2 above 100000"\n'
-        '  - "%s the boundary is inclusive"\n'
-        '\n'
-        'interface:\n'
-        '  module: "x"\n' % (SENTINEL_A, SENTINEL_B))}
+    payload = {
+        "ok": True,
+        "task_yaml": (
+            'task_id: "X"\n'
+            "acceptance_criteria:\n"
+            '  - "%s tax is 0.2 above 100000"\n'
+            '  - "%s the boundary is inclusive"\n'
+            "\n"
+            "interface:\n"
+            '  module: "x"\n' % (SENTINEL_A, SENTINEL_B)
+        ),
+    }
     blob = json.dumps(mcp_tools._redact(payload))
     assert SENTINEL_A not in blob, "a criterion crossed the boundary as YAML text"
     assert SENTINEL_B not in blob
@@ -206,20 +234,24 @@ def test_scrubbing_keeps_the_file_useful():
     A scaffold whose criteria section came back empty would be useless, and the
     rest of the file is what the user asked for. Only the criteria go.
     """
-    payload = {"task_yaml": (
-        'task_id: "X"\n'
-        'requirements:\n'
-        '  - "read a CSV and write a report"\n'
-        'acceptance_criteria:\n'
-        '  - "%s tax is 0.2 above 100000"\n'
-        'interface:\n'
-        '  module: "x"\n' % SENTINEL_A)}
+    payload = {
+        "task_yaml": (
+            'task_id: "X"\n'
+            "requirements:\n"
+            '  - "read a CSV and write a report"\n'
+            "acceptance_criteria:\n"
+            '  - "%s tax is 0.2 above 100000"\n'
+            "interface:\n"
+            '  module: "x"\n' % SENTINEL_A
+        )
+    }
     out = mcp_tools._redact(payload)["task_yaml"]
     assert "read a CSV and write a report" in out
     assert 'module: "x"' in out
     assert "acceptance_criteria:" in out, "the section itself must survive"
     assert "withheld" in out, "the reader has to be told why it is empty"
     import yaml
+
     assert yaml.safe_load(out), "the scrubbed file must still parse as YAML"
 
 
@@ -228,8 +260,9 @@ def test_the_todo_placeholders_survive_scrubbing():
     Telling the user what to write is the whole point of that section, so the
     placeholders are not criteria and must not be blanked.
     """
-    out = mcp_tools.qikly_scaffold(__file__.replace("tests", "src/qikly").replace(
-        "test_mcp_withholding.py", "from_doc.py"))
+    out = mcp_tools.qikly_scaffold(
+        __file__.replace("tests", "src/qikly").replace("test_mcp_withholding.py", "from_doc.py")
+    )
     if out.get("ok"):
         assert "TODO" in out["task_yaml"], "scaffold stopped being useful"
 
@@ -237,7 +270,8 @@ def test_the_todo_placeholders_survive_scrubbing():
 def test_the_explanatory_note_is_not_mangled_by_the_scrubber():
     """The word appears in prose that must read normally."""
     out = mcp_tools._redact(
-        {"note": "requirements and acceptance_criteria are left as TODO on purpose"})
+        {"note": "requirements and acceptance_criteria are left as TODO on purpose"}
+    )
     assert out["note"] == "requirements and acceptance_criteria are left as TODO on purpose"
 
 
@@ -270,13 +304,13 @@ def test_every_tool_declares_its_behaviour_hints():
     assert by_name["qikly_run"]["openWorldHint"] is True
     assert by_name["qikly_run"]["idempotentHint"] is False, (
         "agents are not deterministic even at a fixed seed, so a second call "
-        "is a second run and not a repeat of the first")
+        "is a second run and not a repeat of the first"
+    )
 
     # The three that only read this machine. If one of these ever starts
     # writing, calling a model or reaching the network, this fails and the
     # annotation has to be corrected rather than the test relaxed.
-    for name in ("qikly_status", "qikly_validate", "qikly_scaffold",
-                 "qikly_score_result"):
+    for name in ("qikly_status", "qikly_validate", "qikly_scaffold", "qikly_score_result"):
         assert by_name[name]["readOnlyHint"] is True, name
         assert by_name[name]["destructiveHint"] is False, name
         assert by_name[name]["openWorldHint"] is False, name
@@ -308,7 +342,7 @@ def test_an_sdk_that_rejects_annotations_still_gets_all_four_tools():
 
     try:
         from mcp.server.mcpserver import MCPServer as server_class
-    except ImportError:                              # pragma: no cover
+    except ImportError:  # pragma: no cover
         try:
             from mcp.server.fastmcp import FastMCP as server_class
         except ImportError:
@@ -322,8 +356,7 @@ def test_an_sdk_that_rejects_annotations_still_gets_all_four_tools():
     def tool_without_annotations(self, *args, **kwargs):
         if "annotations" in kwargs:
             rejected.append(kwargs.get("name"))
-            raise TypeError("tool() got an unexpected keyword argument "
-                            "'annotations'")
+            raise TypeError("tool() got an unexpected keyword argument 'annotations'")
         return original(self, *args, **kwargs)
 
     monkeypatch = pytest.MonkeyPatch()
@@ -335,7 +368,8 @@ def test_an_sdk_that_rejects_annotations_still_gets_all_four_tools():
 
     assert server is not None, "an old SDK must still get a working server"
     assert sorted(rejected) == sorted(s["name"] for s in mcp_server.TOOL_SPECS), (
-        "every tool should have tried the annotated call first and fallen back")
+        "every tool should have tried the annotated call first and fallen back"
+    )
 
 
 def test_the_fallback_does_not_swallow_a_failure_that_is_not_about_annotations():
@@ -351,7 +385,7 @@ def test_the_fallback_does_not_swallow_a_failure_that_is_not_about_annotations()
 
     try:
         from mcp.server.mcpserver import MCPServer as server_class
-    except ImportError:                              # pragma: no cover
+    except ImportError:  # pragma: no cover
         pytest.skip("the MCP SDK is not installed")
 
     from qikly import mcp_server
@@ -380,14 +414,12 @@ def test_the_documented_run_response_matches_what_the_tool_returns():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "docs", "mcp.md"), encoding="utf-8") as handle:
         doc = handle.read()
-    with open(os.path.join(root, "src", "qikly", "mcp_tools.py"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "src", "qikly", "mcp_tools.py"), encoding="utf-8") as handle:
         source = handle.read()
 
     # Score states (finished, not_scored, ...) are produced in runs.py and
     # returned unchanged by qikly_score_result, so both files count.
-    with open(os.path.join(root, "src", "qikly", "runs.py"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "src", "qikly", "runs.py"), encoding="utf-8") as handle:
         source += handle.read()
 
     # Both spellings: a dict literal, and `out["state"] = "..."` as runs.py
@@ -395,5 +427,6 @@ def test_the_documented_run_response_matches_what_the_tool_returns():
     returned = set(re.findall(r'"state"\]?\s*[:=]\s*"(\w+)"', source))
     documented = set(re.findall(r'"state":\s*"(\w+)"', doc))
     unknown = documented - returned
-    assert not unknown, (
-        "docs/mcp.md shows states the tools never return: " + ", ".join(sorted(unknown)))
+    assert not unknown, "docs/mcp.md shows states the tools never return: " + ", ".join(
+        sorted(unknown)
+    )

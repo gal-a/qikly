@@ -1,4 +1,5 @@
 import sys
+
 """
 Turns one run's outputs/logs/transactions_<task_id>_<run_timestamp>.jsonl into
 a single self-contained HTML page: a chronological debugging timeline (test
@@ -33,6 +34,7 @@ STAGE_LABELS = {"bootstrap": "Bootstrap (interface discovery)"}
 
 from qikly.code_identity import describe
 
+
 def _stage_label(stage):
     return STAGE_LABELS.get(stage, stage.capitalize())
 
@@ -61,7 +63,7 @@ def _latest_transactions_path(task_id):
 def _run_timestamp_from_path(task_id, path):
     stem = os.path.splitext(os.path.basename(path))[0]
     prefix = f"transactions_{task_id}_"
-    return stem[len(prefix):] if stem.startswith(prefix) else stem
+    return stem[len(prefix) :] if stem.startswith(prefix) else stem
 
 
 def load_events(path):
@@ -105,8 +107,12 @@ def build_blocks(events):
             }
             blocks.append(current)
         elif action in (
-            "agent_fix_generated", "fix_generation_failed", "patch_created",
-            "patch_generation_failed", "patch_too_large", "patch_apply_failed",
+            "agent_fix_generated",
+            "fix_generation_failed",
+            "patch_created",
+            "patch_generation_failed",
+            "patch_too_large",
+            "patch_apply_failed",
         ):
             if current is not None and e.get("fix_id") == current["fix_id"]:
                 current["steps"].append(e)
@@ -193,11 +199,9 @@ def compute_summary(blocks):
     # rather than passed as its own argument so that every consumer of a run
     # (this report, the metrics report, run_summary.py's JSON) picks it up
     # without a signature change.
-    independence = next(
-        (b for b in blocks if b["type"] == "criteria_independence"), None)
+    independence = next((b for b in blocks if b["type"] == "criteria_independence"), None)
     if independence is not None:
-        independence = {k: v for k, v in independence.items()
-                        if k not in ("type", "action", "ts")}
+        independence = {k: v for k, v in independence.items() if k not in ("type", "action", "ts")}
     return {
         "passed_overall": any(b["type"] == "all_tests_passed" for b in blocks),
         "total_fix_attempts": len(fix_cycles),
@@ -205,7 +209,9 @@ def compute_summary(blocks):
             1 for b in test_runs if b.get("is_regression_check") and b.get("status") != "pass"
         ),
         "apply_failed": sum(
-            1 for b in fix_cycles if any(s.get("action") == "patch_apply_failed" for s in b["steps"])
+            1
+            for b in fix_cycles
+            if any(s.get("action") == "patch_apply_failed" for s in b["steps"])
         ),
         "ineffective_patches": sum(1 for b in fix_cycles if b.get("repeat_failure")),
         "stage_iterations": stage_iterations,
@@ -217,6 +223,7 @@ def _load_task_meta(task_id):
     path = resolve_input(f"config/tasks/{task_id}.yaml")
     try:
         import yaml
+
         with open(path, "r", encoding="utf-8") as f:
             data = yaml.safe_load(f) or {}
         return {"task_name": data.get("task_name"), "description": data.get("description")}
@@ -259,12 +266,12 @@ def _test_pill(block):
     is_regcheck = block.get("is_regression_check")
     label = "Regression re-check" if is_regcheck else f"Iteration {block.get('iteration')}"
     text = f"{passed}/{total} passed" if total else _esc(status)
-    extra = f' - FAILED: {_esc(", ".join(failed_names))}' if failed_names else ""
+    extra = f" - FAILED: {_esc(', '.join(failed_names))}" if failed_names else ""
     return (
         f'<div class="test-pill {cls}">'
         f'<span class="pill-label">{_esc(label)}</span>'
         f'<span class="pill-result">{text}{extra}</span>'
-        f'</div>'
+        f"</div>"
     )
 
 
@@ -278,7 +285,9 @@ def _fix_cycle_html(block):
 
     badges = [f'<span class="badge {outcome_cls}">{_esc(outcome_text)}</span>']
     if block.get("repeat_failure"):
-        badges.append('<span class="badge badge-repeat">same failure as last attempt, patch had no effect</span>')
+        badges.append(
+            '<span class="badge badge-repeat">same failure as last attempt, patch had no effect</span>'
+        )
     if (block.get("failure") or "").startswith("REGRESSION:"):
         badges.append('<span class="badge badge-regression">cross-stage regression fix</span>')
 
@@ -292,11 +301,15 @@ def _fix_cycle_html(block):
         f'<pre class="raw">{_esc(block.get("failure"))}</pre></details>'
     )
     if fix_text:
-        parts.append(f'<div class="fix-reasoning"><h4>Agent\'s FIX reasoning</h4><pre>{_esc(fix_text)}</pre></div>')
+        parts.append(
+            f'<div class="fix-reasoning"><h4>Agent\'s FIX reasoning</h4><pre>{_esc(fix_text)}</pre></div>'
+        )
     if diff_text:
         parts.append(f'<div class="fix-patch"><h4>PATCH</h4>{_diff_html(diff_text)}</div>')
     if error_text:
-        parts.append(f'<div class="fix-error"><h4>Error</h4><pre class="raw error">{_esc(error_text)}</pre></div>')
+        parts.append(
+            f'<div class="fix-error"><h4>Error</h4><pre class="raw error">{_esc(error_text)}</pre></div>'
+        )
     parts.append("</div></details>")
     return "\n".join(parts)
 
@@ -326,7 +339,7 @@ def _summary_html(task_id, run_timestamp, summary, task_meta):
     except ValueError:
         ts_display = run_timestamp
 
-    title_extra = f': {_esc(task_meta["task_name"])}' if task_meta.get("task_name") else ""
+    title_extra = f": {_esc(task_meta['task_name'])}" if task_meta.get("task_name") else ""
     metrics_href = f"../metrics/{_esc(task_id)}_{_esc(run_timestamp)}_metrics.html"
 
     # Only a seeded run carries this. A run that wrote its own implementation
@@ -340,7 +353,7 @@ def _summary_html(task_id, run_timestamp, summary, task_meta):
         limit_html = f'<div class="evidence-limit">{_esc(limit)}</div>' if limit else ""
         independence_html = (
             f'\n  <div class="independence {cls}"><b>{_esc(evidence.get("headline"))}</b>: '
-            f'{_esc(evidence.get("detail"))}{limit_html}</div>'
+            f"{_esc(evidence.get('detail'))}{limit_html}</div>"
         )
 
     return f"""
@@ -492,27 +505,36 @@ def _coverage_rows_html(task_id):
         cls = "cov-none" if not count else "cov-ok"
         rows.append(
             f'<tr class="{cls}"><td class="cov-n">{index}</td>'
-            f'<td class="cov-c">{count}</td><td>{_esc(str(text))}</td></tr>')
+            f'<td class="cov-c">{count}</td><td>{_esc(str(text))}</td></tr>'
+        )
 
     notes = []
     if result.get("uncovered"):
-        notes.append("%d criteri%s named by no test" % (
-            len(result["uncovered"]), "on" if len(result["uncovered"]) == 1 else "a"))
+        notes.append(
+            "%d criteri%s named by no test"
+            % (len(result["uncovered"]), "on" if len(result["uncovered"]) == 1 else "a")
+        )
     if result.get("tests_untraced"):
         notes.append("%d test(s) carry no criterion label" % len(result["tests_untraced"]))
     if result.get("tests_requirements_only"):
-        notes.append("%d written from the requirements rather than a criterion"
-                     % len(result["tests_requirements_only"]))
+        notes.append(
+            "%d written from the requirements rather than a criterion"
+            % len(result["tests_requirements_only"])
+        )
     if result.get("out_of_range"):
-        notes.append("%d test(s) name a criterion that does not exist"
-                     % len(result["out_of_range"]))
+        notes.append(
+            "%d test(s) name a criterion that does not exist" % len(result["out_of_range"])
+        )
     if result.get("tests_ambiguous"):
-        notes.append("%d label(s) could mean two things and were not read"
-                     % len(result["tests_ambiguous"]))
+        notes.append(
+            "%d label(s) could mean two things and were not read" % len(result["tests_ambiguous"])
+        )
     if result.get("tests_outside_supported_shape"):
-        notes.append("%d test(s) sit in a class or another function and are missing "
-                     "from these counts" % len(result["tests_outside_supported_shape"]))
-    notes_html = (f'<p class="cov-notes">{_esc("; ".join(notes))}</p>' if notes else "")
+        notes.append(
+            "%d test(s) sit in a class or another function and are missing "
+            "from these counts" % len(result["tests_outside_supported_shape"])
+        )
+    notes_html = f'<p class="cov-notes">{_esc("; ".join(notes))}</p>' if notes else ""
 
     return f"""<section class="coverage"><h2>Criteria coverage</h2>
 <p class="cov-lead">{result["tests_traced"]} of {result["tests_total"]} generated tests name the criteria they were written from. Self-reported by test generation, so this shows what it set out to cover, not what it achieved.</p>
@@ -557,18 +579,21 @@ def _setup_section_html(setup_blocks, stage_groups):
         count = totals.get(b["stage"])
         rows.append(
             '<tr><td>%s</td><td class="cov-n">%s</td><td><code>%s</code></td></tr>'
-            % (_esc(_stage_label(b["stage"])),
-               _esc(str(count)) if count else "&mdash;",
-               _esc(b.get("test_path", ""))))
+            % (
+                _esc(_stage_label(b["stage"])),
+                _esc(str(count)) if count else "&mdash;",
+                _esc(b.get("test_path", "")),
+            )
+        )
     return (
         '<section class="setup"><h2>Generated test suites</h2>'
         '<p class="cov-lead">None of these were written by hand. Counts are the '
-        'tests each suite ran on its final attempt.</p>'
+        "tests each suite ran on its final attempt.</p>"
         '<table class="cov-table"><thead><tr><th>Suite</th><th>Tests</th>'
-        '<th>Written to</th></tr></thead><tbody>%s</tbody>'
+        "<th>Written to</th></tr></thead><tbody>%s</tbody>"
         '<tfoot><tr><td><b>Total</b></td><td class="cov-n"><b>%d</b></td>'
-        '<td></td></tr></tfoot></table></section>'
-        % ("".join(rows), sum(totals.values())))
+        "<td></td></tr></tfoot></table></section>" % ("".join(rows), sum(totals.values()))
+    )
 
 
 def _sequence_section_html(stage_groups):
@@ -584,8 +609,7 @@ def _sequence_section_html(stage_groups):
         return ""
     rows = []
     for stage, blocks in stage_groups.items():
-        runs = [b for b in blocks
-                if b["type"] == "test_run" and not b.get("is_regression_check")]
+        runs = [b for b in blocks if b["type"] == "test_run" and not b.get("is_regression_check")]
         repairs = sum(1 for b in blocks if b["type"] == "fix_cycle")
         last = runs[-1] if runs else None
         counts = (last.get("counts") or {}) if last else {}
@@ -599,27 +623,31 @@ def _sequence_section_html(stage_groups):
         rows.append(
             '<tr><td>%s</td><td class="cov-n">%d</td><td class="cov-n">%d</td>'
             '<td><span class="%s">%s</span></td></tr>'
-            % (_esc(_stage_label(stage)), len(runs), repairs, cls, _esc(outcome)))
+            % (_esc(_stage_label(stage)), len(runs), repairs, cls, _esc(outcome))
+        )
     return (
         '<section class="sequence"><h2>How the run went</h2>'
         '<p class="cov-lead">Each stage runs its suite, and every failure produces '
-        'a FIX, which is reasoning, and then a PATCH, which is a diff. There is no '
-        'separate step anywhere that writes the first implementation. The bootstrap '
-        'below runs the integration suite against an empty source tree on purpose, '
-        'and the import error that raises goes through the same FIX and PATCH cycle '
-        'to create the code. The first line written and every later repair arrive '
-        'the same way, which is why the bootstrap is not the integration stage '
-        'repeating itself.</p>'
+        "a FIX, which is reasoning, and then a PATCH, which is a diff. There is no "
+        "separate step anywhere that writes the first implementation. The bootstrap "
+        "below runs the integration suite against an empty source tree on purpose, "
+        "and the import error that raises goes through the same FIX and PATCH cycle "
+        "to create the code. The first line written and every later repair arrive "
+        "the same way, which is why the bootstrap is not the integration stage "
+        "repeating itself.</p>"
         '<table class="cov-table"><thead><tr><th>Stage</th><th>Suite runs</th>'
-        '<th>Repairs</th><th>Ended</th></tr></thead><tbody>%s</tbody></table>'
-        '</section>' % "".join(rows))
+        "<th>Repairs</th><th>Ended</th></tr></thead><tbody>%s</tbody></table>"
+        "</section>" % "".join(rows)
+    )
 
 
 def render_html(task_id, run_timestamp, setup_blocks, stage_groups, summary, task_meta):
     setup_html = _setup_section_html(setup_blocks, stage_groups)
     sequence_html = _sequence_section_html(stage_groups)
 
-    stage_html = "\n".join(_stage_section_html(stage, blocks) for stage, blocks in stage_groups.items())
+    stage_html = "\n".join(
+        _stage_section_html(stage, blocks) for stage, blocks in stage_groups.items()
+    )
 
     metrics_href = f"../metrics/{_esc(task_id)}_{_esc(run_timestamp)}_metrics.html"
     return f"""<!doctype html>
@@ -677,11 +705,18 @@ def generate_report(task_id, run_timestamp=None):
 
 def _parse_args():
     import argparse
+
     parser = argparse.ArgumentParser(
         description="Generate an HTML debugging-timeline report from a V&V run's transaction log."
     )
-    parser.add_argument("--task", default=None, help="task_id (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))")
-    parser.add_argument("--run", default=None, help="run_timestamp to report on (default: that task's latest run)")
+    parser.add_argument(
+        "--task",
+        default=None,
+        help="task_id (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))",
+    )
+    parser.add_argument(
+        "--run", default=None, help="run_timestamp to report on (default: that task's latest run)"
+    )
     return parser.parse_args()
 
 

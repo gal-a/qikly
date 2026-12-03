@@ -33,6 +33,7 @@ It is also an estimate and says so every time. A convergence run is a loop with
 a variable trip count, and a projection presented as a price would be a lie
 with a decimal point on it.
 """
+
 import glob
 import json
 import os
@@ -71,9 +72,7 @@ def _history(task_id=None, limit=40):
         # The writer's field names, not guessed ones. A forecast reading keys
         # that do not exist would silently fall back to shipped defaults
         # forever while looking like it had learned from your history.
-        records.append((calls,
-                        data.get("input_tokens") or 0,
-                        data.get("output_tokens") or 0))
+        records.append((calls, data.get("input_tokens") or 0, data.get("output_tokens") or 0))
     return records
 
 
@@ -118,9 +117,13 @@ def estimate(task_ids, model, repeat=1):
         "cost_usd": round(cost, 4) if cost is not None else None,
         # Says which of the two estimates this is, because they are not equally
         # good and a reader deserves to know which one they were handed.
-        "basis": ("your own runs" if grounded == len(task_ids) and task_ids
-                  else "shipped defaults" if grounded == 0
-                  else "part history, part shipped defaults"),
+        "basis": (
+            "your own runs"
+            if grounded == len(task_ids) and task_ids
+            else "shipped defaults"
+            if grounded == 0
+            else "part history, part shipped defaults"
+        ),
         "priced": rate_in is not None,
     }
 
@@ -137,10 +140,14 @@ def render(projection):
         f"{projection['tokens_in']:,} in / {projection['tokens_out']:,} out tokens"
     )
     if projection["cost_usd"] is not None:
-        lines.append(f"  about ${projection['cost_usd']:.2f}, "
-                     f"from a static price table rather than your bill")
+        lines.append(
+            f"  about ${projection['cost_usd']:.2f}, "
+            f"from a static price table rather than your bill"
+        )
     else:
         lines.append(f"  no price on file for {projection['model']}, so no cost estimate")
-    lines.append(f"  based on {projection['basis']}. A run is a loop with a "
-                 f"variable trip count, so this is a projection, not a quote.")
+    lines.append(
+        f"  based on {projection['basis']}. A run is a loop with a "
+        f"variable trip count, so this is a projection, not a quote."
+    )
     return "\n".join(lines)

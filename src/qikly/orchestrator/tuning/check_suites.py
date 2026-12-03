@@ -37,6 +37,7 @@ stop a run. It never raises, for the same reason.
 
 checks suites already on disk, one model call per task.
 """
+
 import json
 import os
 import re
@@ -138,11 +139,12 @@ def build_prompt(requirements, criteria, suites, description=None):
     try to interpret.
     """
     blocks = "\n\n".join(f"=== {stage}: {name} ===\n{source}" for stage, name, source in suites)
-    return (PROMPT
-            .replace("<<DESCRIPTION>>", _as_text(description) or "(none)")
-            .replace("<<REQUIREMENTS>>", _as_lines(requirements))
-            .replace("<<CRITERIA>>", _as_lines(criteria))
-            .replace("<<SUITES>>", blocks or "(none)"))
+    return (
+        PROMPT.replace("<<DESCRIPTION>>", _as_text(description) or "(none)")
+        .replace("<<REQUIREMENTS>>", _as_lines(requirements))
+        .replace("<<CRITERIA>>", _as_lines(criteria))
+        .replace("<<SUITES>>", blocks or "(none)")
+    )
 
 
 def _unbulleted(value):
@@ -173,7 +175,7 @@ def parse_findings(raw):
     if first_object != -1 and (first_array == -1 or first_object < first_array):
         end = text.rfind("}")
         try:
-            data = json.loads(text[first_object:end + 1])
+            data = json.loads(text[first_object : end + 1])
         except json.JSONDecodeError:
             return []
         data = data.get("findings") if isinstance(data, dict) else None
@@ -182,7 +184,7 @@ def parse_findings(raw):
         if end < first_array:
             return []
         try:
-            data = json.loads(text[first_array:end + 1])
+            data = json.loads(text[first_array : end + 1])
         except json.JSONDecodeError:
             return []
     else:
@@ -200,12 +202,14 @@ def parse_findings(raw):
             # for the other side of a conflict.
             prefix, _, test = test.rpartition("::")
             suite = suite or prefix.strip().lower()
-        out.append({
-            "suite": suite,
-            "test": test,
-            "conflicts_with": _unbulleted(item.get("conflicts_with")),
-            "why": str(item.get("why") or ""),
-        })
+        out.append(
+            {
+                "suite": suite,
+                "test": test,
+                "conflicts_with": _unbulleted(item.get("conflicts_with")),
+                "why": str(item.get("why") or ""),
+            }
+        )
     return out
 
 
@@ -223,6 +227,7 @@ def check(task_id, tests_dir, stages=PRE_IMPLEMENTATION_STAGES, seed=None):
 
     try:
         from qikly.score_questions import drop_question_lines
+
         with open(task_config_path(task_id), encoding="utf-8") as handle:
             cfg = yaml.safe_load(drop_question_lines(handle.read())) or {}
     except Exception:
@@ -236,9 +241,11 @@ def check(task_id, tests_dir, stages=PRE_IMPLEMENTATION_STAGES, seed=None):
         return []
 
     try:
-        raw = call_llm("suite_consistency",
-                       build_prompt(cfg.get("requirements"), criteria, suites,
-                                    cfg.get("description")), seed=seed)
+        raw = call_llm(
+            "suite_consistency",
+            build_prompt(cfg.get("requirements"), criteria, suites, cfg.get("description")),
+            seed=seed,
+        )
     except Exception:
         return []
     return parse_findings(raw)
@@ -289,7 +296,8 @@ def guidance_for(stage, findings):
     lines.append(
         "Write the suite again. Keep every test consistent with the acceptance criteria "
         "and with the other tests, especially at each boundary value: whether the value "
-        "exactly at a stated limit passes or fails must match the criterion word for word.")
+        "exactly at a stated limit passes or fails must match the criterion word for word."
+    )
     return "\n".join(lines)
 
 
@@ -298,8 +306,11 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(
         description="Check generated suites already on disk against the acceptance "
-                    "criteria and each other. One model call per task.")
-    parser.add_argument("--tasks", help="comma-separated task ids; all tasks with suites if omitted")
+        "criteria and each other. One model call per task."
+    )
+    parser.add_argument(
+        "--tasks", help="comma-separated task ids; all tasks with suites if omitted"
+    )
     args = parser.parse_args(argv)
 
     from qikly.orchestrator.orchestrator import GENERATED_TESTS_ROOT, discover_task_ids
@@ -314,12 +325,15 @@ def main(argv=None):
     for task_id in [t for t in task_ids if t]:
         tests_dir = os.path.join(GENERATED_TESTS_ROOT, task_id)
         if not suite_sources(tests_dir, PRE_IMPLEMENTATION_STAGES):
-            print(f"[{task_id}] no generated integration or system suites on disk; run the task first")
+            print(
+                f"[{task_id}] no generated integration or system suites on disk; run the task first"
+            )
             continue
         total += report(task_id, check(task_id, tests_dir, seed=seed))
 
     try:
         from qikly.agent_api.usage import USAGE
+
         print()
         print(USAGE.summary())
     except Exception:

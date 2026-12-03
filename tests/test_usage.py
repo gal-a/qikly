@@ -11,6 +11,7 @@ money estimate, because a limit that depends on a price table staying current
 is a limit that fails quietly. And nothing here may raise: a missing token
 count costs a number in a summary line, while an exception would cost the run.
 """
+
 import pytest
 
 from qikly.agent_api import usage as u
@@ -36,6 +37,7 @@ class _Resp:
 
 
 # ---------------------------------------------------------------- counting --
+
 
 def test_calls_and_tokens_accumulate():
     us = u.Usage()
@@ -89,6 +91,7 @@ def test_no_calls_reads_as_no_calls():
 
 # ------------------------------------------------------------------- caps ---
 
+
 def test_no_limit_by_default():
     assert u.call_limit() == 0
     us = u.Usage()
@@ -117,6 +120,7 @@ def test_a_malformed_limit_is_treated_as_no_limit(monkeypatch):
 
 # ------------------------------------------------- reading the SDK response --
 
+
 def test_gemini_style_token_counts_are_read():
     r = _Resp(_Block(prompt_token_count=120, candidates_token_count=30))
     assert u.extract_tokens(r) == (120, 30)
@@ -144,6 +148,7 @@ def test_recording_never_raises_on_a_strange_response():
 
 
 # --------------------------------------------------- reporting what it cost --
+
 
 def test_a_small_real_cost_is_not_printed_as_zero(tmp_path):
     """
@@ -221,8 +226,7 @@ def test_an_unreadable_record_costs_the_record_not_the_summary(tmp_path, monkeyp
     good = u.Usage()
     good.record("gemini-3.5-pro", 100, 10)
     u.write_record("GOOD", good)
-    with open(os.path.join(tmp_path, u.REPORT_DIR, "broken.json"), "w",
-              encoding="utf-8") as handle:
+    with open(os.path.join(tmp_path, u.REPORT_DIR, "broken.json"), "w", encoding="utf-8") as handle:
         handle.write("{not json")
 
     total = u.read_records(str(tmp_path))
@@ -237,8 +241,9 @@ def test_filing_a_receipt_never_costs_the_run(monkeypatch, tmp_path):
     from qikly.agent_api import usage as u
 
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr(u.os, "makedirs",
-                        lambda *a, **k: (_ for _ in ()).throw(OSError("disk full")))
+    monkeypatch.setattr(
+        u.os, "makedirs", lambda *a, **k: (_ for _ in ()).throw(OSError("disk full"))
+    )
     assert u.write_record("TASK") is None
 
 

@@ -11,6 +11,7 @@ The fix is two parts. A timeout turns the hang into an ordinary transient
 error that the retry layer already handles. A heartbeat makes "not answering"
 visible rather than something you infer from the clock.
 """
+
 import os
 
 import pytest
@@ -81,13 +82,16 @@ def test_a_timed_out_call_is_retried_not_abandoned():
     """
     from qikly.agent_api.retry import classify
 
-    for message in ("httpx.ReadTimeout: timed out",
-                    "Request timed out after 300s",
-                    "ConnectTimeout"):
+    for message in (
+        "httpx.ReadTimeout: timed out",
+        "Request timed out after 300s",
+        "ConnectTimeout",
+    ):
         assert classify(message) == "transient", message
 
 
 # ------------------------------------------------------------- heartbeat ----
+
 
 def test_the_heartbeat_reports_while_a_run_is_alive(capsys):
     import time

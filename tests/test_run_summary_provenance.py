@@ -21,14 +21,14 @@ configuration as much as to the tool. A summary that names the wrong model does
 not fail loudly, it quietly attributes one model's numbers to another, and the
 research harnesses read these files.
 """
+
 import pytest
 
 from qikly.agent_api.providers import router as R
 from qikly.orchestrator import run_summary as RS
 
 
-SETTINGS = {"agents": {"default": {"provider": "gemini",
-                                   "model": "gemini-3.5-flash-lite"}}}
+SETTINGS = {"agents": {"default": {"provider": "gemini", "model": "gemini-3.5-flash-lite"}}}
 
 
 @pytest.fixture
@@ -36,18 +36,22 @@ def clean_env(monkeypatch):
     for name in ("LLM_PROVIDER", "LLM_MODEL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(
-        "qikly.orchestrator.orchestrator.load_settings", lambda *a, **k: SETTINGS,
-        raising=False)
+        "qikly.orchestrator.orchestrator.load_settings", lambda *a, **k: SETTINGS, raising=False
+    )
     return monkeypatch
 
 
 # ------------------------------------------------- what a provider defaults to
 
-@pytest.mark.parametrize("provider,expected", [
-    ("gemini", "gemini-3.5-flash-lite"),
-    ("openai", "gpt-4o"),
-    ("anthropic", "claude-sonnet-5"),
-])
+
+@pytest.mark.parametrize(
+    "provider,expected",
+    [
+        ("gemini", "gemini-3.5-flash-lite"),
+        ("openai", "gpt-4o"),
+        ("anthropic", "claude-sonnet-5"),
+    ],
+)
 def test_each_provider_reports_its_own_default_model(provider, expected):
     got = R.default_model_for(provider)
     if got is None:
@@ -60,6 +64,7 @@ def test_an_unknown_provider_yields_none_rather_than_raising():
 
 
 # ---------------------------------------------------------------- provenance
+
 
 def test_switching_provider_alone_does_not_keep_the_old_model(clean_env):
     """The regression. provider=openai with a gemini model is impossible."""
@@ -115,10 +120,10 @@ def test_provenance_never_raises_even_with_settings_broken(monkeypatch):
     A run that produced real output must not fail while recording what produced
     it. The docstring promises this; the new lookup must not break it.
     """
+
     def boom(*a, **k):
         raise RuntimeError("settings unreadable")
 
-    monkeypatch.setattr("qikly.orchestrator.orchestrator.load_settings", boom,
-                        raising=False)
+    monkeypatch.setattr("qikly.orchestrator.orchestrator.load_settings", boom, raising=False)
     out = RS._provenance()
     assert "recorded_at" in out, "the timestamp survives whatever else fails"

@@ -150,6 +150,7 @@ markers = ["xdist_group(name): run on one xdist worker with the others of this n
 
 [tool.ruff]
 target-version = "py310"
+line-length = 100
 # The folders CI checks are named on its command line (src, tests, tools). The research
 # scripts and the generated outputs are not part of the package.
 extend-exclude = ["research", "outputs", "inputs_private"]
@@ -157,10 +158,16 @@ extend-exclude = ["research", "outputs", "inputs_private"]
 [tool.ruff.lint]
 # A first gate that catches real mistakes and nothing about taste: syntax and runtime
 # errors (E9), statement-level slips (E4, E7) and pyflakes (F: unused names, undefined
-# names, f-strings with nothing in them). Formatting and import order are left out for
-# now because they would rewrite most of the files.
+# names, f-strings with nothing in them). Import order is left out for now because it
+# would rewrite most of the files. The layout is checked separately, by
+# `ruff format --check`.
 select = ["E4", "E7", "E9", "F"]
 ignore = [
     "E741",  # `l`, `O` and `I` as variable names: a style choice here, not a mistake
     "E402",  # imports after a sys.path change, which several scripts and tests need
 ]
+
+[tool.ruff.format]
+# The task fixtures and reference solutions that ship with the package are data: other
+# tests read and hash them, so they keep the layout they were written with.
+exclude = ["src/qikly/inputs_public/**"]

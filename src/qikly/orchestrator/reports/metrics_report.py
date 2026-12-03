@@ -1,4 +1,5 @@
 import sys
+
 """
 A numbers-first companion to orchestrator/reports/report.py's
 debugging-timeline report: one run's outcome as a KPI row, a per-stage
@@ -46,6 +47,7 @@ _OUTCOME_STATUS_VAR = {
 
 
 from qikly.code_identity import describe
+
 
 def _classify_fix_cycle_outcome(block):
     actions = {s.get("action") for s in block["steps"]}
@@ -196,7 +198,9 @@ def _kpi_row_html(summary, outcomes, total_fix_attempts, duration_td, stage_iter
         round(100 * outcomes["apply_failed"] / total_fix_attempts) if total_fix_attempts else 0
     )
     ineffective_rate = (
-        round(100 * summary["ineffective_patches"] / total_fix_attempts) if total_fix_attempts else 0
+        round(100 * summary["ineffective_patches"] / total_fix_attempts)
+        if total_fix_attempts
+        else 0
     )
     tiles = [
         (str(stage_iterations_total), "Total iterations"),
@@ -224,7 +228,7 @@ def _stage_bar_chart_html(stage_details):
             f'<span class="bar-label">{_esc(_stage_label(stage))}</span>'
             f'<span class="bar-track"><span class="bar-fill" style="width:{pct}%"></span></span>'
             f'<span class="bar-value">{d["iterations"]}</span>'
-            f'</div>'
+            f"</div>"
         )
     return f'<div class="bar-chart">{"".join(rows)}</div>'
 
@@ -242,9 +246,13 @@ def _outcome_breakdown_html(outcomes):
         segs.append(f'<span class="outcome-seg" style="width:{pct}%;background:var({var})"></span>')
         legend.append(
             f'<span class="legend-item"><span class="legend-swatch" style="background:var({var})"></span>'
-            f'{_esc(_OUTCOME_LABELS[key])}: <strong>{count}</strong></span>'
+            f"{_esc(_OUTCOME_LABELS[key])}: <strong>{count}</strong></span>"
         )
-    bar = f'<div class="outcome-bar">{"".join(segs)}</div>' if segs else '<div class="empty">No FIX/PATCH attempts were made.</div>'
+    bar = (
+        f'<div class="outcome-bar">{"".join(segs)}</div>'
+        if segs
+        else '<div class="empty">No FIX/PATCH attempts were made.</div>'
+    )
     return bar + f'<div class="outcome-legend">{"".join(legend)}</div>'
 
 
@@ -254,8 +262,9 @@ def _stage_table_html(stage_details):
         first_pass_cls = "yes" if d["first_attempt_pass"] else "no"
         first_pass_text = "yes" if d["first_attempt_pass"] else "no"
         regcheck_text = (
-            f'{d["regression_checks"]} ({d["regression_failures"]} failed)'
-            if d["regression_checks"] else "n/a"
+            f"{d['regression_checks']} ({d['regression_failures']} failed)"
+            if d["regression_checks"]
+            else "n/a"
         )
         rows.append(
             f"<tr><td>{_esc(_stage_label(stage))}</td><td>{d['iterations']}</td>"
@@ -269,7 +278,9 @@ def _stage_table_html(stage_details):
     )
 
 
-def render_metrics_html(task_id, run_timestamp, summary, outcomes, stage_details, duration_td, task_meta):
+def render_metrics_html(
+    task_id, run_timestamp, summary, outcomes, stage_details, duration_td, task_meta
+):
     total_fix_attempts = summary["total_fix_attempts"]
     stage_iterations_total = sum(d["iterations"] for d in stage_details.values())
     result_cls = "result-pass" if summary["passed_overall"] else "result-fail"
@@ -278,7 +289,7 @@ def render_metrics_html(task_id, run_timestamp, summary, outcomes, stage_details
         ts_display = datetime.strptime(run_timestamp, "%Y%m%d_%H%M%S").strftime("%Y-%m-%d %H:%M:%S")
     except ValueError:
         ts_display = run_timestamp
-    title_extra = f': {_esc(task_meta["task_name"])}' if task_meta.get("task_name") else ""
+    title_extra = f": {_esc(task_meta['task_name'])}" if task_meta.get("task_name") else ""
     timeline_href = f"../iterations/{_esc(task_id)}_{_esc(run_timestamp)}_report.html"
 
     return f"""<!doctype html>
@@ -349,11 +360,18 @@ def generate_metrics_report(task_id, run_timestamp=None):
 
 def _parse_args():
     import argparse
+
     parser = argparse.ArgumentParser(
         description="Generate a numbers-first metrics report from a V&V run's transaction log."
     )
-    parser.add_argument("--task", default=None, help="task_id (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))")
-    parser.add_argument("--run", default=None, help="run_timestamp to report on (default: that task's latest run)")
+    parser.add_argument(
+        "--task",
+        default=None,
+        help="task_id (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))",
+    )
+    parser.add_argument(
+        "--run", default=None, help="run_timestamp to report on (default: that task's latest run)"
+    )
     return parser.parse_args()
 
 

@@ -34,6 +34,7 @@ but a criterion that scores low against every suite is a real signal.
     python criterion_coverage.py --task CALC_TAX --since 20260814_194155
     python criterion_coverage.py --all --suites 10 --since 20260814_194155
 """
+
 import argparse
 import ast
 import json
@@ -53,8 +54,7 @@ THRESHOLD = 0.45  # same default the criteria-diff tool flags at
 
 
 def task_criteria(task):
-    for base in ("inputs_private/config/tasks",
-                 "src/qikly/inputs_public/config/tasks"):
+    for base in ("inputs_private/config/tasks", "src/qikly/inputs_public/config/tasks"):
         path = os.path.join(base, f"{task}.yaml")
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -124,12 +124,14 @@ def analyse_task(task, n_suites, since):
     per_criterion = []
     for text, s in zip(criteria, scores):
         mean = statistics.mean(s) if s else 0.0
-        per_criterion.append({
-            "criterion": text,
-            "mean_score": mean,
-            "suites_enforcing": sum(1 for x in s if x >= THRESHOLD),
-            "suites": len(s),
-        })
+        per_criterion.append(
+            {
+                "criterion": text,
+                "mean_score": mean,
+                "suites_enforcing": sum(1 for x in s if x >= THRESHOLD),
+                "suites": len(s),
+            }
+        )
     per_criterion.sort(key=lambda r: r["mean_score"])
 
     covered = sum(1 for r in per_criterion if r["mean_score"] >= THRESHOLD)
@@ -145,7 +147,9 @@ def analyse_task(task, n_suites, since):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Measure how much of the stated bar the generated tests enforce.")
+    ap = argparse.ArgumentParser(
+        description="Measure how much of the stated bar the generated tests enforce."
+    )
     ap.add_argument("--task", default=None)
     ap.add_argument("--all", action="store_true")
     ap.add_argument("--suites", type=int, default=10)
@@ -153,8 +157,11 @@ def main():
     args = ap.parse_args()
 
     if args.all:
-        tasks = sorted(d for d in os.listdir(TEST_ROOT)
-                       if os.path.isdir(os.path.join(TEST_ROOT, d)) and not d.endswith("_DRAFT"))
+        tasks = sorted(
+            d
+            for d in os.listdir(TEST_ROOT)
+            if os.path.isdir(os.path.join(TEST_ROOT, d)) and not d.endswith("_DRAFT")
+        )
     elif args.task:
         tasks = [t.strip() for t in args.task.split(",") if t.strip()]
     else:
@@ -171,8 +178,10 @@ def main():
     print("=" * 76)
     print(f"{'TASK':<16}{'CRITERIA':<10}{'ENFORCED':<10}{'COVERAGE':<10}{'SUITES':<8}")
     for r in sorted(results, key=lambda r: -r["coverage"]):
-        print(f"{r['task']:<16}{r['criteria']:<10}{r['covered']:<10}"
-              f"{100 * r['coverage']:.0f}%{'':<6}{r['suites_examined']:<8}")
+        print(
+            f"{r['task']:<16}{r['criteria']:<10}{r['covered']:<10}"
+            f"{100 * r['coverage']:.0f}%{'':<6}{r['suites_examined']:<8}"
+        )
     tot_c = sum(r["criteria"] for r in results)
     tot_v = sum(r["covered"] for r in results)
     print(f"{'POOLED':<16}{tot_c:<10}{tot_v:<10}{100 * tot_v / tot_c:.0f}%")
@@ -182,7 +191,9 @@ def main():
         print(f"\n  {r['task']}")
         for w in r["weakest"]:
             text = w["criterion"][:96] + ("..." if len(w["criterion"]) > 96 else "")
-            print(f"    [{w['mean_score']:.2f}] enforced by {w['suites_enforcing']}/{w['suites']} suites")
+            print(
+                f"    [{w['mean_score']:.2f}] enforced by {w['suites_enforcing']}/{w['suites']} suites"
+            )
             print(f"           {text}")
 
     os.makedirs(REPORT_DIR, exist_ok=True)

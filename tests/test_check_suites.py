@@ -13,6 +13,7 @@ becoming a new way for runs to fail: it never raises, it tolerates any reply
 shape, it rewrites a suite at most once, and its guidance reaches test
 generation and nothing else.
 """
+
 import os
 
 import pytest
@@ -22,9 +23,11 @@ from qikly.orchestrator.tuning import check_suites as cs
 
 # ---------------------------------------------------------------- parsing ---
 
+
 def test_a_plain_json_array_is_read():
     out = cs.parse_findings(
-        '[{"suite": "integration", "test": "test_warn", "conflicts_with": "c", "why": "w"}]')
+        '[{"suite": "integration", "test": "test_warn", "conflicts_with": "c", "why": "w"}]'
+    )
     assert out == [{"suite": "integration", "test": "test_warn", "conflicts_with": "c", "why": "w"}]
 
 
@@ -39,8 +42,10 @@ def test_an_empty_array_means_the_suites_agree():
 
 def test_the_object_the_prompt_asks_for_is_read_from_its_findings():
     """The limits list comes first in the object and must not be taken for findings."""
-    raw = ('{"limits": [{"limit": "2.00 s", "at_the_limit": "warning false"}], '
-           '"findings": [{"suite": "system", "test": "test_warn", "why": "w"}]}')
+    raw = (
+        '{"limits": [{"limit": "2.00 s", "at_the_limit": "warning false"}], '
+        '"findings": [{"suite": "system", "test": "test_warn", "why": "w"}]}'
+    )
     out = cs.parse_findings(raw)
     assert [f["test"] for f in out] == ["test_warn"]
 
@@ -81,8 +86,11 @@ def test_a_quoted_criterion_does_not_carry_the_prompts_bullet():
 
 # ----------------------------------------------------------------- prompt ---
 
-SUITE = ("integration", "test_integration.py",
-         "def test_warn():\n    rows = {'a': 1}\n    assert f'{rows}'\n")
+SUITE = (
+    "integration",
+    "test_integration.py",
+    "def test_warn():\n    rows = {'a': 1}\n    assert f'{rows}'\n",
+)
 
 
 def test_the_prompt_carries_the_spec_and_every_suite():
@@ -124,7 +132,10 @@ def test_empty_sections_still_produce_a_readable_prompt():
 
 # ---------------------------------------------------------------- sources ---
 
-def _write_suite(tests_dir, stage, name="test_x.py", source="def test_a():\n    assert 1 + 1 == 2\n"):
+
+def _write_suite(
+    tests_dir, stage, name="test_x.py", source="def test_a():\n    assert 1 + 1 == 2\n"
+):
     d = os.path.join(tests_dir, stage)
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, name), "w", encoding="utf-8") as handle:
@@ -138,14 +149,18 @@ def test_suite_sources_reads_only_python_files_for_the_stages_asked(tmp_path):
     (tmp_path / "integration" / "notes.txt").write_text("not a test")
     found = cs.suite_sources(str(tmp_path), ("integration", "system"))
     assert [(stage, name) for stage, name, _ in found] == [
-        ("integration", "test_x.py"), ("system", "test_s.py")]
+        ("integration", "test_x.py"),
+        ("system", "test_s.py"),
+    ]
 
 
 # ------------------------------------------------------------------ check ---
 
+
 @pytest.fixture
 def project_root():
     from qikly.paths import chdir_to_project_root
+
     chdir_to_project_root()
 
 
@@ -166,7 +181,9 @@ def test_check_sends_the_suites_under_their_own_mode(monkeypatch, tmp_path, proj
     assert out[0]["test"] == "test_a"
 
 
-def test_a_provider_failure_returns_no_findings_rather_than_raising(monkeypatch, tmp_path, project_root):
+def test_a_provider_failure_returns_no_findings_rather_than_raising(
+    monkeypatch, tmp_path, project_root
+):
     import qikly.agent_api.call_llm as m
 
     def boom(*a, **k):
@@ -180,6 +197,7 @@ def test_a_provider_failure_returns_no_findings_rather_than_raising(monkeypatch,
 def test_no_suites_on_disk_means_no_call(monkeypatch, tmp_path, project_root):
     called = []
     import qikly.agent_api.call_llm as m
+
     monkeypatch.setattr(m, "call_llm", lambda *a, **k: called.append(1))
     assert cs.check("CALC_TAX", str(tmp_path)) == []
     assert called == []
@@ -188,6 +206,7 @@ def test_no_suites_on_disk_means_no_call(monkeypatch, tmp_path, project_root):
 def test_a_task_with_no_criteria_is_skipped_without_a_call(monkeypatch, tmp_path):
     called = []
     import qikly.agent_api.call_llm as m
+
     monkeypatch.setattr(m, "call_llm", lambda *a, **k: called.append(1))
     _write_suite(str(tmp_path), "integration")
     assert cs.check("NO_SUCH_TASK_AT_ALL", str(tmp_path)) == []
@@ -196,9 +215,12 @@ def test_a_task_with_no_criteria_is_skipped_without_a_call(monkeypatch, tmp_path
 
 # ---------------------------------------------------- reporting, guidance ---
 
-FINDING = {"suite": "integration", "test": "test_integration_pipeline_flow",
-           "conflicts_with": "A time headway of exactly 2.00 seconds gives warning false",
-           "why": "a 2.00 s headway is asserted to warn"}
+FINDING = {
+    "suite": "integration",
+    "test": "test_integration_pipeline_flow",
+    "conflicts_with": "A time headway of exactly 2.00 seconds gives warning false",
+    "why": "a 2.00 s headway is asserted to warn",
+}
 
 
 def test_the_report_names_the_test_the_conflict_and_the_reason(capsys):
@@ -246,10 +268,13 @@ def no_log(monkeypatch):
 def test_agreeing_suites_cost_one_check_and_no_rewrite(no_log):
     calls, rewrites = [], []
     remaining = orch.check_and_repair_suites(
-        "T", "tests", ["integration", "system"],
+        "T",
+        "tests",
+        ["integration", "system"],
         checker=lambda *a, **k: calls.append(1) or [],
         regenerate=lambda *a, **k: rewrites.append(a),
-        printer=lambda *a: None)
+        printer=lambda *a: None,
+    )
     assert remaining == [] and len(calls) == 1 and rewrites == []
 
 
@@ -261,9 +286,14 @@ def test_a_finding_rewrites_only_the_suite_named_with_guidance_then_checks_once_
         rewrites.append((stage, seed, guidance))
 
     remaining = orch.check_and_repair_suites(
-        "T", "tests", ["integration", "system"], seed=42,
+        "T",
+        "tests",
+        ["integration", "system"],
+        seed=42,
         checker=lambda *a, **k: results.pop(0),
-        regenerate=regenerate, printer=lambda *a: None)
+        regenerate=regenerate,
+        printer=lambda *a: None,
+    )
     assert remaining == [] and results == []
     assert [stage for stage, _, _ in rewrites] == ["integration"]
     stage, seed, guidance = rewrites[0]
@@ -275,9 +305,13 @@ def test_a_finding_that_names_no_suite_rewrites_every_generated_suite(no_log):
     results = [[dict(FINDING, suite="")], []]
     rewrites = []
     orch.check_and_repair_suites(
-        "T", "tests", ["integration", "system"],
+        "T",
+        "tests",
+        ["integration", "system"],
         checker=lambda *a, **k: results.pop(0),
-        regenerate=lambda stage, *a, **k: rewrites.append(stage), printer=lambda *a: None)
+        regenerate=lambda stage, *a, **k: rewrites.append(stage),
+        printer=lambda *a: None,
+    )
     assert rewrites == ["integration", "system"]
 
 
@@ -285,9 +319,13 @@ def test_a_persisting_finding_is_reported_and_the_run_continues(no_log):
     """At most one rewrite, and never an exception: the check is advice."""
     rewrites, lines = [], []
     remaining = orch.check_and_repair_suites(
-        "T", "tests", ["integration"],
+        "T",
+        "tests",
+        ["integration"],
         checker=lambda *a, **k: [FINDING],
-        regenerate=lambda stage, *a, **k: rewrites.append(stage), printer=lines.append)
+        regenerate=lambda stage, *a, **k: rewrites.append(stage),
+        printer=lines.append,
+    )
     assert remaining == [FINDING]
     assert rewrites == ["integration"]
     assert any("still disagree" in line for line in lines)
@@ -315,17 +353,22 @@ def test_guidance_is_passed_to_a_generator_only_when_there_is_some(tmp_path, no_
         seen.append(guidance)
         return "def test_a():\n    assert 1 + 1 == 2\n"
 
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (old_style, "test_integration.py")})
+    monkeypatch.setattr(
+        orch, "TEST_GENERATORS", {"integration": (old_style, "test_integration.py")}
+    )
     orch.generate_and_write_tests("integration", str(tmp_path), "CALC_TAX", seed=1)
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (new_style, "test_integration.py")})
-    orch.generate_and_write_tests("integration", str(tmp_path), "CALC_TAX", seed=1, guidance="fix it")
+    monkeypatch.setattr(
+        orch, "TEST_GENERATORS", {"integration": (new_style, "test_integration.py")}
+    )
+    orch.generate_and_write_tests(
+        "integration", str(tmp_path), "CALC_TAX", seed=1, guidance="fix it"
+    )
     assert seen == ["old", "fix it"]
 
 
 def test_guidance_reaches_the_test_generation_prompt_and_its_mode(monkeypatch):
     import qikly.agent_api.agent_interface as ai
+
     seen = {}
 
     def capture(mode, prompt, seed=None):
@@ -334,6 +377,7 @@ def test_guidance_reaches_the_test_generation_prompt_and_its_mode(monkeypatch):
 
     monkeypatch.setattr(ai, "call_llm", capture)
     from qikly.paths import chdir_to_project_root
+
     chdir_to_project_root()
     ai.agent_generate_integration_tests("CALC_TAX", guidance="GUIDANCE-MARKER")
     assert seen["mode"] == "test_integration"
@@ -342,10 +386,13 @@ def test_guidance_reaches_the_test_generation_prompt_and_its_mode(monkeypatch):
 
 # ------------------------------------------------------- the stop message ---
 
+
 def test_alternating_tests_in_two_suites_are_named_in_the_hint():
-    trail = [("system", ("test_two_second_rule",)),
-             ("integration", ("test_pipeline_flow",)),
-             ("system", ("test_two_second_rule",))]
+    trail = [
+        ("system", ("test_two_second_rule",)),
+        ("integration", ("test_pipeline_flow",)),
+        ("system", ("test_two_second_rule",)),
+    ]
     hint = orch._disagreement_hint(trail)
     assert "test_two_second_rule" in hint and "test_pipeline_flow" in hint
     assert "'system' and 'integration' suites" in hint
@@ -370,6 +417,7 @@ def test_too_short_or_empty_trails_give_no_hint():
 
 # ------------------------------------------- the unit stage, stuck on one --
 
+
 def test_a_unit_test_that_never_passes_is_named_as_possibly_wrong(tmp_path):
     """
     The 0.5.9 demo: a rounding test expected 0.42 where round-half-up gives
@@ -383,7 +431,9 @@ def test_a_unit_test_that_never_passes_is_named_as_possibly_wrong(tmp_path):
         '    """Round half up.\n'
         "    # Criteria: 9\n"
         '    """\n'
-        "    assert 1 == 2\n", encoding="utf-8")
+        "    assert 1 == 2\n",
+        encoding="utf-8",
+    )
     trail = [("unit", ("test_rounding_half_up",))] * 3
     hint = orch._unit_stall_hint("unit", trail, str(tmp_path))
     assert "test_rounding_half_up (criterion 9)" in hint
@@ -414,4 +464,5 @@ def test_the_unit_hint_works_without_a_criteria_line(tmp_path):
 
 def test_the_router_sends_the_check_to_the_review_agent():
     from qikly.agent_api.providers import router as R
+
     assert R._MODE_ROLE["suite_consistency"] == "review"

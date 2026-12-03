@@ -3,6 +3,7 @@ The Ruff that CI installs, the one the pre-commit configuration pins and the one
 contributor guide names are the same version, so a commit that passes locally does not fail
 in CI, or the reverse, over a rule that one release added. And the hook runs the check CI runs.
 """
+
 import os
 import re
 
@@ -24,9 +25,13 @@ def _lint_job():
 
 def test_ci_the_hook_and_the_guide_pin_the_same_ruff():
     ci = re.findall(r'pip install "?ruff==([0-9][0-9.]*)', _lint_job())
-    hook = re.search(r"astral-sh/ruff-pre-commit\s+rev:\s*v([0-9][0-9.]*)", _read(".pre-commit-config.yaml"))
+    hook = re.search(
+        r"astral-sh/ruff-pre-commit\s+rev:\s*v([0-9][0-9.]*)", _read(".pre-commit-config.yaml")
+    )
     guide = re.search(r"pip install ruff==([0-9][0-9.]*)", _read("CONTRIBUTING.md"))
-    assert len(ci) == 1 and hook and guide, "a Ruff pin is missing from ci.yml, .pre-commit-config.yaml or CONTRIBUTING.md"
+    assert len(ci) == 1 and hook and guide, (
+        "a Ruff pin is missing from ci.yml, .pre-commit-config.yaml or CONTRIBUTING.md"
+    )
     assert ci[0] == hook.group(1) == guide.group(1)
 
 
@@ -39,3 +44,9 @@ def test_the_hook_runs_the_check_and_ci_runs_the_same_one():
     assert re.search(r"id:\s*ruff-check\b", _read(".pre-commit-config.yaml"))
     assert re.search(r"^\s*ruff check\s*$", _lint_job(), re.M)
     assert "ruff check" in _read("CONTRIBUTING.md")
+
+
+def test_the_hook_and_ci_both_check_the_layout():
+    assert re.search(r"id:\s*ruff-format\b", _read(".pre-commit-config.yaml"))
+    assert re.search(r"^\s*ruff format --check\s*$", _lint_job(), re.M)
+    assert "ruff format" in _read("CONTRIBUTING.md")

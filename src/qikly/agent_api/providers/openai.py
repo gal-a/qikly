@@ -19,7 +19,9 @@ DEFAULT_MODEL = DEFAULT_MODELS["openai"]
 def call_openai(prompt, seed=None):
     api_key = os.environ.get("API_KEY")
     if not api_key:
-        raise RuntimeError("API_KEY environment variable is not set (required for LLM_PROVIDER=openai)")
+        raise RuntimeError(
+            "API_KEY environment variable is not set (required for LLM_PROVIDER=openai)"
+        )
 
     model = os.environ.get("LLM_MODEL", DEFAULT_MODEL)
     client = OpenAI(api_key=api_key, timeout=request_timeout())

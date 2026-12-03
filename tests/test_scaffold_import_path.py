@@ -11,6 +11,7 @@ the patched copy returned PATCHED and the test saw ORIGINAL.
 This runs the same check: install the seed the way a run does, patch the copy,
 and run pytest the way run_tests.py does, from the project root. No model call.
 """
+
 import os
 import subprocess
 import sys
@@ -37,21 +38,36 @@ def _run_like_a_run(project, module_rel):
     code_dir = project / "outputs" / "agent_src" / "code" / task_id
     installed = install_seed(str(source), str(code_dir))
     with open(installed[0], "w", encoding="utf-8") as handle:
-        handle.write(PATCHED)                     # what the coding agent's PATCH does
+        handle.write(PATCHED)  # what the coding agent's PATCH does
 
     tests = project / "outputs" / "tests" / task_id / "integration"
     tests.mkdir(parents=True)
     (tests / "test_sees_the_patch.py").write_text(
         "import importlib\n"
         "def test_it():\n"
-        "    assert importlib.import_module(%r).run_billing(None, None) == 'PATCHED'\n"
-        % module, encoding="utf-8")
+        "    assert importlib.import_module(%r).run_billing(None, None) == 'PATCHED'\n" % module,
+        encoding="utf-8",
+    )
 
     env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
     proc = subprocess.run(
-        [sys.executable, "-m", "pytest", str(tests), "-q", "-p", "no:cacheprovider",
-         "-o", "addopts="],
-        cwd=str(project), env=env, capture_output=True, text=True, timeout=120)
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            str(tests),
+            "-q",
+            "-p",
+            "no:cacheprovider",
+            "-o",
+            "addopts=",
+        ],
+        cwd=str(project),
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
     return module, proc
 
 

@@ -23,6 +23,7 @@ is not there is dropped rather than trusted. A criterion judged from the
 module's purpose, because nothing written decides it, is marked for a person
 to check: those are the key parts of the draft.
 """
+
 import ast
 import functools
 import json
@@ -47,13 +48,16 @@ DOCS_LIMIT = 24000
 _ROOT_SKIP = re.compile(
     r"(?i)(?:(?:readme|licen[cs]e|copying)(?:[-_.][\w.-]*)?"
     r"|(?:notice|authors|contributors|contributing|code[-_]of[-_]conduct|security"
-    r"|governance|funding|third_party_notices)(?:\.[\w.]+)?)$")
+    r"|governance|funding|third_party_notices)(?:\.[\w.]+)?)$"
+)
 # At the top level only these: a .txt there is as often a diff, a test log or
 # saved output, whose code lines the docs filter cannot always recognise.
 _ROOT_SUFFIXES = (".md", ".rst", ".markdown")
 # A changelog names the module's functions in every entry and describes old
 # behaviour too, so it is read after every other page, and never crowds one out.
-_CHANGELOG = re.compile(r"(?i)(?:changelog|changes|history|news|release[-_]?notes)(?:[-_.][\w.-]*)?$")
+_CHANGELOG = re.compile(
+    r"(?i)(?:changelog|changes|history|news|release[-_]?notes)(?:[-_.][\w.-]*)?$"
+)
 # Set to 1 to keep --scaffold from calling a model, as the test suite does.
 NO_DRAFT = "QIKLY_NO_DRAFT"
 CHECK = "CHECK"
@@ -62,8 +66,10 @@ CHECK = "CHECK"
 # file for the first time, who does not know what a spec agent is.
 DRAFTED_DOCS = "Answer below drafted by qikly from your README, docs or docstrings:"
 READ_FIRST = "Read it before you run."
-GUESSED = ("your docs don't say. The answer below is qikly's guess from what the "
-           "module is for. " + READ_FIRST)
+GUESSED = (
+    "your docs don't say. The answer below is qikly's guess from what the "
+    "module is for. " + READ_FIRST
+)
 
 
 # ------------------------------------------------------- what it may read --
@@ -87,7 +93,8 @@ def _read_readme(path, root=None):
     if target and "\n" not in target and len(target) < 260:
         linked = os.path.normpath(os.path.join(os.path.dirname(path), target))
         inside = root is None or os.path.normcase(os.path.abspath(linked)).startswith(
-            os.path.normcase(os.path.abspath(root)) + os.sep)
+            os.path.normcase(os.path.abspath(root)) + os.sep
+        )
         if os.path.isfile(linked) and linked.lower().endswith(_DOC_SUFFIXES) and inside:
             with open(linked, encoding="utf-8-sig", errors="replace") as handle:
                 return handle.read()
@@ -196,8 +203,11 @@ def _code_lines(source):
             skip.update(range(top, node.body[0].lineno if node.body else node.lineno + 1))
         if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             first = node.body[0] if node.body else None
-            if (isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant)
-                    and isinstance(first.value.value, str)):
+            if (
+                isinstance(first, ast.Expr)
+                and isinstance(first.value, ast.Constant)
+                and isinstance(first.value.value, str)
+            ):
                 skip.update(range(first.lineno, first.end_lineno + 1))
         # The inside of a multi-line string stays code, even when it looks
         # like markup: a C, YAML or diff string can too. A template that
@@ -209,8 +219,11 @@ def _code_lines(source):
         if number in skip or line.lstrip().startswith("#"):
             continue
         line = _normal(line)
-        if (len(line) >= _SOURCE_LINE_MIN and re.search(r"[A-Za-z0-9]", line)
-                and not _IDIOM.match(line)):
+        if (
+            len(line) >= _SOURCE_LINE_MIN
+            and re.search(r"[A-Za-z0-9]", line)
+            and not _IDIOM.match(line)
+        ):
             out.add(line)
     return frozenset(out)
 
@@ -219,9 +232,11 @@ def _code_lines(source):
 # keyword argument with a literal default ("bg_rgb=None,") is one too: an API
 # list in the docs repeats them. One with a name as its value
 # ("url=UPLOAD_ENDPOINT_V2,") stays code.
-_IDIOM = re.compile(r"except.*:$|(\w+)=\1,?\)?$"
-                    r"|\w+=(?:None|True|False|-?\d[\d.]*|'[^']*'|\"[^\"]*\")(?:,|\)|,\))$"
-                    r"|super\(\)\.\w+\(.*\)$|return(?:self\.)?\w+$")
+_IDIOM = re.compile(
+    r"except.*:$|(\w+)=\1,?\)?$"
+    r"|\w+=(?:None|True|False|-?\d[\d.]*|'[^']*'|\"[^\"]*\")(?:,|\)|,\))$"
+    r"|super\(\)\.\w+\(.*\)$|return(?:self\.)?\w+$"
+)
 
 
 @functools.lru_cache(maxsize=64)
@@ -236,8 +251,11 @@ def _defined_names(source):
         tree = ast.parse(source)
     except SyntaxError:
         return frozenset()
-    return frozenset(node.name for node in tree.body
-                     if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))
+    return frozenset(
+        node.name
+        for node in tree.body
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+    )
 
 
 def _sibling_sources(module, source):
@@ -275,11 +293,13 @@ def _sibling_sources(module, source):
                     wanted.add(tuple(parts[1:]))
     found = []
     for parts in sorted(wanted):
-        for path in (os.path.join(here, *parts) + ".py",
-                     os.path.join(here, *parts, "__init__.py")):
+        for path in (os.path.join(here, *parts) + ".py", os.path.join(here, *parts, "__init__.py")):
             real = os.path.realpath(path)
-            if (os.path.isfile(real) and real != os.path.realpath(module)
-                    and real.startswith(here + os.sep)):
+            if (
+                os.path.isfile(real)
+                and real != os.path.realpath(module)
+                and real.startswith(here + os.sep)
+            ):
                 try:
                     with open(real, encoding="utf-8-sig", errors="replace") as handle:
                         found.append(handle.read())
@@ -296,6 +316,7 @@ def _own_code(module, source=None):
     """
     if source is None:
         from qikly.start import _read
+
         try:
             source = _read(module)
         except (OSError, ValueError):
@@ -333,9 +354,8 @@ def _is_source(line, own, in_code):
         return True
     index = _index(own)
     for at in range(len(line) - _GRAM + 1):
-        for code in index.get(line[at:at + _GRAM], ()):
-            if line.startswith(code, at) and (
-                    in_code or _OPERATOR.search(code)):
+        for code in index.get(line[at : at + _GRAM], ()):
+            if line.startswith(code, at) and (in_code or _OPERATOR.search(code)):
                 return True
     return False
 
@@ -362,10 +382,12 @@ def _docs_text_cached(root, own, defined, names):
         path = os.path.realpath(os.path.join(here, name))
         # The real file, inside the project, and a documentation file: a link
         # named usage.md that points at the module is code.
-        if (not os.path.isfile(path)
-                or not path.lower().endswith(_DOC_SUFFIXES)
-                or not path.startswith(root + os.sep)
-                or os.path.normcase(path) in seen):
+        if (
+            not os.path.isfile(path)
+            or not path.lower().endswith(_DOC_SUFFIXES)
+            or not path.startswith(root + os.sep)
+            or os.path.normcase(path) in seen
+        ):
             return
         seen.add(os.path.normcase(path))
         try:
@@ -390,8 +412,9 @@ def _docs_text_cached(root, own, defined, names):
         if not os.path.isdir(top):
             continue
         for here, dirs, files in os.walk(top):
-            dirs[:] = sorted(d for d in dirs
-                             if not d.startswith((".", "_")) and d not in ("build", "site"))
+            dirs[:] = sorted(
+                d for d in dirs if not d.startswith((".", "_")) and d not in ("build", "site")
+            )
             for name in sorted(files):
                 consider(here, name)
     # The project's top-level doc files besides the README, which is read on
@@ -420,8 +443,10 @@ def _docs_text_cached(root, own, defined, names):
 
 
 _CODE_DIRECTIVE = re.compile(r"^\s*\.\.\s+(?:code-block|code|sourcecode|literalinclude)::")
-_DEFINES = re.compile(r"\s*(?:(?:>>>|\.\.\.)\s*)?(?:async\s+)?"
-                      r"(?:def\s+(\w+)\s*\(|class\s+(\w+)\s*[(:])")
+_DEFINES = re.compile(
+    r"\s*(?:(?:>>>|\.\.\.)\s*)?(?:async\s+)?"
+    r"(?:def\s+(\w+)\s*\(|class\s+(\w+)\s*[(:])"
+)
 _INLINE_CODE = re.compile(r"^\s*(?:>>>|\.\.\.)(?:\s|$)|<pre|<code", re.IGNORECASE)
 
 
@@ -438,18 +463,29 @@ def _code_blocks(lines):
         # A line of tildes under a title, at least as long as the title and
         # followed by a blank line, is an rst section underline. A `~~~`
         # after a sentence, or with code right under it, is a fence.
-        if (fence and fence.group(1) == "~~~" and i and lines[i - 1].strip()
-                and not line.strip().strip("~")
-                and len(line.strip()) >= len(lines[i - 1].strip())
-                and (i + 1 >= len(lines) or not lines[i + 1].strip())):
+        if (
+            fence
+            and fence.group(1) == "~~~"
+            and i
+            and lines[i - 1].strip()
+            and not line.strip().strip("~")
+            and len(line.strip()) >= len(lines[i - 1].strip())
+            and (i + 1 >= len(lines) or not lines[i + 1].strip())
+        ):
             fence = None
-        rst = _CODE_DIRECTIVE.match(line) or (line.rstrip().endswith("::")
-                                                and not line.lstrip().startswith(".."))
+        rst = _CODE_DIRECTIVE.match(line) or (
+            line.rstrip().endswith("::") and not line.lstrip().startswith("..")
+        )
         # A Markdown code block that defines something: indented four spaces,
         # after a blank line. Other indented text is left as prose: rst
         # indents the bodies of its directives, and those are documentation.
-        indented = (not fence and not rst and re.match(r"(?: {4}|\t)\S", line)
-                    and (i == 0 or not lines[i - 1].strip()) and _DEFINES.match(line))
+        indented = (
+            not fence
+            and not rst
+            and re.match(r"(?: {4}|\t)\S", line)
+            and (i == 0 or not lines[i - 1].strip())
+            and _DEFINES.match(line)
+        )
         if not (fence or rst or indented):
             i += 1
             continue
@@ -474,8 +510,9 @@ def _code_blocks(lines):
             i += 1
             continue  # nothing indented under the header: not a block
         j = start
-        while j < len(lines) and (not lines[j].strip()
-                                  or len(lines[j]) - len(lines[j].lstrip()) >= depth):
+        while j < len(lines) and (
+            not lines[j].strip() or len(lines[j]) - len(lines[j].lstrip()) >= depth
+        ):
             j += 1
         if indented:
             blocks.append((i, j, i, None))
@@ -491,13 +528,17 @@ def _looks_like_python(text):
         tree = ast.parse(text)
     except (SyntaxError, ValueError):
         return False
-    return any(isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-               for node in tree.body)
+    return any(
+        isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+        for node in tree.body
+    )
 
 
 _PROMPT = re.compile(r"^(\s*)(?:>>> |\.\.\. )")
-_STATEMENT = re.compile(r"^\s*(?:return|raise|yield|if|elif|for|while|with|try|assert|await)\b"
-                        r"|^\s*[\w.\[\]]+\s*[-+*/%|&]?=(?!=)|^\s+[\w.]+\(.*\)\s*$")
+_STATEMENT = re.compile(
+    r"^\s*(?:return|raise|yield|if|elif|for|while|with|try|assert|await)\b"
+    r"|^\s*[\w.\[\]]+\s*[-+*/%|&]?=(?!=)|^\s+[\w.]+\(.*\)\s*$"
+)
 
 
 def _has_body(block):
@@ -505,8 +546,9 @@ def _has_body(block):
     A block whose definitions do something: a statement under a def beyond a
     docstring, `...` or `pass`. A list of signatures is an API reference.
     """
-    plain = [_PROMPT.sub(r"\1", line) for line in block
-             if not re.match(r"\s*(?:```|~~~)", line)]  # a closing fence
+    plain = [
+        _PROMPT.sub(r"\1", line) for line in block if not re.match(r"\s*(?:```|~~~)", line)
+    ]  # a closing fence
     try:
         tree = ast.parse(textwrap.dedent("\n".join(plain)))
     except (SyntaxError, ValueError):
@@ -515,7 +557,8 @@ def _has_body(block):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for stmt in node.body:
                 if isinstance(stmt, ast.Pass) or (
-                        isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)):
+                    isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Constant)
+                ):
                     continue  # pass, a docstring or `...`
                 return True
     return False
@@ -544,8 +587,11 @@ def _without_code(text, own, defined=frozenset()):
     for first, end, body, _ in blocks:
         for k in range(body, end):
             in_code[k] = True
-    source = ([_is_source(line, own, code) for line, code in zip(lines, in_code)]
-              if own else [False] * len(lines))
+    source = (
+        [_is_source(line, own, code) for line, code in zip(lines, in_code)]
+        if own
+        else [False] * len(lines)
+    )
     # Much of the module, and most of the page: a copy of the code that did
     # not parse as a whole. (One that parses was caught above.)
     matched = sum(source)
@@ -559,12 +605,14 @@ def _without_code(text, own, defined=frozenset()):
         held = sum(source[body:end])
         # One shared line ("id: Mapped[int] = mapped_column(") in a user's own
         # example costs that line; two, or a third of the block, are a body.
-        if names and ((names & defined and _has_body(block)) or held >= 2
-                      or (held and held * 3 >= sum(1 for b in block if b.strip()))):
+        if names and (
+            (names & defined and _has_body(block))
+            or held >= 2
+            or (held and held * 3 >= sum(1 for b in block if b.strip()))
+        ):
             for k in range(first, end):
                 drop[k] = k != kept
-    return "\n".join(line for k, line in enumerate(lines)
-                     if not drop[k] and not source[k])
+    return "\n".join(line for k, line in enumerate(lines) if not drop[k] and not source[k])
 
 
 def all_docs(module, cwd):
@@ -608,8 +656,9 @@ def interface_text(source):
             if doc:
                 lines.append(f'    """{doc.strip()}"""')
             for item in node.body:
-                if (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
-                        and (not item.name.startswith("_") or item.name == "__init__")):
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and (
+                    not item.name.startswith("_") or item.name == "__init__"
+                ):
                     signature(item, "    ")
     return "\n".join(lines)
 
@@ -629,6 +678,7 @@ def _public_top(tree):
     top_definitions): msgspec-ext defines _EmailStr and exports EmailStr.
     """
     from qikly.scaffold import top_definitions
+
     return top_definitions(tree)
 
 
@@ -645,9 +695,12 @@ def public_docstrings(source):
     for node in _public_top(tree):
         nodes.append(node)
         if isinstance(node, ast.ClassDef):
-            nodes += [item for item in node.body
-                      if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
-                      and (not item.name.startswith("_") or item.name == "__init__")]
+            nodes += [
+                item
+                for item in node.body
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and (not item.name.startswith("_") or item.name == "__init__")
+            ]
     return [doc for doc in (ast.get_docstring(n) for n in nodes) if doc]
 
 
@@ -658,6 +711,7 @@ def documentation(module, cwd):
     could pass the minimum while the agent itself saw only function names.
     """
     from qikly.start import _read
+
     return (all_docs(module, cwd) + "\n" + "\n".join(public_docstrings(_read(module)))).strip()
 
 
@@ -677,8 +731,11 @@ def public_callers(source):
     calls = {}
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            calls[node.name] = {c.func.id for c in ast.walk(node)
-                                if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)}
+            calls[node.name] = {
+                c.func.id
+                for c in ast.walk(node)
+                if isinstance(c, ast.Call) and isinstance(c.func, ast.Name)
+            }
     reach = {}
     for name in calls:
         if name.startswith("_"):
@@ -719,8 +776,9 @@ def with_parameters(questions, source):
     out = []
     for q in questions:
         line, code = q.get("line"), q.get("code") or ""
-        here = [n for start, first, n in signatures
-                if isinstance(line, int) and start <= line < first]
+        here = [
+            n for start, first, n in signatures if isinstance(line, int) and start <= line < first
+        ]
         found = _PARAMETER.match(code)
         name = found.group(1) if found and here else None
         if name and _defaults_on_line(here[-1], line) > 1:
@@ -741,8 +799,9 @@ def with_parameters(questions, source):
 def _defaults_on_line(node, line):
     """How many of the function's parameter defaults sit on `line`."""
     a = node.args
-    return sum(1 for d in list(a.defaults) + list(a.kw_defaults)
-               if d is not None and d.lineno == line)
+    return sum(
+        1 for d in list(a.defaults) + list(a.kw_defaults) if d is not None and d.lineno == line
+    )
 
 
 def _default_on_line(node, line, change):
@@ -757,13 +816,16 @@ def _default_on_line(node, line, change):
         return None
     a = node.args
     positional = a.posonlyargs + a.args
-    pairs = list(zip(positional[len(positional) - len(a.defaults):], a.defaults))
+    pairs = list(zip(positional[len(positional) - len(a.defaults) :], a.defaults))
     pairs += [(arg, d) for arg, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None]
     value = before.group(1)
-    holding = [(arg.arg, d) for arg, d in pairs
-               if d.lineno == line and arg.arg not in ("self", "cls")
-               and any(isinstance(n, ast.Constant) and ast.unparse(n) == value
-                       for n in ast.walk(d))]
+    holding = [
+        (arg.arg, d)
+        for arg, d in pairs
+        if d.lineno == line
+        and arg.arg not in ("self", "cls")
+        and any(isinstance(n, ast.Constant) and ast.unparse(n) == value for n in ast.walk(d))
+    ]
     # One default holds the flipped value (ydnatl's index=-1, whose 1 is
     # flipped), or several are exactly that value; otherwise the change could
     # be in any of them (a=1, b=-1, key=lambda x: x + 1), so none is named.
@@ -785,13 +847,17 @@ def in_classes(questions, source):
         tree = ast.parse(source)
     except SyntaxError:
         return questions
-    spans = [(n.lineno, getattr(n, "end_lineno", n.lineno), n.name)
-             for n in tree.body if isinstance(n, ast.ClassDef)]
+    spans = [
+        (n.lineno, getattr(n, "end_lineno", n.lineno), n.name)
+        for n in tree.body
+        if isinstance(n, ast.ClassDef)
+    ]
     out = []
     for q in questions:
         line, name = q.get("line"), q.get("function")
-        owner = next((c for start, end, c in spans
-                      if isinstance(line, int) and start <= line <= end), None)
+        owner = next(
+            (c for start, end, c in spans if isinstance(line, int) and start <= line <= end), None
+        )
         if owner and name and "." not in name and name != owner:
             q = dict(q, function=owner if name == "__init__" else f"{owner}.{name}")
         out.append(q)
@@ -818,8 +884,13 @@ def neutral_question(q, callers=None):
         code = [x for x in spans if not _LITERAL.match(x.strip())]
         if code and n < len(sentences) - 1:
             continue
-        kept.append(re.sub(r"`([^`]*)`", lambda m: m.group(1)
-                           if _LITERAL.match(m.group(1).strip()) else "it", sentence))
+        kept.append(
+            re.sub(
+                r"`([^`]*)`",
+                lambda m: m.group(1) if _LITERAL.match(m.group(1).strip()) else "it",
+                sentence,
+            )
+        )
     where = q.get("function") or ""
     users = (callers or {}).get(where)
     if where and users:
@@ -830,9 +901,9 @@ def neutral_question(q, callers=None):
 
 # -------------------------------------------------------------- the agent --
 
+
 def build_prompt(name, readme, interface, questions, callers=None):
-    numbered = "\n".join(f"{n}. {neutral_question(q, callers)}"
-                         for n, q in enumerate(questions, 1))
+    numbered = "\n".join(f"{n}. {neutral_question(q, callers)}" for n, q in enumerate(questions, 1))
     return f"""You are writing the acceptance criteria for an existing Python module,
 {name}, as its owner would: from what the module is for, never from what its
 code happens to do. You are not shown the code, only its documentation.
@@ -909,8 +980,11 @@ def quoted(quote, documentation):
     # A quote is what lets an answer skip review, so it has to say something:
     # "slug", "a" and "Slug ... configurable" all passed, being somewhere in
     # any README. Four words in all, and two in every piece an ellipsis joins.
-    if (not pieces or sum(len(p.split()) for p in pieces) < QUOTE_WORDS
-            or any(len(p.split()) < 2 for p in pieces)):
+    if (
+        not pieces
+        or sum(len(p.split()) for p in pieces) < QUOTE_WORDS
+        or any(len(p.split()) < 2 for p in pieces)
+    ):
         return False
     at = 0
     for piece in pieces:
@@ -945,17 +1019,23 @@ def interface_names(source):
     `smart_truncate` elsewhere and re-exports it from `slugify.py`.
     """
     from qikly.scaffold import read_interface
+
     try:
         names = {m.name.rpartition(".")[2] for m in read_interface(source)}
         tree = ast.parse(source)
     except SyntaxError:
         return set()
     for node in tree.body:
-        if (isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "__all__"
-                                                 for t in node.targets)
-                and isinstance(node.value, (ast.List, ast.Tuple))):
-            names |= {e.value for e in node.value.elts
-                      if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+        if (
+            isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == "__all__" for t in node.targets)
+            and isinstance(node.value, (ast.List, ast.Tuple))
+        ):
+            names |= {
+                e.value
+                for e in node.value.elts
+                if isinstance(e, ast.Constant) and isinstance(e.value, str)
+            }
     return names
 
 
@@ -971,15 +1051,18 @@ _ONLY_WORKS = re.compile(
     r"\b(?:runs?|succeeds?|works?|completes?|executes?)\b"
     r"|\bwithout (?:an? )?(?:error|exception)s?\b"
     r"|\b(?:does not|doesn't|never) (?:raises?|fails?|errors?|crash(?:es)?)\b"
-    r"|\bno (?:error|exception)s?\b", re.IGNORECASE)
+    r"|\bno (?:error|exception)s?\b",
+    re.IGNORECASE,
+)
 # What a criterion says when it does name an outcome.
 _RESULT_VERB = (
     r"\b(?:return|raise|equal|give|yield|produce|contain|include|become|hold|write"
     r"|print|reject|accept|leave|clear|remove|add|set|keep|output|exist|emit|log"
-    r"|store|save|create|delete|update|append|match)(?:s|es|ing|ed)?\b")
+    r"|store|save|create|delete|update|append|match)(?:s|es|ing|ed)?\b"
+)
 _STATES_A_RESULT = re.compile(
-    _RESULT_VERB + r"|\b(?:is|are|has|have)\b|==|!=|\bTrue\b|\bFalse\b|\bNone\b",
-    re.IGNORECASE)
+    _RESULT_VERB + r"|\b(?:is|are|has|have)\b|==|!=|\bTrue\b|\bFalse\b|\bNone\b", re.IGNORECASE
+)
 # A condition says when, not what: "works when x is 0" names no result. It
 # ends at a comma, a semicolon or an "and" that goes on to a result:
 # "succeeds when the server is up and returns the body" and "works when the
@@ -987,8 +1070,9 @@ _STATES_A_RESULT = re.compile(
 # is 0 and y is 1" is read as naming one too, a missed warning, not a false one.
 _CONDITION = re.compile(
     r"\b(?:when|whenever|if|unless|for|given|on)\b.*?"
-    r"(?=[,;]|\band\b(?=[^,;]*?(?:%s|\b(?:is|are|equals?|says?|has|have)\b))|$)"
-    % _RESULT_VERB, re.IGNORECASE)
+    r"(?=[,;]|\band\b(?=[^,;]*?(?:%s|\b(?:is|are|equals?|says?|has|have)\b))|$)" % _RESULT_VERB,
+    re.IGNORECASE,
+)
 # A call, its name included: "update(cfg) works" names no result, though
 # "update" is a result verb.
 _BRACKETED_CALL = re.compile(r"[A-Za-z_][\w.]*\x01")
@@ -1015,9 +1099,11 @@ def weak_criterion(criterion):
     rest = _CONDITION.sub(" ", _ONLY_WORKS.sub(" ", rest))
     if _STATES_A_RESULT.search(rest) or _STATED_VALUE.search(rest):
         return None
-    return ("it names no expected value: a test written from it passes "
-            "whatever the call returns. Say what the call should return, "
-            "raise or change")
+    return (
+        "it names no expected value: a test written from it passes "
+        "whatever the call returns. Say what the call should return, "
+        "raise or change"
+    )
 
 
 def other_function(quote, criterion, names):
@@ -1034,8 +1120,10 @@ def other_function(quote, criterion, names):
     """
     shown, used = _calls(quote, names), _calls(criterion, names)
     if shown and used and not set(shown) & set(used):
-        return (f"the quote's example calls {', '.join(sorted(shown))}(), and this "
-                f"answer calls {', '.join(sorted(used))}() instead")
+        return (
+            f"the quote's example calls {', '.join(sorted(shown))}(), and this "
+            f"answer calls {', '.join(sorted(used))}() instead"
+        )
     # The same function, other arguments: the expected result is then the
     # agent's, not the documentation's. price-parser's docstring showed
     # parse_number("12,34") and the answer asked about "12€34"; tabulate's
@@ -1043,16 +1131,17 @@ def other_function(quote, criterion, names):
     # its own table.
     for name in sorted(set(shown) & set(used)):
         if not used[name] & shown[name]:
-            return (f"the quote's example calls {name}() with other arguments, so "
-                    f"the expected result here is the agent's, not your documentation's")
+            return (
+                f"the quote's example calls {name}() with other arguments, so "
+                f"the expected result here is the agent's, not your documentation's"
+            )
     # The same call, another result: the quote shows `slugify('one two') ==
     # 'one-two'` and the answer says it returns 'one_two'. Only compared when
     # both say what comes back, after spacing and quote marks are evened out.
     told, said = _results(quote, names), _results(criterion, names)
     for key in sorted(set(told) & set(said)):
         if told[key] != said[key]:
-            return (f"the quote's example of {key[0]}() gives another result than this "
-                    f"answer does")
+            return f"the quote's example of {key[0]}() gives another result than this answer does"
     return None
 
 
@@ -1075,7 +1164,7 @@ def _call_spans(text, names):
             elif text[at] in ")]}":
                 depth -= 1
                 if depth == 0:
-                    yield name, text[start + 1:at], at + 1
+                    yield name, text[start + 1 : at], at + 1
                     break
 
 
@@ -1115,9 +1204,13 @@ def draft(module, cwd, questions, seed=None, call=None):
     source = _read(module)
     readme = all_docs(module, cwd)
     interface = interface_text(source)
-    prompt = build_prompt(os.path.basename(module), readme, interface,
-                          in_classes(with_parameters(questions, source), source),
-                          public_callers(source))
+    prompt = build_prompt(
+        os.path.basename(module),
+        readme,
+        interface,
+        in_classes(with_parameters(questions, source), source),
+        public_callers(source),
+    )
     if call is None:
         from qikly.agent_api.call_llm import call_llm as call
     if seed is None:
@@ -1165,12 +1258,16 @@ def draft(module, cwd, questions, seed=None, call=None):
             # A quote that is not there is a claim with nothing behind it.
             dropped += 1
             continue
-        why = ((other_function(quote, criterion, names) if source_of == "docs" else None)
-               or weak_criterion(criterion))
-        answers[number] = {"criterion": criterion_text(criterion),
-                           "source": source_of, "quote": " ".join(quote.split()),
-                           "check": source_of == "purpose" or bool(item.get("check")) or bool(why),
-                           "why": why}
+        why = (
+            other_function(quote, criterion, names) if source_of == "docs" else None
+        ) or weak_criterion(criterion)
+        answers[number] = {
+            "criterion": criterion_text(criterion),
+            "source": source_of,
+            "quote": " ".join(quote.split()),
+            "check": source_of == "purpose" or bool(item.get("check")) or bool(why),
+            "why": why,
+        }
     requirements = data.get("requirements")
     requirements = " ".join(requirements.split()) if isinstance(requirements, str) else None
     # The requirements line is the one thing drafted here that the coding
@@ -1182,17 +1279,24 @@ def draft(module, cwd, questions, seed=None, call=None):
     leaked = False
     if requirements:
         from qikly.from_doc import restated
+
         criteria = [a["criterion"] for a in answers.values()]
         calls = {c for a in answers.values() for c in _CALL_TEXT.findall(a["criterion"])}
         leaked = bool(restated([requirements], criteria)) or any(
-            call in requirements for call in calls)
+            call in requirements for call in calls
+        )
         if leaked:
             requirements = None
-    return {"requirements": requirements, "answers": answers, "dropped": dropped,
-            "requirements_dropped": leaked}
+    return {
+        "requirements": requirements,
+        "answers": answers,
+        "dropped": dropped,
+        "requirements_dropped": leaked,
+    }
 
 
 # ---------------------------------------------------- into the task file --
+
 
 def _quote(text):
     return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -1211,8 +1315,11 @@ def apply(text, drafted):
         for i, line in enumerate(lines):
             if line.startswith("  - ") and REQUIREMENT_MARK in line:
                 lines[i] = "  - " + _quote(_printable(drafted["requirements"]))
-                lines.insert(i, "  #? Drafted by qikly from your README, docs and docstrings. "
-                                "Change it if it misses the point.")
+                lines.insert(
+                    i,
+                    "  #? Drafted by qikly from your README, docs and docstrings. "
+                    "Change it if it misses the point.",
+                )
                 break
     start = next((i for i, l in enumerate(lines) if l.startswith("acceptance_criteria:")), None)
     if start is None:
@@ -1226,10 +1333,11 @@ def apply(text, drafted):
             number += 1
             answer = drafted["answers"].get(number)
             if answer:
-                note = (f'  #? {DRAFTED_DOCS} "{_printable(answer["quote"])}". '
-                        f"Keep it, or change it."
-                        if answer["source"] == "docs" else
-                        f"  #? {CHECK}: {GUESSED}")
+                note = (
+                    f'  #? {DRAFTED_DOCS} "{_printable(answer["quote"])}". Keep it, or change it.'
+                    if answer["source"] == "docs"
+                    else f"  #? {CHECK}: {GUESSED}"
+                )
                 lines[i] = "  - " + _quote(criterion_text(answer["criterion"]))
                 lines.insert(i, note)
                 done += 1

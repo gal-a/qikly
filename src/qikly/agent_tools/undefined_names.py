@@ -29,6 +29,7 @@ check only fires where the answer is not in doubt.
 It is also not a type checker and not pyflakes. It looks for one mistake, the
 one seen in real output, and leaves everything else to pytest.
 """
+
 import ast
 import builtins
 
@@ -115,8 +116,7 @@ def _walk_this_scope(node):
             # def, so `f = lambda: LATER` followed by `LATER = 5` is legal and
             # was being reported. The first of the two conditions this replaces
             # was dead: a node is never its own descendant.
-            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                  ast.ClassDef, ast.Lambda)):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)):
                 continue
             stack.append(child)
 
@@ -176,8 +176,14 @@ def _parameters(func):
 # bound inside one can legitimately be read before the binding is reached in
 # source order. Anything containing one of these is left alone entirely.
 _REORDERING = tuple(
-    node for node in (
-        ast.For, ast.AsyncFor, ast.While, ast.Try, ast.If, ast.With,
+    node
+    for node in (
+        ast.For,
+        ast.AsyncFor,
+        ast.While,
+        ast.Try,
+        ast.If,
+        ast.With,
         ast.AsyncWith,
         # `match` has the same shape as `if`: one branch runs and the others
         # bind nothing. It also binds through MatchAs.name rather than a Name
@@ -185,7 +191,9 @@ _REORDERING = tuple(
         # if the ordering were followed.
         getattr(ast, "Match", None),
         getattr(ast, "TryStar", None),
-    ) if node is not None)
+    )
+    if node is not None
+)
 
 
 def undefined_uses(source):
@@ -228,8 +236,7 @@ def _check_scope(scope, outer_bound, label, problems):
     # here. A body that builds a fixture and calls the code under test is
     # straight-line, which is the shape worth checking. Nested scopes are
     # still checked on their own terms.
-    reordering = any(isinstance(n, _REORDERING)
-                     for n in _walk_this_scope(scope))
+    reordering = any(isinstance(n, _REORDERING) for n in _walk_this_scope(scope))
 
     # Everything this scope binds, anywhere in it, for the benefit of scopes
     # nested inside it.
@@ -251,13 +258,11 @@ def _check_scope(scope, outer_bound, label, problems):
         inner_outer = set(outer_bound) | _parameters(scope) | everything_here
 
     for statement in scope.body:
-        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef,
-                                  ast.ClassDef)):
+        if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             # Its name is available here from this point; its body is checked
             # against the enclosing bindings without ordering.
             bound |= _bound_by(statement)
-            _check_scope(statement, inner_outer,
-                         "%s.%s" % (label, statement.name), problems)
+            _check_scope(statement, inner_outer, "%s.%s" % (label, statement.name), problems)
             continue
 
         if not reordering:
@@ -281,5 +286,7 @@ def describe(source):
     detail = "%s() reads %r before anything assigns it" % (first[0], first[1])
     if len(problems) > 1:
         detail += ", and %d other name%s like it" % (
-            len(problems) - 1, "" if len(problems) == 2 else "s")
+            len(problems) - 1,
+            "" if len(problems) == 2 else "s",
+        )
     return detail

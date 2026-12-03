@@ -20,6 +20,7 @@ ordinary growth, needs changing only when you cross the next hundred, and can
 never overstate. The only thing it must not do is undersell badly, so this also
 fails when the floor falls more than `STALE_BY` behind.
 """
+
 import os
 import re
 from urllib.parse import unquote
@@ -37,14 +38,14 @@ STALE_BY = 250
 def _badge_floor():
     with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as handle:
         readme = handle.read()
-    found = re.search(r"workflow/status/gal-a/qikly/ci\.yml\?[^)\s]*label=([^&)\s]+)",
-                      readme)
+    found = re.search(r"workflow/status/gal-a/qikly/ci\.yml\?[^)\s]*label=([^&)\s]+)", readme)
     assert found, "the README's CI badge no longer carries a test count label"
     label = unquote(found.group(1))
     number = re.match(r"([\d,]+)\+ tests$", label)
     assert number, (
         "the CI badge label should read like '1,500+ tests', with the plus, "
-        "because it is a floor and not a count. Got %r" % label)
+        "because it is a floor and not a count. Got %r" % label
+    )
     return int(number.group(1).replace(",", ""))
 
 
@@ -64,21 +65,28 @@ def test_the_readme_badge_is_a_floor_this_run_clears(request):
     # skipped itself on the full run, on CI, and inside the release gate. The
     # count said 1619 collected and the skip reason said "partial".
     typed = list(getattr(request.config.invocation_params, "args", ()))
-    named_paths = [arg for arg in typed
-                   if not arg.startswith("-")
-                   and (os.path.exists(arg.split("::")[0]) or arg.endswith(".py"))]
-    if (collected < floor // 2 or request.config.option.keyword
-            or request.config.option.markexpr or named_paths):
-        pytest.skip("a partial run (%d tests collected) cannot check the badge"
-                    % collected)
+    named_paths = [
+        arg
+        for arg in typed
+        if not arg.startswith("-") and (os.path.exists(arg.split("::")[0]) or arg.endswith(".py"))
+    ]
+    if (
+        collected < floor // 2
+        or request.config.option.keyword
+        or request.config.option.markexpr
+        or named_paths
+    ):
+        pytest.skip("a partial run (%d tests collected) cannot check the badge" % collected)
 
     assert collected >= floor, (
         "the README badge claims more than %d tests but this full run collected "
         "%d. Lower the badge to the hundred below %d; it is a floor, so it must "
-        "be true on every machine and on CI." % (floor, collected, collected))
+        "be true on every machine and on CI." % (floor, collected, collected)
+    )
     assert collected - floor < STALE_BY, (
         "the README badge floor of %d is %d tests behind this run's %d. Raise it "
-        "to the hundred below %d." % (floor, collected - floor, collected, collected))
+        "to the hundred below %d." % (floor, collected - floor, collected, collected)
+    )
 
 
 def test_the_badge_floor_is_a_round_number():
@@ -87,8 +95,8 @@ def test_the_badge_floor_is_a_round_number():
     again next week. Rounding to a hundred is what makes it stable.
     """
     assert _badge_floor() % 100 == 0, (
-        "round the badge floor down to a hundred, so ordinary growth does not "
-        "need a README edit")
+        "round the badge floor down to a hundred, so ordinary growth does not need a README edit"
+    )
 
 
 def test_the_badge_check_actually_runs_on_a_full_run(request):
@@ -103,12 +111,17 @@ def test_the_badge_check_actually_runs_on_a_full_run(request):
     is the one thing the check above cannot say about itself.
     """
     typed = list(getattr(request.config.invocation_params, "args", ()))
-    named = [arg for arg in typed
-             if not arg.startswith("-")
-             and (os.path.exists(arg.split("::")[0]) or arg.endswith(".py"))]
+    named = [
+        arg
+        for arg in typed
+        if not arg.startswith("-") and (os.path.exists(arg.split("::")[0]) or arg.endswith(".py"))
+    ]
     if named or request.config.option.keyword or request.config.option.markexpr:
-        pytest.skip("this run did name a subset, so the badge check is right "
-                    "to skip and there is nothing to assert")
+        pytest.skip(
+            "this run did name a subset, so the badge check is right "
+            "to skip and there is nothing to assert"
+        )
     assert request.session.testscollected > 1000, (
         "a full run collected %d tests, which is too few for the badge check "
-        "to be meaningful" % request.session.testscollected)
+        "to be meaningful" % request.session.testscollected
+    )

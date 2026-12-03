@@ -14,6 +14,7 @@ trailing comment at all.
 
 It is a sidecar file now, one accepted row per line, next to the data.
 """
+
 import csv
 import io
 
@@ -24,9 +25,7 @@ def test_an_inline_marker_would_have_corrupted_the_row():
     """Why the sidecar exists, demonstrated rather than asserted."""
     sample = "transaction_id,amount,date\nTXN-1012,0.00,2026-01-10  # proposed\n"
     row = next(iter(csv.DictReader(io.StringIO(sample))))
-    assert row["date"] != "2026-01-10", (
-        "if this ever passes, an inline marker is safe after all"
-    )
+    assert row["date"] != "2026-01-10", "if this ever passes, an inline marker is safe after all"
     assert "# proposed" in row["date"]
 
 
@@ -37,8 +36,8 @@ def test_a_row_that_merely_says_proposed_does_not_count(tmp_path, monkeypatch):
     must not be counted, however much it looks like a claim.
     """
     monkeypatch.setattr(
-        pf, "task_config_path",
-        lambda t: _task(tmp_path, ["1,5", "2,6  # proposed"], accepted=[]))
+        pf, "task_config_path", lambda t: _task(tmp_path, ["1,5", "2,6  # proposed"], accepted=[])
+    )
     machine, total = pf._machine_share("T")
     assert (machine, total) == (0, 2)
 
@@ -49,20 +48,20 @@ def test_the_sidecar_is_hidden_so_it_is_not_mistaken_for_data():
 
 def _task(tmp_path, rows, accepted=None):
     fixture = tmp_path / "input_01.csv"
-    fixture.write_text("id,amount" + chr(10) + chr(10).join(rows) + chr(10),
-                       encoding="utf-8")
+    fixture.write_text("id,amount" + chr(10) + chr(10).join(rows) + chr(10), encoding="utf-8")
     if accepted is not None:
-        (tmp_path / pf.ACCEPTED_FILE).write_text(
-            chr(10).join(accepted) + chr(10), encoding="utf-8")
+        (tmp_path / pf.ACCEPTED_FILE).write_text(chr(10).join(accepted) + chr(10), encoding="utf-8")
     config = tmp_path / "T.yaml"
-    config.write_text('inputs:' + chr(10) + '  - "' + fixture.as_posix() + '"' + chr(10),
-                      encoding="utf-8")
+    config.write_text(
+        "inputs:" + chr(10) + '  - "' + fixture.as_posix() + '"' + chr(10), encoding="utf-8"
+    )
     return str(config)
 
 
 def test_the_share_counts_only_rows_that_were_accepted(tmp_path, monkeypatch):
-    monkeypatch.setattr(pf, "task_config_path",
-                        lambda t: _task(tmp_path, ["1,5", "2,6"], accepted=["2,6"]))
+    monkeypatch.setattr(
+        pf, "task_config_path", lambda t: _task(tmp_path, ["1,5", "2,6"], accepted=["2,6"])
+    )
     assert pf._machine_share("T") == (1, 2)
 
 
@@ -71,14 +70,14 @@ def test_data_nobody_proposed_reads_as_entirely_yours(tmp_path, monkeypatch):
     The share must not rise on its own. It moves only when a person accepts
     something, which is what makes it a measure of drift rather than activity.
     """
-    monkeypatch.setattr(pf, "task_config_path",
-                        lambda t: _task(tmp_path, ["1,5", "2,6"]))
+    monkeypatch.setattr(pf, "task_config_path", lambda t: _task(tmp_path, ["1,5", "2,6"]))
     assert pf._machine_share("T") == (0, 2)
 
 
 def test_the_share_appears_in_the_report(tmp_path, monkeypatch):
-    monkeypatch.setattr(pf, "task_config_path",
-                        lambda t: _task(tmp_path, ["1,5", "2,6"], accepted=["2,6"]))
+    monkeypatch.setattr(
+        pf, "task_config_path", lambda t: _task(tmp_path, ["1,5", "2,6"], accepted=["2,6"])
+    )
     assert "1 of 2 rows" in pf.render("T", ["c"], [{"criterion": 1, "covered": True}])
 
 
@@ -89,5 +88,4 @@ def test_a_task_whose_files_cannot_be_read_still_renders(tmp_path, monkeypatch):
     """
     monkeypatch.setattr(pf, "task_config_path", lambda t: str(tmp_path / "gone.yaml"))
     assert pf._machine_share("T") == (0, 0)
-    assert "Nothing to propose" in pf.render(
-        "T", ["c"], [{"criterion": 1, "covered": True}])
+    assert "Nothing to propose" in pf.render("T", ["c"], [{"criterion": 1, "covered": True}])

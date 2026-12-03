@@ -8,6 +8,7 @@ both failed on the author's own machine the first time the badge was clicked.
 This command prints both facts in full instead. The test that matters most is
 the last one: that what it prints actually starts a server.
 """
+
 import json
 import os
 import subprocess
@@ -66,8 +67,7 @@ def test_the_update_notice_cannot_land_inside_the_config(monkeypatch, capsys):
     """
     import qikly.version_check as vc
 
-    monkeypatch.setattr(vc, "check_for_update",
-                        lambda: print("qikly 9.9.9 is available") or "x")
+    monkeypatch.setattr(vc, "check_for_update", lambda: print("qikly 9.9.9 is available") or "x")
     monkeypatch.setattr(sys, "argv", ["qikly", "--mcp-config"])
     assert cli.main() == 0
     out = capsys.readouterr().out
@@ -81,8 +81,13 @@ def test_python_dash_m_qikly_runs_the_cli():
     PATH, neither is `qikly`, but `python` is.
     """
     env = dict(os.environ, PYTHONPATH=SRC + os.pathsep + os.environ.get("PYTHONPATH", ""))
-    done = subprocess.run([sys.executable, "-m", "qikly", "--version"],
-                          capture_output=True, text=True, env=env, timeout=120)
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--version"],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=120,
+    )
     assert done.returncode == 0, done.stderr
     assert done.stdout.startswith("qikly ")
 
@@ -97,18 +102,31 @@ def test_the_printed_config_actually_starts_a_server(monkeypatch, capsys, tmp_pa
     server = json.loads(_config("vscode", monkeypatch, capsys, tmp_path).out)["servers"]["qikly"]
     env = dict(os.environ, **server["env"])
     env["PYTHONPATH"] = SRC + os.pathsep + env.get("PYTHONPATH", "")
-    hello = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize",
-                        "params": {"protocolVersion": "2024-11-05", "capabilities": {},
-                                   "clientInfo": {"name": "test", "version": "0"}}})
-    proc = subprocess.Popen([server["command"]] + server["args"], stdin=subprocess.PIPE,
-                            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                            text=True, env=env)
+    hello = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "0"},
+            },
+        }
+    )
+    proc = subprocess.Popen(
+        [server["command"]] + server["args"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        env=env,
+    )
     try:
         proc.stdin.write(hello + "\n")
         proc.stdin.flush()
         box = []
-        reader = threading.Thread(target=lambda: box.append(proc.stdout.readline()),
-                                  daemon=True)
+        reader = threading.Thread(target=lambda: box.append(proc.stdout.readline()), daemon=True)
         reader.start()
         reader.join(90)
         assert box and box[0].strip(), "the printed config did not start a server"

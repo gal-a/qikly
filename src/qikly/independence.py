@@ -70,6 +70,7 @@ Nothing here raises. A run that produced real output must not fail while
 recording a note about itself, so every failure path returns a verdict that
 says plainly that nothing was evidenced.
 """
+
 import os
 import subprocess
 
@@ -99,8 +100,11 @@ def _git(args, cwd):
     """One git command's stdout, stripped, or None. Never raises."""
     try:
         done = subprocess.run(
-            ["git"] + args, cwd=cwd, timeout=_TIMEOUT_SECONDS,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            ["git"] + args,
+            cwd=cwd,
+            timeout=_TIMEOUT_SECONDS,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
         )
     except Exception:
         return None
@@ -141,8 +145,7 @@ def _stamp(line):
     if len(parts) != 4:
         return None
     try:
-        return {"unix": int(parts[0]), "date": parts[1],
-                "commit": parts[2], "author": parts[3]}
+        return {"unix": int(parts[0]), "date": parts[1], "commit": parts[2], "author": parts[3]}
     except ValueError:
         return None
 
@@ -190,8 +193,9 @@ def console_lines(task_id, evidence):
     module exists to avoid, so the two must not be separable by looking in a
     cheaper place.
     """
-    lines = ["[%s] %s: %s" % (task_id, evidence.get("headline") or "",
-                              evidence.get("detail") or "")]
+    lines = [
+        "[%s] %s: %s" % (task_id, evidence.get("headline") or "", evidence.get("detail") or "")
+    ]
     if evidence.get("limit"):
         lines.append("[%s]   %s" % (task_id, evidence["limit"]))
     return lines
@@ -230,31 +234,47 @@ def check(criteria_file, implementation):
     two commits it compared. Never raises.
     """
     if not criteria_file or not implementation:
-        return _blank(criteria_file, implementation, NO_HISTORY,
-                      "this run generated its own implementation, so there is no "
-                      "supplied code whose order needs evidencing")
+        return _blank(
+            criteria_file,
+            implementation,
+            NO_HISTORY,
+            "this run generated its own implementation, so there is no "
+            "supplied code whose order needs evidencing",
+        )
 
     if _git(["--version"], os.getcwd()) is None:
-        return _blank(criteria_file, implementation, UNAVAILABLE,
-                      "git could not be run, so qikly cannot show whether the "
-                      "acceptance criteria were written before the code")
+        return _blank(
+            criteria_file,
+            implementation,
+            UNAVAILABLE,
+            "git could not be run, so qikly cannot show whether the "
+            "acceptance criteria were written before the code",
+        )
 
     criteria_root = _repo_root(criteria_file)
     implementation_root = _repo_root(implementation)
     if criteria_root is None or implementation_root is None:
         missing = criteria_file if criteria_root is None else implementation
-        return _blank(criteria_file, implementation, NO_HISTORY,
-                      "%s is not inside a git repository, so qikly cannot show "
-                      "whether the acceptance criteria were written before the "
-                      "code" % missing)
+        return _blank(
+            criteria_file,
+            implementation,
+            NO_HISTORY,
+            "%s is not inside a git repository, so qikly cannot show "
+            "whether the acceptance criteria were written before the "
+            "code" % missing,
+        )
 
     criteria = _commit_times(criteria_file, criteria_root, oldest=False)
     code = _commit_times(implementation, implementation_root, oldest=True)
     if criteria is None or code is None:
         missing = criteria_file if criteria is None else implementation
-        return _blank(criteria_file, implementation, NO_HISTORY,
-                      "git has no commit of %s, so qikly cannot show whether the "
-                      "acceptance criteria were written before the code" % missing)
+        return _blank(
+            criteria_file,
+            implementation,
+            NO_HISTORY,
+            "git has no commit of %s, so qikly cannot show whether the "
+            "acceptance criteria were written before the code" % missing,
+        )
 
     first = criteria["unix"] < code["unix"]
     same_author = bool(criteria["author"]) and criteria["author"] == code["author"]
@@ -263,33 +283,36 @@ def check(criteria_file, implementation):
         detail = (
             "the criteria were last changed on %s, before this implementation's "
             "first commit on %s, so they were not written against code that was "
-            "already in the repository"
-            % (criteria["date"][:10], code["date"][:10])
+            "already in the repository" % (criteria["date"][:10], code["date"][:10])
         )
     else:
         detail = (
             "the task file last changed on %s, which is not before this "
             "implementation's first commit on %s, so the criteria may have been "
-            "written or revised with the code in view"
-            % (criteria["date"][:10], code["date"][:10])
+            "written or revised with the code in view" % (criteria["date"][:10], code["date"][:10])
         )
 
     # Neither bound below is a disclaimer to be trimmed. A reader who takes
     # criteria_first as proof of independence has been misled by this tool.
-    limit = ("it evidences the order of two commits, not of two acts: code can "
-             "exist uncommitted long before its first commit, and criteria "
-             "committed first do not show whether the code's author read them. ")
+    limit = (
+        "it evidences the order of two commits, not of two acts: code can "
+        "exist uncommitted long before its first commit, and criteria "
+        "committed first do not show whether the code's author read them. "
+    )
     if same_author:
-        limit += ("Both sides were committed by %s, so that separation rests on "
-                  "your process rather than on anything recorded here."
-                  % criteria["author"])
+        limit += (
+            "Both sides were committed by %s, so that separation rests on "
+            "your process rather than on anything recorded here." % criteria["author"]
+        )
     else:
-        limit += ("The two sides were committed by different people (%s and %s), "
-                  "which is the separation the method asks for."
-                  % (criteria["author"], code["author"]))
+        limit += (
+            "The two sides were committed by different people (%s and %s), "
+            "which is the separation the method asks for." % (criteria["author"], code["author"])
+        )
 
-    out = _blank(criteria_file, implementation,
-                 CRITERIA_FIRST if first else NOT_EVIDENCED, detail, limit)
+    out = _blank(
+        criteria_file, implementation, CRITERIA_FIRST if first else NOT_EVIDENCED, detail, limit
+    )
     out["criteria_last_changed"] = criteria["date"]
     out["criteria_commit"] = criteria["commit"]
     out["criteria_author"] = criteria["author"]

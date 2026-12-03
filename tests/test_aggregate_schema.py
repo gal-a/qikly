@@ -13,6 +13,7 @@ of the tool is that a green result should mean something. So the coupling
 between the writer and the reader is pinned here rather than left to whoever
 remembers.
 """
+
 import inspect
 import json
 import re
@@ -52,8 +53,9 @@ def test_a_summary_of_an_unknown_schema_is_counted_as_skipped(tmp_path, monkeypa
     monkeypatch.setattr(aggregate_report, "RUN_SUMMARY_DIR", str(tmp_path))
     unknown = max(aggregate_report.SUPPORTED_SCHEMAS) + 99
     (tmp_path / "T_20260101_000000.json").write_text(
-        json.dumps({"schema_version": unknown, "task_id": "T",
-                    "run_timestamp": "20260101_000000"}), encoding="utf-8")
+        json.dumps({"schema_version": unknown, "task_id": "T", "run_timestamp": "20260101_000000"}),
+        encoding="utf-8",
+    )
 
     payloads, skipped = aggregate_report.load_summaries()
     assert payloads == []

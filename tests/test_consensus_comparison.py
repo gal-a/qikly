@@ -14,6 +14,7 @@ comparison is contested and the vote is noise. Drafts that assert opposite
 things about a boundary must compare different, or the one failure this exists
 to catch passes straight through.
 """
+
 # consensus.py left the shipped package on 2026-09-22 and lives in research/
 # now. These tests came with it, and still run in CI, because the comparison
 # is the part that has to be retuned before the idea can be revisited and a
@@ -55,6 +56,7 @@ def test_two_second_rule():
 
 # ------------------------------------------------- what must compare equal ----
 
+
 def test_drafts_differing_only_in_naming_are_unanimous():
     """
     If naming counted, every comparison would be contested and the vote would
@@ -74,6 +76,7 @@ def test_the_signature_ignores_the_test_name_and_local_variables():
 
 # --------------------------------------------- what must compare different ----
 
+
 def test_the_opposite_reading_of_a_boundary_is_contested():
     report = consensus.compare([WRONG, RIGHT, RIGHT_RENAMED])
     assert report["contested"] == [1]
@@ -88,13 +91,15 @@ def test_the_majority_reading_is_the_one_kept():
 
 def test_the_minority_still_wins_when_it_is_the_majority():
     """Nothing here privileges the first draft, or the correct one."""
-    report = consensus.compare([WRONG, WRONG.replace("test_two_second_rule",
-                                                     "test_other_name"), RIGHT])
+    report = consensus.compare(
+        [WRONG, WRONG.replace("test_two_second_rule", "test_other_name"), RIGHT]
+    )
     assert report["chosen"] in (0, 1)
     assert report["contested"] == [1]
 
 
 # ------------------------------------------------------------- the edges ----
+
 
 def test_a_single_sample_is_unanimous_and_chosen():
     report = consensus.compare([RIGHT])
@@ -142,9 +147,13 @@ def test_describe_names_the_contested_criteria():
 
 # ------------------------------------------- found in review, 2026-09-20 ----
 
+
 def _draft(setup, assertion, criterion=1):
-    return ('def test_x():\n    """T.\n    # Criteria: %d\n    """\n    %s\n    %s\n'
-            % (criterion, setup, assertion))
+    return 'def test_x():\n    """T.\n    # Criteria: %d\n    """\n    %s\n    %s\n' % (
+        criterion,
+        setup,
+        assertion,
+    )
 
 
 def test_two_drafts_calling_the_function_with_different_inputs_disagree():

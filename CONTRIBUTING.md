@@ -182,11 +182,14 @@ on different workers and fail for reasons that are not bugs. Serial runs take
 ```bash
 pip install ruff==0.17.6
 ruff check
+ruff format --check
 ```
+
+`ruff format` (without `--check`) fixes the layout in place, at 100 characters a line.
 
 CI runs the same command in a `lint` job and fails on new errors. The rules are the
 ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names and a few
-statement-level slips, not formatting. To run it before each commit, `prek install` (or `pre-commit install`) reads
+statement-level slips. The layout is checked by `ruff format --check`. To run both before each commit, `prek install` (or `pre-commit install`) reads
 `.pre-commit-config.yaml`, which pins the same Ruff version.
 
 ### Where things are

@@ -2,8 +2,7 @@ import os
 import time
 
 from qikly.agent_api.waiting import Heartbeat
-from qikly.agent_api.providers.router import (effective_model, route_model,
-                                              thinks_before_answering)
+from qikly.agent_api.providers.router import effective_model, route_model, thinks_before_answering
 from qikly.agent_api.retry import with_retry
 
 # A call slower than this is worth a line of its own.
@@ -41,10 +40,12 @@ def _note_if_slow(mode, elapsed):
     provider = (os.environ.get("LLM_PROVIDER") or "gemini").strip().lower()
     model = effective_model(provider)
     if thinks_before_answering(provider, model):
-        faster = ("claude-haiku-4-5" if provider == "anthropic"
-                  else "a flash model, such as gemini-3.5-flash-lite")
-        print("  %s reasons before it answers, and a run makes one call per"
-              % model)
+        faster = (
+            "claude-haiku-4-5"
+            if provider == "anthropic"
+            else "a flash model, such as gemini-3.5-flash-lite"
+        )
+        print("  %s reasons before it answers, and a run makes one call per" % model)
         print("  stage per iteration, so expect this for every call of this")
         print("  run. For fast runs set LLM_MODEL=%s." % faster)
     else:

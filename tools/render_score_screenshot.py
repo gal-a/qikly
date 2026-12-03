@@ -13,6 +13,7 @@ that release installed:
 
 Needs Google Chrome and Pillow.
 """
+
 import glob
 import html
 import io
@@ -31,7 +32,7 @@ OUTPUT = os.path.join(ROOT, "docs", "images", "qikly_score.png")
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 SCALE = 2
 BACKGROUND = (13, 17, 23)
-QUESTIONS = (1, 3, 8)   # a boundary, the other boundary, letter case: three kinds of gap
+QUESTIONS = (1, 3, 8)  # a boundary, the other boundary, letter case: three kinds of gap
 
 CSS = """
 body{margin:0;background:#0d1117}
@@ -47,30 +48,49 @@ body{margin:0;background:#0d1117}
 
 def run_score(work):
     env = dict(os.environ, QIKLY_NO_VERSION_CHECK="1", PYTHONIOENCODING="utf-8")
-    done = subprocess.run([sys.executable, "-m", "qikly", "--score", "pricing.py"], cwd=work, env=env,
-                          capture_output=True, text=True, encoding="utf-8", timeout=900)
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--score", "pricing.py"],
+        cwd=work,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        timeout=900,
+    )
     if done.returncode:
         raise SystemExit("qikly --score failed:\n" + done.stdout + done.stderr)
     return done.stdout
 
 
 def page(printed, work):
-    lines = [l.replace(work, ".").replace("\\", "/") if work in l else l
-             for l in printed.splitlines()]
+    lines = [
+        l.replace(work, ".").replace("\\", "/") if work in l else l for l in printed.splitlines()
+    ]
     lines = [l for l in lines if l.startswith("[pricing.py]") or l.startswith("Scoring")]
-    report = io.open(glob.glob(os.path.join(work, "qikly-suite-score", "*.md"))[0], encoding="utf-8").read()
+    report = io.open(
+        glob.glob(os.path.join(work, "qikly-suite-score", "*.md"))[0], encoding="utf-8"
+    ).read()
     asked = dict(re.findall(r"(?m)^(\d+)\. (Your tests pass.*)$", report))
     out = ['<span class="p">$</span> <span class="cmd">qikly --score pricing.py</span>']
     for l in lines:
         text = html.escape(l)
-        text = re.sub(r"(\d+ of \d+ planted faults missed \(\d+%\))", r'<span class="miss">\1</span>', text)
+        text = re.sub(
+            r"(\d+ of \d+ planted faults missed \(\d+%\))", r'<span class="miss">\1</span>', text
+        )
         out.append(text if l.startswith("[") else '<span class="dim">%s</span>' % text)
     out += ["", '<span class="h">From the report: questions your tests leave open</span>']
     for n in QUESTIONS:
-        out.append('<span class="q">%d. %s</span>' % (n, html.escape(asked[str(n)]).replace("`", "")))
-    dots = "".join('<span class="dot" style="background:%s"></span>' % c for c in ("#ff5f56", "#ffbd2e", "#27c93f"))
-    return ('<!doctype html><meta charset="utf-8"><style>%s</style><div id="t"><div class="bar">%s</div>'
-            '<div class="body">%s</div></div>' % (CSS, dots, "\n".join(out)))
+        out.append(
+            '<span class="q">%d. %s</span>' % (n, html.escape(asked[str(n)]).replace("`", ""))
+        )
+    dots = "".join(
+        '<span class="dot" style="background:%s"></span>' % c
+        for c in ("#ff5f56", "#ffbd2e", "#27c93f")
+    )
+    return (
+        '<!doctype html><meta charset="utf-8"><style>%s</style><div id="t"><div class="bar">%s</div>'
+        '<div class="body">%s</div></div>' % (CSS, dots, "\n".join(out))
+    )
 
 
 def main():
@@ -81,18 +101,43 @@ def main():
         source = os.path.join(tmp, "shot.html")
         raw = os.path.join(tmp, "raw.png")
         io.open(source, "w", encoding="utf-8").write(page(printed, work))
-        subprocess.run([CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
-                        "--force-device-scale-factor=%d" % SCALE, "--window-size=960,1400",
-                        "--screenshot=" + raw, source],
-                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=180, check=True)
+        subprocess.run(
+            [
+                CHROME,
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=%d" % SCALE,
+                "--window-size=960,1400",
+                "--screenshot=" + raw,
+                source,
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=180,
+            check=True,
+        )
         image = Image.open(raw).convert("RGB")
     box = ImageChops.difference(image, Image.new("RGB", image.size, BACKGROUND)).getbbox()
     margin = 12 * SCALE
-    image = image.crop((max(0, box[0] - margin), max(0, box[1] - margin),
-                        min(image.width, box[2] + margin), min(image.height, box[3] + margin)))
+    image = image.crop(
+        (
+            max(0, box[0] - margin),
+            max(0, box[1] - margin),
+            min(image.width, box[2] + margin),
+            min(image.height, box[3] + margin),
+        )
+    )
     image.save(OUTPUT, optimize=True)
-    print("wrote %s, %dx%d, %.0f KB" % (os.path.relpath(OUTPUT, ROOT), image.width, image.height,
-                                         os.path.getsize(OUTPUT) / 1024.0))
+    print(
+        "wrote %s, %dx%d, %.0f KB"
+        % (
+            os.path.relpath(OUTPUT, ROOT),
+            image.width,
+            image.height,
+            os.path.getsize(OUTPUT) / 1024.0,
+        )
+    )
 
 
 if __name__ == "__main__":

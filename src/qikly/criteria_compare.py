@@ -32,6 +32,7 @@ things, which is why this project measures refinement by fault detection rather
 than by criteria text. Read this as "would I have lost a rule", not as "is the
 generated bar as good".
 """
+
 import re
 
 COVERAGE_PROMPT = """You are comparing two lists of acceptance criteria for the same specification.
@@ -58,8 +59,11 @@ criterion at all:
 EXTRA: 2, 7
 """
 
-_LINE = re.compile(r"^\[(\d+)\]\s*(COVERED|PARTIAL|MISSED)\b(?:\s*by draft\s*(\d+))?"
-                   r"(?:\s*\|\s*(.*))?", re.IGNORECASE)
+_LINE = re.compile(
+    r"^\[(\d+)\]\s*(COVERED|PARTIAL|MISSED)\b(?:\s*by draft\s*(\d+))?"
+    r"(?:\s*\|\s*(.*))?",
+    re.IGNORECASE,
+)
 _EXTRA = re.compile(r"^EXTRA:\s*(.*)$", re.IGNORECASE)
 
 
@@ -106,19 +110,20 @@ def summarise(reference, draft, verdicts, extra):
 
 
 def render(task_id, reference, draft, verdicts, extra, summary):
-    out = ["=" * 72,
-           f"  {task_id}: what --generate-criteria would have written",
-           "=" * 72, ""]
-    out.append(f"  You wrote {summary['reference_count']} criteria. Drafting from "
-               f"your requirements alone produced {summary['draft_count']}.")
+    out = ["=" * 72, f"  {task_id}: what --generate-criteria would have written", "=" * 72, ""]
+    out.append(
+        f"  You wrote {summary['reference_count']} criteria. Drafting from "
+        f"your requirements alone produced {summary['draft_count']}."
+    )
     out.append("")
-    out.append(f"  Covered {summary['covered']}   partial {summary['partial']}   "
-               f"missed {summary['missed']}"
-               + (f"   unjudged {summary['unjudged']}" if summary["unjudged"] else ""))
+    out.append(
+        f"  Covered {summary['covered']}   partial {summary['partial']}   "
+        f"missed {summary['missed']}"
+        + (f"   unjudged {summary['unjudged']}" if summary["unjudged"] else "")
+    )
     out.append("")
 
-    gaps = [(i, v) for i, v in sorted(verdicts.items())
-            if v["status"] in ("MISSED", "PARTIAL")]
+    gaps = [(i, v) for i, v in sorted(verdicts.items()) if v["status"] in ("MISSED", "PARTIAL")]
     if gaps:
         out.append("  WHAT THE DRAFT WOULD HAVE COST YOU")
         for i, v in gaps:
@@ -155,8 +160,7 @@ def compare(task_id, seed=None):
     """Draft criteria, judge them against yours, and return the whole result."""
     import yaml
 
-    from qikly.agent_api.agent_interface import (_read_task,
-                                                 agent_generate_acceptance_criteria)
+    from qikly.agent_api.agent_interface import _read_task, agent_generate_acceptance_criteria
     from qikly.agent_api.call_llm import call_llm
 
     reference = (yaml.safe_load(_read_task(task_id)) or {}).get("acceptance_criteria") or []
@@ -164,19 +168,26 @@ def compare(task_id, seed=None):
         raise ValueError(
             f"{task_id} has no acceptance_criteria, so there is nothing to compare "
             f"a draft against. This command answers 'what would qikly have written "
-            f"instead of what I wrote', which needs what you wrote.")
+            f"instead of what I wrote', which needs what you wrote."
+        )
 
     draft = agent_generate_acceptance_criteria(task_id, seed=seed)
 
     prompt = COVERAGE_PROMPT.format(
         reference="\n".join(f"[{i}] {c}" for i, c in enumerate(reference, 1)),
-        draft="\n".join(f"[{i}] {c}" for i, c in enumerate(draft, 1)))
+        draft="\n".join(f"[{i}] {c}" for i, c in enumerate(draft, 1)),
+    )
     # The same agent role that drafts criteria also judges the match,
     # so both halves of this command follow one settings key.
     raw = call_llm("acceptance_criteria", prompt, seed=seed)
 
     verdicts, extra = parse_coverage(raw, len(reference))
     summary = summarise(reference, draft, verdicts, extra)
-    return {"task_id": task_id, "reference": reference, "draft": draft,
-            "verdicts": {str(k): v for k, v in verdicts.items()},
-            "extra": extra, "summary": summary}
+    return {
+        "task_id": task_id,
+        "reference": reference,
+        "draft": draft,
+        "verdicts": {str(k): v for k, v in verdicts.items()},
+        "extra": extra,
+        "summary": summary,
+    }

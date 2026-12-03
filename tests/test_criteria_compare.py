@@ -16,14 +16,17 @@ What is tested here is the parsing and the arithmetic, which must be exactly
 right, and the framing, which must never let a model's opinion read as a
 measurement.
 """
+
 import pytest
 
 from qikly.criteria_compare import parse_coverage, render, summarise
 
-REFERENCE = ["all valid rows accepted",
-             "amount above 100 rejected",
-             "dates must be YYYY-MM-DD",
-             "output has accepted and rejected keys"]
+REFERENCE = [
+    "all valid rows accepted",
+    "amount above 100 rejected",
+    "dates must be YYYY-MM-DD",
+    "output has accepted and rejected keys",
+]
 DRAFT = [f"draft criterion {i}" for i in range(1, 8)]
 
 
@@ -33,7 +36,9 @@ def test_a_full_reply_parses_into_verdicts_and_extras():
         "[2] PARTIAL by draft 5 | the draft omits the boundary value\n"
         "[3] MISSED\n"
         "[4] COVERED by draft 1\n"
-        "EXTRA: 2, 7\n", 4)
+        "EXTRA: 2, 7\n",
+        4,
+    )
     assert verdicts[1]["status"] == "COVERED" and verdicts[1]["draft"] == 3
     assert verdicts[2]["status"] == "PARTIAL"
     assert verdicts[2]["note"] == "the draft omits the boundary value"
@@ -60,15 +65,15 @@ def test_a_verdict_for_a_criterion_that_does_not_exist_is_dropped():
 
 
 def test_a_reply_that_is_nothing_but_prose_produces_no_verdicts():
-    verdicts, extra = parse_coverage(
-        "I compared them and they look broadly similar.", 4)
+    verdicts, extra = parse_coverage("I compared them and they look broadly similar.", 4)
     assert verdicts == {} and extra == []
     assert summarise(REFERENCE, DRAFT, verdicts, extra)["unjudged"] == 4
 
 
 def test_the_counts_add_up_to_the_number_of_reference_criteria():
     verdicts, extra = parse_coverage(
-        "[1] COVERED by draft 3\n[2] PARTIAL by draft 5\n[3] MISSED\n", 4)
+        "[1] COVERED by draft 3\n[2] PARTIAL by draft 5\n[3] MISSED\n", 4
+    )
     s = summarise(REFERENCE, DRAFT, verdicts, extra)
     assert s["covered"] + s["partial"] + s["missed"] + s["unjudged"] == len(REFERENCE)
     assert s["reference_count"] == 4 and s["draft_count"] == 7
@@ -76,10 +81,12 @@ def test_the_counts_add_up_to_the_number_of_reference_criteria():
 
 # ------------------------------------------------------------ the framing ---
 
+
 def _rendered(raw):
     verdicts, extra = parse_coverage(raw, len(REFERENCE))
-    return render("T", REFERENCE, DRAFT, verdicts, extra,
-                  summarise(REFERENCE, DRAFT, verdicts, extra))
+    return render(
+        "T", REFERENCE, DRAFT, verdicts, extra, summarise(REFERENCE, DRAFT, verdicts, extra)
+    )
 
 
 def test_the_gaps_are_quoted_in_full_rather_than_numbered():
@@ -114,8 +121,10 @@ def test_it_says_coverage_is_not_test_quality():
 
 
 def test_a_clean_result_says_so_plainly():
-    out = _rendered("[1] COVERED by draft 1\n[2] COVERED by draft 2\n"
-                    "[3] COVERED by draft 3\n[4] COVERED by draft 4\n")
+    out = _rendered(
+        "[1] COVERED by draft 1\n[2] COVERED by draft 2\n"
+        "[3] COVERED by draft 3\n[4] COVERED by draft 4\n"
+    )
     assert "Nothing of yours was missed" in out
 
 
@@ -134,6 +143,7 @@ def test_draft_criteria_with_no_counterpart_are_shown_as_worth_reading():
 
 # --------------------------------------------------------------- the CLI ----
 
+
 def test_a_task_with_no_criteria_is_refused_with_a_reason(monkeypatch, tmp_path):
     """
     This command answers "what would qikly have written instead of what I
@@ -142,8 +152,10 @@ def test_a_task_with_no_criteria_is_refused_with_a_reason(monkeypatch, tmp_path)
     """
     from qikly import criteria_compare
 
-    monkeypatch.setattr("qikly.agent_api.agent_interface._read_task",
-                        lambda task_id: 'task_id: "T"\nrequirements: "r"\n')
+    monkeypatch.setattr(
+        "qikly.agent_api.agent_interface._read_task",
+        lambda task_id: 'task_id: "T"\nrequirements: "r"\n',
+    )
     with pytest.raises(ValueError) as caught:
         criteria_compare.compare("T")
     assert "nothing to compare" in str(caught.value)
@@ -159,12 +171,22 @@ def test_it_exits_non_zero_when_a_rule_would_have_been_lost(monkeypatch, capsys)
     monkeypatch.setattr(
         "qikly.criteria_compare.compare",
         lambda task_id, seed=None: {
-            "task_id": task_id, "reference": REFERENCE, "draft": DRAFT,
+            "task_id": task_id,
+            "reference": REFERENCE,
+            "draft": DRAFT,
             "verdicts": {"1": {"status": "MISSED", "draft": None, "note": None}},
             "extra": [],
-            "summary": {"reference_count": 4, "draft_count": 7, "covered": 0,
-                        "partial": 0, "missed": 1, "unjudged": 3, "extra": []},
-        })
+            "summary": {
+                "reference_count": 4,
+                "draft_count": 7,
+                "covered": 0,
+                "partial": 0,
+                "missed": 1,
+                "unjudged": 3,
+                "extra": [],
+            },
+        },
+    )
     assert cli._do_compare_criteria("T", False) == 1
 
 
@@ -174,11 +196,22 @@ def test_it_exits_zero_when_nothing_was_missed(monkeypatch, capsys):
     monkeypatch.setattr(
         "qikly.criteria_compare.compare",
         lambda task_id, seed=None: {
-            "task_id": task_id, "reference": REFERENCE, "draft": DRAFT,
-            "verdicts": {}, "extra": [],
-            "summary": {"reference_count": 4, "draft_count": 7, "covered": 4,
-                        "partial": 0, "missed": 0, "unjudged": 0, "extra": []},
-        })
+            "task_id": task_id,
+            "reference": REFERENCE,
+            "draft": DRAFT,
+            "verdicts": {},
+            "extra": [],
+            "summary": {
+                "reference_count": 4,
+                "draft_count": 7,
+                "covered": 4,
+                "partial": 0,
+                "missed": 0,
+                "unjudged": 0,
+                "extra": [],
+            },
+        },
+    )
     assert cli._do_compare_criteria("T", False) == 0
 
 

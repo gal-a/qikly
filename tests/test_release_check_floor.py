@@ -7,6 +7,7 @@ try/except around it, so anything it raises takes down the whole checklist
 before the suite, the wheel or the remote are ever reached. It did exactly
 that on any version carrying a pre-release or build suffix.
 """
+
 import os
 import sys
 
@@ -24,8 +25,7 @@ def _check():
     return release_check.check_skill_floor
 
 
-@pytest.mark.parametrize("version", ["0.5.3rc1", "0.5.3-beta", "1.0.0+build3",
-                                     "0.10.0", "2.0.0"])
+@pytest.mark.parametrize("version", ["0.5.3rc1", "0.5.3-beta", "1.0.0+build3", "0.10.0", "2.0.0"])
 def test_a_legal_version_never_crashes_the_gate(version, capsys):
     """
     Every one of these raised ValueError out of int() and aborted the run.

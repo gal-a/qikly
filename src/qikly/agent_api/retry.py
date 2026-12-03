@@ -17,6 +17,7 @@ What is NOT retried matters as much as what is. A depleted balance, a missing
 key, a spend cap: retrying those wastes the caller's time to arrive at the same
 answer more slowly, and the message already says exactly what to do.
 """
+
 import random
 import re
 import time
@@ -26,20 +27,42 @@ import time
 # the same underlying condition, and importing all four to catch them would
 # make an optional dependency mandatory.
 TRANSIENT = (
-    "429", "rate limit", "rate_limit", "too many requests",
-    "500", "502", "503", "504", "internal error", "bad gateway",
-    "service unavailable", "gateway timeout", "overloaded",
-    "timeout", "timed out", "connection reset", "connection aborted",
-    "temporarily unavailable", "try again",
+    "429",
+    "rate limit",
+    "rate_limit",
+    "too many requests",
+    "500",
+    "502",
+    "503",
+    "504",
+    "internal error",
+    "bad gateway",
+    "service unavailable",
+    "gateway timeout",
+    "overloaded",
+    "timeout",
+    "timed out",
+    "connection reset",
+    "connection aborted",
+    "temporarily unavailable",
+    "try again",
 )
 
 # Substrings that mean "asking again will not help". Checked first, because
 # several of these arrive wearing a 429.
 PERMANENT = (
-    "spending cap", "spend cap", "prepayment credits", "credits are depleted",
-    "billing", "insufficient_quota",
-    "invalid api key", "api key not valid", "unauthorized", "permission denied",
-    "not found", "does not exist",
+    "spending cap",
+    "spend cap",
+    "prepayment credits",
+    "credits are depleted",
+    "billing",
+    "insufficient_quota",
+    "invalid api key",
+    "api key not valid",
+    "unauthorized",
+    "permission denied",
+    "not found",
+    "does not exist",
 )
 
 # Quota messages are the hard case: the same wording covers a per-minute rate
@@ -52,8 +75,14 @@ PERMANENT = (
 # is left to the tokens above. "quota exceeded for quota metric" used to sit in
 # PERMANENT, which meant a per-minute rate limit killed the run outright.
 RECOVERABLE_QUOTA = (
-    "per minute", "per-minute", "perminute", "per second", "per day",
-    "requests per", "retry after", "retrydelay",
+    "per minute",
+    "per-minute",
+    "perminute",
+    "per second",
+    "per day",
+    "requests per",
+    "retry after",
+    "retrydelay",
 )
 
 
@@ -108,7 +137,7 @@ def backoff_seconds(attempt, error=None, base=2.0, cap=60.0, rng=None):
     if asked is not None:
         return asked
     rng = rng or random
-    return min(base * (2 ** attempt), cap) * (0.5 + rng.random())
+    return min(base * (2**attempt), cap) * (0.5 + rng.random())
 
 
 def with_retry(fn, attempts=4, sleep=time.sleep, rng=None, log=print):
@@ -130,7 +159,9 @@ def with_retry(fn, attempts=4, sleep=time.sleep, rng=None, log=print):
                     log(f"Provider refused for a reason retrying will not fix: {e}")
                 raise
             wait = backoff_seconds(attempt, e, rng=rng)
-            log(f"Transient provider error ({type(e).__name__}), retrying in "
-                f"{wait:.1f}s [{attempt + 1}/{attempts - 1}]: {str(e)[:120]}")
+            log(
+                f"Transient provider error ({type(e).__name__}), retrying in "
+                f"{wait:.1f}s [{attempt + 1}/{attempts - 1}]: {str(e)[:120]}"
+            )
             sleep(wait)
     raise last

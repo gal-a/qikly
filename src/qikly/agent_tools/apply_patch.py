@@ -38,8 +38,7 @@ def _parse_patch_version(banner):
 
     None means the question has no answer here, not that the binary is fine.
     """
-    found = re.search(r"(?:GNU\s+)?patch\s+(\d+)\.(\d+)(?:\.(\d+))?",
-                      banner or "", re.I)
+    found = re.search(r"(?:GNU\s+)?patch\s+(\d+)\.(\d+)(?:\.(\d+))?", banner or "", re.I)
     if not found:
         return None
     return tuple(int(part) for part in found.groups() if part is not None)
@@ -52,8 +51,7 @@ def _probe_patch_version(exe):
     """
     if exe not in _VERSION_CACHE:
         try:
-            done = subprocess.run([exe, "--version"], capture_output=True,
-                                  text=True, timeout=10)
+            done = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=10)
             _VERSION_CACHE[exe] = _parse_patch_version(done.stdout or done.stderr)
         except Exception:
             # A binary that cannot even be asked is left alone. The flavour
@@ -127,7 +125,8 @@ def _find_patch_exe():
         if crashing:
             listed = "\n".join(
                 "  %s is patch %s" % (exe, ".".join(str(n) for n in version))
-                for exe, version in crashing)
+                for exe, version in crashing
+            )
             raise RuntimeError(
                 "Every `patch` found is older than GNU patch %s, which is the "
                 "first version that can write a hunk into a subdirectory "
@@ -139,7 +138,8 @@ def _find_patch_exe():
                 "  Windows:        install Git for Windows, which ships a "
                 "current GNU patch under usr\\bin; qikly finds it there "
                 "without any PATH change, even when another comes first."
-                % (".".join(str(n) for n in MIN_PATCH_VERSION), listed))
+                % (".".join(str(n) for n in MIN_PATCH_VERSION), listed)
+            )
         return too_old[0][0]
 
     # Naming the fix, not just the fact. This is the first thing a user on a
@@ -151,7 +151,8 @@ def _find_patch_exe():
         "  Debian/Ubuntu:  apt install patch\n"
         "  macOS:          brew install gpatch  (Apple's own patch is not GNU)\n"
         "  Windows:        install Git for Windows, which ships GNU patch "
-        "under usr\\bin; qikly finds it there without any PATH change.")
+        "under usr\\bin; qikly finds it there without any PATH change."
+    )
 
 
 # Patches may only write here. Nothing else in the tree is the agent's to
@@ -234,20 +235,22 @@ def _resolve_targets(patch_path, code_dir=None):
     # Normalise before checking, or `outputs/agent_src/code/../../../x` walks
     # straight out of the sandbox while still matching the prefix.
     outside = [
-        r for r in resolved
-        if not posixpath.normpath(r).startswith(CODE_ROOT.rstrip("/") + "/")
+        r for r in resolved if not posixpath.normpath(r).startswith(CODE_ROOT.rstrip("/") + "/")
     ]
     if outside:
-        raise RuntimeError(
-            f"diff would write outside {CODE_ROOT}: {', '.join(outside)}"
-        )
+        raise RuntimeError(f"diff would write outside {CODE_ROOT}: {', '.join(outside)}")
     return strip, resolved, repairs
 
 
 # What a non-GNU patch says when handed a GNU long option. Consulted only on
 # the failure path, so the common case pays nothing for the check.
-_WRONG_FLAVOUR = ("unrecognized option", "unknown option", "illegal option",
-                  "invalid option", "unrecognised option")
+_WRONG_FLAVOUR = (
+    "unrecognized option",
+    "unknown option",
+    "illegal option",
+    "invalid option",
+    "unrecognised option",
+)
 
 
 def _existing_files(code_dir):
@@ -301,8 +304,7 @@ def _repair_destination(named, existing):
     # never had this repair and converged without it for many releases.
     for length in range(len(parts), 1, -1):
         suffix = "/".join(parts[-length:])
-        matches = [f for f in existing
-                   if f == suffix or f.endswith("/" + suffix)]
+        matches = [f for f in existing if f == suffix or f.endswith("/" + suffix)]
         if len(matches) == 1:
             return matches[0]
         if len(matches) > 1:
@@ -324,9 +326,9 @@ def _rewrite_destinations(patch_path, repairs):
         for marker in ("--- ", "+++ "):
             if not line.startswith(marker):
                 continue
-            body = line[len(marker):].strip().split("\t")[0]
+            body = line[len(marker) :].strip().split("\t")[0]
             prefix = body[:2] if body[:2] in ("a/", "b/") else ""
-            bare = body[len(prefix):]
+            bare = body[len(prefix) :]
             fixed = repairs.get(bare.replace("\\", "/"))
             if fixed:
                 # The prefix goes back on. `-p` is chosen once for the whole
@@ -415,7 +417,8 @@ def apply_patch(patch_path, code_dir=None):
                     f"slightly wrong line numbers still apply, and without it "
                     f"no generated patch will land.\n"
                     f"  macOS: brew install gpatch, then put it ahead on PATH.\n"
-                    f"Original error:\n{combined}")
+                    f"Original error:\n{combined}"
+                )
             # GNU patch writes hunk-failure details to stdout, not stderr.
             raise RuntimeError(f"Patch failed:\n{combined}")
 
@@ -424,7 +427,9 @@ def apply_patch(patch_path, code_dir=None):
             # The dry run passed but the real apply didn't (e.g. a
             # concurrent modification) -- surface it rather than assuming
             # the file matches what the dry run predicted.
-            raise RuntimeError(f"Patch failed on real apply after a clean dry run:\n{result.stdout}{result.stderr}")
+            raise RuntimeError(
+                f"Patch failed on real apply after a clean dry run:\n{result.stdout}{result.stderr}"
+            )
 
     except Exception as e:
         raise RuntimeError(f"Error applying patch: {e}")

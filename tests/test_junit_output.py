@@ -10,6 +10,7 @@ Two properties carry the weight. The merged document must describe the run
 honestly, including saying nothing when a stage never ran, and producing it
 must never be able to change a run's outcome.
 """
+
 import os
 import xml.etree.ElementTree as ET
 
@@ -23,7 +24,7 @@ SUITE = (
     '<testsuites><testsuite name="pytest" errors="0" failures="{f}" '
     'skipped="0" tests="{t}" time="0.1">'
     '<testcase classname="c" name="test_one" time="0.01"/>'
-    '</testsuite></testsuites>'
+    "</testsuite></testsuites>"
 )
 
 
@@ -47,8 +48,7 @@ def test_the_merged_document_carries_one_suite_per_stage(tmp_path):
     out = junit.merge("T", "20260101_000000", ["integration", "system", "unit"])
     root = ET.parse(out).getroot()
     assert root.tag == "testsuites"
-    assert [s.get("name") for s in root] == [
-        "T.integration", "T.system", "T.unit"]
+    assert [s.get("name") for s in root] == ["T.integration", "T.system", "T.unit"]
 
 
 def test_each_suite_is_named_for_its_stage_rather_than_pytest():
@@ -78,7 +78,9 @@ def test_a_stage_that_never_ran_is_absent_rather_than_an_empty_pass():
     which is precisely the vacuous green this project exists to prevent.
     """
     _write(None, "T", "20260101_000000", "integration")
-    root = ET.parse(junit.merge("T", "20260101_000000", ["integration", "system", "unit"])).getroot()
+    root = ET.parse(
+        junit.merge("T", "20260101_000000", ["integration", "system", "unit"])
+    ).getroot()
     assert [s.get("name") for s in root] == ["T.integration"]
 
 

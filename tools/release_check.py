@@ -22,6 +22,7 @@ real money, and a script that quietly spends money is worse than one that
 reminds you to. Release day asks for it: `--demo 5` before tagging, and
 `--after --demo 5` once PyPI has the version.
 """
+
 import argparse
 import json
 import os
@@ -65,6 +66,7 @@ def read(path):
 
 # --------------------------------------------------------------- versions --
 
+
 def declared_versions():
     """
     Every place the version is written, and what it says.
@@ -96,14 +98,18 @@ def check_versions_agree():
     found = declared_versions()
     missing = [k for k, v in found.items() if not v]
     if missing:
-        return check("version is readable everywhere", False,
-                     "could not read: " + ", ".join(missing))
+        return check(
+            "version is readable everywhere", False, "could not read: " + ", ".join(missing)
+        )
     distinct = sorted(set(found.values()))
     ok = len(distinct) == 1
-    check("the six declared versions agree", ok,
-          "\n".join("%-26s %s" % (k, v) for k, v in sorted(found.items())),
-          "server.json's mcp pin is a version inside an argument string, and a "
-          "missed bump there advertises one version and installs another")
+    check(
+        "the six declared versions agree",
+        ok,
+        "\n".join("%-26s %s" % (k, v) for k, v in sorted(found.items())),
+        "server.json's mcp pin is a version inside an argument string, and a "
+        "missed bump there advertises one version and installs another",
+    )
     return distinct[0] if ok else None
 
 
@@ -130,24 +136,30 @@ def check_skill_floor(version):
     relative = os.path.join("src", "qikly", "skills", "qikly", "SKILL.md")
     path = os.path.join(ROOT, relative)
     if not os.path.isfile(path):
-        return check("the agent Skill is present", False,
-                     "%s is missing, so --install-skill ships nothing" % relative)
+        return check(
+            "the agent Skill is present",
+            False,
+            "%s is missing, so --install-skill ships nothing" % relative,
+        )
 
     text = io.open(path, encoding="utf-8").read()
     found = re.search(r"requires:\s*qikly\s*>=\s*(\d+\.\d+\.\d+)", text)
     if not found:
-        return check("the Skill names a minimum qikly version", False,
-                     "no 'requires: qikly >= X.Y.Z' in the frontmatter")
+        return check(
+            "the Skill names a minimum qikly version",
+            False,
+            "no 'requires: qikly >= X.Y.Z' in the frontmatter",
+        )
 
     # Printed, not checked. The Skill carries its own version on purpose: it
     # moves when the instructions move, not when the tool releases, and a test
     # holds it to that. What was missing is anybody being told the pairing on
     # the day, so "0.5.7 ships Skill 0.3.2" stops being a surprise later.
     shipped = re.search(r"^\s*version:\s*(\S+)", text, re.M)
-    print("        this release ships Skill %s"
-          % (shipped.group(1) if shipped else "unknown"))
+    print("        this release ships Skill %s" % (shipped.group(1) if shipped else "unknown"))
 
     floor = found.group(1)
+
     # Compare only the leading numeric components. A pre-release or build tag,
     # `0.5.3rc1` or `0.5.3+build2`, is a legal version here and used to raise
     # ValueError out of int(), taking the whole release checklist down with a
@@ -164,10 +176,12 @@ def check_skill_floor(version):
         return tuple(out)
 
     ok = parts(floor) <= parts(version)
-    check("the Skill's floor is at or below this release", ok,
-          "Skill requires qikly >= %s, releasing %s" % (floor, version),
-          "a floor above the release tells every reader to use a version that "
-          "does not exist yet")
+    check(
+        "the Skill's floor is at or below this release",
+        ok,
+        "Skill requires qikly >= %s, releasing %s" % (floor, version),
+        "a floor above the release tells every reader to use a version that does not exist yet",
+    )
     return ok
 
 
@@ -185,8 +199,11 @@ def check_prose_pins(version):
         for pin in re.findall(r"`@v(\d+\.\d+\.\d+)`", read(path)):
             if pin != version:
                 stale.append("%s: `@v%s`" % (path, pin))
-    check("prose Action pins match the version", not stale,
-          "\n".join(sorted(set(stale))) or "all exact pins read v" + version)
+    check(
+        "prose Action pins match the version",
+        not stale,
+        "\n".join(sorted(set(stale))) or "all exact pins read v" + version,
+    )
 
 
 def check_changelog(version):
@@ -194,26 +211,40 @@ def check_changelog(version):
     heading = "## %s" % version
     present = heading in text
     provisional = re.search(re.escape(heading) + r"\s*\(", text)
-    check("CHANGELOG has a finished entry for this version", present and not provisional,
-          "missing '%s'" % heading if not present else
-          "entry is still marked provisional" if provisional else heading)
+    check(
+        "CHANGELOG has a finished entry for this version",
+        present and not provisional,
+        "missing '%s'" % heading
+        if not present
+        else "entry is still marked provisional"
+        if provisional
+        else heading,
+    )
 
 
 # ------------------------------------------------------------ the working --
 
+
 def check_tree_clean():
     out = run(["git", "status", "--porcelain"]).stdout.strip()
-    check("working tree is clean", not out, out[:400],
-          "a wheel is built from the tree, so anything uncommitted ships or "
-          "silently does not")
+    check(
+        "working tree is clean",
+        not out,
+        out[:400],
+        "a wheel is built from the tree, so anything uncommitted ships or silently does not",
+    )
 
 
 def check_no_experiment_leftovers():
     tasks = os.path.join(ROOT, "src", "qikly", "inputs_public", "config", "tasks")
     junk = [n for n in os.listdir(tasks) if LEFTOVER.search(n)]
-    check("no experiment task files in the bundled set", not junk, ", ".join(junk),
-          "the research scripts write throwaway tasks here and delete them, so "
-          "a wheel built mid-sweep ships them as bundled tasks")
+    check(
+        "no experiment task files in the bundled set",
+        not junk,
+        ", ".join(junk),
+        "the research scripts write throwaway tasks here and delete them, so "
+        "a wheel built mid-sweep ships them as bundled tasks",
+    )
 
 
 # The names cannot appear here as literals. CI greps the whole tree for them
@@ -229,42 +260,61 @@ def check_stale_names():
     patterns = []
     for name in OLD_NAMES:
         patterns += ["-e", name]
-    out = run(["git", "grep", "-In"] + patterns + [
-        "--", ".", ":!CHANGELOG.md", ":!RELEASE_CHECKLIST.md",
-        ":!.github/workflows/ci.yml"]).stdout.strip()
-    check("no stale project names", not out, out[:400],
-          "three files name the old project on purpose; everywhere else is a leak")
+    out = run(
+        ["git", "grep", "-In"]
+        + patterns
+        + ["--", ".", ":!CHANGELOG.md", ":!RELEASE_CHECKLIST.md", ":!.github/workflows/ci.yml"]
+    ).stdout.strip()
+    check(
+        "no stale project names",
+        not out,
+        out[:400],
+        "three files name the old project on purpose; everywhere else is a leak",
+    )
 
 
 # ------------------------------------------------------------------ tests --
 
+
 def check_suite():
     env = dict(os.environ)
-    for key in ("GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY",
-                "LLM_PROVIDER", "LLM_MODEL", "QIKLY_PROJECT_ROOT"):
+    for key in (
+        "GEMINI_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "LLM_PROVIDER",
+        "LLM_MODEL",
+        "QIKLY_PROJECT_ROOT",
+    ):
         env.pop(key, None)
     env["PYTHONPATH"] = os.path.join(ROOT, "src")
     # In parallel when pytest-xdist is installed: about 2.5 minutes rather
     # than 8 to 12 on a 12-core laptop. loadgroup keeps the tests that share
     # the project folder on one worker (the "project_root" group).
     import importlib.util
-    parallel = (["-n", "auto", "--dist", "loadgroup"]
-                if importlib.util.find_spec("xdist") else [])
+
+    parallel = ["-n", "auto", "--dist", "loadgroup"] if importlib.util.find_spec("xdist") else []
     done = run([sys.executable, "-m", "pytest", "tests/", "-q"] + parallel, env=env)
     tail = (done.stdout or done.stderr).strip().splitlines()[-1:]
-    check("suite passes with no API key set", done.returncode == 0,
-          " ".join(tail),
-          "a suite that needs credentials gets skipped in CI, and a skipped "
-          "suite catches nothing")
+    check(
+        "suite passes with no API key set",
+        done.returncode == 0,
+        " ".join(tail),
+        "a suite that needs credentials gets skipped in CI, and a skipped suite catches nothing",
+    )
 
     done = run([sys.executable, "-m", "pytest", "tests/test_withholding.py", "-q"], env=env)
-    check("the central claim holds", done.returncode == 0,
-          " ".join((done.stdout or "").strip().splitlines()[-1:]),
-          "this is the one test whose failure invalidates the project rather "
-          "than the build; never 'fix' it by changing the test")
+    check(
+        "the central claim holds",
+        done.returncode == 0,
+        " ".join((done.stdout or "").strip().splitlines()[-1:]),
+        "this is the one test whose failure invalidates the project rather "
+        "than the build; never 'fix' it by changing the test",
+    )
 
 
 # ------------------------------------------------------------- the wheel ---
+
 
 def check_wheel(version, demos=0):
     """
@@ -278,8 +328,7 @@ def check_wheel(version, demos=0):
     shutil.rmtree(os.path.join(ROOT, "dist"), ignore_errors=True)
     shutil.rmtree(os.path.join(ROOT, "build"), ignore_errors=True)
     done = run([sys.executable, "-m", "build"])
-    if not check("wheel and sdist build", done.returncode == 0,
-                 (done.stderr or "").strip()[-300:]):
+    if not check("wheel and sdist build", done.returncode == 0, (done.stderr or "").strip()[-300:]):
         return
 
     wheels = [n for n in os.listdir(os.path.join(ROOT, "dist")) if n.endswith(".whl")]
@@ -289,39 +338,57 @@ def check_wheel(version, demos=0):
 
     venv = tempfile.mkdtemp(prefix="qikly-release-")
     try:
-        subprocess.run([sys.executable, "-m", "venv", venv], check=True,
-                       capture_output=True)
+        subprocess.run([sys.executable, "-m", "venv", venv], check=True, capture_output=True)
         binary = "Scripts" if os.name == "nt" else "bin"
         python = os.path.join(venv, binary, "python" + (".exe" if os.name == "nt" else ""))
-        done = subprocess.run([python, "-m", "pip", "install", "-q",
-                               os.path.join(ROOT, "dist", named[0])],
-                              capture_output=True, text=True)
-        if not check("the wheel installs into a clean venv", done.returncode == 0,
-                     (done.stderr or "").strip()[-300:]):
+        done = subprocess.run(
+            [python, "-m", "pip", "install", "-q", os.path.join(ROOT, "dist", named[0])],
+            capture_output=True,
+            text=True,
+        )
+        if not check(
+            "the wheel installs into a clean venv",
+            done.returncode == 0,
+            (done.stderr or "").strip()[-300:],
+        ):
             return
 
-        probe = ("import qikly, os, sys;"
-                 "p=os.path.dirname(qikly.__file__);"
-                 "print(qikly.__version__);"
-                 "print(os.path.exists(os.path.join(p,'inputs_public/config/settings.yaml')),"
-                 "os.path.isdir(os.path.join(p,'inputs_public/agent_defs')),"
-                 "os.path.isdir(os.path.join(p,'inputs_public/config/tasks')))")
+        probe = (
+            "import qikly, os, sys;"
+            "p=os.path.dirname(qikly.__file__);"
+            "print(qikly.__version__);"
+            "print(os.path.exists(os.path.join(p,'inputs_public/config/settings.yaml')),"
+            "os.path.isdir(os.path.join(p,'inputs_public/agent_defs')),"
+            "os.path.isdir(os.path.join(p,'inputs_public/config/tasks')))"
+        )
         done = subprocess.run([python, "-c", probe], capture_output=True, text=True)
         lines = (done.stdout or "").strip().splitlines()
         installed = lines[0] if lines else "?"
         data = lines[1] if len(lines) > 1 else ""
-        check("the installed wheel reports this version", installed == version,
-              "wheel says %s, tree says %s" % (installed, version))
-        check("packaged data shipped", data == "True True True", data,
-              "a missing package-data entry is invisible from the source tree "
-              "and fatal on a user's machine")
+        check(
+            "the installed wheel reports this version",
+            installed == version,
+            "wheel says %s, tree says %s" % (installed, version),
+        )
+        check(
+            "packaged data shipped",
+            data == "True True True",
+            data,
+            "a missing package-data entry is invisible from the source tree "
+            "and fatal on a user's machine",
+        )
 
         site = os.path.join(venv, "Lib" if os.name == "nt" else "lib")
-        editable = [r for base, _, files in os.walk(site) for r in files
-                    if r.startswith("__editable__")]
-        check("it is a real install, not editable", not editable, ", ".join(editable),
-              "an editable venv imports the source tree and reports the release "
-              "version while exercising nothing that ships")
+        editable = [
+            r for base, _, files in os.walk(site) for r in files if r.startswith("__editable__")
+        ]
+        check(
+            "it is a real install, not editable",
+            not editable,
+            ", ".join(editable),
+            "an editable venv imports the source tree and reports the release "
+            "version while exercising nothing that ships",
+        )
         check_commands(python, "the built wheel")
         if demos:
             check_demo(python, demos, "the built wheel")
@@ -346,86 +413,129 @@ def check_commands(python, source):
     def run_here(args, cwd, **kw):
         env = dict(os.environ)
         env["QIKLY_NO_VERSION_CHECK"] = "1"
-        return subprocess.run(args, cwd=cwd, capture_output=True, text=True,
-                              timeout=kw.pop("timeout", 300), env=env, **kw)
+        return subprocess.run(
+            args,
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=kw.pop("timeout", 300),
+            env=env,
+            **kw,
+        )
 
     work = tempfile.mkdtemp(prefix="qikly-commands-")
     try:
         # 1. The landing page's first command, for every visitor.
         done = run_here([python, "-m", "qikly", "--explain", "CALC_TAX"], work)
         out = done.stdout or ""
-        check("`qikly --explain CALC_TAX` works from %s" % source,
-              done.returncode == 0 and "VERDICT" in out
-              and "acceptance_criteria" in out,
-              (done.stderr or out).strip()[-300:],
-              "it is the first command the landing page gives every visitor")
+        check(
+            "`qikly --explain CALC_TAX` works from %s" % source,
+            done.returncode == 0 and "VERDICT" in out and "acceptance_criteria" in out,
+            (done.stderr or out).strip()[-300:],
+            "it is the first command the landing page gives every visitor",
+        )
 
         # 2. --score-code gives the same score twice, unseeded. Before 0.5.9 a
         # stale bytecode cache made the same input score 2, 3 or 4 of 8.
         project = os.path.join(work, "score")
         os.makedirs(os.path.join(project, "tests"))
         with open(os.path.join(project, "calc.py"), "w", encoding="utf-8") as fh:
-            fh.write("def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
-                     "def g(y):\n    if y >= 5:\n        return 7\n    return 0\n")
-        with open(os.path.join(project, "tests", "test_calc.py"), "w",
-                  encoding="utf-8") as fh:
-            fh.write("from calc import f\n\n\ndef test_f():\n"
-                     "    assert f(3) == 1\n    assert f(4) == 2\n")
+            fh.write(
+                "def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
+                "def g(y):\n    if y >= 5:\n        return 7\n    return 0\n"
+            )
+        with open(os.path.join(project, "tests", "test_calc.py"), "w", encoding="utf-8") as fh:
+            fh.write(
+                "from calc import f\n\n\ndef test_f():\n"
+                "    assert f(3) == 1\n    assert f(4) == 2\n"
+            )
         scores = []
         for _ in range(2):
-            done = run_here([python, "-m", "qikly", "--score-code", "calc.py",
-                             "--with-tests", "tests"], project)
-            m = re.search(r"(\d+) of (\d+) planted faults missed[^,]*, (\d+) caught",
-                          (done.stdout or "") + (done.stderr or ""))
+            done = run_here(
+                [python, "-m", "qikly", "--score-code", "calc.py", "--with-tests", "tests"], project
+            )
+            m = re.search(
+                r"(\d+) of (\d+) planted faults missed[^,]*, (\d+) caught",
+                (done.stdout or "") + (done.stderr or ""),
+            )
             scores.append(m.group(0) if m and done.returncode == 0 else None)
-        check("`qikly --score-code` scores the same twice from %s" % source,
-              scores[0] is not None and scores[0] == scores[1],
-              " / ".join(str(s) for s in scores),
-              "a score that moves between identical runs is not a score; 0.5.8 "
-              "did exactly that")
+        check(
+            "`qikly --score-code` scores the same twice from %s" % source,
+            scores[0] is not None and scores[0] == scores[1],
+            " / ".join(str(s) for s in scores),
+            "a score that moves between identical runs is not a score; 0.5.8 did exactly that",
+        )
 
         # 3. The two setup commands the Skill directories and the page name.
         skill = os.path.join(work, "skill")
         os.makedirs(skill)
         done = run_here([python, "-m", "qikly", "--install-skill"], skill)
         installed = os.path.join(skill, ".claude", "skills", "qikly", "SKILL.md")
-        check("`qikly --install-skill` writes the Skill from %s" % source,
-              done.returncode == 0 and os.path.isfile(installed),
-              (done.stderr or done.stdout or "").strip()[-300:])
+        check(
+            "`qikly --install-skill` writes the Skill from %s" % source,
+            done.returncode == 0 and os.path.isfile(installed),
+            (done.stderr or done.stdout or "").strip()[-300:],
+        )
         mcp_dir = os.path.join(work, "mcp")
         os.makedirs(mcp_dir)
-        done = run_here([python, "-m", "qikly", "--install-mcp", "--dry-run"],
-                        mcp_dir)
-        written = [n for n in (".mcp.json", ".vscode", ".cursor")
-                   if os.path.exists(os.path.join(mcp_dir, n))]
-        check("`qikly --install-mcp --dry-run` plans and writes nothing from %s"
-              % source, done.returncode == 0 and not written,
-              ", ".join(written) or (done.stderr or "").strip()[-300:])
+        done = run_here([python, "-m", "qikly", "--install-mcp", "--dry-run"], mcp_dir)
+        written = [
+            n
+            for n in (".mcp.json", ".vscode", ".cursor")
+            if os.path.exists(os.path.join(mcp_dir, n))
+        ]
+        check(
+            "`qikly --install-mcp --dry-run` plans and writes nothing from %s" % source,
+            done.returncode == 0 and not written,
+            ", ".join(written) or (done.stderr or "").strip()[-300:],
+        )
 
         # 4. The MCP server answers its opening handshake. It needs the
         # optional extra, installed here the way the README tells users to.
-        extra = subprocess.run([python, "-m", "pip", "install", "-q",
-                                "mcp>=2.0,<3"], capture_output=True, text=True)
+        extra = subprocess.run(
+            [python, "-m", "pip", "install", "-q", "mcp>=2.0,<3"], capture_output=True, text=True
+        )
         binary = os.path.dirname(python)
         server = os.path.join(binary, "qikly-mcp" + (".exe" if os.name == "nt" else ""))
-        hello = json.dumps({
-            "jsonrpc": "2.0", "id": 1, "method": "initialize",
-            "params": {"protocolVersion": "2025-06-18", "capabilities": {},
-                       "clientInfo": {"name": "release-check", "version": "1"}}})
+        hello = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": "initialize",
+                "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": {"name": "release-check", "version": "1"},
+                },
+            }
+        )
         answer = ""
         if extra.returncode == 0 and os.path.isfile(server):
             try:
-                answer = subprocess.run([server], cwd=work, input=hello + "\n",
-                                        capture_output=True, text=True,
-                                        timeout=60).stdout or ""
+                answer = (
+                    subprocess.run(
+                        [server],
+                        cwd=work,
+                        input=hello + "\n",
+                        capture_output=True,
+                        text=True,
+                        timeout=60,
+                    ).stdout
+                    or ""
+                )
             except subprocess.TimeoutExpired as exc:
-                answer = (exc.stdout or b"").decode("utf-8", "replace") \
-                    if isinstance(exc.stdout, bytes) else (exc.stdout or "")
-        check("the MCP server answers its handshake from %s" % source,
-              '"serverInfo"' in answer,
-              answer.strip()[:200] or (extra.stderr or "no reply").strip()[-200:],
-              "it is a published surface, listed in the MCP Registry, that "
-              "nothing else in this check starts")
+                answer = (
+                    (exc.stdout or b"").decode("utf-8", "replace")
+                    if isinstance(exc.stdout, bytes)
+                    else (exc.stdout or "")
+                )
+        check(
+            "the MCP server answers its handshake from %s" % source,
+            '"serverInfo"' in answer,
+            answer.strip()[:200] or (extra.stderr or "no reply").strip()[-200:],
+            "it is a published surface, listed in the MCP Registry, that "
+            "nothing else in this check starts",
+        )
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -461,18 +571,26 @@ def check_demo(python, runs, source):
     def one(n):
         where = tempfile.mkdtemp(prefix="qikly-demo-")
         try:
-            done = subprocess.run([python, "-m", "qikly", "--demo"], cwd=where,
-                                  capture_output=True, text=True, timeout=900)
+            done = subprocess.run(
+                [python, "-m", "qikly", "--demo"],
+                cwd=where,
+                capture_output=True,
+                text=True,
+                timeout=900,
+            )
             out = done.stdout or ""
             ok = done.returncode == 0 and "Converged" in out
             # The per-iteration "FAILED:" lines can arrive on either stream,
             # so both are searched; reading stdout alone reported a stalled
             # run as "an error" with no test named.
-            blocked = re.findall(r"FAILED: ([^\n]+)",
-                                 out + "\n" + (done.stderr or ""))
-            note = ("" if ok else ", last blocked by " + blocked[-1] if blocked
-                    else ", stopped by an error: "
-                    + (done.stderr or out).strip()[-200:])
+            blocked = re.findall(r"FAILED: ([^\n]+)", out + "\n" + (done.stderr or ""))
+            note = (
+                ""
+                if ok
+                else ", last blocked by " + blocked[-1]
+                if blocked
+                else ", stopped by an error: " + (done.stderr or out).strip()[-200:]
+            )
             return ok, "converged" if ok else "did not converge" + note
         except subprocess.TimeoutExpired:
             return False, "timed out after 15 minutes"
@@ -485,28 +603,35 @@ def check_demo(python, runs, source):
     for n, (_, line) in enumerate(results):
         print("        demo %d of %d from %s: %s" % (n + 1, runs, source, line))
     converged = sum(1 for ok, _ in results if ok)
-    check("the demo converges from %s" % source, converged >= needed,
-          "%d of %d runs converged, %d needed, %.0fs in parallel"
-          % (converged, runs, needed, time.time() - started),
-          "the demo is the first thing a new user runs, so a release on which "
-          "it rarely converges is broken whatever the suite says. Read the "
-          "blocking test of every stalled run, pass or fail: a wrong test is "
-          "a test-generation fault to fix, not chance")
+    check(
+        "the demo converges from %s" % source,
+        converged >= needed,
+        "%d of %d runs converged, %d needed, %.0fs in parallel"
+        % (converged, runs, needed, time.time() - started),
+        "the demo is the first thing a new user runs, so a release on which "
+        "it rarely converges is broken whatever the suite says. Read the "
+        "blocking test of every stalled run, pass or fail: a wrong test is "
+        "a test-generation fault to fix, not chance",
+    )
 
 
 def check_published_demo(version, runs):
     """The demo again, from the version on PyPI rather than a local build."""
     venv = tempfile.mkdtemp(prefix="qikly-published-")
     try:
-        subprocess.run([sys.executable, "-m", "venv", venv], check=True,
-                       capture_output=True)
+        subprocess.run([sys.executable, "-m", "venv", venv], check=True, capture_output=True)
         binary = "Scripts" if os.name == "nt" else "bin"
         python = os.path.join(venv, binary, "python" + (".exe" if os.name == "nt" else ""))
-        done = subprocess.run([python, "-m", "pip", "install", "-q",
-                               "--no-cache-dir", "qikly==%s" % version],
-                              capture_output=True, text=True)
-        if check("qikly %s installs from PyPI" % version, done.returncode == 0,
-                 (done.stderr or "").strip()[-300:]):
+        done = subprocess.run(
+            [python, "-m", "pip", "install", "-q", "--no-cache-dir", "qikly==%s" % version],
+            capture_output=True,
+            text=True,
+        )
+        if check(
+            "qikly %s installs from PyPI" % version,
+            done.returncode == 0,
+            (done.stderr or "").strip()[-300:],
+        ):
             check_commands(python, "PyPI")
             if runs:
                 check_demo(python, runs, "PyPI")
@@ -515,6 +640,7 @@ def check_published_demo(version, runs):
 
 
 # ------------------------------------------------------------- the remote --
+
 
 def public_remote():
     """
@@ -535,18 +661,23 @@ def public_remote():
         url = parts[1].rstrip("/")
         if url.endswith(".git"):
             url = url[:-4]
-        if url.endswith("/" + PUBLIC_REMOTE_URL.split("/", 1)[1]) and                 PUBLIC_REMOTE_URL.split("/")[0] in url:
+        if (
+            url.endswith("/" + PUBLIC_REMOTE_URL.split("/", 1)[1])
+            and PUBLIC_REMOTE_URL.split("/")[0] in url
+        ):
             return parts[0]
     return None
 
 
 def check_remote_ready(version):
     remote = public_remote()
-    if not check("the public remote is identifiable by URL", bool(remote),
-                 "looking for %s; found: %s" % (PUBLIC_REMOTE_URL,
-                                                run(["git", "remote"]).stdout.split() or "none"),
-                 "pushing a tag to the private remote publishes nothing and "
-                 "fails silently"):
+    if not check(
+        "the public remote is identifiable by URL",
+        bool(remote),
+        "looking for %s; found: %s"
+        % (PUBLIC_REMOTE_URL, run(["git", "remote"]).stdout.split() or "none"),
+        "pushing a tag to the private remote publishes nothing and fails silently",
+    ):
         return
     print("        public remote is '%s'" % remote)
 
@@ -558,31 +689,44 @@ def check_remote_ready(version):
         if ref.strip() == "refs/heads/%s" % DEFAULT_BRANCH:
             remote_main = sha.strip()
 
-    check("%s on the public remote is the commit being released" % DEFAULT_BRANCH,
-          remote_main == head,
-          "remote %s = %s\nlocal HEAD   = %s\n"
-          "fix with: git push %s %s:%s"
-          % (DEFAULT_BRANCH, (remote_main or "missing")[:12], head[:12],
-             remote, head[:12], DEFAULT_BRANCH),
-          "0.4.9 tagged and released while the default branch stayed four "
-          "commits behind. The tag still published, so nothing looked wrong, "
-          "but every visitor saw the old code, the README's images resolve "
-          "against this branch, and the CI badge reads it")
+    check(
+        "%s on the public remote is the commit being released" % DEFAULT_BRANCH,
+        remote_main == head,
+        "remote %s = %s\nlocal HEAD   = %s\n"
+        "fix with: git push %s %s:%s"
+        % (
+            DEFAULT_BRANCH,
+            (remote_main or "missing")[:12],
+            head[:12],
+            remote,
+            head[:12],
+            DEFAULT_BRANCH,
+        ),
+        "0.4.9 tagged and released while the default branch stayed four "
+        "commits behind. The tag still published, so nothing looked wrong, "
+        "but every visitor saw the old code, the README's images resolve "
+        "against this branch, and the CI badge reads it",
+    )
 
     tag = "v%s" % version
-    exists_locally = run(["git", "rev-parse", "-q", "--verify",
-                          "refs/tags/%s" % tag]).returncode == 0
+    exists_locally = (
+        run(["git", "rev-parse", "-q", "--verify", "refs/tags/%s" % tag]).returncode == 0
+    )
     if exists_locally:
         at = run(["git", "rev-parse", tag]).stdout.strip()
-        check("the tag %s points at HEAD" % tag, at == head,
-              "tag = %s, HEAD = %s" % (at[:12], head[:12]),
-              "0.4.7 pushed a tag at a commit the remote did not have, so the "
-              "workflow had no tree to build and the tag had to be recreated")
+        check(
+            "the tag %s points at HEAD" % tag,
+            at == head,
+            "tag = %s, HEAD = %s" % (at[:12], head[:12]),
+            "0.4.7 pushed a tag at a commit the remote did not have, so the "
+            "workflow had no tree to build and the tag had to be recreated",
+        )
     else:
         print("  ----  tag %s does not exist yet (expected before release)" % tag)
 
 
 # -------------------------------------------------------------- after it --
+
 
 def fetch_json(url, timeout=30, attempts=1):
     """
@@ -618,7 +762,7 @@ def check_published(version):
         data = fetch_json("https://pypi.org/pypi/qikly/json")
         live = data["info"]["version"]
         check("PyPI serves this version", live == version, "PyPI latest: " + live)
-    except Exception as exc:                          # pragma: no cover
+    except Exception as exc:  # pragma: no cover
         check("PyPI serves this version", False, "could not reach PyPI: %s" % exc)
 
     try:
@@ -626,39 +770,57 @@ def check_published(version):
         # timeout here means unreachable rather than merely unhurried.
         data = fetch_json(
             "https://registry.modelcontextprotocol.io/v0/servers?search=qikly",
-            timeout=90, attempts=2)
+            timeout=90,
+            attempts=2,
+        )
         pins, versions = set(), set()
         for server in data.get("servers", data if isinstance(data, list) else []):
             body = json.dumps(server)
             versions.update(re.findall(r'"version":\s*"([\d.]+)"', body))
             pins.update(re.findall(r"qikly\[mcp\]==([\d.]+)", body))
-        check("the MCP registry lists this version", version in versions,
-              "versions listed: " + ", ".join(sorted(versions)),
-              "the release workflow republishes this; if its mcp-registry "
-              "job failed, re-run it from the Actions tab")
-        check("the registry's install pin matches", version in pins,
-              "pins listed: " + ", ".join(sorted(pins)),
-              "the listing installs by pin, so a stale pin installs stale "
-              "software rather than merely looking out of date")
-    except Exception as exc:                          # pragma: no cover
-        check("the MCP registry lists this version", False,
-              "could not reach the registry: %s" % exc)
+        check(
+            "the MCP registry lists this version",
+            version in versions,
+            "versions listed: " + ", ".join(sorted(versions)),
+            "the release workflow republishes this; if its mcp-registry "
+            "job failed, re-run it from the Actions tab",
+        )
+        check(
+            "the registry's install pin matches",
+            version in pins,
+            "pins listed: " + ", ".join(sorted(pins)),
+            "the listing installs by pin, so a stale pin installs stale "
+            "software rather than merely looking out of date",
+        )
+    except Exception as exc:  # pragma: no cover
+        check(
+            "the MCP registry lists this version", False, "could not reach the registry: %s" % exc
+        )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0])
-    parser.add_argument("--after", action="store_true",
-                        help="verify what actually got published, after the "
-                             "release workflow has finished")
-    parser.add_argument("--skip-wheel", action="store_true",
-                        help="skip the build and clean-venv install, which is "
-                             "the slow part")
-    parser.add_argument("--demo", type=int, default=0, metavar="N",
-                        help="also run `qikly --demo` N times in parallel, "
-                             "from the built wheel before tagging or from PyPI "
-                             "with --after, and require two fifths to converge. "
-                             "Spends about a cent a run on your provider key, "
-                             "so it is opt-in; 5 is the release-day number")
+    parser.add_argument(
+        "--after",
+        action="store_true",
+        help="verify what actually got published, after the release workflow has finished",
+    )
+    parser.add_argument(
+        "--skip-wheel",
+        action="store_true",
+        help="skip the build and clean-venv install, which is the slow part",
+    )
+    parser.add_argument(
+        "--demo",
+        type=int,
+        default=0,
+        metavar="N",
+        help="also run `qikly --demo` N times in parallel, "
+        "from the built wheel before tagging or from PyPI "
+        "with --after, and require two fifths to converge. "
+        "Spends about a cent a run on your provider key, "
+        "so it is opt-in; 5 is the release-day number",
+    )
     args = parser.parse_args()
 
     print("\nqikly release check, %s\n" % ("after release" if args.after else "before tagging"))

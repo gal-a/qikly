@@ -2,6 +2,7 @@
 Two backends of ijson: the C one (yajl2_c) and the pure Python one.
 basic_parse is lazy, so list() makes it read the whole input.
 """
+
 import io
 
 import ijson

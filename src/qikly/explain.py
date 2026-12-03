@@ -26,6 +26,7 @@ after someone changed the prompt builder underneath it.
 So every string here comes from the same functions `agent_interface` calls. If
 the withholding ever broke, this would show it broken.
 """
+
 import difflib
 
 
@@ -42,14 +43,18 @@ def build(task_id):
     """
     import yaml
 
-    from qikly.agent_api.agent_interface import (_read_task, task_config_path,
-                                                 _task_without_acceptance_criteria)
+    from qikly.agent_api.agent_interface import (
+        _read_task,
+        task_config_path,
+        _task_without_acceptance_criteria,
+    )
 
     full = _read_task(task_id)
     # Read the way the run reads it, including a file saved in the old local
     # encoding, which a plain utf-8 read would stop on.
     from qikly.cli import _read_expanded
     from qikly.score_questions import is_todo
+
     decided, pending = 0, 0
     got = _read_expanded(task_id)
     if got is not None:
@@ -71,7 +76,7 @@ def build(task_id):
     path = task_config_path(task_id).replace("\\", "/")
     for marker in ("inputs_public/", "inputs_private/"):
         if marker in path:
-            path = path[path.index(marker):]
+            path = path[path.index(marker) :]
             break
 
     return {
@@ -113,13 +118,16 @@ def _restated_lines(task_id):
     # "nothing restated", which is the shape of guard this project exists to
     # argue against: it reported a clean result while checking nothing.
     from qikly.cli import _read_expanded
+
     got = _read_expanded(task_id)
     if got is None:
         return []
     raw = got[1]
     task = yaml.safe_load(raw) or {}
-    return [{"line": line, "criterion": crit, "score": score}
-            for line, crit, score in _restated_outside_requirements(raw, task)]
+    return [
+        {"line": line, "criterion": crit, "score": score}
+        for line, crit, score in _restated_outside_requirements(raw, task)
+    ]
 
 
 def render(facts):
@@ -136,11 +144,11 @@ def render(facts):
     if not count and facts.get("decided"):
         if facts.get("pending"):
             lines.append(f"  No question in {task_id} has an answer to test: each is")
-            lines.append("  a TODO or answered \"doesn't matter\", so there is no")
+            lines.append('  a TODO or answered "doesn\'t matter", so there is no')
             lines.append("  criterion to withhold and nothing to show.")
             lines.append("  Pick a behaviour for at least one, or write an answer.")
             return "\n".join(lines)
-        lines.append(f"  Every question in {task_id} is answered \"doesn't matter\",")
+        lines.append(f'  Every question in {task_id} is answered "doesn\'t matter",')
         lines.append("  so there is no criterion to withhold and nothing to show.")
         lines.append("  Pick a behaviour for at least one, or write an answer.")
         return "\n".join(lines)
@@ -179,8 +187,11 @@ def render(facts):
 
     before = facts["test_generation_sees"].splitlines()
     after = facts["coding_agent_sees"].splitlines()
-    removed = [l[1:] for l in difflib.unified_diff(before, after, lineterm="", n=0)
-               if l.startswith("-") and not l.startswith("---") and l[1:].strip()]
+    removed = [
+        l[1:]
+        for l in difflib.unified_diff(before, after, lineterm="", n=0)
+        if l.startswith("-") and not l.startswith("---") and l[1:].strip()
+    ]
     for line in removed[:5]:
         lines.append(f"  REMOVED  {line.strip()[:104]}")
     if len(removed) > 5:
@@ -194,30 +205,27 @@ def render(facts):
     other = len(removed) - entries
     if entries == count and other:
         lines.append(f"  All {count} acceptance criteria are removed, with the")
-        lines.append(f"  `acceptance_criteria:` key they hang off: "
-                     f"{len(removed)} lines removed.")
+        lines.append(f"  `acceptance_criteria:` key they hang off: {len(removed)} lines removed.")
     elif entries:
-        lines.append(f"  {entries} acceptance criteria are removed, "
-                     f"{len(removed)} lines in all.")
+        lines.append(f"  {entries} acceptance criteria are removed, {len(removed)} lines in all.")
     else:
         lines.append(f"  {len(removed)} line(s) removed.")
-    lines.append(f"  The file shrinks from {facts['test_generation_chars']:,} "
-                 f"characters to {facts['coding_agent_chars']:,}.")
+    lines.append(
+        f"  The file shrinks from {facts['test_generation_chars']:,} "
+        f"characters to {facts['coding_agent_chars']:,}."
+    )
     lines.append("")
 
     if facts["withheld_ok"]:
         # Not "never the rule it broke": the agent sees the failing test's
         # source, which often states the rule it checks. What it never sees
         # is the criteria, and so never the tests it has not failed yet.
-        lines.append("  VERDICT: no criterion text reaches the coding agent. When a "
-                     "test fails it")
+        lines.append("  VERDICT: no criterion text reaches the coding agent. When a test fails it")
         lines.append("  sees that test and its error, never the acceptance criteria.")
         if facts.get("restated"):
             lines.append("")
-            lines.append("  BUT LOOK AT THIS. That verdict compares text. These lines "
-                         "are not")
-            lines.append("  copied from a criterion and say much the same thing, and "
-                         "they go over")
+            lines.append("  BUT LOOK AT THIS. That verdict compares text. These lines are not")
+            lines.append("  copied from a criterion and say much the same thing, and they go over")
             lines.append("  with everything else in the file:")
             for item in facts["restated"][:3]:
                 lines.append(f"    line     : {item['line'][:66]}")
@@ -361,30 +369,43 @@ def render_html(facts):
         spans = []
         for i, line in enumerate(lines + [None]):
             if holes and holes.get(i) and holes[i][1]:
-                spans.append('<span class="ln gap">%s removed here</span>'
-                             % _hole_label(*holes[i]))
+                spans.append('<span class="ln gap">%s removed here</span>' % _hole_label(*holes[i]))
             if line is not None:
-                spans.append('<span class="ln%s">%s</span>'
-                             % (" cut" if i in cut else "", esc(line)))
-        return ('<section class="col %s"><h2>%s<span>%s</span></h2><pre>%s</pre></section>'
-                % (cls, title, note, "".join(spans)))
+                spans.append(
+                    '<span class="ln%s">%s</span>' % (" cut" if i in cut else "", esc(line))
+                )
+        return '<section class="col %s"><h2>%s<span>%s</span></h2><pre>%s</pre></section>' % (
+            cls,
+            title,
+            note,
+            "".join(spans),
+        )
 
-    parts = ['<p class="brand">qikly --explain</p>',
-             "<h1>What each agent sees: %s</h1>" % esc(task_id)]
+    parts = [
+        '<p class="brand">qikly --explain</p>',
+        "<h1>What each agent sees: %s</h1>" % esc(task_id),
+    ]
     if not count:
-        parts.append('<p class="lede">%s declares no acceptance criteria, so there is '
-                     "nothing to withhold and nothing to show.</p>" % esc(task_id))
+        parts.append(
+            '<p class="lede">%s declares no acceptance criteria, so there is '
+            "nothing to withhold and nothing to show.</p>" % esc(task_id)
+        )
     else:
         # Every count on this page is in criteria. Saying "12 lines removed" one
         # sentence after "declares 11 acceptance criteria" reads as a
         # contradiction until the reader works out that the twelfth line is the
         # YAML key, and most readers will not stop to do that.
         entries = sum(1 for i in removed if before[i].strip().startswith("-"))
-        cut_phrase = ("all %d of them and the acceptance_criteria: key they hang off"
-                      % count if entries == count and removed_count > count
-                      else "%s, %d line%s in all"
-                           % (_hole_label(entries, removed_count), removed_count,
-                              "" if removed_count == 1 else "s"))
+        cut_phrase = (
+            "all %d of them and the acceptance_criteria: key they hang off" % count
+            if entries == count and removed_count > count
+            else "%s, %d line%s in all"
+            % (
+                _hole_label(entries, removed_count),
+                removed_count,
+                "" if removed_count == 1 else "s",
+            )
+        )
         # The character count is in the terminal output and not here. On the
         # page it sat at the end of the one sentence that has to land, and a
         # reader who has just been told what was cut does not also need to
@@ -392,37 +413,55 @@ def render_html(facts):
         parts.append(
             '<p class="lede">This task declares %d acceptance criteria. The agent that '
             "writes the tests receives all of them. The agent that writes the code receives "
-            "the same file with them cut out: %s.</p>" % (count, cut_phrase))
+            "the same file with them cut out: %s.</p>" % (count, cut_phrase)
+        )
         if not facts["withheld_ok"]:
             leaked = "".join("<br>%s" % esc(item[:160]) for item in facts["leaked"][:5])
-            parts.append('<p class="verdict bad">FAILED: criterion text is present in what '
-                         "the coding agent receives.%s</p>" % leaked)
+            parts.append(
+                '<p class="verdict bad">FAILED: criterion text is present in what '
+                "the coding agent receives.%s</p>" % leaked
+            )
     if removed:
         # The lines worth sharing, on the first screen. In the full file they
         # usually sit at the bottom, below everything both agents receive.
-        cut_lines = "".join('<span class="ln cut">%s</span>' % esc(before[i])
-                            for i in sorted(removed))
-        parts.append('<section class="cutbox"><h2>Cut before the coding agent gets it</h2>'
-                     "<pre>%s</pre></section>" % cut_lines)
+        cut_lines = "".join(
+            '<span class="ln cut">%s</span>' % esc(before[i]) for i in sorted(removed)
+        )
+        parts.append(
+            '<section class="cutbox"><h2>Cut before the coding agent gets it</h2>'
+            "<pre>%s</pre></section>" % cut_lines
+        )
     # The verdict belongs in the column it is about. As a banner at the top it
     # was a claim the reader had to carry down to the evidence; inside the
     # coding agent's column it sits on the thing it describes. A FAILED
     # verdict stays at the top, because a leak is not a caption.
     code_note = "The same file, without them."
     if facts["withheld_ok"] and count:
-        code_note = ('<b class="verdict-inline">No criterion text reaches the coding agent.</b> '
-                     "When a test fails, it sees that test and its error, never the "
-                     "acceptance criteria.")
+        code_note = (
+            '<b class="verdict-inline">No criterion text reaches the coding agent.</b> '
+            "When a test fails, it sees that test and its error, never the "
+            "acceptance criteria."
+        )
 
     # The coding agent's column leads. This page exists to show what was
     # withheld, and the withheld-from side is the one a reader came to see.
-    parts.append('<main class="cols">%s%s</main>' % (
-        column("code", "The coding agent sees", code_note, after, set(), gaps),
-        column("tests", "Test generation sees",
-               "The whole task file. Highlighted lines are cut before the coding agent gets it.",
-               before, removed)))
-    parts.append('<footer>%s, built by the same functions a real run uses, with no model '
-                 'call. <a href="https://qikly.com/?ref=explain">qikly.com</a></footer>'
-                 % esc(facts.get("task_path", task_id)))
+    parts.append(
+        '<main class="cols">%s%s</main>'
+        % (
+            column("code", "The coding agent sees", code_note, after, set(), gaps),
+            column(
+                "tests",
+                "Test generation sees",
+                "The whole task file. Highlighted lines are cut before the coding agent gets it.",
+                before,
+                removed,
+            ),
+        )
+    )
+    parts.append(
+        "<footer>%s, built by the same functions a real run uses, with no model "
+        'call. <a href="https://qikly.com/?ref=explain">qikly.com</a></footer>'
+        % esc(facts.get("task_path", task_id))
+    )
     title = "qikly --explain %s: what each agent sees" % task_id
     return PAGE.replace("@@TITLE@@", esc(title)).replace("@@BODY@@", "\n".join(parts))

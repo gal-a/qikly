@@ -24,6 +24,7 @@ arguments: `--from qikly[mcp]==<version>` as a runtime argument, and
 live registry entry already uses. The version therefore appears three times
 in this one file, which is what most of the checks below are about.
 """
+
 import io
 import json
 import os
@@ -82,7 +83,8 @@ def test_the_install_block_carries_the_extra_and_the_script_name():
     assert pkg["runtimeHint"] == "uvx"
     args = pkg["runtimeArguments"]
     assert [a for a in args if a.get("name") == "--from"], (
-        "without --from the extra is lost and the server cannot start")
+        "without --from the extra is lost and the server cannot start"
+    )
     # Both the extra and the script name live in runtimeArguments, and the
     # positional comes last, so a client composing them in order produces
     # `uvx --from qikly[mcp]==X qikly-mcp`. Putting the script name in
@@ -117,6 +119,7 @@ def test_the_project_root_can_be_set_from_the_listing():
 
 
 # ------------------------------------------------------------------ icons ---
+
 
 def _icons():
     return _server_json().get("icons") or []

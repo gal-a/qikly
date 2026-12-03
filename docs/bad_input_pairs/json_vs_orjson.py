@@ -2,6 +2,7 @@
 The standard library json module against orjson, each made to take one string
 and raise on invalid input.
 """
+
 import json
 
 import orjson

@@ -23,6 +23,7 @@ what to do about it, on the first thing a user on a fresh machine hits.
 failure. Every attempt in the run would then be spent regenerating diffs that
 could never apply, for a reason nothing reported.
 """
+
 import os
 import re
 
@@ -40,6 +41,7 @@ pytestmark = pytest.mark.xdist_group("project_root")
 
 # ------------------------------------------------------ the patch binary ----
 
+
 def test_a_missing_patch_binary_says_how_to_install_one(monkeypatch):
     """
     The first failure on a fresh machine, and it stops every run dead. Naming
@@ -49,23 +51,25 @@ def test_a_missing_patch_binary_says_how_to_install_one(monkeypatch):
     with pytest.raises(RuntimeError) as caught:
         ap._find_patch_exe()
     message = str(caught.value)
-    for platform_hint in ("apt install patch", "brew install gpatch",
-                          "Git for Windows"):
+    for platform_hint in ("apt install patch", "brew install gpatch", "Git for Windows"):
         assert platform_hint in message
 
 
-@pytest.mark.parametrize("banner, expected", [
-    # 2.7 says GNU on the first line.
-    ("GNU patch 2.7.6\nCopyright (C) 1988 Larry Wall\n", (2, 7, 6)),
-    # 2.5.9 does not, and it is the one version this has to recognise. A
-    # matcher anchored on "GNU patch" reads this as unknown and lets it
-    # through, which is the whole defect.
-    ("patch 2.5.9\nCopyright (C) 1988 Larry Wall\n", (2, 5, 9)),
-    # Apple's, which is both ancient and not GNU.
-    ("patch 2.0-12u11-Apple\n", (2, 0)),
-    ("some other tool 9.9\n", None),
-    ("", None),
-])
+@pytest.mark.parametrize(
+    "banner, expected",
+    [
+        # 2.7 says GNU on the first line.
+        ("GNU patch 2.7.6\nCopyright (C) 1988 Larry Wall\n", (2, 7, 6)),
+        # 2.5.9 does not, and it is the one version this has to recognise. A
+        # matcher anchored on "GNU patch" reads this as unknown and lets it
+        # through, which is the whole defect.
+        ("patch 2.5.9\nCopyright (C) 1988 Larry Wall\n", (2, 5, 9)),
+        # Apple's, which is both ancient and not GNU.
+        ("patch 2.0-12u11-Apple\n", (2, 0)),
+        ("some other tool 9.9\n", None),
+        ("", None),
+    ],
+)
 def test_the_patch_version_is_read_from_the_banner_shapes_that_exist(banner, expected):
     assert ap._parse_patch_version(banner) == expected
 
@@ -85,14 +89,15 @@ def test_a_patch_too_old_to_write_into_a_subdirectory_is_stepped_over(monkeypatc
     # it is the same platform assumption as the `altsep` bug two commits back.
     strawberry = os.path.join("C:", "Strawberry", "c", "bin", "patch.EXE")
     git_exe = os.path.join("C:", "Program Files", "Git", "cmd", "git.exe")
-    bundled = os.path.join(os.path.dirname(os.path.dirname(git_exe)),
-                           "usr", "bin", "patch.exe")
+    bundled = os.path.join(os.path.dirname(os.path.dirname(git_exe)), "usr", "bin", "patch.exe")
 
-    monkeypatch.setattr(ap.shutil, "which",
-                        lambda name: {"patch": strawberry, "git": git_exe}.get(name))
+    monkeypatch.setattr(
+        ap.shutil, "which", lambda name: {"patch": strawberry, "git": git_exe}.get(name)
+    )
     monkeypatch.setattr(ap.os.path, "exists", lambda path: path == bundled)
-    monkeypatch.setattr(ap, "_probe_patch_version",
-                        lambda exe: (2, 5, 9) if "Strawberry" in exe else (2, 7, 6))
+    monkeypatch.setattr(
+        ap, "_probe_patch_version", lambda exe: (2, 5, 9) if "Strawberry" in exe else (2, 7, 6)
+    )
 
     assert ap._find_patch_exe() == bundled
 
@@ -102,16 +107,16 @@ def test_when_every_patch_is_too_old_the_error_names_it_and_its_version(monkeypa
     The failure it replaces was an assertion dialog from a binary the user
     never chose, naming a C source file and a line number.
     """
-    monkeypatch.setattr(ap.shutil, "which",
-                        lambda name: "/usr/bin/patch" if name == "patch" else None)
+    monkeypatch.setattr(
+        ap.shutil, "which", lambda name: "/usr/bin/patch" if name == "patch" else None
+    )
     monkeypatch.setattr(ap, "_probe_patch_version", lambda exe: (2, 5, 9))
 
     with pytest.raises(RuntimeError) as caught:
         ap._find_patch_exe()
     message = str(caught.value)
     assert "/usr/bin/patch" in message and "2.5.9" in message
-    for platform_hint in ("apt install patch", "brew install gpatch",
-                          "Git for Windows"):
+    for platform_hint in ("apt install patch", "brew install gpatch", "Git for Windows"):
         assert platform_hint in message
 
 
@@ -124,8 +129,9 @@ def test_a_patch_too_old_to_take_the_flags_at_all_is_still_returned(monkeypatch)
     test_the_system_patch_is_still_used_when_gpatch_is_absent on the macOS leg
     on 2026-09-29, which is what this pins.
     """
-    monkeypatch.setattr(ap.shutil, "which",
-                        lambda name: "/usr/bin/patch" if name == "patch" else None)
+    monkeypatch.setattr(
+        ap.shutil, "which", lambda name: "/usr/bin/patch" if name == "patch" else None
+    )
     monkeypatch.setattr(ap, "_probe_patch_version", lambda exe: (2, 0))
 
     assert ap._find_patch_exe() == "/usr/bin/patch"
@@ -137,8 +143,9 @@ def test_a_patch_whose_version_cannot_be_read_is_still_used(monkeypatch):
     thereby broken, and rejecting it here would turn the flavour check's
     specific message into a guess made before anything was tried.
     """
-    monkeypatch.setattr(ap.shutil, "which",
-                        lambda name: "/usr/bin/patch" if name == "patch" else None)
+    monkeypatch.setattr(
+        ap.shutil, "which", lambda name: "/usr/bin/patch" if name == "patch" else None
+    )
     monkeypatch.setattr(ap, "_probe_patch_version", lambda exe: None)
 
     assert ap._find_patch_exe() == "/usr/bin/patch"
@@ -151,17 +158,21 @@ def test_a_non_gnu_patch_is_told_apart_from_a_failed_hunk():
     apply, so the rest of the run is wasted on regenerating patches that cannot
     land, and nothing says so.
     """
-    for rejection in ("patch: unrecognized option '--fuzz=3'",
-                      "patch: illegal option -- fuzz",
-                      "patch: unknown option --dry-run"):
+    for rejection in (
+        "patch: unrecognized option '--fuzz=3'",
+        "patch: illegal option -- fuzz",
+        "patch: unknown option --dry-run",
+    ):
         assert ap._looks_like_wrong_patch_flavour(rejection), rejection
 
 
 def test_an_ordinary_hunk_failure_is_not_mistaken_for_the_wrong_binary():
     """The other half, or the check would relabel every normal failure."""
-    for ordinary in ("Hunk #1 FAILED at 12.",
-                     "1 out of 2 hunks FAILED -- saving rejects to file x.rej",
-                     "can't find file to patch at input line 3"):
+    for ordinary in (
+        "Hunk #1 FAILED at 12.",
+        "1 out of 2 hunks FAILED -- saving rejects to file x.rej",
+        "can't find file to patch at input line 3",
+    ):
         assert not ap._looks_like_wrong_patch_flavour(ordinary), ordinary
 
 
@@ -178,10 +189,11 @@ def test_the_installed_patch_is_gnu_and_takes_the_flags_we_send():
     except RuntimeError:
         pytest.skip("no patch binary on this machine")
     out = subprocess.run([exe, "--version"], capture_output=True, text=True)
-    banner = (out.stdout or out.stderr)
+    banner = out.stdout or out.stderr
     assert "GNU" in banner, (
         f"{exe} is not GNU patch ({banner.splitlines()[:1]}), so --fuzz will be "
-        f"rejected and no generated diff will apply")
+        f"rejected and no generated diff will apply"
+    )
     # And current enough to be usable. This assertion is the one that would
     # have named the problem on the Windows runners directly, instead of
     # leaving seven tests in another file to fail with an assertion dialog
@@ -189,7 +201,8 @@ def test_the_installed_patch_is_gnu_and_takes_the_flags_we_send():
     version = ap._parse_patch_version(banner)
     assert version is not None and version >= ap.MIN_PATCH_VERSION, (
         f"{exe} is patch {version}, older than {ap.MIN_PATCH_VERSION}, which "
-        f"aborts when a hunk writes into a subdirectory")
+        f"aborts when a hunk writes into a subdirectory"
+    )
 
 
 def test_a_diff_that_would_escape_the_sandbox_is_refused(tmp_path):
@@ -202,7 +215,9 @@ def test_a_diff_that_would_escape_the_sandbox_is_refused(tmp_path):
     patch.write_text(
         "--- a/outputs/agent_src/code/../../../etc/passwd\n"
         "+++ b/outputs/agent_src/code/../../../etc/passwd\n"
-        "@@ -1 +1 @@\n-x\n+y\n", encoding="utf-8")
+        "@@ -1 +1 @@\n-x\n+y\n",
+        encoding="utf-8",
+    )
     with pytest.raises(RuntimeError) as caught:
         ap._resolve_targets(str(patch))
     assert "outside" in str(caught.value)
@@ -216,6 +231,7 @@ def test_a_diff_naming_no_destination_is_refused(tmp_path):
 
 
 # ------------------------------------------------- concurrent run safety ----
+
 
 def test_every_per_run_path_carries_the_task_id(tmp_path):
     """
@@ -244,6 +260,7 @@ def test_two_tasks_sharing_a_timestamp_do_not_share_a_file():
 
 
 # --------------------------------------------- text from outside the tree ---
+
 
 def test_a_criterion_containing_braces_reaches_the_prompt_unchanged():
     """
@@ -279,11 +296,17 @@ def test_a_criterion_is_never_executed_or_evaluated():
 
 # ------------------------------------------------- excerpting at real size --
 
+
 def _big_module(functions=400, classes=20):
     parts = ["import os", "import csv", "", "RATE = 0.2", ""]
     for i in range(functions):
-        parts += [f"def func_{i}(a, b):", f'    """Function {i}."""',
-                  f"    total = a + b + {i}", "    return total", ""]
+        parts += [
+            f"def func_{i}(a, b):",
+            f'    """Function {i}."""',
+            f"    total = a + b + {i}",
+            "    return total",
+            "",
+        ]
     for i in range(classes):
         parts += [f"class Klass_{i}:"]
         for j in range(5):
@@ -305,9 +328,10 @@ def test_every_elided_range_names_real_line_numbers():
     ranges = re.findall(r"lines (\d+)-(\d+) of big\.py", out)
     assert len(ranges) > 300, "almost nothing was elided, so this proves little"
     for low, high in ranges:
-        body = "\n".join(lines[int(low) - 1:int(high)]).strip()
+        body = "\n".join(lines[int(low) - 1 : int(high)]).strip()
         assert body.startswith(("def ", "class ", "@")), (
-            f"lines {low}-{high} do not start a definition: {body[:60]!r}")
+            f"lines {low}-{high} do not start a definition: {body[:60]!r}"
+        )
 
 
 def test_the_wanted_symbols_survive_a_large_file_whole():
@@ -332,8 +356,7 @@ def test_excerpting_reduces_but_does_not_bound():
     source = _big_module()
     out = excerpt_source(source, {"func_237"}, path="big.py")
     assert len(out) < len(source), "no reduction at all"
-    assert len(out) > 16000, (
-        "this file no longer demonstrates the limit; pick a bigger one")
+    assert len(out) > 16000, "this file no longer demonstrates the limit; pick a bigger one"
 
 
 def test_excerpting_a_large_file_is_fast_enough_to_be_invisible():
@@ -348,6 +371,7 @@ def test_excerpting_a_large_file_is_fast_enough_to_be_invisible():
 
 # ------------------------------------- a failure nothing could run at all ---
 
+
 def test_a_collection_error_says_so_instead_of_unknown_failure():
     """
     Nine of twelve iterations on a first gpt-4o run went to a module that would
@@ -361,8 +385,10 @@ def test_a_collection_error_says_so_instead_of_unknown_failure():
     """
     from qikly.agent_tools.inspect_code import inspect_failure
 
-    raw = ("ERROR collecting outputs/tests/T/integration/test_integration.py\n"
-           "E   ImportError: cannot import name 'extract' from 'calc'\n")
+    raw = (
+        "ERROR collecting outputs/tests/T/integration/test_integration.py\n"
+        "E   ImportError: cannot import name 'extract' from 'calc'\n"
+    )
     out = inspect_failure({"raw_output": raw, "failed_tests": []})
     assert "COLLECTION ERROR" in out
     assert "cannot import name 'extract'" in out
@@ -398,8 +424,7 @@ def test_the_key_setup_page_covers_every_supported_provider():
     from qikly.agent_api.providers.router import _PROVIDERS
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "docs", "PROVIDER_KEY_SETUP.md"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "docs", "PROVIDER_KEY_SETUP.md"), encoding="utf-8") as handle:
         text = handle.read().lower()
     for provider in _PROVIDERS:
         assert provider in text, f"{provider} is supported but not in the setup page"
@@ -407,6 +432,7 @@ def test_the_key_setup_page_covers_every_supported_provider():
 
 
 # ------------------------------------------- what a redirect actually writes -
+
 
 def test_stdout_carries_utf8_so_a_redirect_produces_a_readable_file():
     """
@@ -429,10 +455,9 @@ def test_stdout_carries_utf8_so_a_redirect_produces_a_readable_file():
     assert callable(use_utf8)
     # Run a child that prints non-ASCII through the same path the CLI uses, and
     # read its bytes rather than its text.
-    code = (
-        "from qikly.console import use_utf8; use_utf8();"
-        "print('EURO DASH')".replace("EURO", chr(0x20AC)).replace("DASH", chr(0x2014))
-    )
+    code = "from qikly.console import use_utf8; use_utf8();print('EURO DASH')".replace(
+        "EURO", chr(0x20AC)
+    ).replace("DASH", chr(0x2014))
     proc = subprocess.run([sys.executable, "-c", code], capture_output=True)
     assert proc.returncode == 0, proc.stderr
     decoded = proc.stdout.decode("utf-8")  # raises if it is not UTF-8
@@ -472,6 +497,7 @@ def test_every_entry_point_that_prints_sets_it_up():
 
 # ------------------------------------------ what the console says happened --
 
+
 def _line(iteration, counts, results=()):
     import tempfile
 
@@ -485,8 +511,9 @@ def _line(iteration, counts, results=()):
 
         buf = _io.StringIO()
         with contextlib.redirect_stdout(buf):
-            rt._write_summary_report("T", "integration", iteration, counts,
-                                     list(results), "ts", 1, 3)
+            rt._write_summary_report(
+                "T", "integration", iteration, counts, list(results), "ts", 1, 3
+            )
         return buf.getvalue().strip()
     finally:
         rt.REPORT_DIR = original
@@ -520,7 +547,6 @@ def test_a_later_collection_error_says_the_module_would_not_import():
 def test_an_ordinary_result_is_unchanged():
     """The common path must not move: passed over total, and the names."""
     results = [("test_a", "passed"), ("test_b", "failed")]
-    line = _line(2, {"passed": 1, "failed": 1, "error": 0, "skipped": 0, "total": 2},
-                 results)
+    line = _line(2, {"passed": 1, "failed": 1, "error": 0, "skipped": 0, "total": 2}, results)
     assert "1/2 passed" in line
     assert "FAILED: test_b" in line

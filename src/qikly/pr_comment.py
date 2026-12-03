@@ -28,6 +28,7 @@ workflow decides whether to fail. Those are separate on purpose, because a
 stall is a normal outcome and a tool whose first act is failing someone's build
 does not get a second look.
 """
+
 import glob
 import json
 import os
@@ -73,8 +74,10 @@ def _blocking(payload):
 def render(payloads, artifacts_url=None):
     """The comment body. Markdown, and safe to post verbatim."""
     if not payloads:
-        return ("### qikly\n\nNo run summary was produced, so there is nothing "
-                "to report. The console log in the artifacts says why.")
+        return (
+            "### qikly\n\nNo run summary was produced, so there is nothing "
+            "to report. The console log in the artifacts says why."
+        )
 
     converged = [p for p in payloads if p.get("passed_overall")]
     lines = ["### qikly", ""]
@@ -84,15 +87,21 @@ def render(payloads, artifacts_url=None):
         task_id = payload.get("task_id", "?")
         stage, iterations = _blocking(payload)
         if stage is None:
-            lines.append(f"**{task_id} converged.** Every generated test passes, "
-                         f"unit included, after {iterations} iteration(s).")
+            lines.append(
+                f"**{task_id} converged.** Every generated test passes, "
+                f"unit included, after {iterations} iteration(s)."
+            )
         else:
-            lines.append(f"**{task_id} did not fully converge**, stopping in the "
-                         f"`{stage}` stage after {iterations} iteration(s).")
+            lines.append(
+                f"**{task_id} did not fully converge**, stopping in the "
+                f"`{stage}` stage after {iterations} iteration(s)."
+            )
             lines.append("")
-            lines.append("That is a normal outcome rather than a broken build. "
-                         "The generated suite is still worth reading: it is the "
-                         "standard the code was held to.")
+            lines.append(
+                "That is a normal outcome rather than a broken build. "
+                "The generated suite is still worth reading: it is the "
+                "standard the code was held to."
+            )
     else:
         lines.append(f"**{len(converged)} of {len(payloads)} task(s) converged.**")
         lines.append("")
@@ -101,17 +110,19 @@ def render(payloads, artifacts_url=None):
         for payload in payloads:
             stage, iterations = _blocking(payload)
             result = "converged" if stage is None else f"stopped in `{stage}`"
-            lines.append(f"| `{payload.get('task_id','?')}` | {result} | {iterations} |")
+            lines.append(f"| `{payload.get('task_id', '?')}` | {result} | {iterations} |")
 
-    prov = (payloads[0].get("provenance") or {})
+    prov = payloads[0].get("provenance") or {}
     model = prov.get("model")
     if model:
         lines.append("")
-        lines.append(f"<sub>{model}, criteria_per_batch "
-                     f"{prov.get('criteria_per_batch')}, qikly "
-                     f"{prov.get('qikly_version', '?')}. A convergence result "
-                     f"belongs to a model and a configuration as much as to a "
-                     f"tool.</sub>")
+        lines.append(
+            f"<sub>{model}, criteria_per_batch "
+            f"{prov.get('criteria_per_batch')}, qikly "
+            f"{prov.get('qikly_version', '?')}. A convergence result "
+            f"belongs to a model and a configuration as much as to a "
+            f"tool.</sub>"
+        )
 
     if artifacts_url:
         lines.append("")

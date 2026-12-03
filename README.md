@@ -652,7 +652,7 @@ The test-writing agent never sees your fixture data. It is handed the task file
 and, for unit tests, the code, and nothing else, so when it writes
 
 ```python
-invalid_prices = ['0', '0.00', '-5.00', 'abc', '']
+invalid_prices = ["0", "0.00", "-5.00", "abc", ""]
 ```
 
 those five values came from reading a criterion, not from a row in your files.

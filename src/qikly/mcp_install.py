@@ -47,6 +47,7 @@ too. The three cases that come up most:
 
 Running it twice writes nothing the second time and says so.
 """
+
 import io
 import json
 import os
@@ -81,8 +82,7 @@ HOSTS = {
 # tools save criteria in full.
 DENY_HOST = "claude-deny"
 DENY_PATH = (".claude", "settings.json")
-DENY_RULES = ("Read(/outputs/tests/**)",
-              "Read(/outputs/reports/acceptance_criteria/**)")
+DENY_RULES = ("Read(/outputs/tests/**)", "Read(/outputs/reports/acceptance_criteria/**)")
 # Not a default: it also stops the assistant writing the file.
 TASK_FILE_RULE = "Read(/inputs_private/config/tasks/**)"
 
@@ -166,18 +166,19 @@ def _read(path, root):
         return "", None, "cannot be written, because %s is not a folder" % folder
     # A junction is not a symlink to `islink`, so where the path really leads
     # is what gets checked.
-    if (os.path.lexists(folder) and not os.path.islink(path)
-            and _leaves_the_project(path, root)):
-        return "", None, ("leads outside the project through a link, and following "
-                          "it would write there")
+    if os.path.lexists(folder) and not os.path.islink(path) and _leaves_the_project(path, root):
+        return (
+            "",
+            None,
+            ("leads outside the project through a link, and following it would write there"),
+        )
     if not os.path.exists(path):
         return "", {}, None
     if os.path.islink(path):
         # Dotfile managers symlink these out of the project. Following the
         # link writes outside the project, which is the one thing this module
         # promises not to do, so it refuses instead.
-        return "", None, ("is a symlink, and following it would write outside "
-                          "the project")
+        return "", None, ("is a symlink, and following it would write outside the project")
     try:
         text = io.open(path, encoding="utf-8").read()
     except UnicodeDecodeError:
@@ -190,8 +191,12 @@ def _read(path, root):
         # A leading BOM is not valid JSON and PowerShell writes one by
         # default, on the platform this feature exists for. Tolerated for
         # the parse; the comment scan still sees the original text.
-        parsed = json.loads(text.lstrip("﻿"), object_pairs_hook=_unique,
-                            parse_float=_finite, parse_constant=_not_json)
+        parsed = json.loads(
+            text.lstrip("﻿"),
+            object_pairs_hook=_unique,
+            parse_float=_finite,
+            parse_constant=_not_json,
+        )
     except _Unfaithful as exc:
         return text, None, "cannot be rewritten safely: %s" % exc
     except ValueError as exc:
@@ -210,20 +215,26 @@ def plan(project_root, hosts=None, lock_task_files=False):
     """
     out = []
     entry = server_entry(project_root)
-    for host in (hosts or sorted(HOSTS)):
+    for host in hosts or sorted(HOSTS):
         spec = HOSTS[host]
         path = os.path.join(project_root, *spec["path"])
         text, parsed, error = _read(path, project_root)
-        item = {"host": host, "label": spec["label"], "path": path, "root": project_root,
-                "key": spec["key"], "entry": entry, "existing": None}
+        item = {
+            "host": host,
+            "label": spec["label"],
+            "path": path,
+            "root": project_root,
+            "key": spec["key"],
+            "entry": entry,
+            "existing": None,
+        }
         # Comments first. A JSONC file fails json.loads, so checking the parse
         # error first would report "not valid JSON" for a file that is valid
         # for the host that reads it, and send the user hunting a typo that
         # is not there.
         if text and has_comments(text):
             item["action"] = "comments"
-            item["detail"] = ("holds comments, and writing it back as JSON would "
-                              "delete them")
+            item["detail"] = "holds comments, and writing it back as JSON would delete them"
         elif error:
             item["action"], item["detail"] = "unreadable", error
         elif not text:
@@ -258,12 +269,17 @@ def _plan_deny(project_root, lock_task_files=False):
     path = os.path.join(project_root, *DENY_PATH)
     text, parsed, error = _read(path, project_root)
     wanted = list(DENY_RULES) + ([TASK_FILE_RULE] if lock_task_files else [])
-    item = {"host": DENY_HOST, "label": "Deny rules", "path": path, "root": project_root,
-            "wanted": wanted, "rules": list(wanted)}
+    item = {
+        "host": DENY_HOST,
+        "label": "Deny rules",
+        "path": path,
+        "root": project_root,
+        "wanted": wanted,
+        "rules": list(wanted),
+    }
     if text and has_comments(text):
         item["action"] = "comments"
-        item["detail"] = ("holds comments, and writing it back as JSON would "
-                          "delete them")
+        item["detail"] = "holds comments, and writing it back as JSON would delete them"
         return item
     if not error:
         deny, error = _deny_list(parsed)
@@ -321,14 +337,15 @@ def write(item, force=False):
     # meant an entry appearing in that gap was overwritten without --force ever
     # being consulted, which is the exact case --force exists to gate.
     if text and has_comments(text):
-        return False, ("holds comments, and writing it back as JSON would "
-                       "delete them. Left alone.")
+        return False, ("holds comments, and writing it back as JSON would delete them. Left alone.")
     existing = (parsed.get(item["key"]) or {}).get("qikly")
     if existing == item["entry"]:
         return False, "already registered, and identical. Nothing to do."
     if existing is not None and not force:
-        return False, ("already has a qikly entry that differs from this one. "
-                       "Left alone. Use --force to replace it.")
+        return False, (
+            "already has a qikly entry that differs from this one. "
+            "Left alone. Use --force to replace it."
+        )
 
     backup = _backup(path) if os.path.exists(path) else None
 
@@ -337,8 +354,13 @@ def write(item, force=False):
     if failure:
         return False, failure
 
-    what = ("replaced the existing qikly entry in" if existing is not None
-            else "created" if not text else "added qikly to")
+    what = (
+        "replaced the existing qikly entry in"
+        if existing is not None
+        else "created"
+        if not text
+        else "added qikly to"
+    )
     return True, "%s %s%s" % (what, path, (", backup at %s" % backup) if backup else "")
 
 
@@ -377,8 +399,7 @@ def _write_deny(item):
     path = item["path"]
     text, parsed, error = _read(path, item["root"])
     if text and has_comments(text):
-        return False, ("holds comments, and writing it back as JSON would "
-                       "delete them. Left alone.")
+        return False, ("holds comments, and writing it back as JSON would delete them. Left alone.")
     if not error:
         deny, error = _deny_list(parsed)
     if error:

@@ -1,8 +1,10 @@
 import os
 
 from qikly.agent_api.code_loader.excerpt import excerpt_file, relevant_names
+
 # agent_tools imports nothing from agent_api, so this direction is safe.
 from qikly.agent_tools.apply_patch import _existing_files, _repair_destination
+
 
 def load_codebase(code_dir="outputs/agent_src/code"):
     """

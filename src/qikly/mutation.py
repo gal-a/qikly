@@ -19,6 +19,7 @@ them. There is no general way to identify which, so a share of every "missed"
 count is undetectable by construction, and a measured miss rate is an upper
 bound rather than an estimate.
 """
+
 import ast
 
 
@@ -27,11 +28,16 @@ import ast
 # inclusive/exclusive step (insufficient_strictness), inverted predicates, and
 # constants that shift a threshold.
 _CMP_SWAP = {
-    ast.Lt: ast.LtE, ast.LtE: ast.Lt,
-    ast.Gt: ast.GtE, ast.GtE: ast.Gt,
-    ast.Eq: ast.NotEq, ast.NotEq: ast.Eq,
-    ast.In: ast.NotIn, ast.NotIn: ast.In,
-    ast.Is: ast.IsNot, ast.IsNot: ast.Is,
+    ast.Lt: ast.LtE,
+    ast.LtE: ast.Lt,
+    ast.Gt: ast.GtE,
+    ast.GtE: ast.Gt,
+    ast.Eq: ast.NotEq,
+    ast.NotEq: ast.Eq,
+    ast.In: ast.NotIn,
+    ast.NotIn: ast.In,
+    ast.Is: ast.IsNot,
+    ast.IsNot: ast.Is,
 }
 _BOOL_SWAP = {ast.And: ast.Or, ast.Or: ast.And}
 # The "behaviour" family: faults in what a function computes or returns. Only the
@@ -71,10 +77,22 @@ _NORMALISERS = {"strip", "lstrip", "rstrip", "lower", "upper", "casefold", "titl
 # line in the report, in a notation only somebody who knows the ast module can
 # read. The same report already says "guard disabled" in plain English.
 _SYMBOL = {
-    "Eq": "==", "NotEq": "!=", "Lt": "<", "LtE": "<=", "Gt": ">", "GtE": ">=",
-    "Is": "is", "IsNot": "is not", "In": "in", "NotIn": "not in",
-    "And": "and", "Or": "or",
-    "Add": "+", "Sub": "-", "Mult": "*", "Div": "/",
+    "Eq": "==",
+    "NotEq": "!=",
+    "Lt": "<",
+    "LtE": "<=",
+    "Gt": ">",
+    "GtE": ">=",
+    "Is": "is",
+    "IsNot": "is not",
+    "In": "in",
+    "NotIn": "not in",
+    "And": "and",
+    "Or": "or",
+    "Add": "+",
+    "Sub": "-",
+    "Mult": "*",
+    "Div": "/",
 }
 
 
@@ -104,16 +122,23 @@ def _is_guard(node):
 
 
 def _looks_like_regex(v):
-    return isinstance(v, str) and ("^" in v or "$" in v) and any(
-        t in v for t in ("\\d", "\\w", "\\s", "[", "+", "*", "(", "{"))
+    return (
+        isinstance(v, str)
+        and ("^" in v or "$" in v)
+        and any(t in v for t in ("\\d", "\\w", "\\s", "[", "+", "*", "(", "{"))
+    )
 
 
 _ANCHORED_CALLS = {"match": {"^"}, "fullmatch": {"^", "$"}}
 
 
 def _is_re(node, attr):
-    return (isinstance(node, ast.Attribute) and node.attr == attr
-            and isinstance(node.value, ast.Name) and node.value.id == "re")
+    return (
+        isinstance(node, ast.Attribute)
+        and node.attr == attr
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "re"
+    )
 
 
 def _redundant_anchors(tree):
@@ -135,30 +160,35 @@ def _redundant_anchors(tree):
 
     def from_start(call):
         """A compiled pattern's match from the start of the string."""
-        return len(call.args) <= 1 and not any(k.arg in ("pos", "endpos")
-                                               for k in call.keywords)
+        return len(call.args) <= 1 and not any(k.arg in ("pos", "endpos") for k in call.keywords)
 
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         for attr, anchors in _ANCHORED_CALLS.items():
-            if (_is_re(node.func, attr) and node.args
-                    and isinstance(node.args[0], ast.Constant)):
+            if _is_re(node.func, attr) and node.args and isinstance(node.args[0], ast.Constant):
                 out[id(node.args[0])] = set(anchors)
-            if (isinstance(node.func, ast.Attribute) and node.func.attr == attr
-                    and isinstance(node.func.value, ast.Call)
-                    and _is_re(node.func.value.func, "compile")
-                    and node.func.value.args
-                    and isinstance(node.func.value.args[0], ast.Constant)
-                    and from_start(node)):
+            if (
+                isinstance(node.func, ast.Attribute)
+                and node.func.attr == attr
+                and isinstance(node.func.value, ast.Call)
+                and _is_re(node.func.value.func, "compile")
+                and node.func.value.args
+                and isinstance(node.func.value.args[0], ast.Constant)
+                and from_start(node)
+            ):
                 out[id(node.func.value.args[0])] = set(anchors)
     module_level = {id(n) for n in tree.body} if isinstance(tree, ast.Module) else set()
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and isinstance(node.value, ast.Call)
-                and _is_re(node.value.func, "compile") and node.value.args
-                and isinstance(node.value.args[0], ast.Constant)):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and isinstance(node.value, ast.Call)
+            and _is_re(node.value.func, "compile")
+            and node.value.args
+            and isinstance(node.value.args[0], ast.Constant)
+        ):
             name = node.targets[0].id
             if id(node) in module_level and not name.startswith("_"):
                 continue
@@ -169,14 +199,21 @@ def _redundant_anchors(tree):
     uses = {name: [] for name in compiled}
     methods = set()
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and isinstance(node.func.value, ast.Name)
-                and node.func.value.id in uses):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id in uses
+        ):
             methods.add(id(node.func.value))
             uses[node.func.value.id].append(node.func.attr if from_start(node) else None)
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Name) and node.id in uses
-                and isinstance(node.ctx, ast.Load) and id(node) not in methods):
+        if (
+            isinstance(node, ast.Name)
+            and node.id in uses
+            and isinstance(node.ctx, ast.Load)
+            and id(node) not in methods
+        ):
             uses[node.id].append(None)  # passed on, returned: unknown use
     for name, constants in compiled.items():
         used = uses[name]
@@ -218,8 +255,7 @@ class _Mutator(ast.NodeTransformer):
         # node, as an `if`'s condition is.
         where = over if over is not None else node
         first = getattr(where, "lineno", None)
-        self.spans.append((first, getattr(where, "end_lineno", None) or first)
-                          if first else None)
+        self.spans.append((first, getattr(where, "end_lineno", None) or first) if first else None)
         if self.seen == self.target:
             line = getattr(node, "lineno", None)
             self.applied = "%s, line %d" % (kind, line) if line else kind
@@ -233,7 +269,9 @@ class _Mutator(ast.NodeTransformer):
             return node
         if len(node.ops) == 1 and type(node.ops[0]) in _CMP_SWAP:
             old = type(node.ops[0])
-            if self._hit(f"{_reads_as(old.__name__)} became {_reads_as(_CMP_SWAP[old].__name__)}", node):
+            if self._hit(
+                f"{_reads_as(old.__name__)} became {_reads_as(_CMP_SWAP[old].__name__)}", node
+            ):
                 node.ops = [_CMP_SWAP[old]()]
         return node
 
@@ -243,7 +281,9 @@ class _Mutator(ast.NodeTransformer):
             return node
         if type(node.op) in _BOOL_SWAP:
             old = type(node.op)
-            if self._hit(f"{_reads_as(old.__name__)} became {_reads_as(_BOOL_SWAP[old].__name__)}", node):
+            if self._hit(
+                f"{_reads_as(old.__name__)} became {_reads_as(_BOOL_SWAP[old].__name__)}", node
+            ):
                 node.op = _BOOL_SWAP[old]()
         return node
 
@@ -293,8 +333,12 @@ class _Mutator(ast.NodeTransformer):
         if self.family != "validation":
             return node
         # x.strip() -> x, so one code path stops normalising while others do.
-        if (isinstance(node.func, ast.Attribute) and node.func.attr in _NORMALISERS
-                and not node.args and not node.keywords):
+        if (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr in _NORMALISERS
+            and not node.args
+            and not node.keywords
+        ):
             if self._hit(f".{node.func.attr}() dropped", node):
                 return node.func.value
         return node
@@ -310,7 +354,7 @@ class _Mutator(ast.NodeTransformer):
     def visit_UnaryOp(self, node):
         self.generic_visit(node)
         # `not not x` has two sites that would read the same; the inner one is enough.
-        if (isinstance(node.operand, ast.UnaryOp) and isinstance(node.operand.op, ast.Not)):
+        if isinstance(node.operand, ast.UnaryOp) and isinstance(node.operand.op, ast.Not):
             return node
         if self.family == "behaviour" and isinstance(node.op, ast.Not):
             if self._hit("not removed", node):
@@ -319,19 +363,32 @@ class _Mutator(ast.NodeTransformer):
 
     def visit_BinOp(self, node):
         self.generic_visit(node)
-        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
-                and not _sequence_operand(node.left) and not _sequence_operand(node.right)):
+        if (
+            self.family == "behaviour"
+            and type(node.op) in _ARITH_SWAP
+            and not _sequence_operand(node.left)
+            and not _sequence_operand(node.right)
+        ):
             old = type(node.op)
-            if self._hit("%s became %s" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
+            if self._hit(
+                "%s became %s" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)),
+                node,
+            ):
                 node.op = _ARITH_SWAP[old]()
         return node
 
     def visit_AugAssign(self, node):
         self.generic_visit(node)
-        if (self.family == "behaviour" and type(node.op) in _ARITH_SWAP
-                and not _sequence_operand(node.value)):
+        if (
+            self.family == "behaviour"
+            and type(node.op) in _ARITH_SWAP
+            and not _sequence_operand(node.value)
+        ):
             old = type(node.op)
-            if self._hit("%s= became %s=" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)), node):
+            if self._hit(
+                "%s= became %s=" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)),
+                node,
+            ):
                 node.op = _ARITH_SWAP[old]()
         return node
 
@@ -339,8 +396,11 @@ class _Mutator(ast.NodeTransformer):
         self.generic_visit(node)
         # A constant or a bare name (`self`, a local) is left alone: replacing it with None is
         # often the same behaviour, and a computed value is what a test should pin.
-        if (self.family == "behaviour" and node.value is not None
-                and not isinstance(node.value, (ast.Constant, ast.Name))):
+        if (
+            self.family == "behaviour"
+            and node.value is not None
+            and not isinstance(node.value, (ast.Constant, ast.Name))
+        ):
             if self._hit("return value replaced by None", node):
                 return ast.copy_location(ast.Return(value=ast.Constant(value=None)), node)
         return node

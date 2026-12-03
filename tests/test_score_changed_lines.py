@@ -1,6 +1,7 @@
 """
 `--score --changed-since`, `--json` and `--max-missed`: scoring a pull request.
 """
+
 import json
 import os
 import shutil
@@ -19,14 +20,28 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 
 OLD = "def shipping(total):\n    if total >= 50:\n        return 0\n    return 5\n"
-NEW = ("\n\ndef discount(total, member):\n    if member and total > 100:\n"
-       "        return total * 0.9\n    return total\n")
+NEW = (
+    "\n\ndef discount(total, member):\n    if member and total > 100:\n"
+    "        return total * 0.9\n    return total\n"
+)
 
 
 def git(folder, *args):
-    subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid",
-                    "-c", "core.autocrlf=false"] + list(args), cwd=str(folder),
-                   check=True, capture_output=True)
+    subprocess.run(
+        [
+            "git",
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "core.autocrlf=false",
+        ]
+        + list(args),
+        cwd=str(folder),
+        check=True,
+        capture_output=True,
+    )
 
 
 def put(folder, name, text):
@@ -41,12 +56,17 @@ def project(tmp_path):
     folder = tmp_path / "project"
     put(folder, "src/shop/__init__.py", "")
     put(folder, "src/shop/pricing.py", OLD)
-    put(folder, "tests/conftest.py",
+    put(
+        folder,
+        "tests/conftest.py",
         "import os, sys\nsys.path.insert(0, os.path.join("
-        "os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))\n")
-    put(folder, "tests/test_pricing.py",
-        "from shop.pricing import shipping\n\ndef test_ship():\n"
-        "    assert shipping(10) == 5\n")
+        "os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))\n",
+    )
+    put(
+        folder,
+        "tests/test_pricing.py",
+        "from shop.pricing import shipping\n\ndef test_ship():\n    assert shipping(10) == 5\n",
+    )
     put(folder, ".gitignore", "__pycache__/\nqikly-suite-score/\n")
     git(folder, "init", "-q")
     git(folder, "checkout", "-q", "-b", "main")
@@ -54,35 +74,60 @@ def project(tmp_path):
     git(folder, "commit", "-qm", "base")
     git(folder, "checkout", "-q", "-b", "feature")
     put(folder, "src/shop/pricing.py", OLD + NEW)
-    put(folder, "tests/test_discount.py",
+    put(
+        folder,
+        "tests/test_discount.py",
         "from shop.pricing import discount\n\ndef test_discount():\n"
-        "    assert discount(200, True) == 180\n")
+        "    assert discount(200, True) == 180\n",
+    )
     git(folder, "add", "-A")
     git(folder, "commit", "-qm", "discount")
     return folder
 
 
 def qikly(folder, *args):
-    env = dict(os.environ, QIKLY_NO_VERSION_CHECK="1",
-               PYTHONPATH=os.path.join(ROOT, "src"))
-    return subprocess.run([sys.executable, "-m", "qikly.cli"] + list(args),
-                          cwd=str(folder), capture_output=True, encoding="utf-8",
-                          errors="replace", env=env, timeout=240)
+    env = dict(os.environ, QIKLY_NO_VERSION_CHECK="1", PYTHONPATH=os.path.join(ROOT, "src"))
+    return subprocess.run(
+        [sys.executable, "-m", "qikly.cli"] + list(args),
+        cwd=str(folder),
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        env=env,
+        timeout=240,
+    )
 
 
 SCORE = ("--score", "src/shop", "--with-tests", "tests")
 
 
 def test_parse_diff_reads_only_new_lines_and_file_headers():
-    diff = "\n".join([
-        "diff --git a/a.py b/a.py", "--- a/a.py", "+++ b/a.py",
-        "@@ -1 +1,2 @@", "-x = 1", "+x = 2", "+++ b/not_a_header.py",
-        "@@ -9,3 +10,0 @@", "-gone",
-        "@@ -20 +19 @@", "+y",
-        "diff --git a/old.py b/old.py", "--- a/old.py", "+++ /dev/null",
-        "@@ -1,2 +0,0 @@", "-z",
-        "diff --git a/with space.py b/with space.py", "--- a/with space.py\t",
-        "+++ b/with space.py\t", "@@ -0,0 +1 @@", "+q", ""])
+    diff = "\n".join(
+        [
+            "diff --git a/a.py b/a.py",
+            "--- a/a.py",
+            "+++ b/a.py",
+            "@@ -1 +1,2 @@",
+            "-x = 1",
+            "+x = 2",
+            "+++ b/not_a_header.py",
+            "@@ -9,3 +10,0 @@",
+            "-gone",
+            "@@ -20 +19 @@",
+            "+y",
+            "diff --git a/old.py b/old.py",
+            "--- a/old.py",
+            "+++ /dev/null",
+            "@@ -1,2 +0,0 @@",
+            "-z",
+            "diff --git a/with space.py b/with space.py",
+            "--- a/with space.py\t",
+            "+++ b/with space.py\t",
+            "@@ -0,0 +1 @@",
+            "+q",
+            "",
+        ]
+    )
     assert cl.parse_diff(diff) == {"a.py": {1, 2, 19}, "with space.py": {1}}
 
 
@@ -118,8 +163,9 @@ def test_a_folder_that_is_not_a_repository_says_so(tmp_path, monkeypatch):
 
 
 def test_a_change_inside_a_wrapped_condition_is_found():
-    source = ("def f(a, b):\n    if (a\n            and b):\n"
-              "        raise ValueError\n    return 1\n")
+    source = (
+        "def f(a, b):\n    if (a\n            and b):\n        raise ValueError\n    return 1\n"
+    )
     kinds = {d.split(",")[0] for _, _, d in ms.sites_on(source, {3})}
     assert kinds == {"and became or", "guard disabled"}
     # The body of the guard is not its condition.
@@ -138,8 +184,9 @@ def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):
     assert out["questions"]
     assert out["comment"].startswith(so.MARKER)
     assert "--changed-since main" in out["comment"]
-    assert "Only faults on lines changed since `main`" in (
-        project / out["report"]).read_text(encoding="utf-8")
+    assert "Only faults on lines changed since `main`" in (project / out["report"]).read_text(
+        encoding="utf-8"
+    )
 
 
 def test_max_missed_gates_and_is_off_without_it(project):
@@ -152,8 +199,7 @@ def test_max_missed_gates_and_is_off_without_it(project):
 
 def test_max_missed_does_not_pass_when_nothing_could_be_scored(project):
     put(project, "tests/test_pricing.py", "def test_broken():\n    assert False\n")
-    done = qikly(project, *SCORE, "--changed-since", "main", "--max-missed", "100",
-                 "--json")
+    done = qikly(project, *SCORE, "--changed-since", "main", "--max-missed", "100", "--json")
     out = json.loads(done.stdout)
     assert done.returncode == 1
     assert out["status"] == "not_scored" and "do not pass" in out["reason"]
@@ -162,8 +208,7 @@ def test_max_missed_does_not_pass_when_nothing_could_be_scored(project):
 def test_nothing_changed_runs_no_tests(project):
     # A suite that would fail shows the tests were never run.
     put(project, "tests/test_pricing.py", "def test_broken():\n    assert False\n")
-    done = qikly(project, *SCORE, "--changed-since", "HEAD", "--max-missed", "0",
-                 "--json")
+    done = qikly(project, *SCORE, "--changed-since", "HEAD", "--max-missed", "0", "--json")
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["status"] == "nothing_changed"
     assert not (project / "qikly-suite-score").exists()
@@ -192,10 +237,14 @@ def test_a_file_that_does_not_parse_is_named(project):
     assert "does not parse" in json.loads(done.stdout)["reason"]
 
 
-@pytest.mark.parametrize("args", [
-    ("--changed-since", "main"), ("--max-missed", "0"),
-    ("--score-suite", "--changed-since", "main"),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--changed-since", "main"),
+        ("--max-missed", "0"),
+        ("--score-suite", "--changed-since", "main"),
+    ],
+)
 def test_the_new_flags_need_score(project, args):
     done = qikly(project, *args)
     assert done.returncode == 2
@@ -203,32 +252,50 @@ def test_the_new_flags_need_score(project, args):
 
 
 def _document(**over):
-    base = {"status": "scored", "changed_since": "origin/main", "max_missed": None,
-            "planted": 20, "missed": 12, "never_ran": [], "next": [], "command": None,
-            "reason": None, "misses": [],
-            "questions": [{"file": "a.py", "line": n, "code": "x = `y` @team",
-                           "question": "Should `@x` pass for <b> @someone?"}
-                          for n in range(12)]}
+    base = {
+        "status": "scored",
+        "changed_since": "origin/main",
+        "max_missed": None,
+        "planted": 20,
+        "missed": 12,
+        "never_ran": [],
+        "next": [],
+        "command": None,
+        "reason": None,
+        "misses": [],
+        "questions": [
+            {
+                "file": "a.py",
+                "line": n,
+                "code": "x = `y` @team",
+                "question": "Should `@x` pass for <b> @someone?",
+            }
+            for n in range(12)
+        ],
+    }
     base.update(over)
     return base
 
 
 def test_the_comment_cannot_mention_anyone_and_stays_short():
     text = so.comment(_document())
-    assert "`@x`" in text                       # inside code, left as written
+    assert "`@x`" in text  # inside code, left as written
     assert "@someone" not in text and "&lt;b>" in text
-    assert "``x = `y` @team``" in text          # a longer fence holds backticks
+    assert "``x = `y` @team``" in text  # a longer fence holds backticks
     assert "and 2 more questions in the report" in text
     assert len(so.comment(_document(never_ran=["a" * 90000]))) <= so.COMMENT_LIMIT
 
 
-@pytest.mark.parametrize("hostile", [
-    "return a < '```@someone`'",
-    "Should `a '``@someone`` b` pass?",
-    "an unmatched ` then @someone <img> [x](http://example.invalid)",
-    "\\` @someone ` and `ok`",
-    "`one` ``two ` @someone`` ```",
-])
+@pytest.mark.parametrize(
+    "hostile",
+    [
+        "return a < '```@someone`'",
+        "Should `a '``@someone`` b` pass?",
+        "an unmatched ` then @someone <img> [x](http://example.invalid)",
+        "\\` @someone ` and `ok`",
+        "`one` ``two ` @someone`` ```",
+    ],
+)
 def test_no_backtick_trick_lets_a_name_out_of_code(hostile):
     text = so._plain(hostile)
     # What is left after taking out the code spans, as markdown reads them,
@@ -246,10 +313,12 @@ def test_a_cut_comment_keeps_its_footer():
 
 def test_json_stays_pure_when_a_newer_release_exists(project, capsys, monkeypatch):
     from qikly import cli, version_check
+
     monkeypatch.delenv(version_check.NO_CHECK_ENV, raising=False)
     asked = []
-    monkeypatch.setattr(version_check, "_get_json",
-                        lambda url: asked.append(url) or {"info": {"version": "99.0.0"}})
+    monkeypatch.setattr(
+        version_check, "_get_json", lambda url: asked.append(url) or {"info": {"version": "99.0.0"}}
+    )
     monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
     monkeypatch.chdir(project)
     monkeypatch.setattr(sys, "argv", ["qikly", *SCORE, "--changed-since", "HEAD", "--json"])
@@ -260,8 +329,7 @@ def test_json_stays_pure_when_a_newer_release_exists(project, capsys, monkeypatc
 
 def test_plain_score_says_nothing_to_change_and_names_a_syntax_error(project):
     put(project, "src/empty.py", "import os\n")
-    run = ("--score", "src/empty.py", "--with-tests", "tests", "--json",
-           "--max-missed", "0")
+    run = ("--score", "src/empty.py", "--with-tests", "tests", "--json", "--max-missed", "0")
     done = qikly(project, *run)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["status"] == "nothing_changed"
@@ -276,7 +344,8 @@ def test_the_comment_says_when_it_can_block():
     assert "fail nothing" not in so.comment(_document(max_missed=0))
     # With no score the check fails, so the comment must not say it cannot.
     assert "fail nothing" not in so.comment(
-        _document(status="not_scored", reason="The tests do not pass."))
+        _document(status="not_scored", reason="The tests do not pass.")
+    )
     assert "noticed all 20" in so.comment(_document(missed=0))
 
 
@@ -297,8 +366,13 @@ def test_the_workflow_template_matches_what_qikly_prints():
 
 
 def head(folder, ref="HEAD"):
-    done = subprocess.run(["git", "rev-parse", ref], cwd=str(folder), capture_output=True,
-                          encoding="utf-8", check=True)
+    done = subprocess.run(
+        ["git", "rev-parse", ref],
+        cwd=str(folder),
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
     return done.stdout.strip()
 
 
@@ -314,7 +388,11 @@ def test_provenance_counts_uncommitted_and_new_test_files_and_ignores_the_rest(p
     put(project, "tests/test_new.py", "def test_x():\n    pass\n")
     put(project, "tests/data.txt", "not python\n")
     info = cl.provenance("main", str(project / "src"), str(project / "tests"))
-    assert info["tests_changed"] == ["tests/test_discount.py", "tests/test_new.py", "tests/test_pricing.py"]
+    assert info["tests_changed"] == [
+        "tests/test_discount.py",
+        "tests/test_new.py",
+        "tests/test_pricing.py",
+    ]
 
 
 def test_a_branch_that_leaves_the_tests_alone_changes_none(project):
@@ -322,7 +400,9 @@ def test_a_branch_that_leaves_the_tests_alone_changes_none(project):
     put(project, "src/shop/pricing.py", OLD + NEW)
     git(project, "add", "-A")
     git(project, "commit", "-qm", "src only")
-    assert cl.provenance("main", str(project / "src"), str(project / "tests"))["tests_changed"] == []
+    assert (
+        cl.provenance("main", str(project / "src"), str(project / "tests"))["tests_changed"] == []
+    )
 
 
 def test_tests_that_are_not_given_or_are_outside_the_repository_are_not_known(project, tmp_path):
@@ -339,7 +419,7 @@ def test_json_names_the_commit_and_the_tests_the_branch_changed(project):
     assert out["commit"] == head(project) and out["base_commit"] == head(project, "main")
     assert out["tests_changed"] == ["tests/test_discount.py"]
     assert "Scored commit `%s`" % head(project)[:7] in out["comment"]
-    assert ("also changes tests that were scored: `tests/test_discount.py`" in out["comment"])
+    assert "also changes tests that were scored: `tests/test_discount.py`" in out["comment"]
     assert out["comment"].rstrip().endswith("</sub>")
 
 
@@ -350,9 +430,21 @@ def test_without_changed_since_the_new_fields_are_empty_and_the_comment_unchange
 
 
 def _prov_document(**more):
-    doc = {"status": "scored", "reason": None, "changed_since": "main", "max_missed": None,
-           "planted": 4, "missed": 0, "misses": [], "questions": [], "never_ran": [], "next": [],
-           "command": None, "commit": "a" * 40, "tests_changed": []}
+    doc = {
+        "status": "scored",
+        "reason": None,
+        "changed_since": "main",
+        "max_missed": None,
+        "planted": 4,
+        "missed": 0,
+        "misses": [],
+        "questions": [],
+        "never_ran": [],
+        "next": [],
+        "command": None,
+        "commit": "a" * 40,
+        "tests_changed": [],
+    }
     doc.update(more)
     return doc
 
@@ -374,7 +466,9 @@ def test_the_comment_lists_at_most_five_changed_tests_and_cannot_mention_anyone(
 
 def test_there_is_no_tests_line_when_nothing_was_scored():
     for status in ("not_scored", "nothing_changed"):
-        text = so.comment(_prov_document(status=status, reason="x", tests_changed=["tests/test_a.py"]))
+        text = so.comment(
+            _prov_document(status=status, reason="x", tests_changed=["tests/test_a.py"])
+        )
         assert "also changes tests" not in text
 
 
@@ -387,9 +481,13 @@ def test_a_deleted_test_is_listed_apart_from_the_changed_ones(project):
 
 
 def test_the_comment_says_deleted_tests_were_not_scored_and_says_it_before_the_lists():
-    doc = _prov_document(missed=1, planted=4, tests_changed=["tests/test_a.py"],
-                         tests_deleted=["tests/test_gone.py"],
-                         questions=[{"file": "src/a.py", "line": 3, "question": "What at 100?", "code": "x"}])
+    doc = _prov_document(
+        missed=1,
+        planted=4,
+        tests_changed=["tests/test_a.py"],
+        tests_deleted=["tests/test_gone.py"],
+        questions=[{"file": "src/a.py", "line": 3, "question": "What at 100?", "code": "x"}],
+    )
     text = so.comment(doc)
     assert "also changes tests that were scored: `tests/test_a.py`" in text
     assert "also deletes tests: `tests/test_gone.py`. They were not scored." in text
@@ -411,4 +509,3 @@ def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
     git(project, "commit", "-qm", "two folders")
     info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
     assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
-

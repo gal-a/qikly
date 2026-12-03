@@ -10,6 +10,7 @@ Nothing guarded that property until these tests existed. It is one regex and
 four call sites, and any of them could be changed by someone who did not know
 what the regex was load-bearing for.
 """
+
 import re
 
 import pytest
@@ -79,15 +80,15 @@ tests/test_integration.py:18: AssertionError
 # what is absent from both: the docstring. That is the whole point of the
 # ladder, and asserting it against pytest's real output rather than against a
 # belief about pytest is what makes the assertion worth anything.
-TB_LINE_OUTPUT = '''================================== FAILURES ===================================
+TB_LINE_OUTPUT = """================================== FAILURES ===================================
 E   assert 150.0 <= 100
 /tmp/calcrep/tests/test_integration.py:18: assert 150.0 <= 100
 =========================== short test summary info ===========================
 FAILED tests/test_integration.py::test_tax_rate_validation_rules - assert 150...
 ========================= 1 failed, 1 passed in 0.02s =========================
-'''
+"""
 
-TB_SHORT_OUTPUT = '''================================== FAILURES ===================================
+TB_SHORT_OUTPUT = """================================== FAILURES ===================================
 _______________________ test_tax_rate_validation_rules ________________________
 tests/test_integration.py:18: in test_tax_rate_validation_rules
     assert 0 <= rate <= 100
@@ -95,20 +96,20 @@ E   assert 150.0 <= 100
 =========================== short test summary info ===========================
 FAILED tests/test_integration.py::test_tax_rate_validation_rules - assert 150...
 ========================= 1 failed, 1 passed in 0.09s =========================
-'''
+"""
 
 # An exception raised inside the implementation, at the same two rungs. Both
 # name `calc.py` and the line, which is the evidence that starting narrow does
 # not blind the agent to its own code.
-TB_LINE_IMPL_ERROR = '''================================== FAILURES ===================================
+TB_LINE_IMPL_ERROR = """================================== FAILURES ===================================
 E   ValueError: invalid literal for int() with base 10: '150.0'
 /tmp/calcrep/calc.py:7: ValueError: invalid literal for int() with base 10: '150.0'
 =========================== short test summary info ===========================
 FAILED tests/test_integration.py::test_tax_rate_validation_rules - ValueError...
 ============================== 1 failed in 0.02s ==============================
-'''
+"""
 
-TB_SHORT_IMPL_ERROR = '''================================== FAILURES ===================================
+TB_SHORT_IMPL_ERROR = """================================== FAILURES ===================================
 _______________________ test_tax_rate_validation_rules ________________________
 tests/test_integration.py:14: in test_tax_rate_validation_rules
     result = transform(rows_1 + rows_2)
@@ -118,7 +119,7 @@ E   ValueError: invalid literal for int() with base 10: '150.0'
 =========================== short test summary info ===========================
 FAILED tests/test_integration.py::test_tax_rate_validation_rules - ValueError...
 ============================== 1 failed in 0.06s ==============================
-'''
+"""
 
 
 _FAILED_LINE = "FAILED tests/test_integration.py::test_tax_rate_validation_rules"
@@ -126,12 +127,12 @@ _FAILED_LINE = "FAILED tests/test_integration.py::test_tax_rate_validation_rules
 
 def real_failure_text():
     """The FIX input, built the way the orchestrator builds it."""
-    return inspect_failure({
-        "raw_output": REAL_PYTEST_OUTPUT,
-        "failed_tests": [
-            "FAILED tests/test_integration.py::test_tax_rate_validation_rules"
-        ],
-    })
+    return inspect_failure(
+        {
+            "raw_output": REAL_PYTEST_OUTPUT,
+            "failed_tests": ["FAILED tests/test_integration.py::test_tax_rate_validation_rules"],
+        }
+    )
 
 
 @pytest.fixture
@@ -165,8 +166,9 @@ def test_fix_prompt_contains_no_criterion(stub_task):
 
 def test_patch_prompt_contains_no_criterion(stub_task):
     task = ai._task_without_acceptance_criteria(stub_task)
-    prompt = build_patch_prompt("AGENT_MD_STUB", task, "FIX: change the rounding",
-                                "def run(): pass")
+    prompt = build_patch_prompt(
+        "AGENT_MD_STUB", task, "FIX: change the rounding", "def run(): pass"
+    )
     assert SENTINEL_A not in prompt
     assert SENTINEL_B not in prompt
 
@@ -230,7 +232,8 @@ def test_a_passing_test_gives_up_its_name_but_not_its_body():
 
     assert "test_tax_exempt_zero_rate" in text, (
         "-v lists passing tests by name; if that stops being true, the "
-        "docstring above and the README both need updating")
+        "docstring above and the README both need updating"
+    )
 
     # The passing test's own docstring restates its criterion, and that must
     # not travel. Only the failing test's body is printed.
@@ -238,18 +241,21 @@ def test_a_passing_test_gives_up_its_name_but_not_its_body():
     assert "# Criteria: 8" not in text
 
 
-@pytest.mark.parametrize("yaml_shape", [
-    # trailing key after the block
-    f'acceptance_criteria:\n  - "{SENTINEL_A}"\ninputs:\n  - "a.csv"\n',
-    # block is last in the file
-    f'requirements: |\n  do the thing\nacceptance_criteria:\n  - "{SENTINEL_A}"\n',
-    # no trailing newline
-    f'requirements: |\n  do the thing\nacceptance_criteria:\n  - "{SENTINEL_A}"',
-    # blank lines inside the block
-    f'acceptance_criteria:\n\n  - "{SENTINEL_A}"\n\n  - "b"\n\ninputs:\n  - "a.csv"\n',
-    # indented continuation of a long criterion
-    f'acceptance_criteria:\n  - "{SENTINEL_A}\n    continued on the next line"\ninputs:\n  - "a.csv"\n',
-])
+@pytest.mark.parametrize(
+    "yaml_shape",
+    [
+        # trailing key after the block
+        f'acceptance_criteria:\n  - "{SENTINEL_A}"\ninputs:\n  - "a.csv"\n',
+        # block is last in the file
+        f'requirements: |\n  do the thing\nacceptance_criteria:\n  - "{SENTINEL_A}"\n',
+        # no trailing newline
+        f'requirements: |\n  do the thing\nacceptance_criteria:\n  - "{SENTINEL_A}"',
+        # blank lines inside the block
+        f'acceptance_criteria:\n\n  - "{SENTINEL_A}"\n\n  - "b"\n\ninputs:\n  - "a.csv"\n',
+        # indented continuation of a long criterion
+        f'acceptance_criteria:\n  - "{SENTINEL_A}\n    continued on the next line"\ninputs:\n  - "a.csv"\n',
+    ],
+)
 def test_stripping_holds_across_yaml_shapes(monkeypatch, yaml_shape):
     """
     The regex is anchored and non-greedy, so its behaviour depends on what
@@ -265,17 +271,22 @@ def test_every_coding_agent_call_site_uses_the_stripped_task():
     directly would pass every test above and still leak.
     """
     source = open(ai.__file__, encoding="utf-8").read()
-    body = source[source.index("def agent_generate_fix"):]
+    body = source[source.index("def agent_generate_fix") :]
     for fn in ("agent_generate_fix", "agent_generate_patch"):
         start = body.index(f"def {fn}")
-        chunk = body[start:body.index("\ndef ", start + 1) if "\ndef " in body[start + 1:] else len(body)]
+        chunk = body[
+            start : body.index("\ndef ", start + 1) if "\ndef " in body[start + 1 :] else len(body)
+        ]
         assert "_task_without_acceptance_criteria" in chunk, (
-            f"{fn} does not strip the acceptance criteria")
+            f"{fn} does not strip the acceptance criteria"
+        )
         assert not re.search(r"\b_read_task\(", chunk), (
-            f"{fn} reads the task directly, bypassing the strip")
+            f"{fn} reads the task directly, bypassing the strip"
+        )
 
 
 # ------------------------------- what the TEST side is not given either ------
+
 
 def test_integration_and_system_generation_are_told_they_have_no_implementation():
     """
@@ -309,8 +320,7 @@ def test_the_unit_prompt_is_the_one_place_the_implementation_is_handed_over():
     import os
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(root, "src", "qikly", "inputs_public",
-                        "agent_defs", "unit_test_prompt.md")
+    path = os.path.join(root, "src", "qikly", "inputs_public", "agent_defs", "unit_test_prompt.md")
     import re
 
     with open(path, encoding="utf-8") as handle:
@@ -372,8 +382,13 @@ def test_the_default_is_the_full_traceback_and_nothing_reads_settings_to_get_it(
     # And the settings fallback itself, with the bundled yaml out of the
     # picture, so this asserts the code rather than the shipped default.
     import pytest as _pytest
-    for settings in ({}, {"agent": {}}, {"agent": {"diagnostic_feedback": None}},
-                     {"agent": {"diagnostic_feedback": "nonsense"}}):
+
+    for settings in (
+        {},
+        {"agent": {}},
+        {"agent": {"diagnostic_feedback": None}},
+        {"agent": {"diagnostic_feedback": "nonsense"}},
+    ):
         with _pytest.MonkeyPatch.context() as patch:
             patch.setattr(orch, "load_settings", lambda s=settings: s)
             assert orch.diagnostic_feedback() == "full"
@@ -409,17 +424,14 @@ def test_the_narrow_rungs_withhold_the_docstring_that_paraphrases_the_criterion(
 
     prose = "Accepted rows carry a tax rate between 0 and 100"
 
-    auto = inspect_failure({"raw_output": REAL_PYTEST_OUTPUT,
-                            "failed_tests": [_FAILED_LINE]})
+    auto = inspect_failure({"raw_output": REAL_PYTEST_OUTPUT, "failed_tests": [_FAILED_LINE]})
     assert prose in auto, "the captured default output should contain the docstring"
 
-    line_mode = inspect_failure({"raw_output": TB_LINE_OUTPUT,
-                                 "failed_tests": [_FAILED_LINE]})
+    line_mode = inspect_failure({"raw_output": TB_LINE_OUTPUT, "failed_tests": [_FAILED_LINE]})
     assert prose not in line_mode
     assert "assert 150.0 <= 100" in line_mode, "the fault is still locatable"
 
-    short_mode = inspect_failure({"raw_output": TB_SHORT_OUTPUT,
-                                  "failed_tests": [_FAILED_LINE]})
+    short_mode = inspect_failure({"raw_output": TB_SHORT_OUTPUT, "failed_tests": [_FAILED_LINE]})
     assert prose not in short_mode
     assert "assert 150.0 <= 100" in short_mode
 
@@ -464,10 +476,12 @@ def test_a_collection_error_is_still_legible_at_the_narrow_rungs():
     """
     from qikly.agent_tools.inspect_code import inspect_failure
 
-    captured = "\n".join([
-        "______________________ ERROR collecting tests/test_x.py ______________",
-        "E   ModuleNotFoundError: No module named 'nonexistent_module'",
-    ])
+    captured = "\n".join(
+        [
+            "______________________ ERROR collecting tests/test_x.py ______________",
+            "E   ModuleNotFoundError: No module named 'nonexistent_module'",
+        ]
+    )
 
     text = inspect_failure({"raw_output": captured, "failed_tests": []})
     assert "COLLECTION ERROR" in text
@@ -510,11 +524,12 @@ def test_a_comment_between_two_criteria_does_not_leak_the_rest():
     assert SENTINEL_A not in stripped, "the criterion above the comment leaked"
     assert SENTINEL_B not in stripped, (
         "the criterion BELOW the comment leaked: the strip stopped at the "
-        "comment instead of at the next top level key")
+        "comment instead of at the next top level key"
+    )
     assert "rounded to two decimal places" not in stripped
     assert "check this one against the ticket" not in stripped, (
-        "a comment sitting inside the criteria block is about the criteria, "
-        "so it goes with them")
+        "a comment sitting inside the criteria block is about the criteria, so it goes with them"
+    )
 
     # The rest of the file must survive, or the coding agent has no task.
     assert "interface:" in stripped
@@ -549,13 +564,15 @@ def test_every_bundled_task_hands_over_none_of_its_own_criteria():
         for criterion in criteria:
             assert str(criterion) not in stripped, (
                 "%s hands the coding agent one of its own acceptance criteria: "
-                "%r" % (name, str(criterion)[:80]))
+                "%r" % (name, str(criterion)[:80])
+            )
         # The parsed key, not the word. A comment naming the section (CALC_TAX
         # explains the file's three parts to whoever opens it) says only that a
         # withheld section exists, which this project states everywhere anyway.
         reparsed = yaml.safe_load(stripped) or {}
         assert "acceptance_criteria" not in reparsed, (
-            "%s still carries an acceptance_criteria key after stripping" % name)
+            "%s still carries an acceptance_criteria key after stripping" % name
+        )
         checked += 1
 
     assert checked >= 13, "expected to check every bundled task, checked %d" % checked
@@ -591,8 +608,9 @@ def test_the_criteria_markers_do_not_reach_the_coding_agent():
     carries nothing a repair can use. That is why it is off by default while
     the docstring itself stays under `diagnostic_feedback`.
     """
-    text = ai_inspect({"raw_output": MARKED_FAILURE,
-                       "failed_tests": ["test_quantity_boundary_zero_and_negative"]})
+    text = ai_inspect(
+        {"raw_output": MARKED_FAILURE, "failed_tests": ["test_quantity_boundary_zero_and_negative"]}
+    )
 
     assert "# Criteria" not in text, "the criterion number reached the agent"
     assert "# Requirements" not in text, "the requirement numbers reached the agent"
@@ -606,8 +624,9 @@ def test_everything_a_repair_needs_survives_the_strip():
     failing line, the values pytest printed and the frames in the
     implementation; take those away and the agent is guessing.
     """
-    text = ai_inspect({"raw_output": MARKED_FAILURE,
-                       "failed_tests": ["test_quantity_boundary_zero_and_negative"]})
+    text = ai_inspect(
+        {"raw_output": MARKED_FAILURE, "failed_tests": ["test_quantity_boundary_zero_and_negative"]}
+    )
 
     assert "assert 0 == 1" in text
     assert 'assert len(result["rejected"]) == 1' in text
@@ -631,23 +650,20 @@ def test_the_markers_stay_in_the_file_on_disk():
     from qikly.traceability import coverage
 
     source = (
-        'def test_a():\n'
-        '    """Checks the boundary.\n'
-        '    # Criteria: 2\n'
-        '    """\n'
-        '    assert True\n'
+        'def test_a():\n    """Checks the boundary.\n    # Criteria: 2\n    """\n    assert True\n'
     )
     result = coverage({"unit/test_unit.py": source}, 2)
     assert result["per_criterion"][2], (
-        "traceability still has to read criterion 2's marker from the file")
+        "traceability still has to read criterion 2's marker from the file"
+    )
 
 
 def test_restoring_the_old_behaviour_is_one_setting(monkeypatch):
     """Escape hatch, named, so the default is a choice rather than a corner."""
-    text = ai_inspect(
-        {"raw_output": MARKED_FAILURE, "failed_tests": []}, strip_markers=False)
+    text = ai_inspect({"raw_output": MARKED_FAILURE, "failed_tests": []}, strip_markers=False)
     assert "# Criteria: 2" in text, (
-        "traceability_markers_visible: true must restore the old channel")
+        "traceability_markers_visible: true must restore the old channel"
+    )
 
 
 WRAPPED_TASK_YAML = f"""task_id: "SENTINEL_TASK"
@@ -683,14 +699,16 @@ def test_a_criterion_wrapped_onto_column_zero_does_not_end_the_strip():
     parsed = yaml.safe_load(WRAPPED_TASK_YAML)
     assert len(parsed["acceptance_criteria"]) == 2, (
         "if YAML stops reading this as two criteria the test no longer covers "
-        "the case it was written for")
+        "the case it was written for"
+    )
 
     stripped = ai.without_acceptance_criteria(WRAPPED_TASK_YAML)
 
     assert SENTINEL_A not in stripped
     assert SENTINEL_B not in stripped, (
         "the criterion after the wrapped one leaked: the strip ended at a "
-        "continuation line it mistook for the next key")
+        "continuation line it mistook for the next key"
+    )
     assert "names the field that caused it" not in stripped
     assert "rounded to two decimal places" not in stripped
 
@@ -795,8 +813,7 @@ def test_none_of_them_reaches_the_coding_agent_by_any_path(shape):
         handed_over = ai.without_acceptance_criteria(task)
     except RuntimeError:
         return
-    assert SENTINEL_A not in handed_over, (
-        "%s: the criterion reached the coding agent" % shape)
+    assert SENTINEL_A not in handed_over, "%s: the criterion reached the coding agent" % shape
 
 
 def test_a_requirement_repeating_a_criterion_still_runs():
@@ -813,7 +830,8 @@ def test_a_requirement_repeating_a_criterion_still_runs():
         'task_id: "SENTINEL_TASK"\n'
         'requirements:\n  - "%s"\n'
         'acceptance_criteria:\n  - "%s"\n'
-        'interface:\n  module: "m"\n' % (same, same))
+        'interface:\n  module: "m"\n' % (same, same)
+    )
 
     handed_over = ai.without_acceptance_criteria(task)
     assert same in handed_over, "the requirement is the author's to write"
@@ -895,7 +913,8 @@ def test_a_criterion_inside_a_requirement_is_exempt_and_that_is_correct():
         'task_id: "SENTINEL_TASK"\n'
         'requirements:\n  - "Background note: %s, which is context"\n'
         'acceptance_criteria:\n  - "%s"\n'
-        'interface:\n  module: "m"\n' % (criterion, criterion))
+        'interface:\n  module: "m"\n' % (criterion, criterion)
+    )
 
     handed_over = ai.without_acceptance_criteria(task)
     assert criterion in handed_over, "the requirement is the author's to write"
@@ -910,16 +929,18 @@ def test_whitespace_and_wrapping_do_not_hide_a_criterion():
     """
     task = (
         'task_id: "SENTINEL_TASK"\n'
-        'acceptance_criteria:\n'
+        "acceptance_criteria:\n"
         '  - "%s must be rejected\n    with a specific reason"\n'
         'notes: "%s must be rejected with a specific reason"\n'
-        'interface:\n  module: "m"\n' % (SENTINEL_A, SENTINEL_A))
+        'interface:\n  module: "m"\n' % (SENTINEL_A, SENTINEL_A)
+    )
 
     with pytest.raises(RuntimeError, match="cannot be stripped safely"):
         ai.without_acceptance_criteria(task)
 
 
 # ------------------------- the exemption, and what it must not excuse --------
+
 
 def test_the_requirements_exemption_does_not_excuse_a_copy_elsewhere():
     """
@@ -942,7 +963,8 @@ def test_the_requirements_exemption_does_not_excuse_a_copy_elsewhere():
         'requirements:\n  - "Context: %s, as discussed"\n'
         'notes: "%s"\n'
         'acceptance_criteria:\n  - "%s"\n'
-        'interface:\n  module: "m"\n' % (criterion, criterion, criterion))
+        'interface:\n  module: "m"\n' % (criterion, criterion, criterion)
+    )
 
     with pytest.raises(RuntimeError, match="cannot be stripped safely"):
         ai.without_acceptance_criteria(task)
@@ -959,12 +981,13 @@ def test_metadata_beside_a_criterion_does_not_refuse_an_ordinary_file():
     """
     task = (
         'task_id: "SENTINEL_TASK"\n'
-        'default_priority: high\n'
+        "default_priority: high\n"
         'requirements:\n  - "log every request"\n'
-        'acceptance_criteria:\n'
+        "acceptance_criteria:\n"
         '  - text: "must reject malformed payloads"\n'
-        '    severity: high\n'
-        'interface:\n  module: "m"\n')
+        "    severity: high\n"
+        'interface:\n  module: "m"\n'
+    )
 
     handed_over = ai.without_acceptance_criteria(task)
     assert "must reject malformed payloads" not in handed_over
@@ -976,10 +999,11 @@ def test_the_prose_of_a_dict_shaped_criterion_is_still_checked():
     task = (
         'task_id: "SENTINEL_TASK"\n'
         'notes: "must reject malformed payloads"\n'
-        'acceptance_criteria:\n'
+        "acceptance_criteria:\n"
         '  - text: "must reject malformed payloads"\n'
-        '    severity: high\n'
-        'interface:\n  module: "m"\n')
+        "    severity: high\n"
+        'interface:\n  module: "m"\n'
+    )
 
     with pytest.raises(RuntimeError, match="cannot be stripped safely"):
         ai.without_acceptance_criteria(task)
@@ -998,7 +1022,8 @@ def test_the_same_sentence_in_two_unicode_forms_is_one_sentence():
         'acceptance_criteria:\n  - "%s"\n'
         'notes: "%s"\n'
         'interface:\n  module: "m"\n'
-        % (unicodedata.normalize("NFD", text), unicodedata.normalize("NFC", text)))
+        % (unicodedata.normalize("NFD", text), unicodedata.normalize("NFC", text))
+    )
 
     with pytest.raises(RuntimeError, match="cannot be stripped safely"):
         ai.without_acceptance_criteria(task)
@@ -1019,18 +1044,21 @@ def test_a_document_that_is_not_a_mapping_is_refused_not_crashed(document):
 
 _COMMENT_LEAK = (
     'task_id: "SENTINEL_TASK"\n'
-    'requirements:\n%s'
-    '# NOTE TO SELF: remember that %s\n'
+    "requirements:\n%s"
+    "# NOTE TO SELF: remember that %s\n"
     'acceptance_criteria:\n  - "%s"\n'
     'interface:\n  module: "m"\n'
 )
 
 
-@pytest.mark.parametrize("requirements", [
-    ['"read the widget rows carefully"'],
-    ['""', '"read the widget rows carefully"'],          # empty
-    ['"row"', '"read the widget rows carefully"'],       # one word
-])
+@pytest.mark.parametrize(
+    "requirements",
+    [
+        ['"read the widget rows carefully"'],
+        ['""', '"read the widget rows carefully"'],  # empty
+        ['"row"', '"read the widget rows carefully"'],  # one word
+    ],
+)
 def test_a_short_requirement_does_not_blind_the_scan(requirements):
     """
     The sixth defeat of this exemption, and the same lesson as the fifth: the
@@ -1064,13 +1092,13 @@ def test_cutting_the_requirements_block_by_its_span_would_hide_the_comment():
     well, which hides exactly the leak above. Asserted here because the span
     approach is the obvious refactor and this is the reason not to make it.
     """
-    task = _COMMENT_LEAK % ('  - "read the widget rows carefully"\n',
-                            SENTINEL_A, SENTINEL_A)
+    task = _COMMENT_LEAK % ('  - "read the widget rows carefully"\n', SENTINEL_A, SENTINEL_A)
     span = ai._key_span(task, "requirements", to_next_key=False)
     assert span, "requirements should have a span"
-    assert "NOTE TO SELF" in task[span[0]:span[1]], (
+    assert "NOTE TO SELF" in task[span[0] : span[1]], (
         "if end_mark no longer swallows the comment, the simpler span-based "
-        "cut becomes safe and this test is the one to revisit")
+        "cut becomes safe and this test is the one to revisit"
+    )
 
 
 def test_a_single_word_criterion_in_a_mapping_is_still_a_criterion():
@@ -1085,16 +1113,18 @@ def test_a_single_word_criterion_in_a_mapping_is_still_a_criterion():
         'task_id: "SENTINEL_TASK"\n'
         'acceptance_criteria:\n  strictness: "Exact"\n'
         'notes: "Matching policy: Exact"\n'
-        'interface:\n  module: "m"\n')
+        'interface:\n  module: "m"\n'
+    )
     with pytest.raises(RuntimeError, match="cannot be stripped safely"):
         ai.without_acceptance_criteria(leaky)
 
     labelled = (
         'task_id: "SENTINEL_TASK"\n'
-        'default_priority: high\n'
-        'acceptance_criteria:\n'
+        "default_priority: high\n"
+        "acceptance_criteria:\n"
         '  - text: "must reject malformed payloads"\n'
-        '    severity: high\n'
-        'interface:\n  module: "m"\n')
+        "    severity: high\n"
+        'interface:\n  module: "m"\n'
+    )
     handed_over = ai.without_acceptance_criteria(labelled)
     assert "default_priority" in handed_over

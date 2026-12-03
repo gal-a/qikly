@@ -8,6 +8,7 @@ regression re-checks, and the run summary. That is the layer where a refactor
 breaks something silently, because every individual function still passes its
 own unit test while the pipeline no longer connects.
 """
+
 import json
 import os
 import shutil
@@ -32,10 +33,15 @@ TASK = "ZZ_SMOKE_TASK"
 # 1,862 junit files from this test piled up in the live project while the
 # "leaves nothing behind" check kept passing: it could not see what it did not
 # list. `logs/patches` holds a directory per task rather than files.
-SHARED_DIRS = ("outputs/reports/iterations", "outputs/logs",
-               "outputs/logs/patches", "outputs/reports/junit",
-               "outputs/reports/run_summary", "outputs/reports/metrics",
-               "outputs/reports/usage")
+SHARED_DIRS = (
+    "outputs/reports/iterations",
+    "outputs/logs",
+    "outputs/logs/patches",
+    "outputs/reports/junit",
+    "outputs/reports/run_summary",
+    "outputs/reports/metrics",
+    "outputs/reports/usage",
+)
 
 IMPL = '''"""Trivial but real: reads a CSV, filters, writes JSON."""
 import csv
@@ -79,7 +85,7 @@ def run_smoke(input_paths, output_path):
 '''
 
 TESTS = {
-    "integration": '''
+    "integration": """
 from outputs.agent_src.code.ZZ_SMOKE_TASK.smoke import extract, transform
 
 
@@ -92,8 +98,8 @@ def test_transform_splits_accepted_from_rejected():
     result = transform([{"id": "1", "value": "5"}, {"id": "2", "value": "-1"}])
     assert len(result["accepted"]) == 1
     assert len(result["rejected"]) == 1
-''',
-    "system": '''
+""",
+    "system": """
 import json
 import os
 
@@ -107,8 +113,8 @@ def test_end_to_end_writes_valid_json(tmp_path):
     with open(out, encoding="utf-8") as handle:
         data = json.load(handle)
     assert set(data) == {"accepted", "rejected"}
-''',
-    "unit": '''
+""",
+    "unit": """
 from outputs.agent_src.code.ZZ_SMOKE_TASK.smoke import transform
 
 
@@ -120,10 +126,10 @@ def test_non_integer_is_rejected_with_a_reason():
 def test_zero_is_rejected_as_non_positive():
     result = transform([{"id": "1", "value": "0"}])
     assert not result["accepted"]
-''',
+""",
 }
 
-CONFIG = '''task_id: "ZZ_SMOKE_TASK"
+CONFIG = """task_id: "ZZ_SMOKE_TASK"
 
 requirements: |
   Read rows with an integer `value` column. Reject non-integers and
@@ -149,7 +155,7 @@ seed:
     integration: "outputs/zz_smoke_seed/integration/"
     system: "outputs/zz_smoke_seed/system/"
     unit: "outputs/zz_smoke_seed/unit/"
-'''
+"""
 
 
 @pytest.fixture
@@ -158,10 +164,14 @@ def smoke_task():
     cfg = task_config_path(TASK)
     seed_root = os.path.join(root, "outputs", "zz_smoke_seed")
     data_dir = os.path.join(root, "inputs_private", "data", TASK)
-    created = [cfg, seed_root, data_dir,
-               os.path.join(root, "outputs", "agent_src", "code", TASK),
-               os.path.join(root, "outputs", "tests", TASK),
-               os.path.join(root, "outputs", "data", TASK)]
+    created = [
+        cfg,
+        seed_root,
+        data_dir,
+        os.path.join(root, "outputs", "agent_src", "code", TASK),
+        os.path.join(root, "outputs", "tests", TASK),
+        os.path.join(root, "outputs", "data", TASK),
+    ]
 
     os.makedirs(os.path.dirname(cfg), exist_ok=True)
     with open(cfg, "w", encoding="utf-8", newline="\n") as handle:
@@ -173,11 +183,15 @@ def smoke_task():
     for stage, body in TESTS.items():
         d = os.path.join(seed_root, stage)
         os.makedirs(d, exist_ok=True)
-        with open(os.path.join(d, f"test_{stage}.py"), "w", encoding="utf-8", newline="\n") as handle:
+        with open(
+            os.path.join(d, f"test_{stage}.py"), "w", encoding="utf-8", newline="\n"
+        ) as handle:
             handle.write(body)
 
     os.makedirs(data_dir, exist_ok=True)
-    with open(os.path.join(data_dir, "input_01.csv"), "w", encoding="utf-8", newline="\n") as handle:
+    with open(
+        os.path.join(data_dir, "input_01.csv"), "w", encoding="utf-8", newline="\n"
+    ) as handle:
         handle.write("id,value\n1,5\n2,-3\n3,abc\n")
 
     yield TASK
@@ -259,8 +273,7 @@ def test_the_smoke_run_leaves_nothing_behind_in_the_project(smoke_task):
     """
     root = chdir_to_project_root()
     orchestrate(smoke_task)
-    written = [n for n in os.listdir(os.path.join(root, "outputs/reports/iterations"))
-               if TASK in n]
+    written = [n for n in os.listdir(os.path.join(root, "outputs/reports/iterations")) if TASK in n]
     assert written, "the run should produce iteration reports at all"
 
 
@@ -275,5 +288,4 @@ def test_no_smoke_artefacts_survive_a_completed_run():
         full = os.path.join(root, directory)
         if os.path.isdir(full):
             leftovers += [f"{directory}/{n}" for n in os.listdir(full) if TASK in n]
-    assert not leftovers, (
-        f"{len(leftovers)} smoke artefact(s) left in the project: {leftovers[:4]}")
+    assert not leftovers, f"{len(leftovers)} smoke artefact(s) left in the project: {leftovers[:4]}"

@@ -13,6 +13,7 @@ only from the state where the patch was going to be discarded anyway, so the
 single-file case that has worked all along cannot be touched by it. If those
 two ever fail, the repair has grown a reach it was not meant to have.
 """
+
 import os
 import textwrap
 
@@ -48,16 +49,21 @@ def project(tmp_path, monkeypatch):
 
 
 def _diff(project, named, old="VALUE = 1", new="VALUE = 11"):
-    return _write(os.path.join(project["root"], "p.diff"), """
+    return _write(
+        os.path.join(project["root"], "p.diff"),
+        """
         --- a/%s
         +++ b/%s
         @@ -1 +1 @@
         -%s
         +%s
-    """ % (named, named, old, new))
+    """
+        % (named, named, old, new),
+    )
 
 
 # --- the no-regression guarantee, which is why the repair is shaped this way -
+
 
 def test_a_diff_whose_paths_all_resolve_is_untouched(project):
     """
@@ -69,10 +75,13 @@ def test_a_diff_whose_paths_all_resolve_is_untouched(project):
     diff = _diff(project, named)
     apply_patch(diff, code_dir=project["code"])
 
-    assert "VALUE = 11" in open(os.path.join(project["code"], "salespkg", "etl.py"),
-                                encoding="utf-8").read()
+    assert (
+        "VALUE = 11"
+        in open(os.path.join(project["code"], "salespkg", "etl.py"), encoding="utf-8").read()
+    )
     assert not os.path.exists(diff + ".resolved"), (
-        "a diff that resolved on its own must not go near the repair path")
+        "a diff that resolved on its own must not go near the repair path"
+    )
 
 
 def test_without_a_code_dir_nothing_is_repaired(project):
@@ -88,27 +97,35 @@ def test_without_a_code_dir_nothing_is_repaired(project):
 
 # --- what the repair is for --------------------------------------------------
 
+
 def test_a_dropped_task_directory_is_resolved(project):
     """The exact shape observed on the pandas run, ten times out of ten."""
     diff = _diff(project, "outputs/agent_src/code/salespkg/etl.py")
     apply_patch(diff, code_dir=project["code"])
-    assert "VALUE = 11" in open(os.path.join(project["code"], "salespkg", "etl.py"),
-                                encoding="utf-8").read()
+    assert (
+        "VALUE = 11"
+        in open(os.path.join(project["code"], "salespkg", "etl.py"), encoding="utf-8").read()
+    )
 
 
 def test_a_bare_package_relative_path_is_resolved(project):
     diff = _diff(project, "salespkg/etl.py")
     apply_patch(diff, code_dir=project["code"])
-    assert "VALUE = 11" in open(os.path.join(project["code"], "salespkg", "etl.py"),
-                                encoding="utf-8").read()
+    assert (
+        "VALUE = 11"
+        in open(os.path.join(project["code"], "salespkg", "etl.py"), encoding="utf-8").read()
+    )
 
 
 def test_a_nested_helper_is_resolved(project):
     diff = _diff(project, "salespkg/utils/money.py", old="VALUE = 2", new="VALUE = 22")
     apply_patch(diff, code_dir=project["code"])
-    assert "VALUE = 22" in open(
-        os.path.join(project["code"], "salespkg", "utils", "money.py"),
-        encoding="utf-8").read()
+    assert (
+        "VALUE = 22"
+        in open(
+            os.path.join(project["code"], "salespkg", "utils", "money.py"), encoding="utf-8"
+        ).read()
+    )
 
 
 def test_the_diff_the_model_wrote_stays_on_disk(project):
@@ -121,6 +138,7 @@ def test_the_diff_the_model_wrote_stays_on_disk(project):
 
 # --- what it refuses to do ---------------------------------------------------
 
+
 def test_an_ambiguous_name_is_refused_rather_than_guessed(tmp_path, monkeypatch):
     """Two files called money.py, so there is no answer and none is invented."""
     root = tmp_path / "proj"
@@ -130,13 +148,16 @@ def test_an_ambiguous_name_is_refused_rather_than_guessed(tmp_path, monkeypatch)
     monkeypatch.chdir(str(root))
 
     assert _repair_destination("money.py", _existing_files(str(code))) is None
-    diff = _write(str(root / "p.diff"), """
+    diff = _write(
+        str(root / "p.diff"),
+        """
         --- a/money.py
         +++ b/money.py
         @@ -1 +1 @@
         -VALUE = 1
         +VALUE = 11
-    """)
+    """,
+    )
     with pytest.raises(RuntimeError):
         apply_patch(diff, code_dir=str(code))
 
@@ -156,9 +177,13 @@ def test_the_repair_cannot_reach_another_task(project):
     diff = _diff(project, "theirs.py", old="VALUE = 3", new="VALUE = 33")
     with pytest.raises(RuntimeError):
         apply_patch(diff, code_dir=project["code"])
-    assert "VALUE = 3\n" == open(
-        os.path.join(project["root"], "outputs", "agent_src", "code", "OTHER", "theirs.py"),
-        encoding="utf-8").read()
+    assert (
+        "VALUE = 3\n"
+        == open(
+            os.path.join(project["root"], "outputs", "agent_src", "code", "OTHER", "theirs.py"),
+            encoding="utf-8",
+        ).read()
+    )
 
 
 def test_a_partly_resolvable_diff_is_refused_whole(project):
@@ -166,7 +191,9 @@ def test_a_partly_resolvable_diff_is_refused_whole(project):
     Repairing some paths and not others would apply some hunks and not
     others, which is the non-atomic state the dry run exists to prevent.
     """
-    diff = _write(os.path.join(project["root"], "p.diff"), """
+    diff = _write(
+        os.path.join(project["root"], "p.diff"),
+        """
         --- a/salespkg/etl.py
         +++ b/salespkg/etl.py
         @@ -1 +1 @@
@@ -177,14 +204,18 @@ def test_a_partly_resolvable_diff_is_refused_whole(project):
         @@ -1 +1 @@
         -VALUE = 9
         +VALUE = 99
-    """)
+    """,
+    )
     with pytest.raises(RuntimeError):
         apply_patch(diff, code_dir=project["code"])
-    assert "VALUE = 1\n" == open(os.path.join(project["code"], "salespkg", "etl.py"),
-                                 encoding="utf-8").read()
+    assert (
+        "VALUE = 1\n"
+        == open(os.path.join(project["code"], "salespkg", "etl.py"), encoding="utf-8").read()
+    )
 
 
 # --- the matcher on its own --------------------------------------------------
+
 
 def test_the_longest_unique_suffix_wins(project):
     existing = _existing_files(project["code"])

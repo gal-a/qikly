@@ -6,6 +6,7 @@ for four minutes, concluding the run is wedged, and killing it. That report
 arrives as "qikly hangs", which is unanswerable, so the fix has to be in the
 output rather than in the documentation.
 """
+
 import io
 import time
 
@@ -55,8 +56,11 @@ def test_it_reports_elapsed_seconds_and_they_rise():
     stream = io.StringIO()
     with Heartbeat("fix", stream=stream, first=0.05, interval=0.2):
         time.sleep(0.6)
-    seconds = [int(line.rsplit(",", 1)[1].strip().rstrip("s"))
-               for line in stream.getvalue().splitlines() if line.strip()]
+    seconds = [
+        int(line.rsplit(",", 1)[1].strip().rstrip("s"))
+        for line in stream.getvalue().splitlines()
+        if line.strip()
+    ]
     assert seconds == sorted(seconds), "the clock went backwards"
 
 
@@ -106,6 +110,7 @@ def test_a_broken_stream_never_takes_down_a_run():
     says nothing. Raising from a thread nobody is watching would kill a run
     over a cosmetic feature, which is the worst possible trade.
     """
+
     class Broken(object):
         def write(self, _text):
             raise ValueError("stream closed")
@@ -162,8 +167,10 @@ def test_call_llm_wraps_its_call_in_one():
                 if isinstance(inner, ast.With):
                     for item in inner.items:
                         call = item.context_expr
-                        if (isinstance(call, ast.Call)
-                                and getattr(call.func, "id", "") == "Heartbeat"):
+                        if (
+                            isinstance(call, ast.Call)
+                            and getattr(call.func, "id", "") == "Heartbeat"
+                        ):
                             found = True
     assert found, "call_llm no longer wraps its provider call in a Heartbeat"
     assert os.path.basename(call_llm.__file__) == "call_llm.py"
@@ -210,6 +217,7 @@ def test_the_per_task_process_sets_the_task_id():
             source = ast.dump(node)
             assert "QIKLY_TASK_ID" in source, (
                 "the per-task process no longer records which task it is, so "
-                "a sweep's heartbeat lines cannot be attributed")
+                "a sweep's heartbeat lines cannot be attributed"
+            )
             return
     raise AssertionError("_run_task_process is gone")
