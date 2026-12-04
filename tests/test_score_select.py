@@ -169,7 +169,7 @@ def test_the_verdicts_match_a_normal_score(tmp_path, name, code, workers):
     picked = ms.score(target, mutants=12, seed=1, workers=workers, select=True)
     assert normal["total"] >= 5
     assert _verdicts(picked) == _verdicts(normal)
-    assert picked["selected"] is True
+    assert picked["selected"] is True and picked["ran_fewer_tests"] > 0
 
 
 def test_a_normal_score_says_it_did_not_select(tmp_path):
@@ -244,3 +244,45 @@ def test_the_recorder_sees_a_file_in_a_sub_folder(tmp_path):
     trace = {}
     assert ms._unreached(work, target, ms._suite_env(work, target), trace) == []
     assert trace["per_test"], "nothing was recorded for a file in a sub-folder"
+
+
+def test_a_pass_among_the_chosen_tests_is_checked_against_the_whole_suite(monkeypatch):
+    """A miss is never decided from a subset: the chosen tests may not be the ones that notice."""
+    calls = []
+
+    def verdict(workspace, target, env=None, **kwargs):
+        calls.append("subset" if kwargs.get("only_files") else "whole")
+        return "pass" if kwargs.get("only_files") else "fail"
+
+    monkeypatch.setattr(ms, "_suite_verdict", verdict)
+    result = ms._selected_verdict(".", None, {}, 5, (["t::a"], ["t.py"]))
+    assert calls == ["subset", "whole"] and result == "fail"
+
+
+def test_a_failure_among_the_chosen_tests_is_a_caught_fault_without_a_full_run(monkeypatch):
+    calls = []
+
+    def verdict(workspace, target, env=None, **kwargs):
+        calls.append("subset" if kwargs.get("only_files") else "whole")
+        return "fail"
+
+    monkeypatch.setattr(ms, "_suite_verdict", verdict)
+    assert ms._selected_verdict(".", None, {}, 5, (["t::a"], ["t.py"])) == "fail"
+    assert calls == ["subset"]
+
+
+def test_a_chosen_set_that_fails_on_untouched_code_is_not_trusted(monkeypatch):
+    """Tests that only pass after others would read as a caught fault for every fault."""
+    ms._SUBSET_PASSES.clear()
+    asked = []
+
+    def run(workspace, target, env, fault_timeout, picked):
+        asked.append(picked[0])
+        return "fail"
+
+    monkeypatch.setattr(ms, "_selected_run", run)
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], "root")
+    assert ms._subset_passes(".", target, {}, 5, (["t::a"], ["t.py"])) is False
+    assert ms._subset_passes(".", target, {}, 5, (["t::a"], ["t.py"])) is False
+    assert asked == [["t::a"]], "asked once per chosen set"
+    ms._SUBSET_PASSES.clear()

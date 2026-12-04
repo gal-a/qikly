@@ -39,6 +39,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from datetime import datetime
 
 from qikly.mutation import FAMILIES, PR_FAMILIES, count_sites, make_mutant
@@ -1209,6 +1210,7 @@ def _generated_suite_task(target):
 
 
 def _score_once(target, mutants, seed, code_root, workers=1, changed=None, select=False):
+    _SUBSET_PASSES.clear()
     files = target.files
     if not target:
         return None
@@ -1455,13 +1457,14 @@ def _names_a_cache(decorator):
 
 class Selector(object):
     """
-    Which tests to try a fault against, from one traced run of the suite.
+    Which tests to try a fault against first, from one traced run of the suite.
 
     A fault inside a function is tried against the tests that called that
     function, plus every test that starts a process or reads the source
     (they cannot be seen), and a fault in code that ran at import, in a
-    fixture, or outside any function is tried against every test. A function
-    no test called gets no run at all: nothing can notice it.
+    fixture, or outside any function is tried against every test. Only a
+    failure among the chosen tests is taken as it stands; a pass is checked
+    against the whole suite (see `_selected_verdict`).
     """
 
     def __init__(self, trace, files):
@@ -1530,8 +1533,35 @@ class Selector(object):
         return ids, files
 
 
-def _selected_verdict(workspace, target, env, fault_timeout, picked):
-    """The suite's verdict with only the `picked` tests, or the whole suite when that goes wrong."""
+# Which chosen sets of tests pass on their own on the untouched code, so that a
+# failure among them can be taken as a caught fault. Cleared for each score.
+_SUBSET_PASSES = {}
+_SUBSET_LOCK = threading.Lock()
+
+
+def _subset_passes(workspace, target, env, fault_timeout, picked):
+    """
+    Whether these tests pass by themselves on the code as it is now.
+
+    A test that only passes after another has run, or after a file this
+    selection does not collect has been imported, fails on its own whatever
+    is planted: read as a caught fault, that flatters the suite. Asked once
+    per chosen set, on the untouched code, and a set that fails goes back to
+    the whole suite.
+    """
+    ids, files = picked
+    key = (target.root, tuple(ids))
+    with _SUBSET_LOCK:
+        known = _SUBSET_PASSES.get(key)
+    if known is None:
+        known = _selected_run(workspace, target, env, fault_timeout, picked) == "pass"
+        with _SUBSET_LOCK:
+            _SUBSET_PASSES[key] = known
+    return known
+
+
+def _selected_run(workspace, target, env, fault_timeout, picked):
+    """One run of only the picked tests: pass, fail, error or timeout."""
     import json
     import tempfile
 
@@ -1542,7 +1572,7 @@ def _selected_verdict(workspace, target, env, fault_timeout, picked):
             json.dump(ids, handle)
         chosen = dict(env)
         chosen["QIKLY_SELECT"] = listing
-        verdict = _suite_verdict(
+        return _suite_verdict(
             workspace,
             target,
             chosen,
@@ -1555,9 +1585,22 @@ def _selected_verdict(workspace, target, env, fault_timeout, picked):
             os.remove(listing)
         except OSError:
             pass
-    if verdict == "error":
-        # Nothing was collected, or the plugin did not load: say nothing
-        # that the whole suite would not.
+
+
+def _selected_verdict(workspace, target, env, fault_timeout, picked):
+    """
+    The suite's verdict, from only the `picked` tests when they notice the fault.
+
+    A failing chosen test is a caught fault. Anything else is checked against
+    the whole suite, so a miss is never decided from a subset.
+    """
+    verdict = _selected_run(workspace, target, env, fault_timeout, picked)
+    if verdict in ("error", "pass"):
+        # Nothing was collected, the plugin did not load, or the chosen tests
+        # did not notice the fault. "Missed" is only ever said after the whole
+        # suite has run: a test that was not chosen can notice a fault through
+        # state another test left behind, a result computed once and reused, or
+        # a process that stays up, and none of that can be seen from calls.
         return _suite_verdict(workspace, target, env, timeout=fault_timeout)
     return verdict
 
@@ -1575,6 +1618,8 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     if mutant is None:
         return None
     planted = os.path.join(workspace, relative)
+    if picked is not None and not _subset_passes(workspace, target, env, fault_timeout, picked):
+        picked = None
     try:
         with open(planted, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(mutant)
