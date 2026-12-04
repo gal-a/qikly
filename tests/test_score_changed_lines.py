@@ -577,3 +577,53 @@ def test_the_family_of_a_miss_reaches_the_json_questions(tmp_path):
         {"result": result, "command": None, "report": None}, 0, None, None, str(tmp_path)
     )
     assert [q["family"] for q in document["questions"]] == ["validation"]
+
+
+def test_the_comment_says_when_the_faults_are_a_sample():
+    text = so.comment(_document(possible=90, attempted=20))
+    assert "A sample: 20 of 90 possible faults were planted." in text
+    assert "`--score-mutants 90` plants them all" in text
+    assert "sample" not in so.comment(_document(possible=20, attempted=20)).lower()
+    assert "sample" not in so.comment(_document(possible=None, attempted=None)).lower()
+
+
+def test_the_comment_says_it_for_a_run_that_caught_everything_too():
+    text = so.comment(_document(possible=90, attempted=20, missed=0, questions=[]))
+    assert "the tests noticed all" in text and "A sample: 20 of 90" in text
+
+
+def test_the_json_carries_the_counts_the_sample_line_uses():
+    result = {
+        "task": "a.py",
+        "baseline": True,
+        "caught": [{"file": "a.py", "change": "x"}],
+        "missed": [],
+        "total": 1,
+        "sites": 50,
+        "attempted": 12,
+    }
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert (document["possible"], document["attempted"]) == (50, 12)
+
+
+def test_the_comment_and_json_say_when_faults_were_left_out():
+    assert "2 faults were left out" in so.comment(_document(skipped=2))
+    assert "left out" not in so.comment(_document(skipped=0))
+
+
+def test_the_json_lists_the_counts_per_file():
+    base = "/proj/pkg"
+    caught = [{"file": "a.py", "path": f"{base}/a.py", "change": "x"}]
+    missed = [{"file": "b.py", "path": f"{base}/b.py", "change": "y, line 3"}]
+    result = {"task": "pkg", "baseline": True, "caught": caught, "missed": missed, "total": 2}
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert {f["file"]: (f["planted"], f["missed"]) for f in document["files"]} == {
+        "/proj/pkg/a.py": (1, 0),
+        "/proj/pkg/b.py": (1, 1),
+    }
+    assert document["files"][0]["file"] == document["misses"][0]["file"], "same labels in both"
+
+
+def test_the_json_has_no_files_when_nothing_was_scored():
+    document = so.build({"result": {}, "command": None, "report": None}, 1, None, None, ".")
+    assert document["files"] == []

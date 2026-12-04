@@ -100,8 +100,10 @@ prints a `not_scored` document with the reason.
 | `status` | `scored`, `nothing_changed` or `not_scored` |
 | `reason` | Why there is no score, otherwise `null` |
 | `planted`, `caught`, `missed` | Counts of faults |
+| `possible`, `attempted`, `skipped` | How many faults could be planted, how many were attempted (fewer than `possible` is a sample), and how many were left out because the code marks them to skip |
 | `misses` | `file`, `line`, `change` and `family` for each |
 | `questions` | `file`, `line`, `function`, `code`, `question`, `family` and `options` |
+| `files` | `file`, `planted`, `caught` and `missed` for each file, most missed first. Empty when the status is not `scored` or when the faults fell in a single file |
 | `never_ran` | Scored files the tests did not run |
 | `unverified` | `true` if qikly could not confirm the tests ran this code |
 | `report` | The path of the full Markdown report |

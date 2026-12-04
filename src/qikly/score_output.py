@@ -74,6 +74,16 @@ def build(record, exit_code, since, limit, here, provenance=None):
                 "family": item.get("family"),
             }
         )
+    from qikly.mutation_score import per_file
+
+    files = (
+        [
+            {"file": _shown_path(path, here), "planted": n, "caught": c, "missed": m}
+            for _, n, c, m, path in per_file(result)
+        ]
+        if scored
+        else []
+    )
     questions = [
         {
             "file": _shown_path(q["path"], here) if q.get("path") else q.get("file"),
@@ -105,6 +115,9 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "unscorable": result.get("unscorable", 0),
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
+        "attempted": result.get("attempted") if scored else None,
+        "skipped": result.get("skipped", 0) if scored else 0,
+        "files": files,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
         "misses": misses,
@@ -182,6 +195,26 @@ def _first_shown(questions):
     return [q for q in questions if id(q) in keep]
 
 
+def _sample_lines(document):
+    """A line saying this was a sample, when more faults were possible."""
+    planted, possible = document.get("attempted") or 0, document.get("possible") or 0
+    left_out = document.get("skipped") or 0
+    out = []
+    if left_out:
+        out += [
+            "",
+            f"{left_out} {'fault was' if left_out == 1 else 'faults were'} left out "
+            f"because the code marks them to skip.",
+        ]
+    if planted and possible > planted:
+        out += [
+            "",
+            f"A sample: {planted} of {possible} possible faults were planted. "
+            f"{_code('--score-mutants ' + str(possible))} plants them all.",
+        ]
+    return out
+
+
 def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
@@ -214,6 +247,7 @@ def comment(document):
             f"Every change planted {where} made a test fail. That says "
             f"nothing about a rule the code does not implement.",
         ]
+        lines += _sample_lines(document)
     else:
         lines += [
             f"### qikly: the tests missed {document['missed']} of "
@@ -222,6 +256,7 @@ def comment(document):
             f"Each was a small change {where} that the tests still passed. "
             f"Some cannot be caught by any test.",
         ]
+        lines += _sample_lines(document)
         if document["questions"]:
             lines.append("")
             for q in _first_shown(document["questions"]):

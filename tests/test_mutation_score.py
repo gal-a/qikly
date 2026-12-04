@@ -536,3 +536,226 @@ def test_the_behaviour_family_never_plants_on_a_regex_constant():
 def test_a_file_git_does_not_track_yet_counts_in_full_with_the_behaviour_family():
     source = "def f(x):\n    if not x:\n        return x.name()\n    return 0\n"
     assert {"not removed, line 2"} <= {d for _i, d in _behaviour(source, None)}
+
+
+# ----------------------------------------- the report says it planted a sample --
+
+
+def _two_fault_result(**extra):
+    result = {
+        "task": "T",
+        "baseline": True,
+        "unscorable": 0,
+        "total": 2,
+        "caught": [{"file": "impl.py", "family": "arithmetic", "change": "Lt -> LtE"}],
+        "missed": [{"file": "impl.py", "family": "validation", "change": "guard disabled"}],
+    }
+    result.update(extra)
+    return result
+
+
+def test_the_report_says_when_it_planted_a_sample():
+    text = ms.render(_two_fault_result(sites=40, attempted=2), [])
+    assert "This is a sample: 2 of 40 possible faults were planted." in text
+    assert "`--score-mutants 40` plants them all" in text
+
+
+def test_the_report_says_nothing_when_every_fault_was_planted():
+    for sites in (None, 0, 2):
+        assert "sample" not in ms.render(_two_fault_result(sites=sites, attempted=2), [])
+
+
+def test_a_single_file_score_says_it_planted_a_sample(tmp_path, monkeypatch, capsys):
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
+    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=40, attempted=2)
+    monkeypatch.setattr(ms, "score", lambda *a, **k: result)
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+    ms.run(target, invoked_from=str(tmp_path))
+    out = capsys.readouterr().out
+    assert "This is a sample: 2 of 40 possible faults were planted." in out
+    assert "spread at random" not in out
+
+
+def test_a_fault_that_could_not_be_scored_does_not_make_a_full_run_look_like_a_sample():
+    # 10 possible, 10 planted, one of them unscorable: 9 scored, but nothing was left out.
+    result = _two_fault_result(sites=10, attempted=10, total=9)
+    assert "sample" not in ms.render(result, [])
+    # 40 possible, 20 planted, 3 unscorable: the sample is 20, not 17.
+    assert "20 of 40 possible" in ms.render(_two_fault_result(sites=40, attempted=20, total=17), [])
+
+
+def test_the_console_says_nothing_about_a_sample_when_all_were_planted(
+    tmp_path, monkeypatch, capsys
+):
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
+    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=2, attempted=2)
+    monkeypatch.setattr(ms, "score", lambda *a, **k: result)
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+    ms.run(target, invoked_from=str(tmp_path))
+    assert "sample" not in capsys.readouterr().out
+
+
+# ------------------------------------------------ marked lines are not planted --
+
+SKIPPABLE = """\
+from typing import overload
+
+
+def limit(x):
+    if x > 10:  # qikly: skip
+        return 1
+    return x + 1
+
+
+def other(x):  # pragma: no mutate
+    if x > 5 and x < 9:
+        return 2
+    return 3
+
+
+@overload
+def pick(flag: bool = False) -> int: ...
+
+
+def pick(flag=False):
+    return 7 if flag else 8
+"""
+
+
+def _planted_lines(source):
+    dropped = []
+    found = ms.sites(source, dropped)
+    return {int(d.rsplit("line ", 1)[1]) for _, _, d in found if "line " in d}, dropped
+
+
+def test_a_marked_line_is_left_alone():
+    lines, dropped = _planted_lines(SKIPPABLE)
+    assert dropped, "something was skipped"
+    assert 5 not in lines, "the `if x > 10` line is marked"
+    assert {6, 7} <= lines, "the lines around it still get faults"
+
+
+def test_a_marked_def_line_skips_the_whole_function():
+    lines, _ = _planted_lines(SKIPPABLE)
+    assert not lines & {10, 11, 12, 13}
+
+
+def test_an_overload_signature_is_not_planted_in():
+    lines, _ = _planted_lines(SKIPPABLE)
+    assert 17 not in lines, "the overload line"
+    assert 21 in lines, "the real function still gets faults"
+
+
+def test_the_pragma_mutmut_users_write_works_too():
+    lines, dropped = _planted_lines("def f(x):\n    return x + 1  # pragma: no mutate\n")
+    assert not lines and dropped
+
+
+def test_a_file_without_marks_is_unchanged():
+    source = "def f(x):\n    return x + 1\n"
+    lines, dropped = _planted_lines(source)
+    assert lines and not dropped
+    assert ms.skipped_lines(source) == set()
+
+
+def test_a_skip_comment_inside_a_string_does_nothing():
+    source = 'def f(x):\n    s = "qikly: skip"\n    return x + 1\n'
+    assert ms.skipped_lines(source) == set()
+
+
+def test_the_changed_lines_path_skips_marked_lines_too():
+    dropped = []
+    found = ms.sites_on("def f(x):\n    return x + 1  # qikly: skip\n", None, dropped)
+    assert not found and dropped
+
+
+def test_the_report_counts_the_faults_it_skipped():
+    result = _two_fault_result(skipped=3)
+    assert "3 faults were left out" in ms.render(result, [])
+    assert "left out" not in ms.render(_two_fault_result(skipped=0), [])
+
+
+def test_a_marker_on_the_last_line_of_a_wrapped_statement_covers_the_statement():
+    source = "x = max(\n    1,\n    2,\n)  # qikly: skip\ny = 5\n"
+    lines, dropped = _planted_lines(source)
+    assert not lines & {1, 2, 3, 4} and dropped
+    assert 5 in lines
+
+
+def test_a_marker_on_a_wrapped_signature_skips_the_function():
+    source = (
+        "def f(\n    a=1,\n):  # qikly: skip\n    return a > 2\n\n\ndef g(a=3):\n    return a > 4\n"
+    )
+    lines, _ = _planted_lines(source)
+    assert not lines & {1, 2, 3, 4}
+    assert 7 in lines or 8 in lines
+
+
+def test_a_marker_on_an_if_header_skips_only_the_header():
+    source = "def f(x):\n    if x > 1:  # qikly: skip\n        return x + 2\n    return 0\n"
+    lines, _ = _planted_lines(source)
+    assert 2 not in lines and 3 in lines
+
+
+def test_the_marker_must_be_the_whole_phrase():
+    assert ms.skipped_lines("x = 1  # qikly: skipped? no\n") == set()
+    assert ms.skipped_lines("x = 1  #qikly:skip\n") == {1}
+    assert ms.skipped_lines("x = 1  # not a marker\n") == set()
+
+
+def test_a_run_where_every_fault_is_marked_says_so(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a.py").write_text("x = 1 + 2  # qikly: skip\n", encoding="utf-8")
+    target = ms.Target("a.py", [(str(tmp_path / "a.py"), "a.py")], ["tests"], str(tmp_path))
+    monkeypatch.setattr(ms, "score", lambda *a, **k: None)
+    ms.run(target, invoked_from=str(tmp_path))
+    out = capsys.readouterr().out
+    assert "nothing to score" in out and "left out" in out and "no Python files" not in out
+
+
+# ------------------------------------------------------- the per-file counts --
+
+
+def _in(path, family="arithmetic"):
+    return {"file": os.path.basename(path), "path": path, "family": family, "change": "x"}
+
+
+def test_a_folder_report_counts_each_file_separately():
+    base = os.path.join(os.sep, "proj", "pkg")
+    result = _two_fault_result(
+        caught=[_in(os.path.join(base, "a.py")), _in(os.path.join(base, "b.py"))] * 2,
+        missed=[_in(os.path.join(base, "b.py")), _in(os.path.join(base, "sub", "c.py"))],
+        total=6,
+    )
+    rows = ms.per_file(result)
+    assert [r[0] for r in rows] == ["b.py", "sub/c.py", "a.py"], "most missed first, then by name"
+    assert sum(r[1] for r in rows) == 6 and sum(r[3] for r in rows) == 2
+    assert {r[0] for r in rows} == {"a.py", "b.py", "sub/c.py"}
+    text = ms.render(result, [])
+    assert "## By file" in text and "| `b.py` | 3 | 2 | 1 |" in text
+
+
+def test_a_single_file_report_has_no_per_file_table():
+    path = os.path.join(os.sep, "proj", "a.py")
+    result = _two_fault_result(caught=[_in(path)], missed=[_in(path)], total=2)
+    assert ms.per_file(result) == []
+    assert "By file" not in ms.render(result, [])
+
+
+def test_two_files_with_one_name_get_two_rows():
+    a, b = os.path.join(os.sep, "p", "a", "util.py"), os.path.join(os.sep, "p", "b", "util.py")
+    rows = ms.per_file(_two_fault_result(caught=[_in(a)], missed=[_in(b)]))
+    assert sorted(r[0] for r in rows) == ["a/util.py", "b/util.py"]
+
+
+def test_a_pipe_in_a_file_name_cannot_break_the_table():
+    a, b = os.path.join(os.sep, "p", "a|b.py"), os.path.join(os.sep, "p", "c.py")
+    text = ms.render(_two_fault_result(caught=[_in(a)], missed=[_in(b)]), [])
+    assert r"`a\|b.py`" in text
+
+
+def test_a_long_per_file_table_is_cut_and_says_so():
+    base = os.path.join(os.sep, "p")
+    missed = [_in(os.path.join(base, f"f{n:03d}.py")) for n in range(40)]
+    text = ms.render(_two_fault_result(caught=[], missed=missed, total=40), [])
+    assert text.count("| `f") == ms.BY_FILE_ROWS
+    assert "10 more files" in text
