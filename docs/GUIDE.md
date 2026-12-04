@@ -18,6 +18,15 @@ detail, the data, running, output, configuration, CI and the feature list. The
 - It plants every fault it can, up to 60 in one module or 150 in a folder,
   and a sample when your tests are slow. `--score-mutants 48` sets the
   number, and `--score-seed 1` draws a different sample.
+- `--score-select` makes a score on a slow suite much faster. It runs your tests once with a
+  recorder, then tries each fault against only the tests that call the function it is
+  in, always including any test that starts a process or reads your source, and every
+  test for a fault outside a function or in code that runs when the module loads. A
+  function no test calls is reported as missed without a run. The verdicts should match
+  a normal score, and on the libraries it was compared on they did. It is experimental:
+  a test that only passes after another, or that reaches your code in a way the recorder
+  cannot see, can make a fault look missed that a normal score would catch. On a fast
+  suite the extra recorded run costs more than it saves.
 - A change no test could notice can be marked so it is not planted again. Put
   `# qikly: skip` (or mutmut's `# pragma: no mutate`, written exactly so) on any
   line of a statement to skip that statement, on an `if` or `for` header to skip

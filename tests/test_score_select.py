@@ -1,0 +1,186 @@
+# -*- coding: utf-8 -*-
+"""
+`--score-select` must give the verdicts a normal score gives, only sooner.
+
+It runs the suite once with a recorder, then tries each fault against the
+tests that called the function it sits in. The risk is a wrong "missed" for a
+fault only an unselected test would have caught, so these pin: the choice made
+from a recorded trace, that the verdicts match a normal score on the repository's
+own examples, and that the flag is refused where it means nothing.
+"""
+
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from qikly import mutation_score as ms
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+EXAMPLES = os.path.join(os.path.dirname(HERE), "docs", "examples")
+
+SOURCE = '''\
+"""A module."""
+
+import functools
+
+LIMIT = 10
+
+
+@functools.lru_cache(maxsize=None)
+def cached(x):
+    return x + 1
+
+
+def used(x):
+    if x > LIMIT:
+        return 1
+    return 2
+
+
+def unused(x):
+    return x * 3
+
+
+def shared_helper(x):
+    return x - 1
+'''
+
+
+def _selector(trace):
+    return ms.Selector(trace, [("m.py", "m.py")])
+
+
+def _line_of(text):
+    return [n for n, line in enumerate(SOURCE.splitlines(), 1) if text in line][0]
+
+
+def _pick(trace, text):
+    line = _line_of(text)
+    return _selector(trace).pick("m.py", SOURCE, (line, line))
+
+
+def _recorded(line):
+    """Where the watching run sees a line: the marker's lines come first."""
+    at = ms._marker_line(SOURCE)
+    return line if line <= at else line + len(ms.MARKER.splitlines())
+
+
+TRACE = {
+    "order": ["t::a", "t::b", "t::c"],
+    "per_test": {
+        "t::a": [["m.py", _recorded(_line_of("def used"))]],
+        "t::b": [["m.py", _recorded(_line_of("def used"))]],
+    },
+    "shared": [["m.py", _recorded(_line_of("def shared_helper"))]],
+    "opaque": [],
+}
+
+
+def test_a_fault_is_tried_against_the_tests_that_called_its_function():
+    assert _pick(TRACE, "return 1") == ["t::a", "t::b"]
+
+
+def test_a_function_no_test_called_is_missed_without_a_run():
+    assert _pick(TRACE, "return x * 3") == []
+
+
+def test_a_test_that_cannot_be_seen_is_always_run():
+    trace = dict(TRACE, opaque=["t::c"])
+    assert _pick(trace, "return x * 3") == ["t::c"]
+    assert _pick(trace, "return 1") == ["t::a", "t::b", "t::c"]
+
+
+def test_code_that_ran_for_every_test_is_tried_against_every_test():
+    assert _pick(TRACE, "return x - 1") is None
+
+
+def test_module_level_code_is_tried_against_every_test():
+    assert _pick(TRACE, "LIMIT = 10") is None
+
+
+def test_a_decorated_function_is_found_by_its_first_decorator_line():
+    trace = dict(TRACE, per_test={"t::b": [["m.py", _recorded(_line_of("@functools.lru_cache"))]]})
+    assert _pick(trace, "return x + 1") == ["t::b"]
+
+
+def test_nothing_is_picked_without_a_trace():
+    assert _selector({}).pick("m.py", SOURCE, (1, 1)) is None
+
+
+def _example(tmp_path, name):
+    where = str(tmp_path / name)
+    shutil.copytree(
+        os.path.join(EXAMPLES, name), where, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    return where
+
+
+def _verdicts(result):
+    def rows(items):
+        return sorted((i["file"], i["family"], i["change"]) for i in items)
+
+    return (rows(result["caught"]), rows(result["missed"]), result["unscorable"])
+
+
+@pytest.mark.parametrize("name,code", [("pricing", "pricing.py"), ("shop_folder", "shop")])
+@pytest.mark.parametrize("workers", [1, 2])
+def test_the_verdicts_match_a_normal_score(tmp_path, name, code, workers):
+    where = _example(tmp_path, name)
+    target = ms.from_paths(os.path.join(where, code), os.path.join(where, "tests"))
+    normal = ms.score(target, mutants=12, seed=1, workers=workers)
+    picked = ms.score(target, mutants=12, seed=1, workers=workers, select=True)
+    assert normal["total"] >= 5
+    assert _verdicts(picked) == _verdicts(normal)
+    assert picked["selected"] is True and picked["ran_fewer_tests"] > 0
+
+
+def test_a_normal_score_says_it_did_not_select(tmp_path):
+    where = _example(tmp_path, "pricing")
+    target = ms.from_paths(os.path.join(where, "pricing.py"), os.path.join(where, "tests"))
+    result = ms.score(target, mutants=4, seed=1, workers=1)
+    assert result["selected"] is False and result["ran_fewer_tests"] == 0
+
+
+def test_a_fault_a_test_in_another_file_can_see_is_still_caught(tmp_path):
+    """A subprocess runs the code out of sight of the recorder, so that test is always run."""
+    root = str(tmp_path)
+    os.makedirs(os.path.join(root, "tests"))
+    with open(os.path.join(root, "calc.py"), "w", encoding="utf-8") as handle:
+        handle.write("def double(x):\n    return x * 2\n")
+    with open(os.path.join(root, "tests", "test_cli.py"), "w", encoding="utf-8") as handle:
+        handle.write(
+            "import subprocess, sys"
+            + chr(10) * 3
+            + "def test_it_imports():"
+            + chr(10)
+            + "    import calc"
+            + chr(10) * 3
+            + "def test_double():"
+            + chr(10)
+            + "    code = 'from calc import double; print(double(4))'"
+            + chr(10)
+            + "    out = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True)"
+            + chr(10)
+            + "    assert out.stdout.strip() == '8'"
+            + chr(10)
+        )
+    target = ms.from_paths(os.path.join(root, "calc.py"), os.path.join(root, "tests"))
+    normal = ms.score(target, mutants=4, seed=0, workers=1)
+    picked = ms.score(target, mutants=4, seed=0, workers=1, select=True)
+    assert normal["caught"], "the subprocess test catches the fault"
+    assert _verdicts(picked) == _verdicts(normal)
+
+
+def test_the_flag_needs_score(tmp_path):
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--score-select"],
+        capture_output=True,
+        text=True,
+        cwd=str(tmp_path),
+        env=dict(os.environ, PYTHONPATH=os.path.join(os.path.dirname(HERE), "src")),
+    )
+    assert done.returncode == 2
+    assert "--score-select" in done.stderr and "--score" in done.stderr

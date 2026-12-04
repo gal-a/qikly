@@ -1944,6 +1944,13 @@ def render(result, gaps):
             lines += [note, ""]
         if result.get("skipped"):
             lines += [skip_note(result["skipped"]), ""]
+        if result.get("selected"):
+            lines += [
+                f"`--score-select` was used: {result.get('ran_fewer_tests', 0)} of "
+                f"{result.get('attempted', total)} faults were tried against only the tests "
+                f"that call the function they are in, and the rest against every test.",
+                "",
+            ]
         if result.get("timed_out"):
             n = result["timed_out"]
             lines += [
