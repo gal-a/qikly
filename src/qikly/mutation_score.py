@@ -1594,6 +1594,21 @@ def sampled(planted, possible):
     )
 
 
+def planted_all(planted, possible, since=None):
+    """
+    One sentence saying the run planted every fault it could, or "" when it
+    planted a sample. Without it a short list reads as a sample, and a second
+    seed on a small file reads as a second check: it plants the same faults.
+    """
+    if not planted or not possible or planted < possible:
+        return ""
+    where = f" on the lines changed since {since}" if since else ""
+    return (
+        f"Every possible fault{where} was planted ({planted} of {possible}), so "
+        f"another seed would plant the same ones: it is not a second check."
+    )
+
+
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
@@ -1662,7 +1677,9 @@ def render(result, gaps):
             f"**{missed} of {total} planted faults missed ({percent(missed, total)}%).**",
             "",
         ]
-        note = sampled(result.get("attempted"), result.get("sites"))
+        note = sampled(result.get("attempted"), result.get("sites")) or planted_all(
+            result.get("attempted"), result.get("sites"), result.get("changed_since")
+        )
         if note:
             lines += [note, ""]
         if result.get("skipped"):
@@ -2194,6 +2211,10 @@ def run(
     note = sampled(result.get("attempted"), result.get("sites"))
     if site_files <= 1 and note and not since:
         print(f"[{task_id}] {note}")
+    elif total and not since and not note:
+        every = planted_all(result.get("attempted"), result.get("sites"))
+        if every:
+            print(f"[{task_id}] {every}")
     if total and site_files > 1 and result.get("sites", 0) > total:
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted

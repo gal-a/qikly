@@ -17,7 +17,11 @@ detail, the data, running, output, configuration, CI and the feature list. The
   nothing of yours is modified, and no code leaves your machine.
 - It plants every fault it can, up to 60 in one module or 150 in a folder,
   and a sample when your tests are slow. `--score-mutants 48` sets the
-  number, and `--score-seed 1` draws a different sample.
+  number, and `--score-seed 1` draws a different sample. When the code has
+  fewer possible faults than the limit, all of them are planted, the report says
+  so, and a different seed plants the same ones. `--score --score-exhaustive`
+  lifts the limits and plants every fault qikly can find, after saying how long
+  that will take; it cannot be combined with `--score-mutants`.
 - A change no test could notice can be marked so it is not planted again. Put
   `# qikly: skip` (or mutmut's `# pragma: no mutate`, written exactly so) on any
   line of a statement to skip that statement, on an `if` or `for` header to skip
