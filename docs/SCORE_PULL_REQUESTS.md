@@ -101,7 +101,7 @@ prints a `not_scored` document with the reason.
 | `reason` | Why there is no score, otherwise `null` |
 | `planted`, `caught`, `missed` | Counts of faults |
 | `misses` | `file`, `line`, `change` and `family` for each |
-| `questions` | `file`, `line`, `function`, `code`, `question` and `options` |
+| `questions` | `file`, `line`, `function`, `code`, `question`, `family` and `options` |
 | `never_ran` | Scored files the tests did not run |
 | `unverified` | `true` if qikly could not confirm the tests ran this code |
 | `report` | The path of the full Markdown report |

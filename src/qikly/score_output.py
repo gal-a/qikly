@@ -168,10 +168,12 @@ def _count(n, word):
 def _first_shown(questions):
     """
     The questions a comment shows when there are more than fit. Faults that
-    disable a check or swallow an error come first: in a sample of 157 misses
-    judged by reading the code, 1 of 10 of those was a change no test could
-    catch, against 20 of 68 of the others. A heuristic from a small sample,
-    so the report keeps every question. The ones shown stay in file order.
+    disable a check, swallow an error or drop a normalising call come first. In
+    a judged sample of the misses qikly reported (79 of them, read by Opus
+    agents without running anything), 1 of 10 of those was a change no test
+    could catch, against 20 of the other 69. That is a small sample and not
+    a significant difference, so this is a heuristic: the report keeps every
+    question, and the ones shown stay in file order.
     """
     if len(questions) <= SHOWN:
         return questions

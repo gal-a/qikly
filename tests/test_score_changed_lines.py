@@ -537,3 +537,43 @@ def test_a_short_comment_keeps_every_question_in_order():
     ]
     text = so.comment(_document(questions=questions, planted=3, missed=3))
     assert text.index("q1") < text.index("q2") < text.index("q3")
+
+
+def test_a_comment_with_many_disabled_checks_shows_the_first_ten_and_counts_the_rest():
+    questions = [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}.", "family": "validation"}
+        for n in range(1, 13)
+    ] + [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}.", "family": "arithmetic"}
+        for n in range(13, 16)
+    ]
+    text = so.comment(_document(questions=questions, planted=15, missed=15))
+    assert text.index("q1.") < text.index("q10.") and "q11." not in text and "q13." not in text
+    assert "and 5 more questions in the report" in text
+
+
+def test_the_family_of_a_miss_reaches_the_json_questions(tmp_path):
+    import qikly.score_questions as sq
+
+    source = tmp_path / "m.py"
+    source.write_text("def f(x):" + chr(10) + "    return x.strip()" + chr(10), encoding="utf-8")
+    miss = {
+        "file": "m.py",
+        "path": str(source),
+        "family": "validation",
+        "change": ".strip() dropped, line 2",
+    }
+    questions = sq.build([miss])
+    assert questions and questions[0]["family"] == "validation"
+    result = {
+        "task": "m.py",
+        "baseline": True,
+        "caught": [{"file": "m.py", "change": "x"}],
+        "missed": [miss],
+        "total": 2,
+        "questions": questions,
+    }
+    document = so.build(
+        {"result": result, "command": None, "report": None}, 0, None, None, str(tmp_path)
+    )
+    assert [q["family"] for q in document["questions"]] == ["validation"]
