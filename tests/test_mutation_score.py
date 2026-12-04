@@ -555,22 +555,41 @@ def _two_fault_result(**extra):
 
 
 def test_the_report_says_when_it_planted_a_sample():
-    text = ms.render(_two_fault_result(sites=40), [])
+    text = ms.render(_two_fault_result(sites=40, attempted=2), [])
     assert "This is a sample: 2 of 40 possible faults were planted." in text
     assert "`--score-mutants 40` plants them all" in text
 
 
 def test_the_report_says_nothing_when_every_fault_was_planted():
     for sites in (None, 0, 2):
-        assert "sample" not in ms.render(_two_fault_result(sites=sites), [])
+        assert "sample" not in ms.render(_two_fault_result(sites=sites, attempted=2), [])
 
 
 def test_a_single_file_score_says_it_planted_a_sample(tmp_path, monkeypatch, capsys):
     target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
-    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=40)
+    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=40, attempted=2)
     monkeypatch.setattr(ms, "score", lambda *a, **k: result)
     monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
     ms.run(target, invoked_from=str(tmp_path))
     out = capsys.readouterr().out
     assert "This is a sample: 2 of 40 possible faults were planted." in out
     assert "spread at random" not in out
+
+
+def test_a_fault_that_could_not_be_scored_does_not_make_a_full_run_look_like_a_sample():
+    # 10 possible, 10 planted, one of them unscorable: 9 scored, but nothing was left out.
+    result = _two_fault_result(sites=10, attempted=10, total=9)
+    assert "sample" not in ms.render(result, [])
+    # 40 possible, 20 planted, 3 unscorable: the sample is 20, not 17.
+    assert "20 of 40 possible" in ms.render(_two_fault_result(sites=40, attempted=20, total=17), [])
+
+
+def test_the_console_says_nothing_about_a_sample_when_all_were_planted(
+    tmp_path, monkeypatch, capsys
+):
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
+    result = _two_fault_result(task="a.py", generated=False, site_files=1, sites=2, attempted=2)
+    monkeypatch.setattr(ms, "score", lambda *a, **k: result)
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+    ms.run(target, invoked_from=str(tmp_path))
+    assert "sample" not in capsys.readouterr().out

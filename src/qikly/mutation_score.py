@@ -1135,6 +1135,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         "timed_out": timed_out,
         "site_files": site_files,
         "sites": site_count,
+        "attempted": len(candidates),
         "workers": workers,
         "parallel_fallback": fell_back,
     }
@@ -1376,16 +1377,16 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
-def sampled(total, possible):
+def sampled(planted, possible):
     """
     One sentence saying the run planted a sample, or "" when it planted every
     fault it could. A short list reads as the whole picture unless it says how
     much of the picture it is.
     """
-    if not total or not possible or possible <= total:
+    if not planted or not possible or possible <= planted:
         return ""
     return (
-        f"This is a sample: {total} of {possible} possible faults were planted. "
+        f"This is a sample: {planted} of {possible} possible faults were planted. "
         f"`--score-mutants {possible}` plants them all, and takes longer."
     )
 
@@ -1458,7 +1459,7 @@ def render(result, gaps):
             f"**{missed} of {total} planted faults missed ({percent(missed, total)}%).**",
             "",
         ]
-        note = sampled(total, result.get("sites"))
+        note = sampled(result.get("attempted"), result.get("sites"))
         if note:
             lines += [note, ""]
         if result.get("timed_out"):
@@ -1955,8 +1956,11 @@ def run(
         else f"[{task_id}] no faults planted."
     )
     site_files = result.get("site_files") or 0
-    if site_files <= 1 and sampled(total, result.get("sites")):
-        print(f"[{task_id}] {sampled(total, result.get('sites'))}")
+    # Not with --changed-since: the command already said how many of the
+    # possible faults on the changed lines it planted.
+    note = sampled(result.get("attempted"), result.get("sites"))
+    if site_files <= 1 and note and not since:
+        print(f"[{task_id}] {note}")
     if total and site_files > 1 and result.get("sites", 0) > total:
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted
@@ -1967,9 +1971,8 @@ def run(
             f"{min(result['sites'], total * 4)}."
         )
         print(
-            f"[{task_id}] those {total} of {result['sites']} possible faults were "
-            f"spread at random over "
-            f"{site_files} files, so a larger folder gets fewer per "
+            f"[{task_id}] those {total} (of {result['sites']} possible) were "
+            f"spread at random over {site_files} files, so a larger folder gets fewer per "
             f"file.{more}"
         )
     if gaps is None:

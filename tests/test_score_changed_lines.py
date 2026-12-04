@@ -512,6 +512,27 @@ def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
 
 
 def test_the_comment_says_when_the_faults_are_a_sample():
-    assert "A sample: 20 of 90 possible faults were planted." in so.comment(_document(possible=90))
-    assert "sample" not in so.comment(_document(possible=20)).lower()
-    assert "sample" not in so.comment(_document(possible=None)).lower()
+    text = so.comment(_document(possible=90, attempted=20))
+    assert "A sample: 20 of 90 possible faults were planted." in text
+    assert "`--score-mutants 90` plants them all" in text
+    assert "sample" not in so.comment(_document(possible=20, attempted=20)).lower()
+    assert "sample" not in so.comment(_document(possible=None, attempted=None)).lower()
+
+
+def test_the_comment_says_it_for_a_run_that_caught_everything_too():
+    text = so.comment(_document(possible=90, attempted=20, missed=0, questions=[]))
+    assert "the tests noticed all" in text and "A sample: 20 of 90" in text
+
+
+def test_the_json_carries_the_counts_the_sample_line_uses():
+    result = {
+        "task": "a.py",
+        "baseline": True,
+        "caught": [{"file": "a.py", "change": "x"}],
+        "missed": [],
+        "total": 1,
+        "sites": 50,
+        "attempted": 12,
+    }
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert (document["possible"], document["attempted"]) == (50, 12)
