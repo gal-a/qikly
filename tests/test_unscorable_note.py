@@ -53,24 +53,49 @@ def test_the_note_says_how_many_were_left_out_of_both_counts():
     assert "neither count" in note
 
 
+def test_the_import_note_says_they_are_caught_but_no_assertion_noticed():
+    assert ms.import_broken_note(0) == ""
+    one, many = ms.import_broken_note(1), ms.import_broken_note(92)
+    assert "1 of the caught fault broke the import" in one
+    assert "92 of the caught faults broke the import" in many and "no test assertion" in many
+
+
 def test_a_fault_that_breaks_the_import_is_named_in_the_console_and_the_report(tmp_path):
     where = _project(tmp_path)
     done = _run(where, "--score-workers", "1")
     assert done.returncode in (0, 1), done.stderr
-    assert "stopped pytest from running your tests at all" in done.stdout
+    assert "broke the import" in done.stdout
     reports = [f for f in os.listdir(os.path.join(where, "qikly-suite-score")) if f.endswith(".md")]
     text = open(os.path.join(where, "qikly-suite-score", reports[-1]), encoding="utf-8").read()
-    assert "stopped pytest from running your tests at all" in text
+    assert "broke the import" in text
 
 
 def test_the_json_and_the_comment_carry_it_too(tmp_path):
     where = _project(tmp_path)
     done = _run(where, "--score-workers", "1", "--json")
     document = json.loads(done.stdout)
-    assert document["unscorable"] >= 1
-    assert "stopped pytest from running the tests at all" in document["comment"]
+    assert document["import_broken"] >= 1 and document["unscorable"] == 0
+    assert document["caught"] >= document["import_broken"]
+    assert "broke the import" in document["comment"]
 
 
 def test_a_run_with_no_such_fault_says_nothing_about_it():
-    document = {"attempted": 5, "possible": 5, "unscorable": 0}
-    assert not [line for line in score_output._sample_lines(document) if "stopped pytest" in line]
+    document = {"attempted": 5, "possible": 5, "unscorable": 0, "import_broken": 0}
+    assert not [line for line in score_output._sample_lines(document) if "import" in line]
+
+
+def test_the_json_and_the_comment_say_extra_kinds_were_planted(tmp_path):
+    where = _project(tmp_path)
+    done = _run(where, "--score-workers", "1", "--score-kinds", "strings", "--json")
+    document = json.loads(done.stdout)
+    assert document["kinds"] == ["strings"]
+    assert "Extra kinds of fault were planted (strings)" in document["comment"]
+    plain = json.loads(_run(where, "--score-workers", "1", "--json").stdout)
+    assert plain["kinds"] == []
+    assert "Extra kinds" not in plain["comment"]
+
+
+def test_the_repeat_command_keeps_score_exhaustive(tmp_path):
+    where = _project(tmp_path)
+    done = _run(where, "--score-workers", "1", "--score-exhaustive", "--json")
+    assert "--score-exhaustive" in json.loads(done.stdout)["command"]

@@ -2141,6 +2141,8 @@ def _do_score(args):
             again += [flag, pasteable(value, INVOKED_FROM) if flag != "--changed-since" else value]
     if kinds:
         again += ["--score-kinds", ",".join(kinds)]
+    if args.score_exhaustive:
+        again += ["--score-exhaustive"]
     record = {"command": " ".join(again)}
     quiet = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
     with quiet:

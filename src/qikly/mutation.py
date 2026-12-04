@@ -21,6 +21,7 @@ bound rather than an estimate.
 """
 
 import ast
+import re
 
 
 # Swaps chosen to stay syntactically valid and to mirror the bug classes the
@@ -167,8 +168,7 @@ def _local_functions(tree):
                     if item.name == "__init__":
                         add(node.name, item, True)
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name not in found:
-                found[node.name] = (node, False)
+            add(node.name, node, False)
     return found
 
 
@@ -206,6 +206,20 @@ def _keyword_default(fn, name):
     return None
 
 
+def _keyword_is_required(fn, name):
+    """True when the parameter exists and has no default, so leaving it out is a TypeError."""
+    args = fn.args
+    params = list(args.posonlyargs) + list(args.args)
+    offset = len(params) - len(args.defaults)
+    for i, p in enumerate(params):
+        if p.arg == name:
+            return i < offset
+    for p, default in zip(args.kwonlyargs, args.kw_defaults):
+        if p.arg == name:
+            return default is None
+    return False
+
+
 def _removable_arguments(node, local):
     """[(kind, index)] of the arguments of this call whose removal changes behaviour.
 
@@ -224,6 +238,8 @@ def _removable_arguments(node, local):
             default = _keyword_default(found[0], kw.arg)
             if default is not None and ast.dump(default) == ast.dump(kw.value):
                 continue
+            if _keyword_is_required(found[0], kw.arg):
+                continue
         out.append(("kw", i))
     if (
         found
@@ -236,6 +252,11 @@ def _removable_arguments(node, local):
         if last < len(defaults) and defaults[last]:
             out.append(("pos", last))
     return out
+
+
+def _is_prose(text):
+    """A sentence: three or more words made of letters. A message for a reader, not a value."""
+    return len(re.findall(r"[A-Za-z]{2,}", text)) >= 3
 
 
 def _none_target(node):
@@ -406,6 +427,14 @@ class _Mutator(ast.NodeTransformer):
         self.generic_visit(node)
         return node
 
+    def visit_Assert(self, node):
+        # The message of an assert is text for a reader: only the test is worth changing.
+        if self.family == "strings":
+            node.test = self.visit(node.test)
+            return node
+        self.generic_visit(node)
+        return node
+
     def visit_Expr(self, node):
         # A docstring, or a bare string, is documentation.
         if (
@@ -478,7 +507,7 @@ class _Mutator(ast.NodeTransformer):
     # ------------------------------------------------------- both ----------
     def visit_Constant(self, node):
         if self.family == "strings":
-            if isinstance(node.value, str) and node.value.strip():
+            if isinstance(node.value, str) and node.value.strip() and not _is_prose(node.value):
                 if self._hit("string text changed", node):
                     return ast.copy_location(ast.Constant(value="XX" + node.value + "XX"), node)
             return node

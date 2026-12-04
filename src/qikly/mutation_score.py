@@ -1072,7 +1072,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
     random.Random(seed).shuffle(candidates)
     candidates = candidates[:mutants]
 
-    caught, missed, unscorable = [], [], 0
+    caught, missed, unscorable, import_broken = [], [], 0, 0
     with tempfile.TemporaryDirectory() as tmp:
         workspace = _workspace(target, tmp, code_root)
 
@@ -1181,22 +1181,22 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
                 # not pass with the fault in. Said in the result, not hidden.
                 timed_out += 1
             if verdict == "error":
-                # pytest could not run the suite at all, so nothing was
-                # demonstrated about it. Counting this as caught would credit
-                # the suite for a collection failure, which is the most
-                # flattering possible misreading.
-                unscorable += 1
-            else:
-                # `path` is kept so a missed fault can be turned into a
-                # question that shows the line it was planted in.
-                (missed if verdict == "pass" else caught).append(
-                    {
-                        "file": os.path.basename(path),
-                        "family": family,
-                        "change": described,
-                        "path": path,
-                    }
-                )
+                # pytest could not collect the tests: the fault is in code that
+                # runs when the package is imported, so every test run fails with
+                # it in. The suite passed untouched, so this is the fault's doing.
+                # Counted as caught, as a timeout is, and said apart in the result
+                # because no assertion ran.
+                import_broken += 1
+            # `path` is kept so a missed fault can be turned into a
+            # question that shows the line it was planted in.
+            (missed if verdict == "pass" else caught).append(
+                {
+                    "file": os.path.basename(path),
+                    "family": family,
+                    "change": described,
+                    "path": path,
+                }
+            )
 
     if unverified and missed and not caught:
         # The one combination that looks exactly like the bug this guards
@@ -1219,6 +1219,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
         "caught": caught,
         "missed": missed,
         "unscorable": unscorable,
+        "import_broken": import_broken,
         "total": len(caught) + len(missed),
         "generated": target.task_id is not None,
         "unreached": never_ran,
@@ -1281,7 +1282,7 @@ def _heartbeat(done_count, total, caught, began, now):
 
 
 def _caught(verdict):
-    return verdict is not None and verdict not in ("pass", "error")
+    return verdict is not None and verdict != "pass"
 
 
 def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
@@ -1567,13 +1568,13 @@ def per_file(result):
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
-def _skipped_everywhere(target):
+def _skipped_everywhere(target, kinds=()):
     """How many faults the skip markers left out, for a run with nothing else to plant."""
     left_out = []
     for path, _ in target.files:
         try:
             with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                sites(handle.read(), left_out)
+                sites(handle.read(), left_out, kinds)
         except (OSError, SyntaxError, ValueError):
             continue
     return len(left_out)
@@ -1602,20 +1603,30 @@ def sampled(planted, possible):
     )
 
 
+def import_broken_note(count):
+    """
+    One sentence for caught faults that stopped pytest from collecting the tests,
+    or "" when there were none. A fault in code that runs as the package is
+    imported, such as a metaclass, makes every test run fail before one test
+    starts. It counts as caught, but no assertion noticed it, so it is said apart.
+    """
+    if not count:
+        return ""
+    return (
+        f"{count} of the caught {'fault' if count == 1 else 'faults'} broke the import, "
+        f"so pytest could not collect your tests at all: counted as caught because the "
+        f"tests cannot pass with {'it' if count == 1 else 'them'} in, but no test "
+        f"assertion noticed {'it' if count == 1 else 'them'}."
+    )
+
+
 def unscorable_note(unscorable, attempted):
-    """
-    One sentence for faults that stopped pytest from running the tests at all,
-    or "" when there were none. A fault in code that runs as the package loads,
-    such as a metaclass, breaks collection, so there is no verdict: it is in
-    neither the caught nor the missed count, and without this line the planted
-    faults add up to fewer than the run says it planted.
-    """
+    """One sentence for faults that could not be written or run, in neither count."""
     if not unscorable or not attempted:
         return ""
     return (
-        f"{unscorable} of the {attempted} planted faults stopped pytest from running your "
-        f"tests at all, usually because the fault is in code that runs when the package is "
-        f"imported. They are in neither count above."
+        f"{unscorable} of the {attempted} planted faults could not be run, so they are in "
+        f"neither count above."
     )
 
 
@@ -1719,6 +1730,8 @@ def render(result, gaps):
             lines += [note, ""]
         if result.get("kinds"):
             lines += [kinds_note(result["kinds"]), ""]
+        if result.get("import_broken"):
+            lines += [import_broken_note(result["import_broken"]), ""]
         if result.get("unscorable"):
             lines += [unscorable_note(result["unscorable"], result.get("attempted")), ""]
         if result.get("skipped"):
@@ -2149,7 +2162,7 @@ def run(
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
-        left_out = _skipped_everywhere(target)
+        left_out = _skipped_everywhere(target, kinds)
         if left_out:
             print(f"[{task_id}] nothing to score: " + skip_note(left_out))
         elif target.task_id is None:
@@ -2252,6 +2265,8 @@ def run(
         print(f"[{task_id}] {skip_note(result['skipped'])}")
     if total and result.get("kinds"):
         print(f"[{task_id}] {kinds_note(result['kinds'])}")
+    if total and result.get("import_broken"):
+        print(f"[{task_id}] {import_broken_note(result['import_broken'])}")
     if total and result.get("unscorable"):
         print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
     # Not with --changed-since: the command already said how many of the
@@ -2263,7 +2278,7 @@ def run(
         every = planted_all(result.get("attempted"), result.get("sites"))
         if every:
             print(f"[{task_id}] {every}")
-    if total and site_files > 1 and result.get("sites", 0) > total:
+    if total and site_files > 1 and result.get("sites", 0) > (result.get("attempted") or total):
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted
         # over files that had something to plant, and "plant more" only when

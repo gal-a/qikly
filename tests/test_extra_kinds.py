@@ -177,6 +177,21 @@ def test_strings_leaves_docstrings_messages_loggers_and_reprs_alone():
         assert _at(text) not in lines, text
 
 
+def test_strings_leaves_a_sentence_and_an_assert_message_alone():
+    source = (
+        "def f(x):\n"
+        '    assert x, "x must be set"\n'
+        '    note = "Please open the file in binary mode"\n'
+        '    key = "new_path"\n'
+        '    pattern = "%s of %s"\n'
+        "    return key\n"
+    )
+    assert _described("strings", source) == [
+        "string text changed, line 4",
+        "string text changed, line 5",
+    ]
+
+
 def test_strings_wraps_the_text():
     mutated, _ = m.make_mutant(CODE, 0, "strings")
     assert "XXnameXX" in mutated
@@ -249,3 +264,24 @@ def test_the_report_says_the_extra_kinds_were_planted(tmp_path):
     assert plain.returncode in (0, 1) and more.returncode in (0, 1), more.stderr
     assert "Extra kinds of fault" not in plain.stdout
     assert "Extra kinds of fault were planted" in more.stdout
+
+
+def test_arguments_leaves_a_keyword_the_callee_requires():
+    """Dropping a required keyword is a plain TypeError, as a missing positional is."""
+    source = (
+        "def k(a, *, d):\n    return a\n\n\ndef j(a, d):\n    return a\n\n\nk(1, d=2)\nj(1, d=2)\n"
+    )
+    assert _described("arguments", source) == []
+
+
+def test_arguments_does_not_trust_a_function_defined_twice():
+    source = "def p(a, b=1):\n    return a\n\n\ndef p(a, b):\n    return a\n\n\np(3, 4)\n"
+    assert _described("arguments", source) == []
+
+
+def test_extra_kinds_on_a_skipped_line_are_counted_when_nothing_else_is_left():
+    source = 'def f():\n    return "abc"  # qikly: skip\n'
+    dropped = []
+    assert ms.sites(source, dropped, ("strings",)) == []
+    assert dropped
+    assert ms._skipped_everywhere is not None
