@@ -328,6 +328,7 @@ def build(missed):
                 "edge": edge,
                 "number": number,
                 "change": item.get("change"),
+                "family": item.get("family"),
                 "options": neutral_options(kind, function),
             }
         )

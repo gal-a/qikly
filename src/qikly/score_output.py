@@ -74,6 +74,16 @@ def build(record, exit_code, since, limit, here, provenance=None):
                 "family": item.get("family"),
             }
         )
+    from qikly.mutation_score import per_file
+
+    files = (
+        [
+            {"file": _shown_path(path, here), "planted": n, "caught": c, "missed": m}
+            for _, n, c, m, path in per_file(result)
+        ]
+        if scored
+        else []
+    )
     questions = [
         {
             "file": _shown_path(q["path"], here) if q.get("path") else q.get("file"),
@@ -81,6 +91,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
             "function": q.get("function"),
             "code": q.get("code"),
             "question": q.get("question"),
+            "family": q.get("family"),
             "options": q.get("options"),
         }
         for q in (result.get("questions") or [] if scored else [])
@@ -104,6 +115,9 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "unscorable": result.get("unscorable", 0),
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
+        "attempted": result.get("attempted") if scored else None,
+        "skipped": result.get("skipped", 0) if scored else 0,
+        "files": files,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
         "misses": misses,
@@ -164,6 +178,43 @@ def _count(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
+def _first_shown(questions):
+    """
+    The questions a comment shows when there are more than fit. Faults that
+    disable a check, swallow an error or drop a normalising call come first. In
+    a judged sample of the misses qikly reported (79 of them, read by Opus
+    agents without running anything), 1 of 10 of those was a change no test
+    could catch, against 20 of the other 69. That is a small sample and not
+    a significant difference, so this is a heuristic: the report keeps every
+    question, and the ones shown stay in file order.
+    """
+    if len(questions) <= SHOWN:
+        return questions
+    chosen = sorted(questions, key=lambda q: q.get("family") != "validation")[:SHOWN]
+    keep = {id(q) for q in chosen}
+    return [q for q in questions if id(q) in keep]
+
+
+def _sample_lines(document):
+    """A line saying this was a sample, when more faults were possible."""
+    planted, possible = document.get("attempted") or 0, document.get("possible") or 0
+    left_out = document.get("skipped") or 0
+    out = []
+    if left_out:
+        out += [
+            "",
+            f"{left_out} {'fault was' if left_out == 1 else 'faults were'} left out "
+            f"because the code marks them to skip.",
+        ]
+    if planted and possible > planted:
+        out += [
+            "",
+            f"A sample: {planted} of {possible} possible faults were planted. "
+            f"{_code('--score-mutants ' + str(possible))} plants them all.",
+        ]
+    return out
+
+
 def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
@@ -196,6 +247,7 @@ def comment(document):
             f"Every change planted {where} made a test fail. That says "
             f"nothing about a rule the code does not implement.",
         ]
+        lines += _sample_lines(document)
     else:
         lines += [
             f"### qikly: the tests missed {document['missed']} of "
@@ -204,9 +256,10 @@ def comment(document):
             f"Each was a small change {where} that the tests still passed. "
             f"Some cannot be caught by any test.",
         ]
+        lines += _sample_lines(document)
         if document["questions"]:
             lines.append("")
-            for q in document["questions"][:SHOWN]:
+            for q in _first_shown(document["questions"]):
                 lines.append(f"- {_code(q['file'])}, line {q['line']}: {_plain(q['question'])}")
                 if q.get("code"):
                     lines.append(f"  {_code(q['code'][:200])}")

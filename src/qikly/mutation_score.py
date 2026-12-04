@@ -31,6 +31,7 @@ Mutants are written into a temporary workspace that is deleted afterwards.
 Your implementation, your suite and your fixtures are read and never written.
 """
 
+import ast
 import os
 import random
 import re
@@ -357,18 +358,86 @@ def _inside(path, directory):
         return False
 
 
-def sites(source):
-    """[(family, index, description)] for every fault this can plant."""
+SKIP_MARKER = re.compile(r"#\s*(?:qikly:\s*skip|pragma:\s*no mutate)(?![\w])")
+
+
+def skipped_lines(source):
+    """
+    The line numbers no fault is planted on: lines whose comment says
+    `# qikly: skip` (or `# pragma: no mutate`, which mutmut users already
+    write); the whole statement when the comment is on any line of a simple
+    statement, and the header when it is on any line of an `if`, `for` or
+    `while` header; the whole of a function or class when the comment is on
+    any line of its signature or decorators; and the whole of any definition
+    decorated `@overload` (or `x.overload`), whose signatures never run.
+    """
+    import io
+    import tokenize
+
+    marked = set()
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.COMMENT and SKIP_MARKER.search(token.string):
+                marked.add(token.start[0])
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        pass
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return marked
+    out = set(marked)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+            overload = any(
+                (d.id if isinstance(d, ast.Name) else getattr(d, "attr", None)) == "overload"
+                for d in node.decorator_list
+            )
+            signature_end = max(node.lineno, node.body[0].lineno - 1) if node.body else node.lineno
+            if overload or marked & set(range(first, signature_end + 1)):
+                out.update(range(first, (node.end_lineno or node.lineno) + 1))
+        elif isinstance(node, ast.stmt):
+            body = getattr(node, "body", None)
+            if isinstance(body, list) and body:
+                span = range(node.lineno, max(node.lineno, body[0].lineno - 1) + 1)
+            else:
+                span = range(node.lineno, (node.end_lineno or node.lineno) + 1)
+            if marked & set(span):
+                out.update(span)
+    return out
+
+
+def _on_skipped(span, skipped):
+    return (
+        bool(skipped)
+        and span is not None
+        and any(n in skipped for n in range(span[0], span[1] + 1))
+    )
+
+
+def sites(source, dropped=None):
+    """
+    [(family, index, description)] for every fault this can plant. Faults on
+    lines marked to skip are left out and appended to `dropped` when given.
+    """
+    from qikly.mutation import site_spans
+
+    skipped = skipped_lines(source)
     out = []
     for family in FAMILIES:
+        spans = site_spans(source, family) if skipped else []
         for index in range(count_sites(source, family)):
             mutant, described = make_mutant(source, index, family)
             if mutant is not None and mutant != source:
+                if skipped and index < len(spans) and _on_skipped(spans[index], skipped):
+                    if dropped is not None:
+                        dropped.append((family, index, described))
+                    continue
                 out.append((family, index, described))
     return out
 
 
-def sites_on(source, lines):
+def sites_on(source, lines, dropped=None):
     """
     The faults that sit on these line numbers, from the two families `sites` has and
     from the behaviour family, which is planted only here. Every one of them when
@@ -377,6 +446,7 @@ def sites_on(source, lines):
     from qikly.changed_lines import touches
     from qikly.mutation import site_spans
 
+    skipped = skipped_lines(source)
     out = []
     for family in PR_FAMILIES:
         # Filtered before any mutant is built: building every one first took
@@ -385,6 +455,10 @@ def sites_on(source, lines):
             if lines is None or span is None or touches(lines, span):
                 mutant, described = make_mutant(source, index, family)
                 if mutant is not None and mutant != source:
+                    if _on_skipped(span, skipped):
+                        if dropped is not None:
+                            dropped.append((family, index, described))
+                        continue
                     out.append((family, index, described))
     return out
 
@@ -758,7 +832,7 @@ def _marker_line(source):
     return at
 
 
-def _unreached(workspace, target, env=None):
+def _unreached(workspace, target, env=None, timeout=None):
     """
     The scored files the suite never executed, found by watching it once.
 
@@ -809,7 +883,10 @@ def _unreached(workspace, target, env=None):
         existing = watching.get("PYTHONPATH", "")
         watching["PYTHONPATH"] = os.pathsep.join([marks] + ([existing] if existing else []))
         watching["QIKLY_LOADED"] = loaded_list
-        if _suite_verdict(workspace, target, watching, plugin="_qikly_watch") != "pass":
+        if (
+            _suite_verdict(workspace, target, watching, plugin="_qikly_watch", timeout=timeout)
+            != "pass"
+        ):
             return None
         try:
             with open(loaded_list, encoding="utf-8") as handle:
@@ -958,6 +1035,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         return None
 
     candidates = []
+    dropped = []
     for path, relative in files:
         # utf-8-sig, matching scaffold.py, which carries the same comment
         # because this was learned once already. A byte-order mark is normal on
@@ -968,12 +1046,12 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             source = handle.read()
         if changed is None:
-            found = sites(source)
+            found = sites(source, dropped)
         else:
             from qikly.changed_lines import key
 
             where = key(path)
-            found = sites_on(source, changed[where]) if where in changed else []
+            found = sites_on(source, changed[where], dropped) if where in changed else []
         for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
     if not candidates:
@@ -998,17 +1076,23 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         env = _suite_env(workspace, target)
         import time
 
-        baseline_began = time.monotonic()
-        try:
-            baseline_passed = _suite_passes(
-                workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
-            )
-            stuck = False
-        except _Stuck:
-            baseline_passed, stuck = False, True
-        # Each fault gets ten times the untouched suite's time, and at least
-        # a minute: slower than that, it is stuck rather than slow.
-        fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * (time.monotonic() - baseline_began))
+        workers = max(1, min(int(workers or 1), len(candidates)))
+        early = _check_together(workspace, tmp, target, env, workers) if workers > 1 else None
+        if early is not None:
+            baseline_passed, stuck = True, False
+            fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * early[2])
+        else:
+            baseline_began = time.monotonic()
+            try:
+                baseline_passed = _suite_passes(
+                    workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
+                )
+                stuck = False
+            except _Stuck:
+                baseline_passed, stuck = False, True
+            # Each fault gets ten times the untouched suite's time, and at least
+            # a minute: slower than that, it is stuck rather than slow.
+            fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * (time.monotonic() - baseline_began))
         timed_out = 0
         if not baseline_passed:
             return {
@@ -1024,7 +1108,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
 
         # A green baseline is not enough on its own: a suite that imports an
         # installed copy also passes, and then reports every mutant missed.
-        unreached = _unreached(workspace, target, env)
+        unreached = early[3] if early is not None else _unreached(workspace, target, env)
         unverified = unreached is None
         unreached = unreached or []
         if unreached and len(unreached) == len(files):
@@ -1055,12 +1139,11 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         # really is untested. Named, so its misses are not read as weak tests.
         never_ran = sorted(unreached)
 
-        workers = max(1, min(int(workers or 1), len(candidates)))
         fell_back = False
         verdicts = None
         if workers > 1:
             verdicts, fault_timeout = _plant_in_parallel(
-                workspace, tmp, target, env, candidates, fault_timeout, workers
+                workspace, tmp, target, env, candidates, fault_timeout, workers, ready=early
             )
             if verdicts is None:
                 fell_back = True
@@ -1135,6 +1218,8 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         "timed_out": timed_out,
         "site_files": site_files,
         "sites": site_count,
+        "attempted": len(candidates),
+        "skipped": len(dropped),
         "workers": workers,
         "parallel_fallback": fell_back,
     }
@@ -1235,7 +1320,76 @@ def _moved_env(env, old, new):
     return env
 
 
-def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers):
+def _make_copies(workspace, tmp, env, workers):
+    """The workspace and `workers - 1` more copies of it, with an environment for each."""
+    copies, envs = [workspace], [env]
+    for number in range(1, workers):
+        other = os.path.join(tmp, f"ws{number}")
+        # A fresh name if an earlier set left a folder behind: a delete that
+        # half failed (a test's server still holding a file open on Windows)
+        # must not turn into a crash here.
+        extra = 0
+        while os.path.exists(other):
+            extra += 1
+            other = os.path.join(tmp, f"ws{number}_{extra}")
+        shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
+        copies.append(other)
+        envs.append(_moved_env(env, workspace, other))
+    return copies, envs
+
+
+def _check_together(workspace, tmp, target, env, workers):
+    """
+    The suite's control runs and the watching run, all at once.
+
+    They used to go one after another: the suite alone, the suite again with
+    the files watched, then every copy at once. On a suite that takes five
+    minutes that was a quarter of an hour before the first fault. Here the
+    watching run goes in a copy of its own beside the copies that each run
+    the suite untouched, so the wait is about one run of the suite.
+
+    Returns (copies, environments, seconds, files never run), or None when
+    any copy did not pass cleanly. The caller then takes the old order, which
+    runs the suite alone and so can tell "the suite fails" from "the suite
+    fails when run side by side".
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    copies, envs = _make_copies(workspace, tmp, env, workers)
+    watch = os.path.join(tmp, "ws_watch")
+    shutil.copytree(workspace, watch, ignore=shutil.ignore_patterns("__pycache__"))
+    watch_env = _moved_env(env, workspace, watch)
+    began = time.monotonic()
+    with ThreadPoolExecutor(max_workers=workers + 1) as pool:
+        # With the same limit as the copies: a suite that hangs on untouched
+        # code must be reported as stuck, not waited on for ever.
+        watching = pool.submit(_unreached, watch, target, watch_env, suite_limit(BASELINE_TIMEOUT))
+        together = list(
+            pool.map(
+                lambda i: _suite_verdict(
+                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                ),
+                range(workers),
+            )
+        )
+        unreached = watching.result()
+    if any(v != "pass" for v in together):
+        # The old order makes its own copies, in the same places.
+        for folder in copies[1:] + [watch]:
+            shutil.rmtree(folder, ignore_errors=True)
+        return None
+    shutil.rmtree(watch, ignore_errors=True)
+    seconds = time.monotonic() - began
+    if unreached is None:
+        # The watching run did not pass beside the copies. That may be the
+        # extra copy running at once, not the marker, so ask again alone, as
+        # the old order did, before reading None as "unknown".
+        unreached = _unreached(workspace, target, env)
+    return copies, envs, seconds, unreached
+
+
+def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None):
     """
     Several faults at once, each in its own copy of the workspace.
 
@@ -1250,39 +1404,36 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, w
     Each copy keeps the rules a single workspace has: one fault planted at a
     time in it, the original restored after, and every __pycache__ in it
     deleted before each run (PYTHONDONTWRITEBYTECODE stays set as well). The
-    copies are taken after the watching run has restored the originals, and
-    without any __pycache__, so no copy starts from a cache another wrote.
+    copies are taken from the untouched workspace, and without any
+    __pycache__, so no copy starts from a cache another wrote.
     """
     import queue
     import time
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-    copies, envs = [workspace], [env]
-    for number in range(1, workers):
-        other = os.path.join(tmp, f"ws{number}")
-        shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
-        copies.append(other)
-        envs.append(_moved_env(env, workspace, other))
+    copies, envs = (ready[0], ready[1]) if ready else _make_copies(workspace, tmp, env, workers)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         # The control again, every copy at once. A suite that binds a fixed
         # port or writes a fixed file outside its folder fails here, on
         # untouched code, before any fault is credited to it.
-        began = time.monotonic()
-        together = list(
-            pool.map(
-                lambda i: _suite_verdict(
-                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
-                ),
-                range(workers),
+        # Not again when `_check_together` has just done it.
+        if not ready:
+            began = time.monotonic()
+            together = list(
+                pool.map(
+                    lambda i: _suite_verdict(
+                        copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                    ),
+                    range(workers),
+                )
             )
-        )
-        if any(v != "pass" for v in together):
-            return None, fault_timeout
-        # Runs side by side are slower than one alone, so the limit is ten
-        # times the slower of the two baselines: a fault is not called stuck
-        # because the machine was busy.
-        fault_timeout = max(fault_timeout, 10 * (time.monotonic() - began))
+            if any(v != "pass" for v in together):
+                return None, fault_timeout
+            # Runs side by side are slower than one alone, so the limit is ten
+            # times the slower of the two baselines: a fault is not called stuck
+            # because the machine was busy.
+            fault_timeout = max(fault_timeout, 10 * (time.monotonic() - began))
 
         free = queue.Queue()
         for i in range(workers):
@@ -1376,6 +1527,88 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+BY_FILE_ROWS = 30
+
+
+def per_file(result):
+    """
+    [(label, planted, caught, missed, path)] for every file a fault was planted in,
+    most missed first, or [] when there was only one file. A folder score is
+    one number over many files, and an improvement in the few that matter is
+    easy to lose in it. Counts, not percentages: a file with three faults has
+    no meaningful percentage.
+    """
+    rows = {}
+    for key in ("caught", "missed"):
+        for item in result.get(key) or []:
+            path = item.get("path") or item.get("file") or "?"
+            rows.setdefault(path, {"caught": 0, "missed": 0})[key] += 1
+    if len(rows) < 2:
+        return []
+    folders = [os.path.dirname(p) for p in rows if os.path.isabs(p)]
+    try:
+        root = os.path.commonpath(folders) if folders else ""
+    except ValueError:
+        root = ""
+    out = []
+    for path, n in rows.items():
+        shown = os.path.relpath(path, root) if root and os.path.isabs(path) else path
+        out.append(
+            (shown.replace("\\", "/"), n["caught"] + n["missed"], n["caught"], n["missed"], path)
+        )
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
+def _skipped_everywhere(target):
+    """How many faults the skip markers left out, for a run with nothing else to plant."""
+    left_out = []
+    for path, _ in target.files:
+        try:
+            with open(path, encoding="utf-8-sig", errors="replace") as handle:
+                sites(handle.read(), left_out)
+        except (OSError, SyntaxError, ValueError):
+            continue
+    return len(left_out)
+
+
+def skip_note(count):
+    """One sentence for the faults left out because the code said to skip them."""
+    return (
+        f"{count} {'fault was' if count == 1 else 'faults were'} left out: "
+        f"the line is marked `# qikly: skip` or `# pragma: no mutate`, or sits in an "
+        f"`@overload` signature."
+    )
+
+
+def sampled(planted, possible):
+    """
+    One sentence saying the run planted a sample, or "" when it planted every
+    fault it could. A short list reads as the whole picture unless it says how
+    much of the picture it is.
+    """
+    if not planted or not possible or possible <= planted:
+        return ""
+    return (
+        f"This is a sample: {planted} of {possible} possible faults were planted. "
+        f"`--score-mutants {possible}` plants them all, and takes longer."
+    )
+
+
+def planted_all(planted, possible, since=None):
+    """
+    One sentence saying the run planted every fault it could, or "" when it
+    planted a sample. Without it a short list reads as a sample, and a second
+    seed on a small file reads as a second check: it plants the same faults.
+    """
+    if not planted or not possible or planted < possible:
+        return ""
+    where = f" on the lines changed since {since}" if since else ""
+    return (
+        f"Every possible fault{where} was planted ({planted} of {possible}), so "
+        f"another seed would plant the same ones: it is not a second check."
+    )
+
+
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
@@ -1444,6 +1677,13 @@ def render(result, gaps):
             f"**{missed} of {total} planted faults missed ({percent(missed, total)}%).**",
             "",
         ]
+        note = sampled(result.get("attempted"), result.get("sites")) or planted_all(
+            result.get("attempted"), result.get("sites"), result.get("changed_since")
+        )
+        if note:
+            lines += [note, ""]
+        if result.get("skipped"):
+            lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
             n = result["timed_out"]
             lines += [
@@ -1488,6 +1728,29 @@ def render(result, gaps):
                 f"for {' or '.join(fields[:2])}: {criterion[:70]}"
             )
         lines.append("")
+
+    rows = per_file(result)
+    if rows:
+        lines += [
+            "## By file",
+            "",
+            "| File | Faults planted | Caught | Missed |",
+            "|---|---|---|---|",
+        ]
+        for name, n, c, m, _ in rows[:BY_FILE_ROWS]:
+            label = name.replace("|", "\\|").replace("`", "'")
+            lines.append(f"| `{label}` | {n} | {c} | {m} |")
+        if len(rows) > BY_FILE_ROWS:
+            lines.append("")
+            lines.append(
+                f"{len(rows) - BY_FILE_ROWS} more files, with the fewest missed, are left out "
+                f"of this table. `--json` lists every file."
+            )
+        lines += [
+            "",
+            "Each file gets only a share of the faults, so read the counts, not percentages.",
+            "",
+        ]
 
     if result.get("unreached"):
         # A miss in a file the suite never ran says nothing about the tests'
@@ -1842,7 +2105,10 @@ def run(
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
-        if target.task_id is None:
+        left_out = _skipped_everywhere(target)
+        if left_out:
+            print(f"[{task_id}] nothing to score: " + skip_note(left_out))
+        elif target.task_id is None:
             print(
                 f"[{task_id}] nothing to score: no Python files to mutate, "
                 f"or no tests at the path given."
@@ -1938,6 +2204,17 @@ def run(
         else f"[{task_id}] no faults planted."
     )
     site_files = result.get("site_files") or 0
+    if total and result.get("skipped"):
+        print(f"[{task_id}] {skip_note(result['skipped'])}")
+    # Not with --changed-since: the command already said how many of the
+    # possible faults on the changed lines it planted.
+    note = sampled(result.get("attempted"), result.get("sites"))
+    if site_files <= 1 and note and not since:
+        print(f"[{task_id}] {note}")
+    elif total and not since and not note:
+        every = planted_all(result.get("attempted"), result.get("sites"))
+        if every:
+            print(f"[{task_id}] {every}")
     if total and site_files > 1 and result.get("sites", 0) > total:
         # The cap is per run, not per file, and a folder looked as if each
         # file had been given the same scrutiny as a single module. Counted
@@ -1948,8 +2225,8 @@ def run(
             f"{min(result['sites'], total * 4)}."
         )
         print(
-            f"[{task_id}] those {total} were spread at random over "
-            f"{site_files} files, so a larger folder gets fewer per "
+            f"[{task_id}] those {total} (of {result['sites']} possible) were "
+            f"spread at random over {site_files} files, so a larger folder gets fewer per "
             f"file.{more}"
         )
     if gaps is None:

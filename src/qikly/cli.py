@@ -1029,6 +1029,13 @@ def _parse_args():
         "full run of your suite, so this is the time it takes.",
     )
     parser.add_argument(
+        "--score-exhaustive",
+        action="store_true",
+        help="With --score: plant every fault qikly can find in the code, "
+        "with no cap and no smaller sample for a slow suite. It says how long "
+        "that will take first. Not with --score-mutants.",
+    )
+    parser.add_argument(
         "--score-seed",
         type=int,
         default=None,
@@ -2086,6 +2093,13 @@ def _do_score(args):
             file=sys.stderr,
         )
         return 2
+    if args.score_exhaustive and args.score_mutants is not None:
+        print(
+            "--score-exhaustive plants every fault, so --score-mutants has "
+            "nothing to say: give one or the other.",
+            file=sys.stderr,
+        )
+        return 2
     from qikly.start import score_questions_pasteable as pasteable
 
     # The same score, to repeat on the reader's own machine: `--scaffold` can
@@ -2110,6 +2124,7 @@ def _do_score(args):
             workers=args.score_workers,
             since=args.changed_since,
             record=record,
+            exhaustive=args.score_exhaustive,
         )
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
@@ -2142,7 +2157,15 @@ def _do_score(args):
 
 
 def _do_score_suite(
-    tasks, mutants, seed, code=None, tests=None, workers=None, since=None, record=None
+    tasks,
+    mutants,
+    seed,
+    code=None,
+    tests=None,
+    workers=None,
+    since=None,
+    record=None,
+    exhaustive=False,
 ):
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2312,7 +2335,7 @@ def _do_score_suite(
             if not mutants:
                 # Every fault on the new lines: a sample would leave a pull
                 # request half asked about.
-                mutants = min(on_changes, start.SCORE_CAP_MANY)
+                mutants = on_changes if exhaustive else min(on_changes, start.SCORE_CAP_MANY)
                 print(
                     f"Planting {mutants} of {on_changes} possible faults on the "
                     f"lines changed since {since}."
@@ -2332,6 +2355,7 @@ def _do_score_suite(
                     INVOKED_FROM,
                     os.path.isdir(code),
                     workers=workers,
+                    exhaustive=exhaustive,
                 )
             except (start.Stop, EOFError, KeyboardInterrupt):
                 print("\nStopped before anything was planted.")
@@ -3838,6 +3862,12 @@ def main():
             "qikly --score-suite --tasks CALC_TAX --score-mutants 8",
         ),
         (
+            "--score-exhaustive",
+            bool(args.score_exhaustive),
+            "--score",
+            "qikly --score pricing.py --with-tests tests/ --score-exhaustive",
+        ),
+        (
             "--score-seed",
             args.score_seed is not None,
             "--score-suite, or --score with --with-tests",
@@ -3914,6 +3944,7 @@ def main():
             "--demo-dir": args.demo,
             "--score-mutants": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-seed": bool(args.score_suite or args.score_code or args.score_tests),
+            "--score-exhaustive": bool(args.score_code),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
             "--changed-since": bool(args.score_code),
             "--max-missed": bool(args.score_code),

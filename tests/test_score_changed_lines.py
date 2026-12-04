@@ -509,3 +509,121 @@ def test_a_tests_folder_with_pattern_characters_is_that_folder(project):
     git(project, "commit", "-qm", "two folders")
     info = cl.provenance("main", str(project / "src"), str(project / "tests" / "[ab]"))
     assert info["tests_changed"] == ["tests/[ab]/test_x.py"]
+
+
+def test_a_long_comment_shows_the_checks_that_were_disabled_first():
+    questions = [
+        {
+            "file": "a.py",
+            "line": n,
+            "code": None,
+            "question": f"question {n}",
+            "family": "validation" if n in (15, 16) else "arithmetic",
+        }
+        for n in range(1, 21)
+    ]
+    text = so.comment(_document(questions=questions, planted=20, missed=20))
+    assert "question 15" in text and "question 16" in text
+    assert text.count("- `a.py`, line") == so.SHOWN
+    assert "question 11" not in text, "the rest stay in the report"
+    # shown in file order, not in the order of priority
+    assert text.index("question 1\n") < text.index("question 15")
+
+
+def test_a_short_comment_keeps_every_question_in_order():
+    questions = [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}", "family": "arithmetic"}
+        for n in range(1, 4)
+    ]
+    text = so.comment(_document(questions=questions, planted=3, missed=3))
+    assert text.index("q1") < text.index("q2") < text.index("q3")
+
+
+def test_a_comment_with_many_disabled_checks_shows_the_first_ten_and_counts_the_rest():
+    questions = [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}.", "family": "validation"}
+        for n in range(1, 13)
+    ] + [
+        {"file": "a.py", "line": n, "code": None, "question": f"q{n}.", "family": "arithmetic"}
+        for n in range(13, 16)
+    ]
+    text = so.comment(_document(questions=questions, planted=15, missed=15))
+    assert text.index("q1.") < text.index("q10.") and "q11." not in text and "q13." not in text
+    assert "and 5 more questions in the report" in text
+
+
+def test_the_family_of_a_miss_reaches_the_json_questions(tmp_path):
+    import qikly.score_questions as sq
+
+    source = tmp_path / "m.py"
+    source.write_text("def f(x):" + chr(10) + "    return x.strip()" + chr(10), encoding="utf-8")
+    miss = {
+        "file": "m.py",
+        "path": str(source),
+        "family": "validation",
+        "change": ".strip() dropped, line 2",
+    }
+    questions = sq.build([miss])
+    assert questions and questions[0]["family"] == "validation"
+    result = {
+        "task": "m.py",
+        "baseline": True,
+        "caught": [{"file": "m.py", "change": "x"}],
+        "missed": [miss],
+        "total": 2,
+        "questions": questions,
+    }
+    document = so.build(
+        {"result": result, "command": None, "report": None}, 0, None, None, str(tmp_path)
+    )
+    assert [q["family"] for q in document["questions"]] == ["validation"]
+
+
+def test_the_comment_says_when_the_faults_are_a_sample():
+    text = so.comment(_document(possible=90, attempted=20))
+    assert "A sample: 20 of 90 possible faults were planted." in text
+    assert "`--score-mutants 90` plants them all" in text
+    assert "sample" not in so.comment(_document(possible=20, attempted=20)).lower()
+    assert "sample" not in so.comment(_document(possible=None, attempted=None)).lower()
+
+
+def test_the_comment_says_it_for_a_run_that_caught_everything_too():
+    text = so.comment(_document(possible=90, attempted=20, missed=0, questions=[]))
+    assert "the tests noticed all" in text and "A sample: 20 of 90" in text
+
+
+def test_the_json_carries_the_counts_the_sample_line_uses():
+    result = {
+        "task": "a.py",
+        "baseline": True,
+        "caught": [{"file": "a.py", "change": "x"}],
+        "missed": [],
+        "total": 1,
+        "sites": 50,
+        "attempted": 12,
+    }
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert (document["possible"], document["attempted"]) == (50, 12)
+
+
+def test_the_comment_and_json_say_when_faults_were_left_out():
+    assert "2 faults were left out" in so.comment(_document(skipped=2))
+    assert "left out" not in so.comment(_document(skipped=0))
+
+
+def test_the_json_lists_the_counts_per_file():
+    base = "/proj/pkg"
+    caught = [{"file": "a.py", "path": f"{base}/a.py", "change": "x"}]
+    missed = [{"file": "b.py", "path": f"{base}/b.py", "change": "y, line 3"}]
+    result = {"task": "pkg", "baseline": True, "caught": caught, "missed": missed, "total": 2}
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert {f["file"]: (f["planted"], f["missed"]) for f in document["files"]} == {
+        "/proj/pkg/a.py": (1, 0),
+        "/proj/pkg/b.py": (1, 1),
+    }
+    assert document["files"][0]["file"] == document["misses"][0]["file"], "same labels in both"
+
+
+def test_the_json_has_no_files_when_nothing_was_scored():
+    document = so.build({"result": {}, "command": None, "report": None}, 1, None, None, ".")
+    assert document["files"] == []
