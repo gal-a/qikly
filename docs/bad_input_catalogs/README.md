@@ -23,6 +23,7 @@ be rejected, and only a maintainer upgrades an entry.
 | [email.yaml](email.yaml) | email addresses | RFC 5321 and RFC 5322, `local@domain` | @Tejas3545, #42 |
 | [ip_addresses.yaml](ip_addresses.yaml) | IPv4 and IPv6 addresses | RFC 3986 and RFC 4291 | @Tejas3545, #44 |
 | [json_numbers.yaml](json_numbers.yaml) | numbers inside JSON | RFC 8259 | maintainer |
+| [phone_numbers.yaml](phone_numbers.yaml) | phone numbers in international form | E.164 | @yogeshchoudhary555, #38 |
 
 ## Adding a catalog
 
