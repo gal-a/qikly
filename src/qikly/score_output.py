@@ -113,6 +113,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "caught": len(result.get("caught", [])) if scored else 0,
         "missed": len(misses),
         "unscorable": result.get("unscorable", 0),
+        "import_broken": result.get("import_broken", 0),
+        "kinds": list(result.get("kinds") or []) if scored else [],
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
@@ -200,6 +202,27 @@ def _sample_lines(document):
     planted, possible = document.get("attempted") or 0, document.get("possible") or 0
     left_out = document.get("skipped") or 0
     out = []
+    if document.get("kinds"):
+        out += [
+            "",
+            f"Extra kinds of fault were planted ({', '.join(document['kinds'])}), so this score is not "
+            f"comparable with one taken without `--score-kinds`.",
+        ]
+    broke = document.get("import_broken") or 0
+    if broke:
+        out += [
+            "",
+            f"{broke} of the caught {'fault' if broke == 1 else 'faults'} broke the import, "
+            f"so pytest could not collect the tests: counted as caught, but no test "
+            f"assertion noticed {'it' if broke == 1 else 'them'}.",
+        ]
+    stopped = document.get("unscorable") or 0
+    if stopped and planted:
+        out += [
+            "",
+            f"{stopped} of the {planted} planted faults could not be run, so they are in "
+            f"neither count.",
+        ]
     if left_out:
         out += [
             "",

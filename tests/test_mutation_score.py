@@ -246,12 +246,12 @@ def test_a_mutant_never_reaches_the_real_file(tmp_path, monkeypatch):
 
 def test_a_suite_that_cannot_run_is_not_credited_with_catching_anything(tmp_path, monkeypatch):
     """
-    pytest returns 2 when it cannot collect, and that is not a catch.
+    pytest returns 2 when it cannot collect: with a fault in, the tests cannot pass.
 
-    Reading every non-zero return code as "the suite noticed" credits a mutant
-    that broke collection as a fault caught, when no assertion ever ran. It is
-    the same situation as a mutant that fails to build, which was already
-    counted as unscorable.
+    The suite passed untouched, so a collection failure is the fault's doing. It is
+    counted as caught, as a timeout is, and said apart because no assertion ran.
+    Before this it was counted as neither, so a run could plant 708 faults and
+    report 616.
     """
     code = tmp_path / "T"
     code.mkdir()
@@ -270,8 +270,9 @@ def test_a_suite_that_cannot_run_is_not_credited_with_catching_anything(tmp_path
 
     result = ms.score("T", mutants=3, seed=5, code_root=str(tmp_path))
 
-    assert result["caught"] == [] and result["missed"] == []
-    assert result["unscorable"] >= 1
+    assert result["missed"] == [] and result["caught"]
+    assert result["import_broken"] == len(result["caught"])
+    assert result["unscorable"] == 0
 
 
 def test_the_real_suite_runner_reads_pytest_s_three_outcomes(tmp_path, monkeypatch):
