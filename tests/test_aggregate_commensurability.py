@@ -14,6 +14,7 @@ commit. Every positive result this project has withdrawn was withdrawn for
 that reason, so the check belongs in the code rather than in the discipline of
 whoever runs it.
 """
+
 import pytest
 
 from qikly.orchestrator.reports.aggregate_report import commensurability
@@ -40,16 +41,19 @@ def test_one_system_produces_no_warnings():
     assert commensurability(runs(10)) == []
 
 
-@pytest.mark.parametrize("field,other,phrase", [
-    ("qikly_version", "0.5.0", "qikly version"),
-    ("git_commit", "def987654321", "commit"),
-    ("model", "gemini-3.5-pro", "model"),
-    ("provider", "anthropic", "provider"),
-    ("max_retries_per_stage", 4, "max_retries_per_stage"),
-    ("criteria_per_batch", 4, "criteria_per_batch"),
-    ("diagnostic_feedback", "staged", "diagnostic_feedback"),
-    ("traceability_markers_visible", True, "traceability_markers_visible"),
-])
+@pytest.mark.parametrize(
+    "field,other,phrase",
+    [
+        ("qikly_version", "0.5.0", "qikly version"),
+        ("git_commit", "def987654321", "commit"),
+        ("model", "gemini-3.5-pro", "model"),
+        ("provider", "anthropic", "provider"),
+        ("max_retries_per_stage", 4, "max_retries_per_stage"),
+        ("criteria_per_batch", 4, "criteria_per_batch"),
+        ("diagnostic_feedback", "staged", "diagnostic_feedback"),
+        ("traceability_markers_visible", True, "traceability_markers_visible"),
+    ],
+)
 def test_each_thing_that_changes_the_outcome_is_checked(field, other, phrase):
     """
     Every field here decides how often a task converges.
@@ -66,7 +70,8 @@ def test_each_thing_that_changes_the_outcome_is_checked(field, other, phrase):
     assert any(phrase in w for w in found), found
     assert any("8 run" in w and "2 run" in w for w in found), (
         "say how the runs split, or the reader cannot tell a stray run from "
-        "half the sweep: %s" % found)
+        "half the sweep: %s" % found
+    )
 
 
 def test_a_dirty_tree_is_named_because_the_number_cannot_be_reproduced():
@@ -85,8 +90,7 @@ def test_a_dirty_tree_is_named_because_the_number_cannot_be_reproduced():
 
 def test_several_differences_are_all_reported():
     """One warning per difference. The first one found is not the only one."""
-    found = commensurability(
-        runs(5) + runs(5, model="gemini-3.5-pro", git_commit="def987654321"))
+    found = commensurability(runs(5) + runs(5, model="gemini-3.5-pro", git_commit="def987654321"))
     assert len(found) >= 2, found
 
 
@@ -110,8 +114,8 @@ def test_a_missing_provenance_block_does_not_invent_a_difference():
 
     assert found, "runs recording nothing pooled silently"
     assert all("record no" in w for w in found), (
-        "a missing field must read as not compared, not as a difference: %s"
-        % found)
+        "a missing field must read as not compared, not as a difference: %s" % found
+    )
     assert not any("do not share" in w for w in found), found
 
 

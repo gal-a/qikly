@@ -12,9 +12,9 @@ must never write to a fixture file, and it must be capped, because the failure
 mode is volume rather than any single bad row: every row looks reasonable on
 the way to a fixture set that no longer resembles real data.
 """
+
 import os
 
-import pytest
 
 from qikly.agent_api.agent_interface import _extract_fixture_proposals
 from qikly.orchestrator.tuning import propose_fixtures as pf
@@ -62,11 +62,11 @@ def test_a_malformed_line_is_dropped_rather_than_guessed_at():
 
 def test_a_criterion_number_outside_the_list_is_dropped():
     """It could not be reviewed against anything."""
-    assert _extract_fixture_proposals(
-        "- [criterion 99] [x.csv] junk | nope", 5) == []
+    assert _extract_fixture_proposals("- [criterion 99] [x.csv] junk | nope", 5) == []
 
 
 # --------------------------------------------------- it may not write data ----
+
 
 def test_the_module_never_opens_a_fixture_for_writing():
     """
@@ -78,8 +78,7 @@ def test_the_module_never_opens_a_fixture_for_writing():
     import inspect
 
     source = inspect.getsource(pf)
-    writes = [line.strip() for line in source.splitlines()
-              if "open(" in line and '"w"' in line]
+    writes = [line.strip() for line in source.splitlines() if "open(" in line and '"w"' in line]
     assert len(writes) == 1, f"more than one write path: {writes}"
     assert "handle.write(render(" in source, "the only write is the proposal file"
     assert "OUT_DIR" in source, "the single write goes to the proposals directory"
@@ -97,6 +96,7 @@ def test_the_agent_function_returns_proposals_rather_than_applying_them():
 
 # ----------------------------------------------------------- the drift cap ----
 
+
 def test_one_round_cannot_rewrite_the_fixtures():
     """
     The cap exists because the hazard is volume. A loop left running appends
@@ -104,8 +104,16 @@ def test_one_round_cannot_rewrite_the_fixtures():
     wrong on the way there.
     """
     criteria = [f"criterion {i}" for i in range(1, 21)]
-    proposals = [{"criterion": i, "covered": False, "file": "input_01.csv",
-                  "row": f"row-{i}", "outcome": "rejected"} for i in range(1, 21)]
+    proposals = [
+        {
+            "criterion": i,
+            "covered": False,
+            "file": "input_01.csv",
+            "row": f"row-{i}",
+            "outcome": "rejected",
+        }
+        for i in range(1, 21)
+    ]
     out = pf.render("T", criteria, proposals)
     assert out.count("Add to ") == pf.MAX_PROPOSALS
     assert "withheld" in out
@@ -117,9 +125,19 @@ def test_each_proposal_is_shown_under_the_criterion_it_is_for():
     be read together. Listing rows separately would invite waving them
     through.
     """
-    out = pf.render("T", ["amount 0 is rejected"],
-                    [{"criterion": 1, "covered": False, "file": "input_01.csv",
-                      "row": "X,0", "outcome": "rejected"}])
+    out = pf.render(
+        "T",
+        ["amount 0 is rejected"],
+        [
+            {
+                "criterion": 1,
+                "covered": False,
+                "file": "input_01.csv",
+                "row": "X,0",
+                "outcome": "rejected",
+            }
+        ],
+    )
     assert out.index("amount 0 is rejected") < out.index("X,0")
 
 
@@ -130,6 +148,7 @@ def test_nothing_to_propose_is_said_plainly():
 
 
 # --------------------------------------------------- it is a separate agent ----
+
 
 def test_the_proposer_is_addressable_on_its_own_model():
     """
@@ -158,10 +177,18 @@ def test_a_description_of_a_row_is_not_a_row():
     fixture. A proposal has to be data that can be appended without further
     interpretation, so anything wrapped in parentheses is dropped.
     """
-    assert _extract_fixture_proposals(
-        "- [criterion 1] [x.jsonl] (empty file) | accepted: no events", 5) == []
-    assert _extract_fixture_proposals(
-        "- [criterion 2] [x.csv] (a row with no timestamp) | rejected", 5) == []
+    assert (
+        _extract_fixture_proposals(
+            "- [criterion 1] [x.jsonl] (empty file) | accepted: no events", 5
+        )
+        == []
+    )
+    assert (
+        _extract_fixture_proposals(
+            "- [criterion 2] [x.csv] (a row with no timestamp) | rejected", 5
+        )
+        == []
+    )
 
 
 def test_a_real_row_is_still_accepted():
@@ -173,14 +200,16 @@ def test_the_prompt_says_data_not_description():
     import os
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    path = os.path.join(root, "src", "qikly", "inputs_public",
-                        "agent_defs", "fixture_proposal_prompt.md")
+    path = os.path.join(
+        root, "src", "qikly", "inputs_public", "agent_defs", "fixture_proposal_prompt.md"
+    )
     with open(path, encoding="utf-8") as handle:
         text = handle.read()
     assert "never a description of it" in text
 
 
 # ------------------------------------------------------ binary fixtures ----
+
 
 def _wav(path):
     """
@@ -266,10 +295,11 @@ def test_utf16_rows_are_counted_in_the_machine_share(tmp_path, monkeypatch):
 
 
 def test_no_row_is_its_own_answer_not_covered():
-    proposals = _extract_fixture_proposals(
-        "- [criterion 1] no row\n- [criterion 2] covered\n", 5)
-    assert proposals == [{"criterion": 1, "covered": False, "no_row": True},
-                         {"criterion": 2, "covered": True}]
+    proposals = _extract_fixture_proposals("- [criterion 1] no row\n- [criterion 2] covered\n", 5)
+    assert proposals == [
+        {"criterion": 1, "covered": False, "no_row": True},
+        {"criterion": 2, "covered": True},
+    ]
 
 
 def test_a_no_row_criterion_is_not_reported_as_already_reachable(monkeypatch):
@@ -278,9 +308,11 @@ def test_a_no_row_criterion_is_not_reported_as_already_reachable(monkeypatch):
     under "Already reachable": the opposite of the truth.
     """
     monkeypatch.setattr(pf, "_machine_share", lambda task_id: (0, 0))
-    text = pf.render("T", ["short clips are rejected", "ids are unique"],
-                     [{"criterion": 1, "covered": False, "no_row": True},
-                      {"criterion": 2, "covered": True}])
+    text = pf.render(
+        "T",
+        ["short clips are rejected", "ids are unique"],
+        [{"criterion": 1, "covered": False, "no_row": True}, {"criterion": 2, "covered": True}],
+    )
     no_row, reachable = text.split("## No row can reach these")[1].split("## Already reachable")
     assert "Criteria: 1" in no_row
     assert "No row needed for criteria: 2" in reachable
@@ -293,8 +325,22 @@ def test_a_row_proposed_for_a_binary_file_becomes_no_row(tmp_path):
     clip = _wav(tmp_path / "clip_01.wav")
     rows = tmp_path / "input_01.csv"
     rows.write_text("id\nA\n", encoding="utf-8")
-    proposals = [{"criterion": 1, "covered": False, "file": "clip_01.wav", "row": "x", "outcome": "rejected"},
-                 {"criterion": 2, "covered": False, "file": "input_01.csv", "row": "B", "outcome": "accepted"}]
+    proposals = [
+        {
+            "criterion": 1,
+            "covered": False,
+            "file": "clip_01.wav",
+            "row": "x",
+            "outcome": "rejected",
+        },
+        {
+            "criterion": 2,
+            "covered": False,
+            "file": "input_01.csv",
+            "row": "B",
+            "outcome": "accepted",
+        },
+    ]
     out = _no_rows_into_binary_files(proposals, [clip, str(rows)])
     assert out[0] == {"criterion": 1, "covered": False, "no_row": True}
     assert out[1] == proposals[1]

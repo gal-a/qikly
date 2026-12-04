@@ -7,23 +7,22 @@ checks, the reading of a finished score back from its log, and one real score
 of a tiny module, because a parser that only ever saw hand-written logs is a
 parser nobody has shown works on what the command prints.
 """
-import io
+
 import json
 import os
-import sys
 import time
 
 import pytest
 
 from qikly import mcp_server, mcp_tools, runs
 
-MODULE = '''def apply_discount(price, rate):
+MODULE = """def apply_discount(price, rate):
     if rate < 0 or rate > 100:
         raise ValueError("rate out of range")
     return round(price * (1 - rate / 100), 2)
-'''
+"""
 
-TEST = '''import pytest
+TEST = """import pytest
 from pricing import apply_discount
 
 
@@ -34,7 +33,7 @@ def test_basic():
 def test_bad_rate():
     with pytest.raises(ValueError):
         apply_discount(100, 200)
-'''
+"""
 
 
 @pytest.fixture
@@ -55,13 +54,23 @@ def _log(project, score_id, text, pid=None, started_at=None):
     folder.mkdir(parents=True, exist_ok=True)
     logs = project / "outputs" / "logs"
     logs.mkdir(parents=True, exist_ok=True)
-    (folder / ("%s.json" % score_id)).write_text(json.dumps({
-        "score_id": score_id, "kind": "score", "code": "pricing.py", "pid": pid,
-        "started_at": started_at or "2026-11-26T10:00:00+00:00"}), encoding="utf-8")
+    (folder / ("%s.json" % score_id)).write_text(
+        json.dumps(
+            {
+                "score_id": score_id,
+                "kind": "score",
+                "code": "pricing.py",
+                "pid": pid,
+                "started_at": started_at or "2026-11-26T10:00:00+00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
     (logs / ("%s.log" % score_id)).write_text(text, encoding="utf-8")
 
 
 # ------------------------------------------------------------ arguments -----
+
 
 def test_a_missing_path_names_where_it_looked(project):
     out = mcp_tools.qikly_score("nope.py")
@@ -107,9 +116,12 @@ def test_a_valid_call_starts_one_score_and_says_how_to_poll(project, monkeypatch
 
     monkeypatch.setattr(runs, "start_score", fake)
     out = mcp_tools.qikly_score("pricing.py", mutants=5)
-    assert out == {"ok": True, "score_id": "score-pricing.py_20260910_120000",
-                   "state": "running",
-                   "next": "call qikly_score_result with this score_id"}
+    assert out == {
+        "ok": True,
+        "score_id": "score-pricing.py_20260910_120000",
+        "state": "running",
+        "next": "call qikly_score_result with this score_id",
+    }
     assert os.path.isabs(seen["code"]) and seen["code"].endswith("pricing.py")
     assert seen["tests"] is None and seen["mutants"] == 5
 
@@ -152,8 +164,7 @@ def test_a_finished_score_is_read_from_its_log_and_report(project):
     report = project / "qikly-suite-score" / "pricing.py_20260910_120000.md"
     report.parent.mkdir()
     report.write_text(REPORT, encoding="utf-8")
-    _log(project, "score-pricing.py_20260910_120000",
-         FINISHED.replace("{report}", str(report)))
+    _log(project, "score-pricing.py_20260910_120000", FINISHED.replace("{report}", str(report)))
 
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert out["ok"] is True
@@ -165,7 +176,8 @@ def test_a_finished_score_is_read_from_its_log_and_report(project):
     assert out["report_path"] == str(report)
     assert out["missed_faults"] == [
         "`pricing.py`: < became <=, line 2 (arithmetic)",
-        "`pricing.py`: > became >=, line 2 (arithmetic)"]
+        "`pricing.py`: > became >=, line 2 (arithmetic)",
+    ]
 
 
 def test_the_missed_lines_stop_at_the_next_section(project):
@@ -175,20 +187,29 @@ def test_the_missed_lines_stop_at_the_next_section(project):
 
 
 def test_a_score_still_running_says_so(project):
-    _log(project, "score-pricing.py_20260910_120000", "qikly 0.6.5  banner only\n",
-         pid=os.getpid(), started_at=_now())
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        "qikly 0.6.5  banner only\n",
+        pid=os.getpid(),
+        started_at=_now(),
+    )
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert out["state"] == "running"
 
 
 def test_a_suite_that_fails_on_the_original_is_not_scored_and_says_why(project):
-    _log(project, "score-pricing.py_20260910_120000",
-         "qikly 0.6.5  banner\n"
-         "[pricing.py] your suite does not pass your untouched code, so planting "
-         "a fault would prove nothing. Report at /x/r.md\n", pid=None)
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        "qikly 0.6.5  banner\n"
+        "[pricing.py] your suite does not pass your untouched code, so planting "
+        "a fault would prove nothing. Report at /x/r.md\n",
+        pid=None,
+    )
     runs_record = project / "outputs" / "score_runs" / "score-pricing.py_20260910_120000.json"
     record = json.loads(runs_record.read_text(encoding="utf-8"))
-    record["pid"] = 999999991                      # a pid nothing holds
+    record["pid"] = 999999991  # a pid nothing holds
     runs_record.write_text(json.dumps(record), encoding="utf-8")
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert out["state"] == "not_scored"
@@ -203,15 +224,19 @@ def test_a_process_that_vanished_without_output_is_stalled(project):
 
 
 def test_a_score_older_than_the_cap_is_not_believed_alive(project):
-    _log(project, "score-pricing.py_20260910_120000", "", pid=os.getpid(),
-         started_at="2020-01-01T00:00:00+00:00")
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        "",
+        pid=os.getpid(),
+        started_at="2020-01-01T00:00:00+00:00",
+    )
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert out["state"] == "stalled"
 
 
 def test_unknown_ids_are_reported_not_raised(project):
-    for bad in ("nonsense", "CALC_TAX_20260910_120000",
-                "score-never_20260910_120000"):
+    for bad in ("nonsense", "CALC_TAX_20260910_120000", "score-never_20260910_120000"):
         out = mcp_tools.qikly_score_result(bad)
         assert out["ok"] is False and out["state"] == "unknown", bad
     assert mcp_tools.qikly_score_result("")["ok"] is False
@@ -226,10 +251,12 @@ def test_a_score_id_does_not_show_up_as_a_run(project):
 
 def _now():
     from datetime import datetime
+
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
 # -------------------------------------------------- one real score, no mocks --
+
 
 def test_a_real_score_of_a_tiny_module_comes_back_finished(project):
     """
@@ -270,8 +297,8 @@ SENTINEL = "ZZSCORECRITERION"
 HIDDEN = (
     "from pricing import apply_discount\n"
     "def test_hidden():\n"
-    "    assert apply_discount(100, 100) == 0, '%s a full discount is free'\n"
-    % SENTINEL)
+    "    assert apply_discount(100, 100) == 0, '%s a full discount is free'\n" % SENTINEL
+)
 
 
 @pytest.fixture
@@ -282,17 +309,19 @@ def hidden(project):
     return folder
 
 
-@pytest.mark.parametrize("code, tests", [
-    ("pricing.py", "outputs/tests/T/test_hidden.py"),
-    ("pricing.py", "outputs/tests/T"),
-    ("pricing.py", "outputs"),
-    ("pricing.py", "tests/../outputs/tests/T/test_hidden.py"),
-    ("outputs/tests/T/test_hidden.py", None),
-    ("outputs", None),
-    (".", "tests"),
-])
-def test_nothing_under_or_holding_outputs_is_scored(project, hidden, monkeypatch,
-                                                    code, tests):
+@pytest.mark.parametrize(
+    "code, tests",
+    [
+        ("pricing.py", "outputs/tests/T/test_hidden.py"),
+        ("pricing.py", "outputs/tests/T"),
+        ("pricing.py", "outputs"),
+        ("pricing.py", "tests/../outputs/tests/T/test_hidden.py"),
+        ("outputs/tests/T/test_hidden.py", None),
+        ("outputs", None),
+        (".", "tests"),
+    ],
+)
+def test_nothing_under_or_holding_outputs_is_scored(project, hidden, monkeypatch, code, tests):
     started = []
     monkeypatch.setattr(runs, "start_score", lambda *a, **k: started.append(a))
     out = mcp_tools.qikly_score(code, tests_path=tests)
@@ -314,16 +343,19 @@ def test_a_link_into_outputs_does_not_get_round_the_check(project, hidden):
 
 def test_pytests_own_failure_text_is_not_returned(project):
     """Whatever the suite quoted, the log's pytest lines stay out of `detail`."""
-    _log(project, "score-pricing.py_20260910_120000",
-         "qikly 0.6.5  banner\n"
-         "[pricing.py] your suite does not pass your untouched code, so planting "
-         "a fault would prove nothing.\n"
-         "[pricing.py] what pytest said:\n"
-         "[pricing.py]     E       AssertionError: %s a full discount is free\n"
-         "[pricing.py]     E       assert 0.5 == 0\n"
-         "[pricing.py]     FAILED outputs/tests/T/test_hidden.py::test_hidden - %s\n"
-         "[pricing.py] This is a problem in your project's environment.\n"
-         % (SENTINEL, SENTINEL), pid=999999991)
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        "qikly 0.6.5  banner\n"
+        "[pricing.py] your suite does not pass your untouched code, so planting "
+        "a fault would prove nothing.\n"
+        "[pricing.py] what pytest said:\n"
+        "[pricing.py]     E       AssertionError: %s a full discount is free\n"
+        "[pricing.py]     E       assert 0.5 == 0\n"
+        "[pricing.py]     FAILED outputs/tests/T/test_hidden.py::test_hidden - %s\n"
+        "[pricing.py] This is a problem in your project's environment.\n" % (SENTINEL, SENTINEL),
+        pid=999999991,
+    )
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert out["state"] == "not_scored"
     wire = json.dumps(out)
@@ -341,6 +373,7 @@ def test_the_hidden_suite_cannot_be_reached_end_to_end(project, hidden):
 
 
 # ------------------------------------------------------------ process -------
+
 
 def test_the_child_does_not_inherit_the_interactive_switch(project, monkeypatch):
     """With it set, a slow suite asks a question nobody can answer and stops."""
@@ -369,10 +402,14 @@ def test_a_headline_alone_is_not_yet_a_finished_score(project):
     report and no questions.
     """
     headline_only = "[pricing.py] 5 of 10 planted faults missed (50%), 5 caught.\n"
-    _log(project, "score-pricing.py_20260910_120000", headline_only,
-         pid=os.getpid(), started_at=_now())
-    assert mcp_tools.qikly_score_result(
-        "score-pricing.py_20260910_120000")["state"] == "running"
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        headline_only,
+        pid=os.getpid(),
+        started_at=_now(),
+    )
+    assert mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")["state"] == "running"
 
     # Once the process is gone there is nothing more to wait for.
     _log(project, "score-pricing.py_20260910_120001", headline_only, pid=999999991)
@@ -420,8 +457,10 @@ def test_a_hard_link_to_a_generated_test_is_refused(project, hidden):
 def test_tests_found_automatically_are_checked_too(project, hidden, monkeypatch):
     """Leaving tests_path out must not skip the check on what the CLI would find."""
     import qikly.start
-    monkeypatch.setattr(qikly.start, "auto_tests",
-                        lambda code, cwd=None: str(hidden / "test_hidden.py"))
+
+    monkeypatch.setattr(
+        qikly.start, "auto_tests", lambda code, cwd=None: str(hidden / "test_hidden.py")
+    )
     started = []
     monkeypatch.setattr(runs, "start_score", lambda *a, **k: started.append(a))
     out = mcp_tools.qikly_score("pricing.py")
@@ -430,14 +469,17 @@ def test_tests_found_automatically_are_checked_too(project, hidden, monkeypatch)
 
 def test_a_label_with_a_bracket_does_not_defeat_the_pytest_filter(project):
     label = "a]b"
-    _log(project, "score-%s_20260910_120000" % label.replace("]", "-"),
-         "[%s] your suite does not pass your untouched code.\n"
-         "[%s] what pytest said:\n"
-         "[%s]     E       AssertionError: %s a full discount is free\n"
-         "[%s]     FAILED t.py::t - %s\n"
-         "[%s] This is a problem in your project's environment.\n"
-         % ((label,) * 3 + (SENTINEL,) + (label,) + (SENTINEL,) + (label,)),
-         pid=999999991)
+    _log(
+        project,
+        "score-%s_20260910_120000" % label.replace("]", "-"),
+        "[%s] your suite does not pass your untouched code.\n"
+        "[%s] what pytest said:\n"
+        "[%s]     E       AssertionError: %s a full discount is free\n"
+        "[%s]     FAILED t.py::t - %s\n"
+        "[%s] This is a problem in your project's environment.\n"
+        % ((label,) * 3 + (SENTINEL,) + (label,) + (SENTINEL,) + (label,)),
+        pid=999999991,
+    )
     out = mcp_tools.qikly_score_result("score-a-b_20260910_120000")
     assert SENTINEL not in json.dumps(out)
     assert "problem in your project's environment" in out["detail"]
@@ -446,11 +488,13 @@ def test_a_label_with_a_bracket_does_not_defeat_the_pytest_filter(project):
 def test_a_report_path_outside_the_report_folder_is_not_read(project, tmp_path):
     secret = tmp_path / "other.md"
     secret.write_text("## What it missed\n\n1. SECRETLINE\n", encoding="utf-8")
-    _log(project, "score-pricing.py_20260910_120000",
-         "[pricing.py] 5 of 10 planted faults missed (50%), 5 caught.\n"
-         "[pricing.py] what it missed, one line each: {secret}\n".replace(
-             "{secret}", str(secret)),
-         pid=999999991)
+    _log(
+        project,
+        "score-pricing.py_20260910_120000",
+        "[pricing.py] 5 of 10 planted faults missed (50%), 5 caught.\n"
+        "[pricing.py] what it missed, one line each: {secret}\n".replace("{secret}", str(secret)),
+        pid=999999991,
+    )
     out = mcp_tools.qikly_score_result("score-pricing.py_20260910_120000")
     assert "SECRETLINE" not in json.dumps(out)
 
@@ -461,16 +505,18 @@ def test_the_child_is_told_not_to_quote_pytest(project, monkeypatch):
     class FakeProc:
         pid = 4243
 
-    monkeypatch.setattr(runs.subprocess, "Popen",
-                        lambda cmd, **kw: seen.update(env=kw["env"]) or FakeProc())
+    monkeypatch.setattr(
+        runs.subprocess, "Popen", lambda cmd, **kw: seen.update(env=kw["env"]) or FakeProc()
+    )
     runs.start_score(str(project / "pricing.py"))
     assert seen["env"]["QIKLY_NO_PYTEST_QUOTE"] == "1"
 
 
 def test_optional_arguments_accept_an_explicit_null():
-    pytest.importorskip("mcp")          # an optional extra, not on every CI job
+    pytest.importorskip("mcp")  # an optional extra, not on every CI job
     import asyncio
     from qikly.mcp_server import build_server
+
     server = build_server()
     schema = {t.name: t.input_schema for t in asyncio.run(server.list_tools())}
     for prop in ("tests_path", "mutants"):

@@ -15,6 +15,7 @@ reaches its command.
 typed cannot be told apart from the one argparse supplies, and it only chooses
 how `--trends` groups rows.
 """
+
 import pytest
 
 from qikly import cli
@@ -36,18 +37,17 @@ ORPHANS = [
 
 
 @pytest.mark.parametrize("argv,flag,partner", ORPHANS)
-def test_a_modifier_on_its_own_explains_itself_and_stops(argv, flag, partner,
-                                                         monkeypatch, capsys):
+def test_a_modifier_on_its_own_explains_itself_and_stops(argv, flag, partner, monkeypatch, capsys):
     code = _main(argv, monkeypatch)
     err = capsys.readouterr().err
     assert code == 2, "%s alone should stop with 2, not run tasks" % flag
     assert flag in err and partner in err, (
-        "%s alone printed %r, which does not name what it goes with" % (flag, err))
+        "%s alone printed %r, which does not name what it goes with" % (flag, err)
+    )
 
 
 @pytest.mark.parametrize("argv,flag,partner", ORPHANS)
-def test_the_guard_never_fires_on_a_real_pairing(argv, flag, partner,
-                                                 monkeypatch, capsys):
+def test_the_guard_never_fires_on_a_real_pairing(argv, flag, partner, monkeypatch, capsys):
     """
     The half that matters more. A guard that also blocks the correct command
     is worse than no guard, so each modifier is paired with something that
@@ -64,8 +64,7 @@ def test_the_guard_never_fires_on_a_real_pairing(argv, flag, partner,
     }[flag]
     _main(paired + argv, monkeypatch)
     err = capsys.readouterr().err
-    assert "goes with" not in err, (
-        "the guard fired on a legitimate pairing: %r" % err)
+    assert "goes with" not in err, "the guard fired on a legitimate pairing: %r" % err
 
 
 def test_example_is_one_flag_and_needs_no_partner(monkeypatch):

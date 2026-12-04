@@ -17,6 +17,7 @@ situation this file was written to end.
 Written 2026-09-29, offline: no model call, no orchestrator run, nothing
 beyond pytest importing modules in a temporary directory.
 """
+
 import os
 import subprocess
 import sys
@@ -53,13 +54,28 @@ def bench(tmp_path):
             env = dict(os.environ)
             existing = env.get("PYTHONPATH", "")
             env["PYTHONPATH"] = os.pathsep.join(
-                [os.path.abspath(r) for r in import_roots]
-                + ([existing] if existing else []))
+                [os.path.abspath(r) for r in import_roots] + ([existing] if existing else [])
+            )
         return subprocess.run(
-            [sys.executable, "-m", "pytest", str(tests), "-q", "--tb=line",
-             "-p", "no:cacheprovider", "-o", "addopts="],
-            cwd=str(root), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", env=env)
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                str(tests),
+                "-q",
+                "--tb=line",
+                "-p",
+                "no:cacheprovider",
+                "-o",
+                "addopts=",
+            ],
+            cwd=str(root),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
 
     return {"root": str(root), "code": str(code), "tests": str(tests), "run": run}
 
@@ -70,42 +86,52 @@ def _module_under_test(bench, body):
 
 def _importing_test(bench, name="pricing"):
     """What test generation writes: an import of `interface.module`."""
-    return _write(os.path.join(bench["tests"], "test_it.py"), """
+    return _write(
+        os.path.join(bench["tests"], "test_it.py"),
+        """
         from outputs.agent_src.code.%s.%s import total
 
 
         def test_total():
             assert total(1.0) == 1.0
-    """ % (TASK, name))
+    """
+        % (TASK, name),
+    )
 
 
 # --- the import shapes, which is what decides whether any of this works -----
 
+
 def test_a_relative_sibling_import_works(bench):
     """`from .money import to_cents`, the shape that does work today."""
     _write(os.path.join(bench["code"], "money.py"), "def to_cents(x):\n    return x\n")
-    _module_under_test(bench, """
+    _module_under_test(
+        bench,
+        """
         from .money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     _importing_test(bench)
     assert "1 passed" in bench["run"]().stdout
 
 
 def test_a_relative_subpackage_import_works(bench):
     """A `utils/` folder, which is what most projects actually have."""
-    _write(os.path.join(bench["code"], "utils", "money.py"),
-           "def to_cents(x):\n    return x\n")
-    _module_under_test(bench, """
+    _write(os.path.join(bench["code"], "utils", "money.py"), "def to_cents(x):\n    return x\n")
+    _module_under_test(
+        bench,
+        """
         from .utils.money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     _importing_test(bench)
     assert "1 passed" in bench["run"]().stdout
 
@@ -119,15 +145,17 @@ def test_a_relative_import_works_without_any_init_files(bench):
 def test_a_relative_import_still_works_with_init_files_present(bench):
     for folder in (bench["code"], os.path.join(bench["code"], "utils")):
         _write(os.path.join(folder, "__init__.py"), "")
-    _write(os.path.join(bench["code"], "utils", "money.py"),
-           "def to_cents(x):\n    return x\n")
-    _module_under_test(bench, """
+    _write(os.path.join(bench["code"], "utils", "money.py"), "def to_cents(x):\n    return x\n")
+    _module_under_test(
+        bench,
+        """
         from .utils.money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     _importing_test(bench)
     assert "1 passed" in bench["run"]().stdout
 
@@ -141,13 +169,16 @@ def test_an_absolute_sibling_import_needs_the_code_directory_on_the_path(bench):
     disappearing.
     """
     _write(os.path.join(bench["code"], "money.py"), "def to_cents(x):\n    return x\n")
-    _module_under_test(bench, """
+    _module_under_test(
+        bench,
+        """
         from money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     _importing_test(bench)
     assert "No module named 'money'" in bench["run"]().stdout
     assert "1 passed" in bench["run"]([bench["code"]]).stdout
@@ -165,20 +196,26 @@ def test_a_package_that_imports_itself_by_name_works(bench):
     """
     package = os.path.join(bench["code"], "mypkg")
     _write(os.path.join(package, "money.py"), "def to_cents(x):\n    return x\n")
-    _write(os.path.join(package, "pricing.py"), """
+    _write(
+        os.path.join(package, "pricing.py"),
+        """
         from mypkg.money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
-    _write(os.path.join(bench["tests"], "test_it.py"), """
+    """,
+    )
+    _write(
+        os.path.join(bench["tests"], "test_it.py"),
+        """
         from mypkg.pricing import total
 
 
         def test_total():
             assert total(1.0) == 1.0
-    """)
+    """,
+    )
     assert "1 passed" in bench["run"]([bench["code"]]).stdout
 
 
@@ -188,26 +225,33 @@ def test_a_circular_import_between_two_modules_does_not_work(bench):
     import each other's names at module scope fail this way in plain Python.
     It is here so that a future reader does not mistake it for one.
     """
-    _write(os.path.join(bench["code"], "money.py"), """
+    _write(
+        os.path.join(bench["code"], "money.py"),
+        """
         from .pricing import total
 
 
         def to_cents(x):
             return total(x)
-    """)
-    _module_under_test(bench, """
+    """,
+    )
+    _module_under_test(
+        bench,
+        """
         from .money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     _importing_test(bench)
     out = bench["run"]().stdout
     assert "circular import" in out or "partially initialized" in out, out
 
 
 # --- what the seed does with a directory ------------------------------------
+
 
 def test_a_seeded_package_keeps_its_own_name(tmp_path):
     """
@@ -272,7 +316,8 @@ def test_a_seed_path_that_is_not_a_directory_name_is_refused(tmp_path, seed_path
 
 
 def test_an_ordinary_package_is_accepted_where_there_is_no_alternate_separator(
-        tmp_path, monkeypatch):
+    tmp_path, monkeypatch
+):
     """
     The same refusal, spelled so that it fires on every package.
 
@@ -295,8 +340,7 @@ def test_an_ordinary_package_is_accepted_where_there_is_no_alternate_separator(
 
     # And the refusal it exists for still refuses.
     with pytest.raises(ValueError):
-        orch.install_seed(str(tmp_path / "mypkg" / ".."), str(dest),
-                          keep_directory_name=True)
+        orch.install_seed(str(tmp_path / "mypkg" / ".."), str(dest), keep_directory_name=True)
 
 
 def test_mutation_scoring_sees_a_package_seeded_implementation(tmp_path):
@@ -363,18 +407,22 @@ def test_a_seeded_package_is_not_reported_as_unwritable(tmp_path, monkeypatch):
     _write(str(root / "mypkg" / "money.py"), "def to_cents(x):\n    return x\n")
     code = root / "outputs" / "agent_src" / "code" / TASK
     _write(str(code / "mypkg" / "money.py"), "def to_cents(x):\n    return x\n")
-    _write(str(code / "mypkg" / "pricing.py"), """
+    _write(
+        str(code / "mypkg" / "pricing.py"),
+        """
         from mypkg.money import to_cents
 
 
         def total(x):
             return to_cents(x)
-    """)
+    """,
+    )
     monkeypatch.chdir(str(root))
     assert unwritable_imports(str(code), str(root)) == []
 
 
 # --- what the coding agent is given -----------------------------------------
+
 
 def test_every_module_in_the_code_directory_reaches_the_agent(bench):
     """`load_codebase` walks the tree, so a helper is visible once seeded."""
@@ -390,6 +438,7 @@ def test_every_module_in_the_code_directory_reaches_the_agent(bench):
 
 # --- a repair that spans two files ------------------------------------------
 
+
 def test_one_diff_may_change_two_modules_at_once(tmp_path, monkeypatch):
     """
     PATCH already takes a list of targets, so a fix is not confined to one
@@ -404,7 +453,9 @@ def test_one_diff_may_change_two_modules_at_once(tmp_path, monkeypatch):
     _write(str(code / "money.py"), "VALUE = 2\n")
     monkeypatch.chdir(str(root))
 
-    diff = _write(str(root / "both.diff"), """
+    diff = _write(
+        str(root / "both.diff"),
+        """
         --- a/outputs/agent_src/code/T/pricing.py
         +++ b/outputs/agent_src/code/T/pricing.py
         @@ -1 +1 @@
@@ -415,7 +466,8 @@ def test_one_diff_may_change_two_modules_at_once(tmp_path, monkeypatch):
         @@ -1 +1 @@
         -VALUE = 2
         +VALUE = 22
-    """)
+    """,
+    )
     apply_patch(diff)  # returns None, raises on failure
     assert "VALUE = 11" in open(str(code / "pricing.py"), encoding="utf-8").read()
     assert "VALUE = 22" in open(str(code / "money.py"), encoding="utf-8").read()
@@ -430,13 +482,16 @@ def test_a_diff_may_not_reach_outside_the_task_s_directory(tmp_path, monkeypatch
     _write(str(root / "helpers" / "money.py"), "VALUE = 2\n")
     monkeypatch.chdir(str(root))
 
-    diff = _write(str(root / "outside.diff"), """
+    diff = _write(
+        str(root / "outside.diff"),
+        """
         --- a/helpers/money.py
         +++ b/helpers/money.py
         @@ -1 +1 @@
         -VALUE = 2
         +VALUE = 22
-    """)
+    """,
+    )
     with pytest.raises(RuntimeError) as raised:
         apply_patch(diff)
     assert "outside" in str(raised.value).lower()

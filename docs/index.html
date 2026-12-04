@@ -123,7 +123,7 @@ a { color: var(--accent); }
   border-left: 3px solid var(--accent);
   border-radius: 10px;
   padding: 18px 22px;
-  margin: 4px 0 0;
+  margin: 22px 0 0;
 }
 .whats-new .tag {
   margin: 0 0 8px;
@@ -459,6 +459,17 @@ h1 {
 @media (max-width: 620px) {
   .found-list li { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name state" "what what" "out out"; }
 }
+/* What's new, after the Found list: a plain list in the Found list's own frame. */
+.news-list { list-style: none; margin: 14px 0 0; padding: 0; border: 1px solid var(--rule);
+  border-radius: 10px; background: var(--surface); }
+.news-list li { display: grid; grid-template-columns: 11.5rem minmax(0, 1fr); gap: 2px 16px;
+  align-items: baseline; padding: 10px 16px; }
+.news-list li + li { border-top: 1px solid var(--rule); }
+.news-list .name { font-weight: 600; }
+.news-list .what { color: var(--ink-soft); font-size: .92rem; }
+.news-sub { margin: 26px 0 0; font-weight: 600; }
+.news-list code { white-space: nowrap; }
+@media (max-width: 620px) { .news-list li { grid-template-columns: minmax(0, 1fr); } }
 /* FAQ */
 .faq details { border-top: 1px solid var(--rule); padding: 12px 0; }
 .faq details:last-of-type { border-bottom: 1px solid var(--rule); }
@@ -1244,6 +1255,7 @@ def test_label():
     </div>
   </header>
 
+
   <!-- Each name here was checked against the code, 2026-11-18: the Skill was
        seen loading in Claude Code, Codex, Cursor and Gemini CLI
        (skill_install.py); the MCP server runs in Claude Code and VS Code.
@@ -1310,6 +1322,35 @@ def test_label():
     <p class="found-ctrls" hidden><button type="button" class="btn-step prev" aria-label="Previous page" data-goatcounter-click="found-prev"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="found-page" aria-live="polite">1 / 1</span><button type="button" class="btn-step next" aria-label="Next page" data-goatcounter-click="found-next"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="btn-tour" aria-pressed="false" aria-label="Pause the list" data-goatcounter-click="found-tour-pause"><svg class="i-pause" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button></p>
     <p class="found-note">Four of these came from <a href="https://towardsdatascience.com/i-mutation-tested-50-python-libraries-tests-in-the-young-ones-missed-41-of-planted-faults/" data-goatcounter-click="found-article">a study of 50 Python libraries</a>.</p>
   </section>
+
+  <section class="band" id="whats-new">
+    <p class="eyebrow">What's new</p>
+    <h2>qikly 0.6.8, and what people are adding</h2>
+    <ul class="news-list">
+      <li><span class="name"><code>--bad-inputs</code></span>
+        <span class="what">Makes small edits to valid inputs (a stray control character, a doubled bracket, a non-ASCII digit) and shows which broken ones your code still accepts. Free, no model call, changes nothing of yours.</span></li>
+      <li><span class="name"><code>--changed-since</code></span>
+        <span class="what">Plants faults only on the lines a branch changed, so a pull request gets questions about the new code. Free, no model call. A copy-paste GitHub workflow posts them as one comment.</span></li>
+    </ul>
+    <p class="news-sub">From the community</p>
+    <ul class="news-list">
+      <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/semver.yaml" data-goatcounter-click="new-semver">SemVer versions</a>
+        <span class="what">A catalog of edits for version strings, by <a href="https://github.com/md1qamar" data-goatcounter-click="new-md1qamar">@md1qamar</a>.</span></li>
+      <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/indian_numbers_and_currency.yaml" data-goatcounter-click="new-indian">Indian numbers</a>
+        <span class="what">A catalog for amounts in Indian notation (lakh and crore grouping), by <a href="https://github.com/anuragb-gif" data-goatcounter-click="new-anuragb-gif">@anuragb-gif</a>.</span></li>
+      <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/uuid.yaml" data-goatcounter-click="new-uuid">UUIDs</a>
+        <span class="what">A catalog for canonical UUID text, by <a href="https://github.com/azmifauzan" data-goatcounter-click="new-azmifauzan">@azmifauzan</a>.</span></li>
+      <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/email.yaml" data-goatcounter-click="new-email">Email addresses</a>
+        <span class="what">A catalog for plain <code>local@domain</code> addresses, by <a href="https://github.com/Tejas3545" data-goatcounter-click="new-Tejas3545">@Tejas3545</a>.</span></li>
+      <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/ip_addresses.yaml" data-goatcounter-click="new-ip">IP addresses</a>
+        <span class="what">A catalog for IPv4 and IPv6 text, started by <a href="https://github.com/Tejas3545" data-goatcounter-click="new-Tejas3545-ip">@Tejas3545</a>.</span></li>
+      <li><a class="name" href="https://github.com/gal-a/qikly/tree/main/docs/bad_input_seeds" data-goatcounter-click="new-seeds">Seed packs</a>
+        <span class="what">Ready-made valid inputs for dates, URLs, SemVer versions, identifiers and JSON.</span></li>
+    </ul>
+    <p class="found-note">Know a format well? <a href="https://github.com/gal-a/qikly/issues/28" data-goatcounter-click="new-catalog-issue">Add a catalog.</a>
+      Know two libraries that parse the same format? <a href="https://github.com/gal-a/qikly/issues/35" data-goatcounter-click="new-pair-issue">Propose a pair to compare.</a></p>
+  </section>
+
 
   <section class="band">
     <p class="eyebrow">Start</p>
@@ -1390,8 +1431,8 @@ def test_label():
           <code class="cmd"><span>qikly</span> <span>--tasks</span> <span>your_module.py</span><span class="or">or</span><span>qikly</span> <span>--tasks</span> <span>your_project_folder</span></code>
           <p>A test agent writes tests from your answers
             before any code is shown to it, and a separate coding agent,
-            which never sees them, repairs a copy of your code until they
-            pass. Your files are never edited. Then
+            which never sees your answers, repairs a copy of your code until the
+            tests pass. Your files are never edited. Then
             <code>qikly --take-tests</code> with the same path copies the new tests
             into your own tests folder, importing your code, and runs them on
             it: a test that fails there is one to compare with your answer.</p>

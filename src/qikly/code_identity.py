@@ -21,6 +21,7 @@ authoritative. So a git root is only believed when it actually contains
 Never raises. A run that produced real output must not fail while recording
 what produced it, so anything unavailable is simply absent.
 """
+
 import os
 import shutil
 import subprocess
@@ -39,10 +40,15 @@ def _git(args, cwd):
     if not exe:
         return None
     try:
-        done = subprocess.run([exe] + list(args), cwd=cwd, timeout=_TIMEOUT,
-                              stdin=subprocess.DEVNULL, capture_output=True,
-                              text=True)
-    except Exception:                                # noqa: BLE001
+        done = subprocess.run(
+            [exe] + list(args),
+            cwd=cwd,
+            timeout=_TIMEOUT,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+        )
+    except Exception:  # noqa: BLE001
         return None
     if done.returncode != 0:
         return None
@@ -72,8 +78,10 @@ def checkout_root(package_dir):
 def _collect():
     import qikly
 
-    out = {"qikly_version": getattr(qikly, "__version__", None),
-           "python_version": sys.version.split()[0]}
+    out = {
+        "qikly_version": getattr(qikly, "__version__", None),
+        "python_version": sys.version.split()[0],
+    }
     try:
         package_dir = os.path.dirname(os.path.abspath(qikly.__file__))
         root = checkout_root(package_dir)
@@ -85,7 +93,7 @@ def _collect():
             tag = _git(["describe", "--tags", "--exact-match", "HEAD"], root)
             if tag:
                 out["git_tag"] = tag
-    except Exception:                                # noqa: BLE001
+    except Exception:  # noqa: BLE001
         pass
     return {k: v for k, v in out.items() if v is not None}
 

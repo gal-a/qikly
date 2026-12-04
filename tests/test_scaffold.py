@@ -12,7 +12,6 @@ implementation already does, and a bar that agrees with the code by
 construction is exactly the failure the whole tool exists to prevent. It has
 its own test.
 """
-import os
 
 import pytest
 import yaml
@@ -52,6 +51,7 @@ def module(tmp_path):
 
 # ------------------------------------------------------- reading the code ----
 
+
 def test_public_top_level_functions_are_found_in_order(module):
     names = [f.name for f in scaffold.read_functions(module.read_text(encoding="utf-8"))]
     assert names == ["extract", "transform", "run_billing"]
@@ -73,10 +73,12 @@ def test_an_async_function_is_marked_async(tmp_path):
     # take_snapshot(...) -> str, so every generated test called a coroutine
     # function without awaiting it and failed on code that was right.
     p = tmp_path / "server.py"
-    p.write_text("async def take_snapshot(geo: str) -> str:\n    return geo\n\n"
-                 "def plain(x):\n    return x\n\n"
-                 "class Store:\n    async def get(self, key):\n        return key\n",
-                 encoding="utf-8")
+    p.write_text(
+        "async def take_snapshot(geo: str) -> str:\n    return geo\n\n"
+        "def plain(x):\n    return x\n\n"
+        "class Store:\n    async def get(self, key):\n        return key\n",
+        encoding="utf-8",
+    )
     text, problem = scaffold.build_task(str(p), str(tmp_path))
     assert problem is None
     assert "async take_snapshot(geo: str) -> str" in text
@@ -89,10 +91,13 @@ def test_a_context_manager_says_to_use_with(tmp_path):
     # nothing until `with` enters it, so a test of its TypeError that only
     # called it saw no error, on code that was right.
     p = tmp_path / "streams.py"
-    p.write_text("import contextlib\n\n@contextlib.contextmanager\n"
-                 "def open_stream(source):\n    yield source\n\n"
-                 "@contextlib.asynccontextmanager\nasync def session():\n    yield 1\n\n"
-                 "def plain(x):\n    return x\n", encoding="utf-8")
+    p.write_text(
+        "import contextlib\n\n@contextlib.contextmanager\n"
+        "def open_stream(source):\n    yield source\n\n"
+        "@contextlib.asynccontextmanager\nasync def session():\n    yield 1\n\n"
+        "def plain(x):\n    return x\n",
+        encoding="utf-8",
+    )
     text, problem = scaffold.build_task(str(p), str(tmp_path))
     assert problem is None
     assert "open_stream(source)  (a context manager: use it in a with statement)" in text
@@ -106,11 +111,13 @@ def test_a_public_alias_of_a_private_class_is_the_interface():
     # msgspec-ext defines class _EmailStr and exports EmailStr = _EmailStr, so
     # --scaffold said "no public top level functions or classes" for a module
     # --score had just raised eleven questions about.
-    src = ("class _EmailStr(str):\n    def __new__(cls, value: str):\n"
-           "        return str.__new__(cls, value)\n"
-           "    def domain(self) -> str:\n        return self.split('@')[1]\n\n"
-           "def _parse(v):\n    return v\n\n"
-           "EmailStr = _EmailStr\nparse = _parse\n_Hidden = _EmailStr\n")
+    src = (
+        "class _EmailStr(str):\n    def __new__(cls, value: str):\n"
+        "        return str.__new__(cls, value)\n"
+        "    def domain(self) -> str:\n        return self.split('@')[1]\n\n"
+        "def _parse(v):\n    return v\n\n"
+        "EmailStr = _EmailStr\nparse = _parse\n_Hidden = _EmailStr\n"
+    )
     names = [f.name for f in scaffold.read_interface(src)]
     assert "EmailStr" in names and "EmailStr.domain" in names and "parse" in names
     assert not any(n.startswith("_") for n in names)
@@ -133,6 +140,7 @@ def test_the_module_path_is_where_a_run_installs_the_code(module):
 
 
 # ---------------------------------------------------------- the generated ----
+
 
 def test_the_generated_task_is_valid_yaml_with_the_interface_filled_in(module):
     text, problem = scaffold.build_task(str(module), str(module.parent.parent))
@@ -158,7 +166,8 @@ def test_criteria_are_never_derived_from_the_implementation(module):
     # placeholder rather than the wording of the hint attached to it.
     assert len(data["acceptance_criteria"]) == 1
     assert data["acceptance_criteria"][0].startswith(
-        "TODO: one checkable statement, with its boundary value")
+        "TODO: one checkable statement, with its boundary value"
+    )
     assert len(data["requirements"]) == 1
     assert data["requirements"][0].startswith("TODO: describe what this module must do")
     assert "never sees" in text.lower() or "NEVER sees" in text
@@ -187,19 +196,23 @@ def test_a_file_that_does_not_parse_is_refused_with_a_reason(tmp_path):
 
 # ------------------------------------------------------------------- init ----
 
+
 def test_init_creates_a_runnable_layout(tmp_path):
     made, skipped = scaffold.init_project(str(tmp_path))
     assert skipped == []
-    for rel in ("inputs_private/config/tasks/MY_FIRST_TASK.yaml",
-                "inputs_private/data/MY_FIRST_TASK/input_01.csv",
-                "inputs_private/config/settings.yaml"):
+    for rel in (
+        "inputs_private/config/tasks/MY_FIRST_TASK.yaml",
+        "inputs_private/data/MY_FIRST_TASK/input_01.csv",
+        "inputs_private/config/settings.yaml",
+    ):
         assert (tmp_path / rel).exists(), rel
 
 
 def test_the_starter_task_is_valid_and_carries_both_halves(tmp_path):
     scaffold.init_project(str(tmp_path))
     data = yaml.safe_load(
-        (tmp_path / "inputs_private/config/tasks/MY_FIRST_TASK.yaml").read_text(encoding="utf-8"))
+        (tmp_path / "inputs_private/config/tasks/MY_FIRST_TASK.yaml").read_text(encoding="utf-8")
+    )
     assert data["requirements"] and data["acceptance_criteria"]
     assert data["interface"]["module"]
 
@@ -213,8 +226,7 @@ def test_the_starter_criteria_name_boundary_values(tmp_path):
     scaffold.init_project(str(tmp_path))
     text = (tmp_path / "inputs_private/config/tasks/MY_FIRST_TASK.yaml").read_text(encoding="utf-8")
     data = yaml.safe_load(text)
-    assert any("0 is rejected" in c and "1 is accepted" in c
-               for c in data["acceptance_criteria"])
+    assert any("0 is rejected" in c and "1 is accepted" in c for c in data["acceptance_criteria"])
 
 
 def test_init_never_overwrites_existing_work(tmp_path):
@@ -228,6 +240,7 @@ def test_init_never_overwrites_existing_work(tmp_path):
 
 
 # ---------------------------------------------------------- the CLI wiring ---
+
 
 def test_init_writes_where_the_user_is_standing(tmp_path, monkeypatch, capsys):
     """
@@ -283,9 +296,9 @@ def test_check_criteria_exits_non_zero_when_it_finds_a_contradiction(monkeypatch
     from qikly import cli
     from qikly.orchestrator.tuning import check_criteria as cc
 
-    monkeypatch.setattr(cc, "check",
-                        lambda t, seed=None: [{"criterion": "c",
-                                               "conflicts_with": "r", "why": "w"}])
+    monkeypatch.setattr(
+        cc, "check", lambda t, seed=None: [{"criterion": "c", "conflicts_with": "r", "why": "w"}]
+    )
     assert cli._do_check_criteria("CALC_TAX") == 1
     assert "contradiction" in capsys.readouterr().out
 
@@ -300,14 +313,16 @@ def test_check_criteria_exits_zero_on_a_clean_spec(monkeypatch, capsys):
 
 # ------------------------------------------- found by running qikly on itself --
 
+
 def test_no_questions_leaves_the_placeholder():
     text, used = scaffold.with_questions(scaffold.PLACEHOLDER_CRITERIA, [])
     assert (text, used) == (scaffold.PLACEHOLDER_CRITERIA, False)
 
 
 def test_a_malformed_saved_question_is_skipped_not_a_crash():
-    text, used = scaffold.with_questions(scaffold.PLACEHOLDER_CRITERIA,
-                                         [None, {"question": None}, "a string"])
+    text, used = scaffold.with_questions(
+        scaffold.PLACEHOLDER_CRITERIA, [None, {"question": None}, "a string"]
+    )
     assert (text, used) == (scaffold.PLACEHOLDER_CRITERIA, False)
 
 
@@ -318,11 +333,12 @@ def test_a_question_block_that_fails_says_it_was_not_used(monkeypatch):
         raise RuntimeError("cannot write the block")
 
     monkeypatch.setattr(score_questions, "yaml_block", broken)
-    text, used = scaffold.with_questions(scaffold.PLACEHOLDER_CRITERIA,
-                                         [{"question": "What should f(0) do?"}])
+    text, used = scaffold.with_questions(
+        scaffold.PLACEHOLDER_CRITERIA, [{"question": "What should f(0) do?"}]
+    )
     assert (text, used) == (scaffold.PLACEHOLDER_CRITERIA, False)
 
 
 def test_without_the_placeholder_line_nothing_is_replaced():
-    text = "acceptance_criteria:\n  - \"a criterion the user wrote\"\n"
+    text = 'acceptance_criteria:\n  - "a criterion the user wrote"\n'
     assert scaffold.with_questions(text, [{"question": "What should f(0) do?"}]) == (text, False)

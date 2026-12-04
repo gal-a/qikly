@@ -1,7 +1,12 @@
 from qikly.agent_api.call_llm import call_llm
 from qikly.agent_api.prompts.acceptance_criteria_prompt import build_acceptance_criteria_prompt
-from qikly.agent_api.prompts.acceptance_criteria_review_prompt import build_acceptance_criteria_review_prompt
-from qikly.agent_api.prompts.fixture_proposal_prompt import build_fixture_proposal_prompt, read_fixtures
+from qikly.agent_api.prompts.acceptance_criteria_review_prompt import (
+    build_acceptance_criteria_review_prompt,
+)
+from qikly.agent_api.prompts.fixture_proposal_prompt import (
+    build_fixture_proposal_prompt,
+    read_fixtures,
+)
 from qikly.agent_api.prompts.fix_prompt import build_fix_prompt
 from qikly.agent_api.prompts.patch_prompt import build_patch_prompt
 from qikly.agent_api.prompts.integration_test_prompt import build_integration_test_prompt
@@ -15,6 +20,7 @@ import os
 import re
 
 from qikly.paths import list_input_dir, resolve_input
+
 
 # Resolved per call rather than bound once at import: which file answers
 # "code_agent.md" depends on whether the project has an inputs_private/
@@ -44,7 +50,8 @@ AGENT_SRC_ROOT = "outputs/agent_src/code"
 # coding agent could have read costs less than leaking the bar it is judged
 # against.
 _ACCEPTANCE_CRITERIA_RE = re.compile(
-    r"^acceptance_criteria:.*?(?=^[A-Za-z_][\w-]*:|\Z)", re.MULTILINE | re.DOTALL)
+    r"^acceptance_criteria:.*?(?=^[A-Za-z_][\w-]*:|\Z)", re.MULTILINE | re.DOTALL
+)
 _TARGET_FILES_RE = re.compile(r"^target_files:\s*\n((?:[ \t]*-.*\n?)*)", re.MULTILINE)
 
 # Known task-type prefixes. Add a new domain family's prefix here when it's
@@ -216,7 +223,8 @@ def without_acceptance_criteria(task_text):
     except yaml.YAMLError as exc:
         raise RuntimeError(
             "this task file does not parse as YAML, so which part of it is the "
-            "withheld section cannot be established: %s" % exc) from exc
+            "withheld section cannot be established: %s" % exc
+        ) from exc
 
     if span is None:
         handed_over = task_text.rstrip() + "\n"
@@ -235,7 +243,8 @@ def without_acceptance_criteria(task_text):
             "(`*name`) whose anchor lives elsewhere, a second "
             "`acceptance_criteria:` key, or a copy nested under another key. "
             "Write them as one top level block and run `qikly --validate` "
-            "again." % (len(leaked), leaked[0][:70]))
+            "again." % (len(leaked), leaked[0][:70])
+        )
     return handed_over
 
 
@@ -273,8 +282,7 @@ def _all_criteria(task_text):
             # "high" is filing; in {strictness: "Exact"} there is no sentence,
             # so the single word IS the criterion and dropping it left the bar
             # unchecked.
-            has_prose = any(isinstance(v, str) and " " in v.strip()
-                            for v in node.values())
+            has_prose = any(isinstance(v, str) and " " in v.strip() for v in node.values())
             for value in node.values():
                 yield from leaves(value, labelled=has_prose)
         elif isinstance(node, (list, tuple)):
@@ -328,8 +336,7 @@ def _surviving_criteria(task_text, handed_over):
         combining accent did not match the same visible text written
         precomposed, which is a plausible result of copying between tools.
         """
-        return unicodedata.normalize(
-            "NFC", re.sub(r"\s+", " ", str(value))).strip()
+        return unicodedata.normalize("NFC", re.sub(r"\s+", " ", str(value))).strip()
 
     # A criterion the author also wrote into `requirements` reaches the coding
     # agent because they put it there, which is a specification mistake that
@@ -358,7 +365,7 @@ def _surviving_criteria(task_text, handed_over):
     # sentence in different YAML quoting read as different text.
     try:
         handed_values = [normalise(v) for v in _all_strings(yaml.safe_load(handed_over))]
-    except yaml.YAMLError:                               # pragma: no cover
+    except yaml.YAMLError:  # pragma: no cover
         handed_values = []
 
     # A criterion the author also wrote into `requirements` reaches the coding
@@ -508,13 +515,21 @@ def _format_criteria_block(criteria):
 
 
 _CRITERIA_CATEGORIES = {
-    "insufficient_strictness", "parsing_looseness", "rounding_precision",
-    "silent_failure", "internal_consistency", "domain_normalization",
-    "intent_mismatch", "schema_structural", "other",
+    "insufficient_strictness",
+    "parsing_looseness",
+    "rounding_precision",
+    "silent_failure",
+    "internal_consistency",
+    "domain_normalization",
+    "intent_mismatch",
+    "schema_structural",
+    "other",
 }
 
 
-def agent_generate_acceptance_criteria_review(task_id, current_criteria, implementation_code, seed=None):
+def agent_generate_acceptance_criteria_review(
+    task_id, current_criteria, implementation_code, seed=None
+):
     """
     Adversarial follow-up to agent_generate_acceptance_criteria: given the
     criteria proposed so far and a real, converged implementation that
@@ -567,8 +582,9 @@ def agent_propose_fixture_rows(task_id, criteria, seed=None):
     paths = [p for p in (config.get("inputs") or [])]
     task = _task_without_acceptance_criteria(task_id)
     prompt = build_fixture_proposal_prompt(task, criteria, read_fixtures(paths))
-    proposals = _extract_fixture_proposals(call_llm("fixture_proposal", prompt, seed=seed),
-                                           len(criteria))
+    proposals = _extract_fixture_proposals(
+        call_llm("fixture_proposal", prompt, seed=seed), len(criteria)
+    )
     return _no_rows_into_binary_files(proposals, paths)
 
 
@@ -582,10 +598,13 @@ def _no_rows_into_binary_files(proposals, paths):
     """
     from qikly.agent_api.prompts.fixture_proposal_prompt import looks_binary
 
-    binary = {os.path.basename(p) for p in paths
-              if isinstance(p, str) and looks_binary(p)}
-    return [{"criterion": p["criterion"], "covered": False, "no_row": True}
-            if p.get("file") in binary else p for p in proposals]
+    binary = {os.path.basename(p) for p in paths if isinstance(p, str) and looks_binary(p)}
+    return [
+        {"criterion": p["criterion"], "covered": False, "no_row": True}
+        if p.get("file") in binary
+        else p
+        for p in proposals
+    ]
 
 
 def _extract_fixture_proposals(text, criteria_count):
@@ -629,10 +648,15 @@ def _extract_fixture_proposals(text, criteria_count):
         # appended without further interpretation.
         if row.startswith("(") and row.endswith(")"):
             continue
-        out.append({"criterion": index, "covered": False,
-                    "file": body.group(1).strip(),
-                    "row": row,
-                    "outcome": body.group(3).strip()})
+        out.append(
+            {
+                "criterion": index,
+                "covered": False,
+                "file": body.group(1).strip(),
+                "row": row,
+                "outcome": body.group(3).strip(),
+            }
+        )
     return out
 
 
@@ -647,7 +671,7 @@ def _extract_tagged_criteria_list(text):
     """
     match = re.search(r"```(?:yaml)?\s*\n(.*?)(?:```|\Z)", text, re.DOTALL)
     body = match.group(1) if match else text
-    tag_re = re.compile(r'^-\s*\[(\w+)\]\s*(.*)$')
+    tag_re = re.compile(r"^-\s*\[(\w+)\]\s*(.*)$")
     results = []
     for line in body.splitlines():
         line = line.strip()
@@ -685,8 +709,14 @@ def agent_generate_fix(task_id, failure_info, seed=None, previous_ineffective_pa
     return call_llm("fix", prompt, seed=seed)
 
 
-def agent_generate_patch(task_id, fix, seed=None, previous_patch=None, previous_patch_error=None,
-                          previous_patch_too_large=False):
+def agent_generate_patch(
+    task_id,
+    fix,
+    seed=None,
+    previous_patch=None,
+    previous_patch_error=None,
+    previous_patch_too_large=False,
+):
     """
     Build PATCH prompt and call the LLM to generate a PATCH object. Only
     loads the files the FIX named in its target_files: list, not the whole
@@ -706,13 +736,20 @@ def agent_generate_patch(task_id, fix, seed=None, previous_patch=None, previous_
     # The FIX names the files and, in prose, the functions it means to
     # change, so it is also the retrieval query for anything too large to
     # load whole.
-    codebase_text = (load_target_files(code_dir, target_files, context=fix)
-                     if target_files else load_codebase(code_dir))
+    codebase_text = (
+        load_target_files(code_dir, target_files, context=fix)
+        if target_files
+        else load_codebase(code_dir)
+    )
 
     prompt = build_patch_prompt(
-        agent_md, task, fix, codebase_text,
-        previous_patch=previous_patch, previous_patch_error=previous_patch_error,
-        previous_patch_too_large=previous_patch_too_large
+        agent_md,
+        task,
+        fix,
+        codebase_text,
+        previous_patch=previous_patch,
+        previous_patch_error=previous_patch_error,
+        previous_patch_too_large=previous_patch_too_large,
     )
     raw_patch = call_llm("patch", prompt, seed=seed)
     diff = _extract_diff(raw_patch)
@@ -744,8 +781,7 @@ def _task_with_criteria(task_id, criteria):
     text = _read_task(task_id)
     if criteria is None:
         return text
-    block = ("acceptance_criteria:\n"
-             + "".join(f"  - {json.dumps(c)}\n" for c in criteria))
+    block = "acceptance_criteria:\n" + "".join(f"  - {json.dumps(c)}\n" for c in criteria)
     # Replace through a callable. re.sub treats a string replacement as a
     # template, so the backslash escapes json.dumps emits get reinterpreted
     # and the result is either a re.error or a tab injected into the YAML.
@@ -769,7 +805,7 @@ def criteria_batches(task_id, per_batch):
     criteria = read_acceptance_criteria(task_id)
     if len(criteria) <= per_batch:
         return [None]
-    return [criteria[i:i + per_batch] for i in range(0, len(criteria), per_batch)]
+    return [criteria[i : i + per_batch] for i in range(0, len(criteria), per_batch)]
 
 
 def _with_guidance(prompt, guidance):

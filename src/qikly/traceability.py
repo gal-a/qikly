@@ -24,6 +24,7 @@ evidence that the generator *intended* to cover criterion 3, not proof that it
 did. Read `uncovered` as a lower bound on the problem and never as a coverage
 guarantee.
 """
+
 import ast
 import re
 
@@ -41,16 +42,17 @@ import re
 # be, and would silently credit a criterion nothing tested. Giving
 # requirements their own line is what stops that, and it is what the model
 # was trying to say in the first place.
-_CRITERIA = re.compile(r"^[\s\-*#]*criteri(?:on|a)\s*[:\-]\s*(.+?)\s*$",
-                       re.IGNORECASE | re.MULTILINE)
-_REQUIREMENTS = re.compile(r"^[\s\-*#]*requirements?\s*[:\-]\s*(.+?)\s*$",
-                           re.IGNORECASE | re.MULTILINE)
+_CRITERIA = re.compile(
+    r"^[\s\-*#]*criteri(?:on|a)\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE
+)
+_REQUIREMENTS = re.compile(
+    r"^[\s\-*#]*requirements?\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE
+)
 _INDEX = re.compile(r"\d+")
 # "requirements only" stays here as well as having its own namespace: a
 # model that writes it on the Criteria line has still said there is no
 # criterion, and that is a deliberate statement rather than a missing one.
-_NONE = re.compile(r"^\s*(none|n/?a|-{1,2}|requirements?(\s+only)?)\s*\.?\s*$",
-                   re.IGNORECASE)
+_NONE = re.compile(r"^\s*(none|n/?a|-{1,2}|requirements?(\s+only)?)\s*\.?\s*$", re.IGNORECASE)
 
 UNTRACED = None  # no marker at all, as distinct from a marker saying "none"
 AMBIGUOUS = "ambiguous"  # a marker that parsed but could mean two things
@@ -133,7 +135,11 @@ def _marker_statement(node):
         if not isinstance(target, ast.Name) or target.id.lower() not in _MARKER_NAMES:
             continue
         annotation = statement.annotation
-        if isinstance(annotation, ast.Constant) and isinstance(annotation.value, int)                 and not isinstance(annotation.value, bool):
+        if (
+            isinstance(annotation, ast.Constant)
+            and isinstance(annotation.value, int)
+            and not isinstance(annotation.value, bool)
+        ):
             return [annotation.value]
         # `Criteria: none` is a bare name, `Criteria: None` a constant. Both
         # say the same thing: written from the requirements, not a criterion.
@@ -163,8 +169,9 @@ def trace_source(source):
     starts = [n.lineno for n in tree.body]
     out = {}
     for position, node in enumerate(tree.body):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) \
-                and node.name.startswith("test"):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith(
+            "test"
+        ):
             stop = starts[position + 1] - 1 if position + 1 < len(starts) else len(lines)
             docstring = ast.get_docstring(node)
             indices = criteria_in_docstring(docstring)
@@ -187,8 +194,7 @@ def trace_source(source):
                 # looks like once the `#` is required. Safe to read as text
                 # because a comment cannot be confused with real code, unlike
                 # the bare-statement form above.
-                body = [l for l in lines[node.lineno - 1:stop]
-                        if l.lstrip().startswith("#")]
+                body = [l for l in lines[node.lineno - 1 : stop] if l.lstrip().startswith("#")]
                 indices = criteria_in_docstring(chr(10).join(body))
             out[node.name] = indices
     return out
@@ -250,7 +256,11 @@ def unreachable_tests(source):
     top_level = {id(node) for node in tree.body}
     found = []
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))                 and node.name.startswith("test") and id(node) not in top_level:
+        if (
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and node.name.startswith("test")
+            and id(node) not in top_level
+        ):
             found.append(node.name)
     return sorted(found)
 

@@ -20,6 +20,7 @@ away a usable suite and spends another generation call, so the check is written
 to stay quiet wherever the answer is not obvious, and every exclusion below is
 there because a real file needed it.
 """
+
 import pytest
 
 from qikly.agent_tools.undefined_names import describe, undefined_uses
@@ -80,16 +81,19 @@ def test_a_lambda_binds_its_own_arguments():
     assert undefined_uses(source) == []
 
 
-@pytest.mark.parametrize("body", [
-    # A loop may bind on one pass what it reads on the next.
-    "    for row in rows:\n        total = total + 1\n    assert total\n",
-    # A branch may bind on the path not taken first.
-    "    if rows:\n        found = 1\n    assert found\n",
-    # try/except binds in one arm and reads in another.
-    "    try:\n        value = 1\n    except Exception:\n        value = 2\n    assert value\n",
-    # with-as binds a name the enclosing statement does not show.
-    "    with open('f') as handle:\n        data = handle.read()\n    assert data\n",
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        # A loop may bind on one pass what it reads on the next.
+        "    for row in rows:\n        total = total + 1\n    assert total\n",
+        # A branch may bind on the path not taken first.
+        "    if rows:\n        found = 1\n    assert found\n",
+        # try/except binds in one arm and reads in another.
+        "    try:\n        value = 1\n    except Exception:\n        value = 2\n    assert value\n",
+        # with-as binds a name the enclosing statement does not show.
+        "    with open('f') as handle:\n        data = handle.read()\n    assert data\n",
+    ],
+)
 def test_control_flow_is_left_alone_rather_than_guessed_at(body):
     """
     Where evaluation order is not plain, this reports nothing.
@@ -285,11 +289,7 @@ def test_a_class_at_module_level_is_analysed_too():
     It was skipped entirely: the top level loop only picked out functions, so
     a helper or a fake defined beside the tests was never read.
     """
-    source = (
-        "class Fake:\n"
-        "    def get(self):\n"
-        "        return totally_undefined_xyz\n"
-    )
+    source = "class Fake:\n    def get(self):\n        return totally_undefined_xyz\n"
     assert undefined_uses(source), "a module level class went unchecked"
 
 
@@ -305,12 +305,7 @@ def test_a_lambda_body_resolves_when_it_is_called():
     scope-boundary mistake as the three this module has already had, in the one
     place left that had it.
     """
-    source = (
-        "def test_x():\n"
-        "    f = lambda: LATER\n"
-        "    LATER = 5\n"
-        "    assert f() == 5\n"
-    )
+    source = "def test_x():\n    f = lambda: LATER\n    LATER = 5\n    assert f() == 5\n"
     assert undefined_uses(source) == []
 
 

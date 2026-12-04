@@ -7,6 +7,7 @@ an import. The module path now uses an importable name, and a run copies the
 seeded file in under that same name, so the path and the file agree. The
 user's own file is never renamed.
 """
+
 import importlib.util
 import os
 
@@ -16,13 +17,16 @@ from qikly.orchestrator.orchestrator import install_seed, seed_filename
 from qikly.scaffold import importable, module_path
 
 
-@pytest.mark.parametrize("stem, name", [
-    ("my-calc", "my_calc"),
-    ("my calc", "my_calc"),
-    ("2fast", "_2fast"),
-    ("class", "class_"),
-    ("pricing", "pricing"),
-])
+@pytest.mark.parametrize(
+    "stem, name",
+    [
+        ("my-calc", "my_calc"),
+        ("my calc", "my_calc"),
+        ("2fast", "_2fast"),
+        ("class", "class_"),
+        ("pricing", "pricing"),
+    ],
+)
 def test_a_stem_becomes_a_name_python_can_import(stem, name):
     assert importable(stem) == name
     assert importable(stem).isidentifier()
@@ -48,8 +52,7 @@ def test_the_seed_goes_in_under_the_name_the_module_path_uses(tmp_path):
     source = tmp_path / "my-calc.py"
     source.write_text("def add(a, b):\n    return a + b\n", encoding="utf-8")
     dest = tmp_path / "agent_src"
-    installed = install_seed(str(source), str(dest),
-                             filename=seed_filename(str(source)))
+    installed = install_seed(str(source), str(dest), filename=seed_filename(str(source)))
     assert [os.path.basename(p) for p in installed] == ["my_calc.py"]
     assert source.exists(), "the user's own file must keep its name"
 

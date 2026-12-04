@@ -47,7 +47,9 @@ def max_output_tokens():
 def call_anthropic(prompt, seed=None):
     api_key = os.environ.get("API_KEY")
     if not api_key:
-        raise RuntimeError("API_KEY environment variable is not set (required for LLM_PROVIDER=anthropic)")
+        raise RuntimeError(
+            "API_KEY environment variable is not set (required for LLM_PROVIDER=anthropic)"
+        )
 
     model = os.environ.get("LLM_MODEL", DEFAULT_MODEL)
     client = Anthropic(api_key=api_key, timeout=request_timeout())
@@ -101,8 +103,9 @@ def _text_from(response):
     right, the call succeeded, and the shape of what came back had changed.
     """
     blocks = getattr(response, "content", None) or []
-    parts = [b.text for b in blocks
-             if getattr(b, "type", None) == "text" and getattr(b, "text", None)]
+    parts = [
+        b.text for b in blocks if getattr(b, "type", None) == "text" and getattr(b, "text", None)
+    ]
     if parts:
         return "\n".join(parts)
 
@@ -115,4 +118,5 @@ def _text_from(response):
         f"{', '.join(kinds)}; stop_reason="
         f"{getattr(response, 'stop_reason', 'unknown')!r}. If that is "
         f"'max_tokens', raise it with {ENV_MAX_OUTPUT_TOKENS} "
-        f"(currently {max_output_tokens():,}).")
+        f"(currently {max_output_tokens():,})."
+    )

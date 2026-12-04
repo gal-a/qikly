@@ -28,6 +28,7 @@ off a dead one costs nothing.
 entirely (every client is then passed no timeout, so a call waits forever),
 for anyone who needs it.
 """
+
 import os
 
 DEFAULT_REQUEST_TIMEOUT = 300.0

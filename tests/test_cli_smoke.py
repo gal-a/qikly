@@ -28,6 +28,7 @@ passed while the real command died.
 No model is called and nothing is spent: every command here is on qikly's own
 free list.
 """
+
 import os
 import subprocess
 import sys
@@ -58,8 +59,7 @@ COMMANDS = [
     (["--install-mcp", "--dry-run"], {0, 1}),
     (["--mcp-config"], {0}),
     (["--score-suite", "--tasks", "NOT_A_TASK"], {0, 1}),
-    (["--score-suite", "--tasks", "CALC_TAX", "--score-mutants", "1",
-      "--score-seed", "3"], {0, 1}),
+    (["--score-suite", "--tasks", "CALC_TAX", "--score-mutants", "1", "--score-seed", "3"], {0, 1}),
     (["--trends"], {0, 1}),
     # Flag combinations the attachment guard rejects. A refusal is correct;
     # a traceback is not.
@@ -84,12 +84,16 @@ def _run(arguments, cwd):
     # the tree this test must not touch.
     environment["QIKLY_PROJECT_ROOT"] = cwd
     # No key, so nothing can spend even if a command were wired wrongly.
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
-    return subprocess.run([sys.executable, "-m", "qikly"] + arguments,
-                          cwd=cwd, env=environment, capture_output=True,
-                          text=True, timeout=300)
+    return subprocess.run(
+        [sys.executable, "-m", "qikly"] + arguments,
+        cwd=cwd,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
 
 def _run_each(argument_lists, tmp_path):
@@ -112,18 +116,18 @@ def _run_each(argument_lists, tmp_path):
         return list(pool.map(one, enumerate(argument_lists)))
 
 
-@pytest.mark.parametrize("arguments,codes",
-                         COMMANDS,
-                         ids=[" ".join(c[0]) for c in COMMANDS])
+@pytest.mark.parametrize("arguments,codes", COMMANDS, ids=[" ".join(c[0]) for c in COMMANDS])
 def test_a_free_command_does_not_fall_over(arguments, codes, tmp_path):
     done = _run(arguments, str(tmp_path))
     output = done.stdout + done.stderr
 
-    assert TRACEBACK not in output, (
-        "%s crashed:\n%s" % (" ".join(arguments), output[-2000:]))
-    assert done.returncode in codes, (
-        "%s exited %d, expected one of %s\n%s"
-        % (" ".join(arguments), done.returncode, sorted(codes), output[-1500:]))
+    assert TRACEBACK not in output, "%s crashed:\n%s" % (" ".join(arguments), output[-2000:])
+    assert done.returncode in codes, "%s exited %d, expected one of %s\n%s" % (
+        " ".join(arguments),
+        done.returncode,
+        sorted(codes),
+        output[-1500:],
+    )
 
 
 def test_the_command_under_test_is_this_checkout(tmp_path):
@@ -134,7 +138,8 @@ def test_the_command_under_test_is_this_checkout(tmp_path):
     """
     done = _run(["--version"], str(tmp_path))
     assert SRC.lower() in done.stdout.lower(), (
-        "the subprocess is running a different qikly:\n%s" % done.stdout)
+        "the subprocess is running a different qikly:\n%s" % done.stdout
+    )
 
 
 def test_a_broken_task_is_reported_rather_than_raised(tmp_path):
@@ -153,7 +158,9 @@ def test_a_broken_task_is_reported_rather_than_raised(tmp_path):
 
     done = _run(["--validate"], str(tmp_path))
     assert TRACEBACK not in (done.stdout + done.stderr), (
-        "validate crashed on a malformed task:\n%s" % (done.stdout + done.stderr))
+        "validate crashed on a malformed task:\n%s" % (done.stdout + done.stderr)
+    )
+
 
 @pytest.mark.parametrize("target", ["all", "cursor", "gemini", "agents"])
 def test_the_install_message_reads_as_english(target, tmp_path):
@@ -172,16 +179,17 @@ def test_the_install_message_reads_as_english(target, tmp_path):
     done = _run(["--install-skill", target], str(tmp_path))
     output = done.stdout + done.stderr
 
-    for leaked in ("path all documents", "path auto documents",
-                   "in all,", "in auto,"):
+    for leaked in ("path all documents", "path auto documents", "in all,", "in auto,"):
         assert leaked not in output, (
-            "a target name reached the prose where an agent name belongs:\n%s"
-            % output[-600:])
+            "a target name reached the prose where an agent name belongs:\n%s" % output[-600:]
+        )
     assert "Skill written to" in output, output[-400:]
     if target != "claude":
         assert "we would like to hear" in output, (
             "a path other than Claude's should say what is and is not known "
-            "about it:\n%s" % output[-400:])
+            "about it:\n%s" % output[-400:]
+        )
+
 
 # The six options that are supposed to start a run when given on their own.
 # Everything else must either do its own job and stop, or be refused by the
@@ -191,12 +199,12 @@ def test_the_install_message_reads_as_english(target, tmp_path):
 # the test below fails for a new flag, the question is which of the two it is,
 # and the answer is almost always the guard.
 STARTS_A_RUN = {
-    "--tasks",              # the ordinary way to run named tasks
-    "--demo",               # a run in a throwaway directory
-    "--resume",             # continues a run that stopped
+    "--tasks",  # the ordinary way to run named tasks
+    "--demo",  # a run in a throwaway directory
+    "--resume",  # continues a run that stopped
     "--generate-criteria",  # writes criteria, which is a model call
-    "--dry-run",            # a run that stops before applying patches
-    "--review-patches",     # a run that pauses at each patch
+    "--dry-run",  # a run that stops before applying patches
+    "--review-patches",  # a run that pauses at each patch
 }
 
 
@@ -267,17 +275,20 @@ def test_no_option_starts_a_run_on_its_own_unless_it_is_meant_to(tmp_path):
     reaches the run path dies at the provider check, and a flag that does its
     own job never gets there.
     """
-    cases = [(flag, arguments) for flag, arguments in _every_option()
-             if flag not in STARTS_A_RUN]
+    cases = [(flag, arguments) for flag, arguments in _every_option() if flag not in STARTS_A_RUN]
     results = _run_each([arguments for _, arguments in cases], tmp_path)
-    offenders = [flag for (flag, _), done in zip(cases, results)
-                 if "LLM configuration error" in (done.stdout + done.stderr)]
+    offenders = [
+        flag
+        for (flag, _), done in zip(cases, results)
+        if "LLM configuration error" in (done.stdout + done.stderr)
+    ]
 
     assert not offenders, (
         "these options start a real run on their own, which spends money when "
         "a provider key is set: %s\nEither add each to the attachment guard "
         "in cli.py, or, if it really is meant to run unaccompanied, to "
-        "STARTS_A_RUN with a reason." % ", ".join(sorted(offenders)))
+        "STARTS_A_RUN with a reason." % ", ".join(sorted(offenders))
+    )
 
 
 def test_the_options_that_may_start_a_run_still_can(tmp_path):
@@ -286,10 +297,9 @@ def test_the_options_that_may_start_a_run_still_can(tmp_path):
     everything.
     """
     flags = sorted(STARTS_A_RUN)
-    results = _run_each([[flag, "x"] if flag == "--tasks" else [flag]
-                         for flag in flags], tmp_path)
+    results = _run_each([[flag, "x"] if flag == "--tasks" else [flag] for flag in flags], tmp_path)
     for flag, done in zip(flags, results):
         assert "LLM configuration error" in (done.stdout + done.stderr), (
             "%s no longer reaches a run, so either it was guarded by mistake "
-            "or it belongs out of STARTS_A_RUN:\n%s"
-            % (flag, (done.stdout + done.stderr)[-400:]))
+            "or it belongs out of STARTS_A_RUN:\n%s" % (flag, (done.stdout + done.stderr)[-400:])
+        )

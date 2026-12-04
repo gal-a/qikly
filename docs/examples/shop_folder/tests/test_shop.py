@@ -7,4 +7,4 @@ def test_discount():
 
 
 def test_label():
-    assert label('vip') == 'gold'  # the VIP code gets the gold label
+    assert label("vip") == "gold"  # the VIP code gets the gold label

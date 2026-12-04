@@ -6,8 +6,8 @@ value gets an answer that names the fix, and nothing odd starts a run. The
 schema's enum for `provider` is advice to the host, not a check: before this,
 `qikly_run` started a run with provider "evil", 5 or a list.
 """
+
 import json
-import os
 
 import pytest
 
@@ -19,14 +19,21 @@ def project(tmp_path, monkeypatch):
     monkeypatch.setenv("QIKLY_PROJECT_ROOT", str(tmp_path))
     tasks = tmp_path / "inputs_private" / "config" / "tasks"
     tasks.mkdir(parents=True)
-    (tasks / "T.yaml").write_text('task_id: "T"\nrequirements:\n  - "r"\n'
-                                  'acceptance_criteria:\n  - "f(1) returns 1"\n')
+    (tasks / "T.yaml").write_text(
+        'task_id: "T"\nrequirements:\n  - "r"\nacceptance_criteria:\n  - "f(1) returns 1"\n'
+    )
     (tmp_path / "mod.py").write_text("def f(x):\n    return x\n")
     (tmp_path / "notes.txt").write_text("SECRET=hunter2\n")
     (tmp_path / "pkg").mkdir()
     started = []
-    monkeypatch.setattr(runs, "start", lambda task_id, env=None: started.append(
-        ((env or {}).get("LLM_PROVIDER"), (env or {}).get("LLM_MODEL"))) or "T_20261116_120000")
+    monkeypatch.setattr(
+        runs,
+        "start",
+        lambda task_id, env=None: (
+            started.append(((env or {}).get("LLM_PROVIDER"), (env or {}).get("LLM_MODEL")))
+            or "T_20261116_120000"
+        ),
+    )
     return started
 
 
@@ -34,13 +41,36 @@ def _call(name, arguments):
     return json.loads(mcp_server.call_tool(name, arguments))
 
 
-ODD = [None, "", " ", 0, True, [], {}, ["x"], {"a": 1}, "x" * 5000, "a\x00b",
-       "../../etc/passwd", "C:\\Windows\\win.ini", "*", "%s", "NUL", "\u00e9t\u00e9"]
+ODD = [
+    None,
+    "",
+    " ",
+    0,
+    True,
+    [],
+    {},
+    ["x"],
+    {"a": 1},
+    "x" * 5000,
+    "a\x00b",
+    "../../etc/passwd",
+    "C:\\Windows\\win.ini",
+    "*",
+    "%s",
+    "NUL",
+    "\u00e9t\u00e9",
+]
 
 
-@pytest.mark.parametrize("name, key", [("qikly_run", "task_id"), ("qikly_status", "run_id"),
-                                       ("qikly_validate", "task_id"),
-                                       ("qikly_scaffold", "file_path")])
+@pytest.mark.parametrize(
+    "name, key",
+    [
+        ("qikly_run", "task_id"),
+        ("qikly_status", "run_id"),
+        ("qikly_validate", "task_id"),
+        ("qikly_scaffold", "file_path"),
+    ],
+)
 @pytest.mark.parametrize("value", ODD, ids=repr)
 def test_an_odd_argument_gets_an_answer_and_starts_nothing(project, name, key, value):
     out = mcp_server.call_tool(name, {key: value})
@@ -70,13 +100,19 @@ def test_a_provider_in_capitals_or_empty_is_read_as_meant(project):
     assert project == [("anthropic", None), (None, None)]
 
 
-@pytest.mark.parametrize("arguments, says", [
-    ({}, "task_id is required"),
-    (None, "task_id is required"),
-    ({"task_id": "T", "extra": 1}, "qikly_run does not take 'extra'. It takes: task_id, provider, model"),
-    ("T", "takes its arguments as an object"),
-    (["T"], "takes its arguments as an object"),
-])
+@pytest.mark.parametrize(
+    "arguments, says",
+    [
+        ({}, "task_id is required"),
+        (None, "task_id is required"),
+        (
+            {"task_id": "T", "extra": 1},
+            "qikly_run does not take 'extra'. It takes: task_id, provider, model",
+        ),
+        ("T", "takes its arguments as an object"),
+        (["T"], "takes its arguments as an object"),
+    ],
+)
 def test_arguments_of_the_wrong_shape_are_named(project, arguments, says):
     data = _call("qikly_run", arguments)
     assert data["ok"] is False and says in data["error"], data

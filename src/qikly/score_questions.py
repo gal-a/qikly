@@ -33,6 +33,7 @@ imported them with `--criteria-from`. That put the bar in two places, and the
 import's Gherkin detection read a code line such as `example: int = 3` as a
 scenario, so the code became a criterion.
 """
+
 import ast
 import glob
 import hashlib
@@ -52,10 +53,14 @@ _DROPPED = re.compile(r"^\.(\w+)\(\) dropped$")
 
 _BOUNDARY = {"<", "<=", ">", ">="}
 _CONNECTIVE = {"and", "or"}
+_ARITHMETIC = {"+", "-", "*", "/"}
 _NORMALISED = {
-    "strip": "only by spaces around them", "lstrip": "only by leading spaces",
-    "rstrip": "only by trailing spaces", "lower": "only by letter case",
-    "upper": "only by letter case", "casefold": "only by letter case",
+    "strip": "only by spaces around them",
+    "lstrip": "only by leading spaces",
+    "rstrip": "only by trailing spaces",
+    "lower": "only by letter case",
+    "upper": "only by letter case",
+    "casefold": "only by letter case",
     "title": "only by capitalisation",
 }
 
@@ -65,12 +70,21 @@ def split_change(change):
     match = _LINE.search(change or "")
     if not match:
         return (change or "").strip(), None
-    return change[:match.start()].strip(), int(match.group(1))
+    return change[: match.start()].strip(), int(match.group(1))
 
 
-_OPS = {"<": ast.Lt, "<=": ast.LtE, ">": ast.Gt, ">=": ast.GtE,
-        "==": ast.Eq, "!=": ast.NotEq, "in": ast.In, "not in": ast.NotIn,
-        "is": ast.Is, "is not": ast.IsNot}
+_OPS = {
+    "<": ast.Lt,
+    "<=": ast.LtE,
+    ">": ast.Gt,
+    ">=": ast.GtE,
+    "==": ast.Eq,
+    "!=": ast.NotEq,
+    "in": ast.In,
+    "not in": ast.NotIn,
+    "is": ast.Is,
+    "is not": ast.IsNot,
+}
 
 
 def _comparison(source, line, old, new):
@@ -88,72 +102,133 @@ def _comparison(source, line, old, new):
         tree = ast.parse(source)
     except SyntaxError:
         return None
-    found = [n for n in ast.walk(tree)
-             if isinstance(n, ast.Compare) and getattr(n, "lineno", None) == line
-             and len(n.ops) == 1 and type(n.ops[0]) is _OPS[old]]
+    found = [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Compare)
+        and getattr(n, "lineno", None) == line
+        and len(n.ops) == 1
+        and type(n.ops[0]) is _OPS[old]
+    ]
     if len(found) != 1:
         return None
     node = found[0]
     before = ast.unparse(node)
-    after = ast.unparse(ast.Compare(left=node.left, ops=[_OPS[new]()],
-                                    comparators=node.comparators))
+    after = ast.unparse(
+        ast.Compare(left=node.left, ops=[_OPS[new]()], comparators=node.comparators)
+    )
     return before, after, ast.unparse(node.comparators[0])
 
 
 def ask(kind, source=None, line=None):
     """The question for one planted change, worded for whoever owns the code."""
+    if kind.startswith("not removed"):
+        return (
+            "Your tests pass with the `not` removed here, so neither outcome "
+            "is checked. What should happen in each case?"
+        )
+    if kind.startswith("return value replaced by None"):
+        return (
+            "Your tests pass if this line returns nothing instead of its value. "
+            "What should it return, and which input would show the difference?"
+        )
+    if (
+        kind.startswith("argument ")
+        and kind.endswith("removed from a call")
+        or kind.startswith("last argument removed")
+    ):
+        return (
+            "Your tests pass when this call is made without that argument, so its "
+            "effect is not checked. What should it change, and which input would "
+            "show the difference?"
+        )
+    if kind.endswith("replaced by None") and (
+        kind.startswith("argument") or kind.startswith("assigned value")
+    ):
+        return (
+            "Your tests pass when this value is None instead. What should "
+            "depend on it, and which input would show the difference?"
+        )
+    if kind == "string text changed":
+        return (
+            "Your tests pass when this text is different. Is it behaviour a "
+            "caller relies on, such as a key or a value that is compared, and "
+            "which input would show the difference?"
+        )
     swap = _SWAP.match(kind)
     if swap:
         old, new = swap.group(1).strip(), swap.group(2).strip()
+        if old.rstrip("=") in _ARITHMETIC and new.rstrip("=") in _ARITHMETIC:
+            return (
+                f"Your tests pass whether this calculation uses `{old}` or `{new}`. "
+                f"What should it compute, and which input would show the difference?"
+            )
         named = _comparison(source, line, old, new)
         if old in _BOUNDARY and new in _BOUNDARY:
             if named:
                 before, after, edge = named
-                return (f"Your tests pass whether this is `{before}` or "
-                        f"`{after}`, so nothing checks the boundary itself. "
-                        f"What should happen at exactly `{edge}`?")
-            return (f"Your tests pass whether a `{old}` on this line is "
-                    f"`{old}` or `{new}`, so nothing checks that boundary. "
-                    f"For each comparison here, what should happen exactly at "
-                    f"its boundary value?")
+                return (
+                    f"Your tests pass whether this is `{before}` or "
+                    f"`{after}`, so nothing checks the boundary itself. "
+                    f"What should happen at exactly `{edge}`?"
+                )
+            return (
+                f"Your tests pass whether a `{old}` on this line is "
+                f"`{old}` or `{new}`, so nothing checks that boundary. "
+                f"For each comparison here, what should happen exactly at "
+                f"its boundary value?"
+            )
         if old in _CONNECTIVE and new in _CONNECTIVE:
             # Not "both conditions or either one": `name or "anon"` joins
             # values, not conditions, and the question has to fit both.
-            return (f"Your tests pass whether this uses `{old}` or `{new}`. "
-                    f"Which is right, and which input would show the "
-                    f"difference?")
-        shown = f"`{named[0]}` became `{named[1]}`" if named else (
-            f"`{old}` became `{new}`")
-        return (f"Your tests pass even with this condition inverted ({shown}), "
-                f"so neither outcome is checked. What should happen in each "
-                f"case?")
+            return (
+                f"Your tests pass whether this uses `{old}` or `{new}`. "
+                f"Which is right, and which input would show the "
+                f"difference?"
+            )
+        shown = f"`{named[0]}` became `{named[1]}`" if named else (f"`{old}` became `{new}`")
+        return (
+            f"Your tests pass even with this condition inverted ({shown}), "
+            f"so neither outcome is checked. What should happen in each "
+            f"case?"
+        )
     number = _INT.match(kind)
     if number:
-        return (f"Your tests pass whether this number is {number.group(1)} or "
-                f"{number.group(2)}. What should it be, and which input would "
-                f"show the difference?")
+        return (
+            f"Your tests pass whether this number is {number.group(1)} or "
+            f"{number.group(2)}. What should it be, and which input would "
+            f"show the difference?"
+        )
     if _BOOL.match(kind):
-        return (f"Your tests pass with this `{_BOOL.match(kind).group(1)}` "
-                f"flipped. What behaviour depends on it?")
+        return (
+            f"Your tests pass with this `{_BOOL.match(kind).group(1)}` "
+            f"flipped. What behaviour depends on it?"
+        )
     if kind == "guard disabled":
-        return ("Your tests pass with this check switched off. Which input, "
-                "if any, should it catch, and what should happen to it?")
+        return (
+            "Your tests pass with this check switched off. Which input, "
+            "if any, should it catch, and what should happen to it?"
+        )
     # Never a yes/no stem: "Should X be accepted?" puts one answer in the
     # question. These ask how, and neutral_options() states both behaviours.
     if kind == "regex anchors stripped":
-        return ("Your tests pass when this pattern matches only part of a "
-                "value. How should a value with extra characters before or "
-                "after a valid one be treated?")
+        return (
+            "Your tests pass when this pattern matches only part of a "
+            "value. How should a value with extra characters before or "
+            "after a valid one be treated?"
+        )
     dropped = _DROPPED.match(kind)
     if dropped:
         how = _NORMALISED.get(dropped.group(1), "only in that normalisation")
-        return (f"Your tests pass without `.{dropped.group(1)}()` here. How "
-                f"should two inputs that differ {how} be handled?")
+        return (
+            f"Your tests pass without `.{dropped.group(1)}()` here. How "
+            f"should two inputs that differ {how} be handled?"
+        )
     if kind == "raise swallowed":
-        return ("Your tests pass when this error is never raised. Which input, "
-                "if any, should raise it?")
-    return (f"Your tests pass with this change: {kind}. What should this line "
-            f"guarantee?")
+        return (
+            "Your tests pass when this error is never raised. Which input, if any, should raise it?"
+        )
+    return f"Your tests pass with this change: {kind}. What should this line guarantee?"
 
 
 def neutral_options(kind, function=None):
@@ -169,15 +244,17 @@ def neutral_options(kind, function=None):
     where = f"`{function}`" if function else "this code"
     pair = None
     if kind == "regex anchors stripped":
-        pair = [f"{where} treats a value with extra characters before or after "
-                f"a valid one as valid",
-                f"{where} treats a value with extra characters before or after "
-                f"a valid one as invalid"]
+        pair = [
+            f"{where} treats a value with extra characters before or after a valid one as valid",
+            f"{where} treats a value with extra characters before or after a valid one as invalid",
+        ]
     dropped = _DROPPED.match(kind or "")
     if dropped and dropped.group(1) in _NORMALISED:
         how = _NORMALISED[dropped.group(1)]
-        pair = [f"{where} treats two inputs that differ {how} as the same",
-                f"{where} treats two inputs that differ {how} as different"]
+        pair = [
+            f"{where} treats two inputs that differ {how} as the same",
+            f"{where} treats two inputs that differ {how} as different",
+        ]
     if not pair:
         return []
     seed = int(hashlib.sha256(f"{kind}|{function}".encode("utf-8")).hexdigest()[:8], 16)
@@ -195,8 +272,7 @@ def _enclosing(source, line):
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             end = getattr(node, "end_lineno", node.lineno)
-            if node.lineno <= line <= end and (
-                    best is None or node.lineno >= best.lineno):
+            if node.lineno <= line <= end and (best is None or node.lineno >= best.lineno):
                 best = node
     return best.name if best else None
 
@@ -254,8 +330,7 @@ def build(missed):
             function = _enclosing(source, line)
         swap = _SWAP.match(kind)
         if swap and swap.group(1).strip() in _BOUNDARY:
-            named = _comparison(source, line, swap.group(1).strip(),
-                                swap.group(2).strip())
+            named = _comparison(source, line, swap.group(1).strip(), swap.group(2).strip())
             edge = named[2] if named else None
         if _INT.match(kind):
             number = _INT.match(kind).group(1)
@@ -265,13 +340,25 @@ def build(missed):
         if key in seen:
             continue
         seen.add(key)
-        out.append({"file": label, "path": path, "line": line,
-                    "function": function, "code": code, "question": question,
-                    "edge": edge, "number": number, "change": item.get("change"),
-                    "options": neutral_options(kind, function)})
+        out.append(
+            {
+                "file": label,
+                "path": path,
+                "line": line,
+                "function": function,
+                "code": code,
+                "question": question,
+                "edge": edge,
+                "number": number,
+                "change": item.get("change"),
+                "family": item.get("family"),
+                "options": neutral_options(kind, function),
+            }
+        )
     asked_edges = {(q["path"], q["line"], q["edge"]) for q in out if q["edge"]}
-    out = [q for q in out
-           if not (q["number"] and (q["path"], q["line"], q["number"]) in asked_edges)]
+    out = [
+        q for q in out if not (q["number"] and (q["path"], q["line"], q["number"]) in asked_edges)
+    ]
     out.sort(key=lambda q: (q["file"] or "", q["line"] or 0))
     return out
 
@@ -317,6 +404,7 @@ def _same_file(a, b):
 
 # ------------------------------------------------------------ saved form --
 
+
 def save(questions, path, label, scored=()):
     """
     Write the questions where `--scaffold` will look for them.
@@ -326,18 +414,34 @@ def save(questions, path, label, scored=()):
     left nothing behind, and `--scaffold` fell back to the older score's
     questions, which were no longer true.
     """
-    data = {"label": label,
-            "written": datetime.now().strftime("%Y-%m-%d %H:%M"),
-            "scored": sorted({os.path.abspath(f) for f in scored}),
-            # edge, number and change too: `--scaffold` runs the code
-            # beside each one to say what it does there now. And options,
-            # the neutral behaviours worked out from the change alone: left
-            # off this list, they were built and then lost before the task
-            # file, so the question shipped with no options at all.
-            "questions": [{k: q.get(k) for k in
-                           ("file", "path", "line", "function", "code", "question",
-                            "edge", "number", "change", "options")}
-                          for q in questions]}
+    data = {
+        "label": label,
+        "written": datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "scored": sorted({os.path.abspath(f) for f in scored}),
+        # edge, number and change too: `--scaffold` runs the code
+        # beside each one to say what it does there now. And options,
+        # the neutral behaviours worked out from the change alone: left
+        # off this list, they were built and then lost before the task
+        # file, so the question shipped with no options at all.
+        "questions": [
+            {
+                k: q.get(k)
+                for k in (
+                    "file",
+                    "path",
+                    "line",
+                    "function",
+                    "code",
+                    "question",
+                    "edge",
+                    "number",
+                    "change",
+                    "options",
+                )
+            }
+            for q in questions
+        ],
+    }
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         json.dump(data, handle, indent=1)
     return path
@@ -353,14 +457,16 @@ def latest_for(module, directory):
     and leaves the rest. A file that cannot be read is skipped, never fatal:
     scaffolding has to work whether or not a score was ever taken.
     """
+
     def age(name):
         try:
             return os.path.getmtime(name)
         except OSError:
             return 0.0
 
-    found = sorted(glob.glob(os.path.join(directory, "*" + QUESTIONS_SUFFIX)),
-                   key=age, reverse=True)
+    found = sorted(
+        glob.glob(os.path.join(directory, "*" + QUESTIONS_SUFFIX)), key=age, reverse=True
+    )
     for name in found:
         try:
             with open(name, encoding="utf-8") as handle:
@@ -369,13 +475,18 @@ def latest_for(module, directory):
             continue
         if not isinstance(data, dict):
             continue
+
         def listed(key):
             value = data.get(key)
             return value if isinstance(value, list) else []
 
-        items = [q for q in listed("questions")
-                 if isinstance(q, dict) and isinstance(q.get("question"), str)
-                 and isinstance(q.get("path"), str)]
+        items = [
+            q
+            for q in listed("questions")
+            if isinstance(q, dict)
+            and isinstance(q.get("question"), str)
+            and isinstance(q.get("path"), str)
+        ]
         scored = [f for f in listed("scored") if isinstance(f, str)]
         mine = [q for q in items if _same_file(q["path"], module)]
         if not mine and not any(_same_file(f, module) for f in scored):
@@ -442,11 +553,16 @@ _DOESNT_MATTER_WORDS = re.compile(
     r"|either(?:\s+(?:one|way))?(?:\s+(?:is|are))?(?:\s+(?:fine|ok|okay|good))?"
     r"|both\s+(?:are|is)\s+(?:fine|ok|okay|good)"
     r"|whatever(?:\s+(?:you\s+(?:like|want|prefer)|is\s+fine|works))?"
-    r"|no\s+preference")
+    r"|no\s+preference"
+)
 # The reserved texts as the person might paste them: the option's own line, or
 # the "other" template. Matched against the whole answer only, never a part.
-_OTHER_TEMPLATES = (OTHER, "write  N: <your sentence>, or just the sentence",
-                    "N: <your sentence>", "<your sentence>")
+_OTHER_TEMPLATES = (
+    OTHER,
+    "write  N: <your sentence>, or just the sentence",
+    "N: <your sentence>",
+    "<your sentence>",
+)
 
 
 def _reserved_kind(text):
@@ -459,14 +575,17 @@ def _reserved_kind(text):
     words ("it doesn't matter which currency shows, unless the amount is 0")
     does not match and stays a criterion.
     """
-    folded = re.sub(r"\s+", " ", text.replace("’", "'").replace("‘", "'")
-                    .replace("“", '"').replace("”", '"')).strip()
+    folded = re.sub(
+        r"\s+", " ", text.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')
+    ).strip()
     folded = folded.strip("\"'").strip().rstrip(".!").strip().lower()
     if folded == DOESNT_MATTER or _DOESNT_MATTER_WORDS.fullmatch(folded):
         return "dm"
     if any(folded == re.sub(r"\s+", " ", t).lower().strip() for t in _OTHER_TEMPLATES):
         return "other"
     return None
+
+
 _OPTION = re.compile(r"^[ \t]*#\?[ \t]+(\d+) = (.+?)(?:   \((.*)\))?[ \t]*$")
 _ITEM = re.compile(r"^([ \t]+)-([ \t]+)(.*?)[ \t]*$")
 # An option number with something around it: `1)`, `(1)`, `1.`, `#1`,
@@ -474,7 +593,8 @@ _ITEM = re.compile(r"^([ \t]+)-([ \t]+)(.*?)[ \t]*$")
 # criterion "1)" or "option 1", with no error anywhere.
 _DECORATED = re.compile(
     r"(?i)(?:(?:pick|option|opt\.?|choice|answer|number|no\.?)[ \t]*|#[ \t]*|[(<])?"
-    r"(\d+)[ \t]*(?:[.);!,>\"']+|\([^)]*\))?(?:[ \t]*:[ \t]*(.+))?")
+    r"(\d+)[ \t]*(?:[.);!,>\"']+|\([^)]*\))?(?:[ \t]*:[ \t]*(.+))?"
+)
 # An option number, then a value or the option's own text after something
 # other than a colon: `2 = 99`, `2 -> 99`, `2) 99`, `2 (99)`, `1 = f(100)
 # raises ValueError` (the option line copied whole).
@@ -537,9 +657,14 @@ def expand_answers(text, keep_dropped=False):
     items by their position in the file, as the problems here do, still can.
     """
     lines = (text or "").split("\n")
-    start = next((i for i, l in enumerate(lines)
-                  if re.match(r"""^["']?acceptance_criteria["']?[ \t]*:[ \t]*(?:#.*)?$""", l)),
-                 None)
+    start = next(
+        (
+            i
+            for i, l in enumerate(lines)
+            if re.match(r"""^["']?acceptance_criteria["']?[ \t]*:[ \t]*(?:#.*)?$""", l)
+        ),
+        None,
+    )
     if start is None:
         return text, [], []
     expanded, problems = [], []
@@ -552,15 +677,18 @@ def expand_answers(text, keep_dropped=False):
             # criterion, `1 - "f(5) returns 5"`, and nothing said so.
             # A list written at the left edge throughout is fine YAML; only a
             # mix joins lines, so look for an indented item before or after.
-            after = next((l for l in lines[i + 1:]
-                          if l.strip() and not l.lstrip().startswith("#")), "")
+            after = next(
+                (l for l in lines[i + 1 :] if l.strip() and not l.lstrip().startswith("#")), ""
+            )
             if re.match(r"^-(?:[ \t]|$)", line) and (
-                    number or re.match(r"^[ \t]+-(?:[ \t]|$)", after)):
+                number or re.match(r"^[ \t]+-(?:[ \t]|$)", after)
+            ):
                 problems.append(
                     f"criterion {number + 1} starts at the left edge, but the "
                     f"items around it are indented. Indent it to match them, "
                     f"two spaces before the dash, or YAML joins it with the "
-                    f"line after it")
+                    f"line after it"
+                )
             if re.match(r"^-(?:[ \t]|$)", line):
                 options = {}  # answered at the left edge, said above or valid
             break
@@ -608,9 +736,11 @@ def expand_answers(text, keep_dropped=False):
         dm_number = next((n for n, t in mine.items() if t == DOESNT_MATTER), None)
         # Under a question with no behaviours the words are the only way:
         # the number of "doesn't matter" is refused there as a bare number.
-        skip_how = (f"write {dm_number} or the words  doesn't matter"
-                    if dm_number and not only_reserved
-                    else "write the words  doesn't matter")
+        skip_how = (
+            f"write {dm_number} or the words  doesn't matter"
+            if dm_number and not only_reserved
+            else "write the words  doesn't matter"
+        )
         # Only under a question qikly numbered: anywhere else a line such as
         # `- 3: text` or `- id: 7` is the person's own YAML, a criterion
         # written as a mapping, and is left exactly as it is.
@@ -620,90 +750,128 @@ def expand_answers(text, keep_dropped=False):
         # errors, "is empty" and "is -1, not a sentence", neither naming the slip.
         # The same slip on an option that takes a value, `- -1: 0.0`, reads as
         # a mapping, so it is caught here too, before YAML sees it.
-        negative = (re.fullmatch(r"-[ \t]*(\d+)(?:[ \t]*:[ \t]*(.+))?", short)
-                    if mine else None)
+        negative = re.fullmatch(r"-[ \t]*(\d+)(?:[ \t]*:[ \t]*(.+))?", short) if mine else None
         if kind == "other":
-            problem = (f"criterion {number} is the template text of the \"other\" "
-                       f"option, not an answer: write your own sentence, or {skip_how}")
+            problem = (
+                f'criterion {number} is the template text of the "other" '
+                f"option, not an answer: write your own sentence, or {skip_how}"
+            )
         elif only_reserved and (
-                re.fullmatch(r"-?\d+(?:\.\d+)?", short) or negative
-                or (pick and mine.get(pick.group(1)) != OTHER)
-                or (not pick and (_SEVERAL.fullmatch(short) or _DECORATED.fullmatch(short)
-                                  or _numbered_slip(short, mine)))):
+            re.fullmatch(r"-?\d+(?:\.\d+)?", short)
+            or negative
+            or (pick and mine.get(pick.group(1)) != OTHER)
+            or (
+                not pick
+                and (
+                    _SEVERAL.fullmatch(short)
+                    or _DECORATED.fullmatch(short)
+                    or _numbered_slip(short, mine)
+                )
+            )
+        ):
             # Older files numbered the two reserved options; a new one does
             # not. Either way a number here is the person's value, not a pick.
-            value = (short if re.fullmatch(r"-?\d+(?:\.\d+)?", short)
-                     else (re.findall(r"-?\d+(?:\.\d+)?", short) or ["100"])[-1])
-            problem = (f"criterion {number} answers {short!r}, but this question "
-                       f"has no behaviours to pick, so a number could be "
-                       f"your value or an option. To give a value, write a "
-                       f"sentence that names it, such as  MAX_RATE is {value}; "
-                       f"to skip the question, write the words  doesn't matter")
+            value = (
+                short
+                if re.fullmatch(r"-?\d+(?:\.\d+)?", short)
+                else (re.findall(r"-?\d+(?:\.\d+)?", short) or ["100"])[-1]
+            )
+            problem = (
+                f"criterion {number} answers {short!r}, but this question "
+                f"has no behaviours to pick, so a number could be "
+                f"your value or an option. To give a value, write a "
+                f"sentence that names it, such as  MAX_RATE is {value}; "
+                f"to skip the question, write the words  doesn't matter"
+            )
         elif negative:
             digit, given = negative.group(1), negative.group(2)
             fixed = digit + (f": {given.strip()}" if given else "")
             if digit in mine:
-                problem = (f"criterion {number} is {short!r}: did you mean option "
-                           f"{digit}? Write it as  - {fixed}  (one dash, a space, "
-                           f"then the number)")
+                problem = (
+                    f"criterion {number} is {short!r}: did you mean option "
+                    f"{digit}? Write it as  - {fixed}  (one dash, a space, "
+                    f"then the number)"
+                )
             else:
-                problem = (f"criterion {number} answers {short!r}, but its options "
-                           f"are {_listed(mine)}")
-        elif (not mine and asked_here
-              and re.fullmatch(r"(?:\d+[ \t]*:[ \t]*)?-?\d+(?:\.\d+)?", short)):
-            problem = (f"criterion {number} answers {short!r}, but that question "
-                       f"has no numbered options, so a bare number could be "
-                       f"your value or an option: write the answer as a sentence "
-                       f"that names a value, such as  MAX_RATE is "
-                       f"{short.split(':')[-1].strip()}  "
-                       f"or, to skip it, the words  doesn't matter")
+                problem = (
+                    f"criterion {number} answers {short!r}, but its options are {_listed(mine)}"
+                )
+        elif (
+            not mine and asked_here and re.fullmatch(r"(?:\d+[ \t]*:[ \t]*)?-?\d+(?:\.\d+)?", short)
+        ):
+            problem = (
+                f"criterion {number} answers {short!r}, but that question "
+                f"has no numbered options, so a bare number could be "
+                f"your value or an option: write the answer as a sentence "
+                f"that names a value, such as  MAX_RATE is "
+                f"{short.split(':')[-1].strip()}  "
+                f"or, to skip it, the words  doesn't matter"
+            )
         elif pick and mine.get(pick.group(1)) == DOESNT_MATTER:
             if pick.group(2):
-                problem = (f"criterion {number}: option {pick.group(1)} (doesn't "
-                           f"matter) takes no value, so write just  {pick.group(1)}")
+                problem = (
+                    f"criterion {number}: option {pick.group(1)} (doesn't "
+                    f"matter) takes no value, so write just  {pick.group(1)}"
+                )
             else:
                 decided = True
         elif pick and mine.get(pick.group(1)) == OTHER:
             given = (pick.group(2) or "").strip()
             if given and (_reserved_kind(given) or re.fullmatch(r"-?\d+(?:\.\d+)?", given)):
-                problem = (f"criterion {number}: {given!r} after {pick.group(1)}: is "
-                           f"not a sentence the tests can use (it is reserved "
-                           f"wording or a bare number), so write your own sentence, "
-                           f"or {skip_how}")
+                problem = (
+                    f"criterion {number}: {given!r} after {pick.group(1)}: is "
+                    f"not a sentence the tests can use (it is reserved "
+                    f"wording or a bare number), so write your own sentence, "
+                    f"or {skip_how}"
+                )
             elif given:
                 criterion = given
             else:
-                problem = (f"criterion {number}: option {pick.group(1)} is your own "
-                           f"answer, so write it as  {pick.group(1)}: <your sentence>, "
-                           f"or just the sentence")
+                problem = (
+                    f"criterion {number}: option {pick.group(1)} is your own "
+                    f"answer, so write it as  {pick.group(1)}: <your sentence>, "
+                    f"or just the sentence"
+                )
         elif pick:
             option = mine.get(pick.group(1))
             if option is None:
-                problem = (f"criterion {number} answers {short!r}, but "
-                           + (f"its options are {_listed(mine)}" if mine
-                              else "it has no numbered options") + "")
+                problem = (
+                    f"criterion {number} answers {short!r}, but "
+                    + (f"its options are {_listed(mine)}" if mine else "it has no numbered options")
+                    + ""
+                )
             elif VALUE in option and not pick.group(2):
-                problem = (f"criterion {number}: option {pick.group(1)} needs your "
-                           f"value, written as  {pick.group(1)}: <the value>")
+                problem = (
+                    f"criterion {number}: option {pick.group(1)} needs your "
+                    f"value, written as  {pick.group(1)}: <the value>"
+                )
             elif VALUE in option and re.fullmatch(r"<.*>", pick.group(2).strip()):
-                problem = (f"criterion {number}: replace {pick.group(2).strip()} "
-                           f"with your value, as in  {pick.group(1)}: 0")
+                problem = (
+                    f"criterion {number}: replace {pick.group(2).strip()} "
+                    f"with your value, as in  {pick.group(1)}: 0"
+                )
             elif VALUE not in option and pick.group(2):
-                problem = (f"criterion {number}: option {pick.group(1)} takes no "
-                           f"value, so write just  {pick.group(1)}")
+                problem = (
+                    f"criterion {number}: option {pick.group(1)} takes no "
+                    f"value, so write just  {pick.group(1)}"
+                )
             else:
                 criterion = option.replace(VALUE, (pick.group(2) or "").strip())
         elif mine and _SEVERAL.fullmatch(short):
             numbers = re.findall(r"\d+", short)
             if len(numbers) == 2 and VALUE in mine.get(numbers[0], ""):
                 # `2 99` or `2, 99`: a value for option 2, without its colon.
-                problem = (f"criterion {number} is {short!r}: did you mean option "
-                           f"{numbers[0]} with the value {numbers[1]}? Write it "
-                           f"as  - {numbers[0]}: {numbers[1]}")
+                problem = (
+                    f"criterion {number} is {short!r}: did you mean option "
+                    f"{numbers[0]} with the value {numbers[1]}? Write it "
+                    f"as  - {numbers[0]}: {numbers[1]}"
+                )
             else:
-                problem = (f"criterion {number} is {short!r}, but a question takes "
-                           f"one answer: pick {_listed(mine, ' or ')}, or write "
-                           f"your own as a sentence")
+                problem = (
+                    f"criterion {number} is {short!r}, but a question takes "
+                    f"one answer: pick {_listed(mine, ' or ')}, or write "
+                    f"your own as a sentence"
+                )
         elif mine and _DECORATED.fullmatch(short):
             found = _DECORATED.fullmatch(short)
             digit, given = found.group(1), found.group(2)
@@ -712,22 +880,35 @@ def expand_answers(text, keep_dropped=False):
                 bracketed = re.search(r"\(([^)]*)\)", short)
                 if not given and bracketed and len(bracketed.group(1).split()) <= 2:
                     given = bracketed.group(1)
-                fixed = digit + ("" if VALUE not in mine[digit] else
-                                 f": {given.strip()}" if given else ": <the value>")
-                problem = (f"criterion {number} is {short!r}: did you mean option "
-                           f"{digit}? Write it as  - {fixed}")
+                fixed = digit + (
+                    ""
+                    if VALUE not in mine[digit]
+                    else f": {given.strip()}"
+                    if given
+                    else ": <the value>"
+                )
+                problem = (
+                    f"criterion {number} is {short!r}: did you mean option "
+                    f"{digit}? Write it as  - {fixed}"
+                )
             else:
-                problem = (f"criterion {number} answers {short!r}, but its options "
-                           f"are {_listed(mine)}")
+                problem = (
+                    f"criterion {number} answers {short!r}, but its options are {_listed(mine)}"
+                )
         elif short.lower() == "keep" and (mine or not quoted):
             if mine_now is None:
                 # Only a 0.6.4 file marks an option as what the code does now;
                 # a new one never does, so `keep` has nothing to pick.
-                problem = (f"criterion {number} answers 'keep', but no option is "
-                           f"marked as what the code does now: "
-                           + (f"pick {_listed(mine, ' or ')}, the option that says "
-                              f"what it should do, or write the answer"
-                              if mine else "write the answer as a sentence"))
+                problem = (
+                    f"criterion {number} answers 'keep', but no option is "
+                    f"marked as what the code does now: "
+                    + (
+                        f"pick {_listed(mine, ' or ')}, the option that says "
+                        f"what it should do, or write the answer"
+                        if mine
+                        else "write the answer as a sentence"
+                    )
+                )
             else:
                 criterion = mine[mine_now]
         elif mine and _numbered_slip(short, mine):
@@ -738,30 +919,38 @@ def expand_answers(text, keep_dropped=False):
                 fixed = f"{digit}: {given}"
             else:
                 fixed = digit
-            problem = (f"criterion {number} is {short!r}: did you mean option "
-                       f"{digit}? Write it as  - {fixed}")
-        elif (mine and len(short.split()) <= 2 and not re.search(r"\w\(", short)
-              and not _is_comparison(short)):
+            problem = (
+                f"criterion {number} is {short!r}: did you mean option "
+                f"{digit}? Write it as  - {fixed}"
+            )
+        elif (
+            mine
+            and len(short.split()) <= 2
+            and not re.search(r"\w\(", short)
+            and not _is_comparison(short)
+        ):
             # A bracket after a name is a call, `f(1)`, so a sentence; any
             # other bracket, `yes (x)` or `(first`, is not. A comparison,
             # `MAX_RATE=100` or `rate<=0.5`, is a criterion however short.
             # `first`, `keep it`, `n/a`, `raises ValueError`: none is an
             # answer this question takes, and none is a criterion on its own,
             # since the question is removed before the tests are written.
-            behaviours = [mine[n] for n in _listed(mine).split(", ")
-                          if mine[n] not in _RESERVED]
-            example = (behaviours[0].replace(VALUE, "0") if behaviours
-                       else "MAX_RATE is 100")
+            behaviours = [mine[n] for n in _listed(mine).split(", ") if mine[n] not in _RESERVED]
+            example = behaviours[0].replace(VALUE, "0") if behaviours else "MAX_RATE is 100"
             if only_reserved:
-                problem = (f"criterion {number} is {short!r}, which this question "
-                           f"does not take as an answer. Write a whole sentence "
-                           f"that names the value, such as  - {_quote(example)}, "
-                           f"or the words  doesn't matter")
+                problem = (
+                    f"criterion {number} is {short!r}, which this question "
+                    f"does not take as an answer. Write a whole sentence "
+                    f"that names the value, such as  - {_quote(example)}, "
+                    f"or the words  doesn't matter"
+                )
             else:
-                problem = (f"criterion {number} is {short!r}, which this question does "
-                           f"not take as an answer. Write an option number "
-                           f"({_listed(mine, ' or ')}), or a whole sentence "
-                           f"that stands on its own, such as  - {_quote(example)}")
+                problem = (
+                    f"criterion {number} is {short!r}, which this question does "
+                    f"not take as an answer. Write an option number "
+                    f"({_listed(mine, ' or ')}), or a whole sentence "
+                    f"that stands on its own, such as  - {_quote(example)}"
+                )
         if problem:
             problems.append(problem)
             lines[i] = prefix + _quote(f"TODO: {short} could not be read: {problem}")
@@ -788,8 +977,11 @@ def _is_comparison(short):
     number, a name or a quoted value, and `option=2` or `<Keep>x` are not:
     the first version let those through as criteria.
     """
-    found = re.search(r"(?:^|\s)([A-Za-z_][\w.]*)[ \t]*(?:==|!=|<=|>=|=|<|>)"
-                      r"[ \t]*(?:-?\d|[A-Za-z_]|[\"'][\w-])", short)
+    found = re.search(
+        r"(?:^|\s)([A-Za-z_][\w.]*)[ \t]*(?:==|!=|<=|>=|=|<|>)"
+        r"[ \t]*(?:-?\d|[A-Za-z_]|[\"'][\w-])",
+        short,
+    )
     if not found or found.group(1).lower() in _PICK_WORDS:
         return False
     return not re.search(r"<\w*>", short)
@@ -816,16 +1008,19 @@ def _numbered_slip(short, mine):
         return True
     rest = found.group(2).strip().strip("\"'")
     pasted = mine[found.group(1)].replace(VALUE, "").strip()
-    return bool(len(rest.split()) <= 2
-                or (pasted and rest.startswith(pasted[:max(len(pasted) - 6, 1)])))
+    return bool(
+        len(rest.split()) <= 2 or (pasted and rest.startswith(pasted[: max(len(pasted) - 6, 1)]))
+    )
 
 
 def _unanswered(options):
     first = options[_listed(options).split(", ")[0]]
-    return (f"a question has no answer line under it (its option "
-            f"{_listed(options).split(', ')[0]} is {first!r}), so a run leaves it "
-            f"out. Write the answer below its options, as  - 1, or delete the "
-            f"question's #? lines")
+    return (
+        f"a question has no answer line under it (its option "
+        f"{_listed(options).split(', ')[0]} is {first!r}), so a run leaves it "
+        f"out. Write the answer below its options, as  - 1, or delete the "
+        f"question's #? lines"
+    )
 
 
 def drop_question_lines(text):
@@ -869,9 +1064,14 @@ def drop_todo_criteria(text):
         return text
     if not isinstance(node, yaml.MappingNode):
         return text
-    items = next((v for k, v in node.value
-                  if isinstance(k, yaml.ScalarNode) and k.value == "acceptance_criteria"),
-                 None)
+    items = next(
+        (
+            v
+            for k, v in node.value
+            if isinstance(k, yaml.ScalarNode) and k.value == "acceptance_criteria"
+        ),
+        None,
+    )
     # A flow list, `[a, b]`, sits on one line with its key; removing lines
     # would take the real criteria with it, so it is left as written.
     if not isinstance(items, yaml.SequenceNode) or items.flow_style:
@@ -885,7 +1085,7 @@ def drop_todo_criteria(text):
             start = item.start_mark.line
             while start > 0 and not lines[start].lstrip().startswith("-"):
                 start -= 1
-            between = "\n".join(lines[start:item.start_mark.line + 1])
+            between = "\n".join(lines[start : item.start_mark.line + 1])
             if re.search(r"-\s*&", between):
                 # Anchored, so perhaps referenced elsewhere: removing it would
                 # break the file, so it stays.
@@ -904,8 +1104,15 @@ def _printable(text):
 # Everything YAML reads as a line break, written as a visible escape instead.
 # A lone carriage return or U+2028 in a criterion broke it across two YAML
 # lines, and every later criterion was then matched to the wrong mark line.
-_LINE_BREAKS = (("\r\n", "\\n"), ("\n", "\\n"), ("\r", "\\r"), ("\x85", "\\x85"),
-                ("\u2028", "\\u2028"), ("\u2029", "\\u2029"), ("\t", "\\t"))
+_LINE_BREAKS = (
+    ("\r\n", "\\n"),
+    ("\n", "\\n"),
+    ("\r", "\\r"),
+    ("\x85", "\\x85"),
+    ("\u2028", "\\u2028"),
+    ("\u2029", "\\u2029"),
+    ("\t", "\\t"),
+)
 
 
 def exact_text(text):
@@ -927,9 +1134,12 @@ def _comment(text, width=78):
     """Marked comment lines, wrapped, whatever the code or the question holds."""
     import textwrap
 
-    return ["  %s " % MARK + part for part in
-            textwrap.wrap(_printable(text), width - 5, break_long_words=False,
-                          break_on_hyphens=False)] or ["  " + MARK]
+    return [
+        "  %s " % MARK + part
+        for part in textwrap.wrap(
+            _printable(text), width - 5, break_long_words=False, break_on_hyphens=False
+        )
+    ] or ["  " + MARK]
 
 
 def _reserved(first):
@@ -943,10 +1153,10 @@ def _answer_header(behaviours):
     there are no numbered options at all, so a number is never invited: the
     person writes a sentence that names the value, or the words."""
     if not behaviours:
-        return _comment("Write a sentence that names the value, or the words  "
-                        "doesn't matter  to skip it.")
-    return _comment("To answer with a number, replace the answer line below "
-                    "with one of these:")
+        return _comment(
+            "Write a sentence that names the value, or the words  doesn't matter  to skip it."
+        )
+    return _comment("To answer with a number, replace the answer line below with one of these:")
 
 
 def _pick_line(count):
@@ -954,8 +1164,7 @@ def _pick_line(count):
     only the two reserved options there is nothing to pick: a bare number
     there would be read as an option, so the line asks for words instead."""
     if count <= len(_RESERVED):
-        return ("  - \"TODO: write your answer as a sentence, "
-                "or the words doesn't matter\"")
+        return '  - "TODO: write your answer as a sentence, or the words doesn\'t matter"'
     numbers = [str(n) for n in range(1, count + 1)]
     listed = ", ".join(numbers[:-1]) + " or " + numbers[-1] if count > 1 else numbers[0]
     return f'  - "TODO: pick {listed}, or write your own"'
@@ -976,7 +1185,8 @@ def yaml_block(questions, written=None):
     lines += _comment(
         f"{count} question{'' if count == 1 else 's'} from qikly --score"
         f"{when}: what your tests do not check. Answer from what the code is "
-        f"meant to do, not from what it does now.")
+        f"meant to do, not from what it does now."
+    )
     lines.append("")
     for q in questions:
         where = q.get("file") or "your code"
@@ -1010,18 +1220,23 @@ def yaml_block(questions, written=None):
                 if VALUE in option["criterion"]:
                     # "as rate 99 does now (it returns 1.0)" read as brackets
                     # inside brackets once it was wrapped in the note's own.
-                    note = re.sub(r"^as (.+?) does now \(it returns (.+)\)$",
-                                  r"today \1 returns \2", note)
+                    note = re.sub(
+                        r"^as (.+?) does now \(it returns (.+)\)$", r"today \1 returns \2", note
+                    )
                     note = f'write "{n}: <the value>"' + (f"; {note}" if note else "")
                 # On a line of its own, never wrapped: it is read back.
-                lines.append("  %s   %d = %s" % (MARK, n, exact_text(option["criterion"]))
-                             + (f"   ({_printable(note)})" if note else ""))
+                lines.append(
+                    "  %s   %d = %s" % (MARK, n, exact_text(option["criterion"]))
+                    + (f"   ({_printable(note)})" if note else "")
+                )
             if options:
                 lines += _reserved(len(options) + 1)
             if q.get("covers"):
-                lines += _comment(f"(This also answers {q['covers']} more "
-                                  f"place{'s' if q['covers'] > 1 else ''} your "
-                                  f"tests leave open on the same call.)")
+                lines += _comment(
+                    f"(This also answers {q['covers']} more "
+                    f"place{'s' if q['covers'] > 1 else ''} your "
+                    f"tests leave open on the same call.)"
+                )
             # No `keep`: it picked the option marked as what the code does
             # now, and a mark reads as the answer. 0.6.4 files still expand it.
             lines.append(_pick_line(len(options) + len(_RESERVED) if options else 0))
@@ -1031,9 +1246,9 @@ def yaml_block(questions, written=None):
             # honest answers; never what the code does now.
             # A score saved by 0.6.4 carries no options: work them out from
             # the kind of change, which --scaffold has matched back by now.
-            neutral = (q.get("options")
-                       or (neutral_options(q["kind"], q.get("function"))
-                           if q.get("kind") else []))
+            neutral = q.get("options") or (
+                neutral_options(q["kind"], q.get("function")) if q.get("kind") else []
+            )
             lines += _answer_header(neutral)
             for n, option in enumerate(neutral, 1):
                 lines.append("  %s   %d = %s" % (MARK, n, exact_text(option)))
@@ -1051,6 +1266,7 @@ def _yaml_safe(text):
 
 # ------------------------------------------------------- in the report ----
 
+
 def _inline(code):
     """A line of code as an inline code span, whatever backticks it holds."""
     fence = "``" if "`" in code else "`"
@@ -1061,13 +1277,17 @@ def _inline(code):
 def report_lines(questions, misses, advice_lines):
     """The questions section of the `--score-code` report, grouped by line."""
     count = len(questions)
-    lines = ["## Questions your tests leave open", "",
-             f"The {misses} miss{'' if misses == 1 else 'es'} above come down "
-             f"to {count} question{'' if count == 1 else 's'}. Each is a "
-             f"behaviour nothing checks yet, so each is yours to answer: qikly "
-             f"will not guess, because tests written from the code can only "
-             f"agree with it. Some changes make no difference a test could ever "
-             f"see; skip a question with no sensible answer.", ""]
+    lines = [
+        "## Questions your tests leave open",
+        "",
+        f"The {misses} miss{'' if misses == 1 else 'es'} above come down "
+        f"to {count} question{'' if count == 1 else 's'}. Each is a "
+        f"behaviour nothing checks yet, so each is yours to answer: qikly "
+        f"will not guess, because tests written from the code can only "
+        f"agree with it. Some changes make no difference a test could ever "
+        f"see; skip a question with no sensible answer.",
+        "",
+    ]
     lines += [line for line in advice_lines] + [""]
     last = None
     # Numbered across the groups, so "question 3" names one question.
@@ -1109,22 +1329,28 @@ def advice(questions, invoked_from=None):
         return []
     if len(paths) > 1:
         folder = os.path.commonpath([os.path.dirname(p) for p in paths])
-        return ["Next: `qikly --scaffold %s` writes a task file for each of the "
-                "%d modules these are about, with its questions in it to answer: "
-                "%s." % (shown(folder), len(paths),
-                         ", ".join(shown(p) for p in paths))]
+        return [
+            "Next: `qikly --scaffold %s` writes a task file for each of the "
+            "%d modules these are about, with its questions in it to answer: "
+            "%s." % (shown(folder), len(paths), ", ".join(shown(p) for p in paths))
+        ]
     module, task = paths[0], task_for(paths[0])
     if not _scaffoldable(module):
-        return ["`qikly --scaffold` needs a public top-level function or class to "
-                "call, and %s has neither, only private helpers. "
-                "Start a task with `qikly --init` instead and copy these "
-                "questions under its acceptance_criteria as comments starting "
-                "%s, each above your answer." % (os.path.basename(module), MARK)]
+        return [
+            "`qikly --scaffold` needs a public top-level function or class to "
+            "call, and %s has neither, only private helpers. "
+            "Start a task with `qikly --init` instead and copy these "
+            "questions under its acceptance_criteria as comments starting "
+            "%s, each above your answer." % (os.path.basename(module), MARK)
+        ]
     existing = os.path.join(here, "inputs_private", "config", "tasks", f"{task}.yaml")
     if os.path.isfile(existing):
-        return ["Its task file already exists, so `--scaffold` will not rewrite "
-                "it: %s. Add any new questions to its acceptance_criteria, or "
-                "move it aside and run `qikly --scaffold %s` again." % (
-                    shown(existing), shown(module))]
-    return ["Next: `qikly --scaffold %s` writes the task file, with these "
-            "questions in it to answer." % shown(module)]
+        return [
+            "Its task file already exists, so `--scaffold` will not rewrite "
+            "it: %s. Add any new questions to its acceptance_criteria, or "
+            "move it aside and run `qikly --scaffold %s` again." % (shown(existing), shown(module))
+        ]
+    return [
+        "Next: `qikly --scaffold %s` writes the task file, with these "
+        "questions in it to answer." % shown(module)
+    ]

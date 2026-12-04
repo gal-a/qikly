@@ -40,6 +40,7 @@ This file uses only the standard library at import time, because it is also
 run by path, in isolated mode, as the build and worker subprocess. YAML is read
 only by the parent, and only when a catalog file is given.
 """
+
 import importlib
 import importlib.util
 import json
@@ -50,7 +51,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 from datetime import datetime
 
 OPS = ("insert", "replace", "delete", "duplicate")
@@ -83,6 +83,7 @@ class BadInputsError(Exception):
 # Catalog
 # --------------------------------------------------------------------------
 
+
 def starter_catalog():
     """
     The generic families, written once and fixed: C0 control characters (and
@@ -94,17 +95,35 @@ def starter_catalog():
     controls = [chr(c) for c in range(0x20) if c != 0x0A] + [chr(0x7F)]
     for ch in controls:
         label = "control %02X" % ord(ch)
-        items.append({"name": label + " at end", "op": "insert", "where": "end",
-                      "regex": "", "text": ch})
-        items.append({"name": label + " after =", "op": "insert", "where": "after",
-                      "regex": "=", "text": ch})
-        items.append({"name": label + " after first character of a line", "op": "insert",
-                      "where": "after", "regex": "^.", "text": ch})
+        items.append(
+            {"name": label + " at end", "op": "insert", "where": "end", "regex": "", "text": ch}
+        )
+        items.append(
+            {"name": label + " after =", "op": "insert", "where": "after", "regex": "=", "text": ch}
+        )
+        items.append(
+            {
+                "name": label + " after first character of a line",
+                "op": "insert",
+                "where": "after",
+                "regex": "^.",
+                "text": ch,
+            }
+        )
     for ch in "\"'[]{}=.,-:/":
         items.append({"name": "delete " + ch, "op": "delete", "regex": re.escape(ch), "text": ""})
-        items.append({"name": "duplicate " + ch, "op": "duplicate", "regex": re.escape(ch), "text": ""})
-    items.append({"name": "leading zero before a digit", "op": "insert", "where": "before",
-                  "regex": r"\d", "text": "0"})
+        items.append(
+            {"name": "duplicate " + ch, "op": "duplicate", "regex": re.escape(ch), "text": ""}
+        )
+    items.append(
+        {
+            "name": "leading zero before a digit",
+            "op": "insert",
+            "where": "before",
+            "regex": r"\d",
+            "text": "0",
+        }
+    )
     for item in items:
         item["expected"] = "report_only"
     return items
@@ -126,8 +145,10 @@ def entry_problem(item):
         return "expected must be reject or report_only"
     example = item.get("example")
     if example is not None and not (
-            isinstance(example, dict) and isinstance(example.get("seed"), str)
-            and isinstance(example.get("result"), str)):
+        isinstance(example, dict)
+        and isinstance(example.get("seed"), str)
+        and isinstance(example.get("result"), str)
+    ):
         return "example must be a mapping with a seed and a result, both strings"
     if item["op"] == "insert" and item.get("where") not in WHERES:
         return "an insert needs where: one of %s" % ", ".join(WHERES)
@@ -149,14 +170,18 @@ def check_catalog(items):
     for number, item in enumerate(items, 1):
         why = entry_problem(item)
         if why:
-            label = item.get("name") if isinstance(item, dict) and item.get("name") else "#%d" % number
+            label = (
+                item.get("name") if isinstance(item, dict) and item.get("name") else "#%d" % number
+            )
             problems.append("entry %s: %s" % (label, why))
             continue
         if item["name"] in seen:
             problems.append("entry %s: the name is used twice" % item["name"])
         seen.add(item["name"])
     if problems:
-        raise BadInputsError("The catalog has %d problem(s):\n  %s" % (len(problems), "\n  ".join(problems)))
+        raise BadInputsError(
+            "The catalog has %d problem(s):\n  %s" % (len(problems), "\n  ".join(problems))
+        )
     return items
 
 
@@ -174,14 +199,16 @@ def load_catalog(path):
     if isinstance(data, dict) and isinstance(data.get("entries"), list):
         data = data["entries"]
     if not isinstance(data, list):
-        raise BadInputsError("The catalog %s must be a list of entries, or a mapping with an "
-                             "`entries` list." % path)
+        raise BadInputsError(
+            "The catalog %s must be a list of entries, or a mapping with an `entries` list." % path
+        )
     return data
 
 
 # --------------------------------------------------------------------------
 # Building the edited inputs (pure, and run in a subprocess)
 # --------------------------------------------------------------------------
+
 
 def apply_entry(seed, item):
     """The edited versions of one seed under one entry, at most the cap, never equal to the seed."""
@@ -195,8 +222,11 @@ def apply_entry(seed, item):
         for m in list(re.finditer(rx, seed, re.M))[:CAP_PER_SEED_PER_ENTRY]:
             a, b = m.span()
             if op == "insert":
-                out.append(seed[:a] + text + seed[a:] if item.get("where") == "before"
-                           else seed[:b] + text + seed[b:])
+                out.append(
+                    seed[:a] + text + seed[a:]
+                    if item.get("where") == "before"
+                    else seed[:b] + text + seed[b:]
+                )
             elif op == "replace":
                 out.append(seed[:a] + text + seed[b:])
             elif op == "delete":
@@ -225,7 +255,8 @@ def build_variants(seeds, items):
                 if len(variants) > MAX_VARIANTS:
                     raise BadInputsError(
                         "More than %d edited inputs. Use fewer or shorter seeds, or a smaller "
-                        "catalog." % MAX_VARIANTS)
+                        "catalog." % MAX_VARIANTS
+                    )
     return variants
 
 
@@ -249,7 +280,9 @@ def build_in_subprocess(seeds, items, python=None, timeout=BUILD_TIMEOUT):
         in_path, out_path = os.path.join(tmp, "in.json"), os.path.join(tmp, "out.json")
         with open(in_path, "w", encoding="utf-8") as handle:
             json.dump({"seeds": seeds, "items": items}, handle)
-        proc = _start([python or sys.executable, "-I", os.path.abspath(__file__), "build", in_path, out_path])
+        proc = _start(
+            [python or sys.executable, "-I", os.path.abspath(__file__), "build", in_path, out_path]
+        )
         try:
             proc.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -257,7 +290,8 @@ def build_in_subprocess(seeds, items, python=None, timeout=BUILD_TIMEOUT):
             raise BadInputsError(
                 "Building the edited inputs took longer than %d seconds, which is what a "
                 "catalog regular expression that backtracks badly looks like. Run it again "
-                "with a smaller catalog to find the entry." % timeout)
+                "with a smaller catalog to find the entry." % timeout
+            )
         if proc.returncode != 0 or not os.path.exists(out_path):
             raise BadInputsError("Building the edited inputs failed (exit %s)." % proc.returncode)
         with open(out_path, encoding="utf-8") as handle:
@@ -270,6 +304,7 @@ def build_in_subprocess(seeds, items, python=None, timeout=BUILD_TIMEOUT):
 # --------------------------------------------------------------------------
 # Running your code (worker subprocess, one time limit per input)
 # --------------------------------------------------------------------------
+
 
 def _resolve(spec, sys_path):
     for p in reversed(sys_path or []):
@@ -336,13 +371,17 @@ def _work_main(spec_path, variants_path, start):
                 result = getattr(result, after[1:])() if after.startswith(".") else hook(result)
             status = "accepted"
         except (Exception, SystemExit) as exc:
-            status = "rejected" if any(c.__name__ in names for c in type(exc).__mro__) else "other_error"
+            status = (
+                "rejected" if any(c.__name__ in names for c in type(exc).__mro__) else "other_error"
+            )
         say({"i": i, "r": status})
     return 0
 
 
 def _start(argv, cwd=None):
-    kwargs = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=cwd)
+    kwargs = dict(
+        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, cwd=cwd
+    )
     if os.name == "nt":
         kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
     else:
@@ -354,10 +393,12 @@ def _kill_tree(proc):
     """Kill the process and everything it started. A plain kill leaves grandchildren alive on Windows."""
     try:
         if os.name == "nt":
-            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                           capture_output=True, timeout=30)
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True, timeout=30
+            )
         else:
             import signal
+
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
     except Exception:
         pass
@@ -395,8 +436,19 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
             json.dump(texts, handle)
         i, restarts = 0, 0
         while i < len(texts):
-            proc = _start([python or sys.executable, "-I", "-B", os.path.abspath(__file__),
-                           "work", spec_path, var_path, str(i)], cwd=workdir)
+            proc = _start(
+                [
+                    python or sys.executable,
+                    "-I",
+                    "-B",
+                    os.path.abspath(__file__),
+                    "work",
+                    spec_path,
+                    var_path,
+                    str(i),
+                ],
+                cwd=workdir,
+            )
             lines = queue.Queue()
 
             def pump(stream=proc.stdout, sink=lines):
@@ -412,13 +464,17 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                         raw = lines.get(timeout=budget)
                     except queue.Empty:
                         if not ready:
-                            raise BadInputsError("%s took longer than %d seconds to load."
-                                                 % (spec["target"], FIRST_RESULT_GRACE))
+                            raise BadInputsError(
+                                "%s took longer than %d seconds to load."
+                                % (spec["target"], FIRST_RESULT_GRACE)
+                            )
                         problem = "timeout"
                         break
                     if raw is None:
                         if not ready:
-                            raise BadInputsError("The worker exited while loading %s." % spec["target"])
+                            raise BadInputsError(
+                                "The worker exited while loading %s." % spec["target"]
+                            )
                         problem = "crashed"
                         break
                     try:
@@ -428,8 +484,14 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                     if not isinstance(msg, dict):
                         continue
                     if "fatal" in msg:
-                        raise BadInputsError("Could not load the %s %s: %s" % (msg.get("what", "target"),
-                                                         msg.get("name", spec["target"]), msg["fatal"]))
+                        raise BadInputsError(
+                            "Could not load the %s %s: %s"
+                            % (
+                                msg.get("what", "target"),
+                                msg.get("name", spec["target"]),
+                                msg["fatal"],
+                            )
+                        )
                     if msg.get("ready"):
                         ready, budget = True, timeout
                         continue
@@ -462,11 +524,13 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
 # Putting it together
 # --------------------------------------------------------------------------
 
+
 def read_seeds(path):
     """One seed per file in a folder (sorted, not recursive), or the one file itself. UTF-8 only."""
     if os.path.isdir(path):
-        files = sorted(os.path.join(path, n) for n in os.listdir(path)
-                       if os.path.isfile(os.path.join(path, n)))
+        files = sorted(
+            os.path.join(path, n) for n in os.listdir(path) if os.path.isfile(os.path.join(path, n))
+        )
     elif os.path.isfile(path):
         files = [path]
     else:
@@ -474,14 +538,18 @@ def read_seeds(path):
     if not files:
         raise BadInputsError("No seed files in %s" % path)
     if len(files) > 200:
-        raise BadInputsError("%d seed files in %s: at most 200, so the run stays readable." % (len(files), path))
+        raise BadInputsError(
+            "%d seed files in %s: at most 200, so the run stays readable." % (len(files), path)
+        )
     seeds = []
     for file in files:
         with open(file, "rb") as handle:
             raw = handle.read(MAX_SEED_BYTES + 1)
         if len(raw) > MAX_SEED_BYTES:
-            raise BadInputsError("%s is larger than %d KB. Use a smaller sample: every edited input "
-                                 "is a full copy of the seed." % (file, MAX_SEED_BYTES // 1024))
+            raise BadInputsError(
+                "%s is larger than %d KB. Use a smaller sample: every edited input "
+                "is a full copy of the seed." % (file, MAX_SEED_BYTES // 1024)
+            )
         try:
             seeds.append(raw.decode("utf-8-sig"))
         except UnicodeDecodeError:
@@ -489,8 +557,19 @@ def read_seeds(path):
     return seeds
 
 
-def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, reference=None,
-                   timeout=DEFAULT_TIMEOUT, python=None, sys_path=None, out_dir=None, progress=None):
+def run_bad_inputs(
+    target,
+    seeds,
+    items,
+    reject=("ValueError",),
+    after=None,
+    reference=None,
+    timeout=DEFAULT_TIMEOUT,
+    python=None,
+    sys_path=None,
+    out_dir=None,
+    progress=None,
+):
     """
     Build the edited inputs, run the target (and the reference, if any) on each,
     and return everything the report needs. `out_dir` receives results.jsonl,
@@ -515,26 +594,68 @@ def run_bad_inputs(target, seeds, items, reject=("ValueError",), after=None, ref
     texts = [v["text"] for v in variants]
     with open(results_path, "w", encoding="utf-8") as sink:
         for v in variants:
-            sink.write(json.dumps({"variant": v["id"], "seed": v["seed"], "text": v["text"],
-                                   "entries": [items[e]["name"] for e in v["entries"]]}) + "\n")
+            sink.write(
+                json.dumps(
+                    {
+                        "variant": v["id"],
+                        "seed": v["seed"],
+                        "text": v["text"],
+                        "entries": [items[e]["name"] for e in v["entries"]],
+                    }
+                )
+                + "\n"
+            )
 
         def writer(label):
             def write(i, status):
                 sink.write(json.dumps({"pass": label, "i": i, "status": status}) + "\n")
                 sink.flush()
+
             return write
 
-        spec = {"target": target, "after": after, "reject": list(reject), "sys_path": sys_path or []}
-        t_status, aborted = run_pass(spec, texts, python, timeout, writer("target"),
-                                     (lambda d, n: progress("target", d, n)) if progress else None)
+        spec = {
+            "target": target,
+            "after": after,
+            "reject": list(reject),
+            "sys_path": sys_path or [],
+        }
+        t_status, aborted = run_pass(
+            spec,
+            texts,
+            python,
+            timeout,
+            writer("target"),
+            (lambda d, n: progress("target", d, n)) if progress else None,
+        )
         r_status, r_aborted = None, False
         if reference:
-            rspec = {"target": reference, "after": None, "reject": list(reject), "sys_path": sys_path or []}
-            r_status, r_aborted = run_pass(rspec, texts, python, timeout, writer("reference"),
-                                           (lambda d, n: progress("reference", d, n)) if progress else None)
-    return {"target": target, "reference": reference, "seeds": len(seeds), "seed_texts": seeds, "items": items,
-            "variants": variants, "target_status": t_status, "reference_status": r_status,
-            "aborted": aborted or r_aborted, "out_dir": out_dir, "results_path": results_path}
+            rspec = {
+                "target": reference,
+                "after": None,
+                "reject": list(reject),
+                "sys_path": sys_path or [],
+            }
+            r_status, r_aborted = run_pass(
+                rspec,
+                texts,
+                python,
+                timeout,
+                writer("reference"),
+                (lambda d, n: progress("reference", d, n)) if progress else None,
+            )
+    return {
+        "target": target,
+        "reference": reference,
+        "seeds": len(seeds),
+        "seed_texts": seeds,
+        "items": items,
+        "variants": variants,
+        "target_status": t_status,
+        "reference_status": r_status,
+        "aborted": aborted or r_aborted,
+        "out_dir": out_dir,
+        "results_path": results_path,
+    }
 
 
 def _show_edit(seed, edited, radius=30):
@@ -560,20 +681,35 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
     for s in t:
         counts[s] = counts.get(s, 0) + 1
     out = []
-    out.append("qikly --bad-inputs: %s on %d seed(s), %d distinct edited inputs"
-               % (result["target"], result["seeds"], len(variants)))
-    out.append("  accepted %d | rejected %d | other error %d | crashed %d | timeout %d | not run %d" % (
-        counts.get("accepted", 0), counts.get("rejected", 0), counts.get("other_error", 0),
-        counts.get("crashed", 0), counts.get("timeout", 0), counts.get("not_run", 0)))
+    out.append(
+        "qikly --bad-inputs: %s on %d seed(s), %d distinct edited inputs"
+        % (result["target"], result["seeds"], len(variants))
+    )
+    out.append(
+        "  accepted %d | rejected %d | other error %d | crashed %d | timeout %d | not run %d"
+        % (
+            counts.get("accepted", 0),
+            counts.get("rejected", 0),
+            counts.get("other_error", 0),
+            counts.get("crashed", 0),
+            counts.get("timeout", 0),
+            counts.get("not_run", 0),
+        )
+    )
     if result["aborted"]:
-        out.append("  Stopped early: too many hangs or crashes. The inputs after the stop were not run.")
-    lenient = (len(variants) >= ACCEPTS_ALMOST_ALL_MIN_VARIANTS
-               and counts.get("accepted", 0) >= ACCEPTS_ALMOST_ALL * len(variants))
+        out.append(
+            "  Stopped early: too many hangs or crashes. The inputs after the stop were not run."
+        )
+    lenient = len(variants) >= ACCEPTS_ALMOST_ALL_MIN_VARIANTS and counts.get(
+        "accepted", 0
+    ) >= ACCEPTS_ALMOST_ALL * len(variants)
     if lenient:
-        out.append("Your code accepted nearly every edited input (%d of %d). If it is meant to reject bad "
-                   "input, it may signal that by returning a value instead of raising, which needs a small "
-                   "wrapper that raises an exception, or it may not check its input at all."
-                   % (counts.get("accepted", 0), len(variants)))
+        out.append(
+            "Your code accepted nearly every edited input (%d of %d). If it is meant to reject bad "
+            "input, it may signal that by returning a value instead of raising, which needs a small "
+            "wrapper that raises an exception, or it may not check its input at all."
+            % (counts.get("accepted", 0), len(variants))
+        )
     out.append("")
 
     def families(indices):
@@ -585,21 +721,27 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
 
     def more_line(listed):
         if len(listed) > MAX_FAMILIES_SHOWN:
-            out.append("  ... and %d more families (every edited input is in the results file below)"
-                       % (len(listed) - MAX_FAMILIES_SHOWN))
+            out.append(
+                "  ... and %d more families (every edited input is in the results file below)"
+                % (len(listed) - MAX_FAMILIES_SHOWN)
+            )
 
     if r is None:
-        out.append("No reference was given, so nothing below is called a bug. Accepting an edited "
-                   "input is only a problem when a rule says it must be rejected, and a lenient but "
-                   "correct implementation accepts many of them."
-                   + ("" if lenient else " Read the families, not the counts."))
+        out.append(
+            "No reference was given, so nothing below is called a bug. Accepting an edited "
+            "input is only a problem when a rule says it must be rejected, and a lenient but "
+            "correct implementation accepts many of them."
+            + ("" if lenient else " Read the families, not the counts.")
+        )
         accepted = [k for k, s in enumerate(t) if s == "accepted"]
         out.append("")
         listed = sorted(families(accepted), key=lambda kv: items[kv[0]].get("expected") != "reject")
         if lenient:
             flagged = [kv for kv in listed if items[kv[0]].get("expected") == "reject"]
-            out.append("The list of accepted edits by family is left out: it would repeat almost every edit."
-                       + (" Families the catalog marks reject are listed below." if flagged else ""))
+            out.append(
+                "The list of accepted edits by family is left out: it would repeat almost every edit."
+                + (" Families the catalog marks reject are listed below." if flagged else "")
+            )
             listed = flagged
         else:
             out.append("Accepted edited inputs by family (an input can belong to several):")
@@ -610,8 +752,10 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
                 note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
                 out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
                 for k in ks[:examples]:
-                    out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]],
-                                                        variants[k]["text"]))
+                    out.append(
+                        "      %s"
+                        % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"])
+                    )
             more_line(listed)
     else:
         refused = [k for k, s in enumerate(r) if s == "rejected"]
@@ -619,29 +763,51 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
         rc = {}
         for st in r:
             rc[st] = rc.get(st, 0) + 1
-        out.append("Reference %s: rejected %d | accepted %d | other error %d | crashed %d | timeout %d | not run %d" % (
-            result["reference"], rc.get("rejected", 0), rc.get("accepted", 0), rc.get("other_error", 0),
-            rc.get("crashed", 0), rc.get("timeout", 0), rc.get("not_run", 0)))
+        out.append(
+            "Reference %s: rejected %d | accepted %d | other error %d | crashed %d | timeout %d | not run %d"
+            % (
+                result["reference"],
+                rc.get("rejected", 0),
+                rc.get("accepted", 0),
+                rc.get("other_error", 0),
+                rc.get("crashed", 0),
+                rc.get("timeout", 0),
+                rc.get("not_run", 0),
+            )
+        )
         unclean = sum(rc.get(k, 0) for k in ("other_error", "crashed", "timeout", "not_run"))
         if unclean * 2 > len(r):
-            out.append("WARNING: the reference did not run cleanly on most inputs, so the list below says "
-                       "little. Check the reference name and signature, and that a reference "
-                       "which raises its own exception class has that name in reject=.")
+            out.append(
+                "WARNING: the reference did not run cleanly on most inputs, so the list below says "
+                "little. Check the reference name and signature, and that a reference "
+                "which raises its own exception class has that name in reject=."
+            )
         elif not refused:
-            out.append("Note: the reference rejected nothing. If it should reject some of these inputs, "
-                       "check that it raises the exception named in reject=.")
-        out.append("%d of the inputs the reference rejects are accepted by your code." % len(candidates))
-        out.append("These are candidates, not bugs: the two may follow different versions of the "
-                   "rules. Check each by hand before you rely on it.")
+            out.append(
+                "Note: the reference rejected nothing. If it should reject some of these inputs, "
+                "check that it raises the exception named in reject=."
+            )
+        out.append(
+            "%d of the inputs the reference rejects are accepted by your code." % len(candidates)
+        )
+        out.append(
+            "These are candidates, not bugs: the two may follow different versions of the "
+            "rules. Check each by hand before you rely on it."
+        )
         out.append("")
         if not candidates:
             out.append("  none")
-        listed = sorted(families(candidates), key=lambda kv: items[kv[0]].get("expected") != "reject")
+        listed = sorted(
+            families(candidates), key=lambda kv: items[kv[0]].get("expected") != "reject"
+        )
         for e, ks in listed[:MAX_FAMILIES_SHOWN]:
             note = "  [catalog says reject]" if items[e].get("expected") == "reject" else ""
             out.append("  %s: %d%s" % (items[e]["name"], len(ks), note))
             for k in ks[:examples]:
-                out.append("      %s" % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"]))
+                out.append(
+                    "      %s"
+                    % _show_edit(result["seed_texts"][variants[k]["seed"]], variants[k]["text"])
+                )
         more_line(listed)
     out.append("")
     out.append("Every edited input and its result: %s" % result["results_path"])
@@ -667,9 +833,11 @@ SPEC_USAGE = (
     "  qikly --bad-inputs target=parser:parse seeds=samples/\n"
     "  qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10\n"
     "  qikly --bad-inputs my_check.yaml\n"
-    "Keys:\n" + "".join("  %-10s %s\n" % (k, v) for k, v in SPEC_KEYS.items()) +
-    "A config file holds the same keys. Several runs: put them under `runs:` as a list, with shared keys at the "
-    "top. Relative paths in a config file are relative to the file; on the command line, to where you ran it.")
+    "Keys:\n"
+    + "".join("  %-10s %s\n" % (k, v) for k, v in SPEC_KEYS.items())
+    + "A config file holds the same keys. Several runs: put them under `runs:` as a list, with shared keys at the "
+    "top. Relative paths in a config file are relative to the file; on the command line, to where you ran it."
+)
 
 
 def _looks_like_path(value):
@@ -681,7 +849,10 @@ def _resolve_run(raw, base):
     """One run from a mapping of keys: validated, typed, paths made absolute against `base`."""
     unknown = [k for k in raw if k not in SPEC_KEYS]
     if unknown:
-        raise BadInputsError("Unknown key %s. Keys: %s." % (", ".join(repr(k) for k in unknown), ", ".join(SPEC_KEYS)))
+        raise BadInputsError(
+            "Unknown key %s. Keys: %s."
+            % (", ".join(repr(k) for k in unknown), ", ".join(SPEC_KEYS))
+        )
     for needed in ("target", "seeds"):
         if not raw.get(needed):
             raise BadInputsError("Missing %r.\n%s" % (needed, SPEC_USAGE))
@@ -700,17 +871,23 @@ def _resolve_run(raw, base):
     try:
         timeout = int(timeout)
     except (TypeError, ValueError):
-        raise BadInputsError("timeout needs a whole number of seconds, 1 or more, not %r." % (timeout,))
+        raise BadInputsError(
+            "timeout needs a whole number of seconds, 1 or more, not %r." % (timeout,)
+        )
     if timeout < 1:
-        raise BadInputsError("timeout needs a whole number of seconds, 1 or more, not %d." % timeout)
+        raise BadInputsError(
+            "timeout needs a whole number of seconds, 1 or more, not %d." % timeout
+        )
     reject = raw.get("reject", "ValueError")
     if isinstance(reject, str):
         names = reject.split(",")
     elif isinstance(reject, list) and all(isinstance(n, str) for n in reject):
         names = reject
     else:
-        raise BadInputsError("reject must be a comma-separated string or a list of exception class names, such as "
-                             "ValueError.")
+        raise BadInputsError(
+            "reject must be a comma-separated string or a list of exception class names, such as "
+            "ValueError."
+        )
     reject = [n.strip() for n in names if n.strip()]
     if not reject:
         raise BadInputsError("reject needs at least one exception class name, such as ValueError.")
@@ -722,10 +899,17 @@ def _resolve_run(raw, base):
     if reference and _looks_like_path(str(reference)):
         head, _, attr = str(reference).rpartition(":")
         reference = where(head) + ":" + attr
-    return {"name": raw.get("name"), "target": target, "seeds": where(str(raw["seeds"])), "reject": reject,
-            "after": after, "reference": reference or None,
-            "catalog": where(str(raw["catalog"])) if raw.get("catalog") else None, "timeout": timeout,
-            "base": base}
+    return {
+        "name": raw.get("name"),
+        "target": target,
+        "seeds": where(str(raw["seeds"])),
+        "reject": reject,
+        "after": after,
+        "reference": reference or None,
+        "catalog": where(str(raw["catalog"])) if raw.get("catalog") else None,
+        "timeout": timeout,
+        "base": base,
+    }
 
 
 def parse_spec(words, cwd):
@@ -739,8 +923,10 @@ def parse_spec(words, cwd):
     if len(words) == 1 and "=" not in words[0]:
         path = words[0] if os.path.isabs(words[0]) else os.path.join(cwd, words[0])
         if not (words[0].lower().endswith((".yaml", ".yml", ".json")) or os.path.isfile(path)):
-            raise BadInputsError("Expected key=value words or the path of a config file, got %r.\n%s"
-                                 % (words[0], SPEC_USAGE))
+            raise BadInputsError(
+                "Expected key=value words or the path of a config file, got %r.\n%s"
+                % (words[0], SPEC_USAGE)
+            )
         import yaml
 
         try:

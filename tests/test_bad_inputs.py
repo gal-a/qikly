@@ -9,6 +9,7 @@ subprocess with a time limit, that an input two entries produce is counted
 once, and that the report never calls anything a bug without a reference.
 Nothing here needs a model or a network.
 """
+
 import json
 import os
 import textwrap
@@ -29,6 +30,7 @@ def _write(path, text):
 # The catalog
 # --------------------------------------------------------------------------
 
+
 def test_the_starter_catalog_is_valid_unique_and_all_report_only():
     items = bi.starter_catalog()
     assert len(items) == 121
@@ -44,24 +46,29 @@ def test_the_starter_catalog_on_a_fixed_seed_does_not_drift():
     assert len(variants) == 99
 
 
-@pytest.mark.parametrize("entry,fragment", [
-    ("not a mapping", "mapping"),
-    ({"op": "delete", "regex": "x"}, "no name"),
-    ({"name": "n", "op": "shuffle"}, "op must be"),
-    ({"name": "n", "op": "insert"}, "needs where"),
-    ({"name": "n", "op": "delete"}, "needs a regex"),
-    ({"name": "n", "op": "delete", "regex": "("}, "does not compile"),
-    ({"name": "n", "op": "delete", "regex": "x", "expected": "maybe"}, "expected must be"),
-    ({"name": "n", "op": "delete", "regex": "x", "text": 3}, "text must be"),
-])
+@pytest.mark.parametrize(
+    "entry,fragment",
+    [
+        ("not a mapping", "mapping"),
+        ({"op": "delete", "regex": "x"}, "no name"),
+        ({"name": "n", "op": "shuffle"}, "op must be"),
+        ({"name": "n", "op": "insert"}, "needs where"),
+        ({"name": "n", "op": "delete"}, "needs a regex"),
+        ({"name": "n", "op": "delete", "regex": "("}, "does not compile"),
+        ({"name": "n", "op": "delete", "regex": "x", "expected": "maybe"}, "expected must be"),
+        ({"name": "n", "op": "delete", "regex": "x", "text": 3}, "text must be"),
+    ],
+)
 def test_an_unusable_entry_says_why(entry, fragment):
     assert fragment in bi.entry_problem(entry)
 
 
 def test_check_catalog_names_every_problem_and_repeated_names():
-    items = [{"name": "a", "op": "delete", "regex": "x"},
-             {"name": "a", "op": "delete", "regex": "y"},
-             {"name": "b", "op": "shuffle"}]
+    items = [
+        {"name": "a", "op": "delete", "regex": "x"},
+        {"name": "a", "op": "delete", "regex": "y"},
+        {"name": "b", "op": "shuffle"},
+    ]
     with pytest.raises(bi.BadInputsError) as caught:
         bi.check_catalog(items)
     message = str(caught.value)
@@ -83,6 +90,7 @@ def test_a_catalog_file_loads_as_a_list_or_under_entries(tmp_path):
 # --------------------------------------------------------------------------
 # The four operations
 # --------------------------------------------------------------------------
+
 
 def _entry(op, **more):
     base = {"name": "e", "op": op, "regex": "", "text": ""}
@@ -114,8 +122,10 @@ def test_matches_are_capped_and_the_first_ones_win():
 
 
 def test_an_input_two_entries_make_is_one_variant_attributed_to_both():
-    items = [{"name": "first", "op": "delete", "regex": "="},
-             {"name": "second", "op": "replace", "regex": "=", "text": ""}]
+    items = [
+        {"name": "first", "op": "delete", "regex": "="},
+        {"name": "second", "op": "replace", "regex": "=", "text": ""},
+    ]
     variants = bi.build_variants(["a=b"], items)
     assert len(variants) == 1
     assert variants[0]["text"] == "ab" and variants[0]["entries"] == [0, 1]
@@ -137,6 +147,7 @@ def test_too_many_edited_inputs_is_refused(monkeypatch):
 # --------------------------------------------------------------------------
 # Seeds
 # --------------------------------------------------------------------------
+
 
 def test_seeds_from_a_folder_are_sorted_and_a_bom_is_dropped(tmp_path):
     (tmp_path / "s").mkdir()
@@ -163,7 +174,7 @@ def test_bad_seeds_are_refused_with_a_reason(tmp_path):
 # Running the code under test
 # --------------------------------------------------------------------------
 
-TARGET = textwrap.dedent('''
+TARGET = textwrap.dedent("""
     import os, time
 
     class Result:
@@ -188,14 +199,16 @@ TARGET = textwrap.dedent('''
     def strict(text):
         if not text.endswith("!"):
             raise ValueError("reference rejects")
-''')
+""")
 
-ENTRIES = [{"name": "bang", "op": "insert", "where": "end", "text": "!"},
-           {"name": "question", "op": "insert", "where": "end", "text": "?"},
-           {"name": "key", "op": "insert", "where": "end", "text": "K"},
-           {"name": "exit", "op": "insert", "where": "end", "text": "X"},
-           {"name": "zed", "op": "insert", "where": "end", "text": "Z"},
-           {"name": "hang", "op": "insert", "where": "end", "text": "H"}]
+ENTRIES = [
+    {"name": "bang", "op": "insert", "where": "end", "text": "!"},
+    {"name": "question", "op": "insert", "where": "end", "text": "?"},
+    {"name": "key", "op": "insert", "where": "end", "text": "K"},
+    {"name": "exit", "op": "insert", "where": "end", "text": "X"},
+    {"name": "zed", "op": "insert", "where": "end", "text": "Z"},
+    {"name": "hang", "op": "insert", "where": "end", "text": "H"},
+]
 
 
 def _target(tmp_path):
@@ -203,21 +216,32 @@ def _target(tmp_path):
 
 
 def test_every_outcome_is_told_apart_and_none_is_called_accepted_by_mistake(tmp_path):
-    result = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES, timeout=2,
-                               out_dir=str(tmp_path / "out"))
+    result = bi.run_bad_inputs(
+        _target(tmp_path), ["ok"], ENTRIES, timeout=2, out_dir=str(tmp_path / "out")
+    )
     got = dict(zip([v["text"] for v in result["variants"]], result["target_status"]))
-    assert got == {"ok!": "accepted", "ok?": "rejected", "okK": "other_error",
-                   "okX": "crashed", "okZ": "accepted", "okH": "timeout"}
+    assert got == {
+        "ok!": "accepted",
+        "ok?": "rejected",
+        "okK": "other_error",
+        "okX": "crashed",
+        "okZ": "accepted",
+        "okH": "timeout",
+    }
     assert result["aborted"] is False
 
 
 def test_results_are_written_to_a_file_as_they_arrive(tmp_path):
-    result = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:3], timeout=2,
-                               out_dir=str(tmp_path / "out"))
+    result = bi.run_bad_inputs(
+        _target(tmp_path), ["ok"], ENTRIES[:3], timeout=2, out_dir=str(tmp_path / "out")
+    )
     lines = [json.loads(l) for l in open(result["results_path"], encoding="utf-8")]
     assert [l["text"] for l in lines if "variant" in l] == ["ok!", "ok?", "okK"]
     assert [l["status"] for l in lines if l.get("pass") == "target"] == [
-        "accepted", "rejected", "other_error"]
+        "accepted",
+        "rejected",
+        "other_error",
+    ]
 
 
 def test_the_default_output_folder_is_new_every_time_and_not_in_the_project(tmp_path):
@@ -235,7 +259,9 @@ def test_a_hook_that_raises_counts_as_rejected(tmp_path):
 
 
 def test_the_reject_names_decide_what_rejected_means(tmp_path):
-    only_key = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:3], reject=("KeyError",), timeout=2)
+    only_key = bi.run_bad_inputs(
+        _target(tmp_path), ["ok"], ENTRIES[:3], reject=("KeyError",), timeout=2
+    )
     got = dict(zip([v["text"] for v in only_key["variants"]], only_key["target_status"]))
     assert got == {"ok!": "accepted", "ok?": "other_error", "okK": "rejected"}
 
@@ -261,6 +287,7 @@ def test_too_many_crashes_stop_the_run_instead_of_running_forever(tmp_path, monk
 # The report
 # --------------------------------------------------------------------------
 
+
 def test_without_a_reference_nothing_is_called_a_bug(tmp_path):
     result = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:3], timeout=2)
     report = bi.format_report(result)
@@ -270,8 +297,13 @@ def test_without_a_reference_nothing_is_called_a_bug(tmp_path):
 
 
 def test_with_a_reference_only_what_it_rejects_is_a_candidate(tmp_path):
-    result = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:1] + ENTRIES[4:5], timeout=2,
-                               reference=_write(tmp_path / "toy.py", TARGET) + ":strict")
+    result = bi.run_bad_inputs(
+        _target(tmp_path),
+        ["ok"],
+        ENTRIES[:1] + ENTRIES[4:5],
+        timeout=2,
+        reference=_write(tmp_path / "toy.py", TARGET) + ":strict",
+    )
     report = bi.format_report(result)
     assert "candidates, not bugs" in report
     assert "zed: 1" in report and "bang" not in report.split("candidates")[1]
@@ -297,6 +329,7 @@ def test_the_module_never_touches_acceptance_criteria():
 # The command line
 # --------------------------------------------------------------------------
 
+
 def _main(argv, monkeypatch):
     monkeypatch.setattr("sys.argv", ["qikly"] + argv)
     return cli.main()
@@ -306,13 +339,17 @@ def _main(argv, monkeypatch):
 # Community catalogs (docs/bad_input_catalogs)
 # --------------------------------------------------------------------------
 
-CATALOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                           "docs", "bad_input_catalogs")
+CATALOG_DIR = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "bad_input_catalogs"
+)
 
 
 def _catalog_files():
-    return sorted(os.path.join(CATALOG_DIR, n) for n in os.listdir(CATALOG_DIR)
-                  if n.endswith((".yaml", ".yml", ".json")))
+    return sorted(
+        os.path.join(CATALOG_DIR, n)
+        for n in os.listdir(CATALOG_DIR)
+        if n.endswith((".yaml", ".yml", ".json"))
+    )
 
 
 def test_there_is_a_catalog_folder_with_at_least_one_catalog():
@@ -332,23 +369,39 @@ def test_every_community_catalog_is_valid_and_keeps_its_examples(path):
     for item in items:
         assert item.get("expected", "report_only") == "report_only", (
             "%s: %s says reject. Leave the default until a reference rejects every edited input "
-            "the entry makes, and a maintainer upgrades it." % (os.path.basename(path), item["name"]))
+            "the entry makes, and a maintainer upgrades it."
+            % (os.path.basename(path), item["name"])
+        )
         assert item.get("example"), "%s: %s has no example" % (os.path.basename(path), item["name"])
         example = item["example"]
         assert example["result"] in bi.apply_entry(example["seed"], item), (
-            "%s: %s does not produce its own example" % (os.path.basename(path), item["name"]))
+            "%s: %s does not produce its own example" % (os.path.basename(path), item["name"])
+        )
+
+
+def test_the_catalogs_readme_lists_every_catalog():
+    readme = open(os.path.join(CATALOG_DIR, "README.md"), encoding="utf-8").read()
+    for path in _catalog_files():
+        name = os.path.basename(path)
+        assert "[%s](%s)" % (name, name) in readme, (
+            "%s is missing from docs/bad_input_catalogs/README.md" % name
+        )
 
 
 # --------------------------------------------------------------------------
 # Found by the audit of the first version
 # --------------------------------------------------------------------------
 
+
 def _statuses(result):
     return dict(zip([v["text"] for v in result["variants"]], result["target_status"]))
 
 
 def test_output_at_import_time_or_straight_to_fd_1_cannot_corrupt_the_results(tmp_path):
-    noisy = _write(tmp_path / "noisy.py", textwrap.dedent('''
+    noisy = (
+        _write(
+            tmp_path / "noisy.py",
+            textwrap.dedent("""
         import os
         print(1)
         os.write(1, b"junk without a newline")
@@ -356,33 +409,52 @@ def test_output_at_import_time_or_straight_to_fd_1_cannot_corrupt_the_results(tm
             os.write(1, b"x")
             os.write(2, b"y")
             return text
-    ''')) + ":parse"
+    """),
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(noisy, ["ok"], ENTRIES[:2], timeout=5)
     assert _statuses(result) == {"ok!": "accepted", "ok?": "accepted"}
 
 
 def test_how_long_the_import_takes_is_not_charged_to_the_first_input(tmp_path):
-    slow = _write(tmp_path / "slow.py", textwrap.dedent('''
+    slow = (
+        _write(
+            tmp_path / "slow.py",
+            textwrap.dedent("""
         import time
         time.sleep(3)
         def parse(text):
             return text
-    ''')) + ":parse"
+    """),
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(slow, ["ok"], ENTRIES[:1], timeout=1)
     assert _statuses(result) == {"ok!": "accepted"}
 
 
 def test_a_file_called_like_a_standard_module_does_not_replace_it(tmp_path):
     (tmp_path / "lib").mkdir()
-    target = _write(tmp_path / "lib" / "re.py", "def parse(t):\n    import re\n    return re.compile('x')\n") + ":parse"
+    target = (
+        _write(
+            tmp_path / "lib" / "re.py", "def parse(t):\n    import re\n    return re.compile('x')\n"
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(target, ["ok"], ENTRIES[:1], timeout=5)
     assert _statuses(result) == {"ok!": "accepted"}
 
 
-def test_the_target_runs_in_a_temporary_folder_so_it_cannot_write_into_the_project(tmp_path, monkeypatch):
+def test_the_target_runs_in_a_temporary_folder_so_it_cannot_write_into_the_project(
+    tmp_path, monkeypatch
+):
     project = tmp_path / "project"
     project.mkdir()
-    toy = _write(tmp_path / "toy.py", "def parse(t):\n    open('side_effect.txt', 'w').write(t)\n    return t\n")
+    toy = _write(
+        tmp_path / "toy.py",
+        "def parse(t):\n    open('side_effect.txt', 'w').write(t)\n    return t\n",
+    )
     monkeypatch.chdir(project)
     result = bi.run_bad_inputs(toy + ":parse", ["ok"], ENTRIES[:1], timeout=5)
     assert _statuses(result) == {"ok!": "accepted"}
@@ -399,8 +471,14 @@ def test_pythonpath_entries_reach_the_worker(tmp_path, monkeypatch):
 
 def test_crlf_and_nul_in_a_seed_survive_to_the_target(tmp_path):
     seed = "a\r\nb\x00c\r\n"
-    echo = _write(tmp_path / "echo.py", "def parse(t):\n    if chr(0) not in t or chr(13) + chr(10) not in t:\n"
-                  "        raise KeyError(repr(t))\n    return t\n") + ":parse"
+    echo = (
+        _write(
+            tmp_path / "echo.py",
+            "def parse(t):\n    if chr(0) not in t or chr(13) + chr(10) not in t:\n"
+            "        raise KeyError(repr(t))\n    return t\n",
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(echo, [seed], ENTRIES[:1], timeout=5)
     assert [v["text"] for v in result["variants"]] == [seed + "!"]
     assert result["target_status"] == ["accepted"]
@@ -437,7 +515,9 @@ def test_a_reference_that_rejects_nothing_is_flagged(tmp_path):
 def test_a_stopped_run_says_so_in_the_report(tmp_path, monkeypatch):
     monkeypatch.setattr(bi, "MAX_WORKER_RESTARTS", 2)
     crash = _write(tmp_path / "crash.py", "import os\ndef f(t):\n    os._exit(3)\n") + ":f"
-    result = bi.run_bad_inputs(crash, ["abcdef"], [{"name": "d", "op": "delete", "regex": "."}], timeout=5)
+    result = bi.run_bad_inputs(
+        crash, ["abcdef"], [{"name": "d", "op": "delete", "regex": "."}], timeout=5
+    )
     assert "Stopped early" in bi.format_report(result)
 
 
@@ -450,9 +530,12 @@ def test_a_worker_is_not_left_running_when_loading_fails(tmp_path):
 # The report when the target accepts almost everything, and a long list
 # --------------------------------------------------------------------------
 
+
 def test_a_target_that_accepts_nearly_everything_gets_a_notice_and_no_long_list(tmp_path):
     never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
-    result = bi.run_bad_inputs(never_raises, ["Alice <alice@example.com>"], bi.starter_catalog(), timeout=5)
+    result = bi.run_bad_inputs(
+        never_raises, ["Alice <alice@example.com>"], bi.starter_catalog(), timeout=5
+    )
     report = bi.format_report(result)
     assert "accepted nearly every edited input" in report
     assert "may signal that by returning a value" in report
@@ -471,9 +554,17 @@ def test_a_small_run_does_not_trigger_the_notice(tmp_path):
 def test_a_long_family_list_is_cut_and_says_how_many_more(tmp_path):
     # 20 entries, so 20 families of accepted inputs from the seed "ok"; every edit of the seed "bad" is rejected,
     # which keeps the accepted share at half, below the notice for a target that accepts nearly everything.
-    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)} for i in range(20)]
-    picky = _write(tmp_path / "picky.py",
-                   "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n") + ":parse"
+    entries = [
+        {"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)}
+        for i in range(20)
+    ]
+    picky = (
+        _write(
+            tmp_path / "picky.py",
+            "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n",
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(picky, ["ok", "bad"], entries, timeout=5)
     report = bi.format_report(result)
     assert "accepted nearly every" not in report
@@ -483,9 +574,20 @@ def test_a_long_family_list_is_cut_and_says_how_many_more(tmp_path):
 
 def test_with_a_reference_the_candidates_are_still_listed_when_everything_is_accepted(tmp_path):
     never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
-    strict = _write(tmp_path / "ref.py", "def check(t):\n    if t.endswith('!'):\n        raise ValueError(t)\n") + ":check"
-    entries = [{"name": "bang %02d" % i, "op": "insert", "where": "end", "text": "!"} for i in range(1)]
-    entries += [{"name": "quiet %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)} for i in range(25)]
+    strict = (
+        _write(
+            tmp_path / "ref.py",
+            "def check(t):\n    if t.endswith('!'):\n        raise ValueError(t)\n",
+        )
+        + ":check"
+    )
+    entries = [
+        {"name": "bang %02d" % i, "op": "insert", "where": "end", "text": "!"} for i in range(1)
+    ]
+    entries += [
+        {"name": "quiet %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)}
+        for i in range(25)
+    ]
     result = bi.run_bad_inputs(never_raises, ["ok"], entries, timeout=5, reference=strict)
     report = bi.format_report(result)
     assert "accepted nearly every edited input" in report
@@ -501,9 +603,20 @@ def test_with_a_reference_the_candidates_are_still_listed_when_everything_is_acc
 # One flag: key=value words or a config file
 # --------------------------------------------------------------------------
 
+
 def test_key_value_words_become_one_run(tmp_path):
-    runs = bi.parse_spec(["target=parser:parse", "seeds=samples", "timeout=10", "reject=ParseError, ValueError",
-                          "reference=ref:check", "catalog=extra.yaml", "after=.unwrap"], str(tmp_path))
+    runs = bi.parse_spec(
+        [
+            "target=parser:parse",
+            "seeds=samples",
+            "timeout=10",
+            "reject=ParseError, ValueError",
+            "reference=ref:check",
+            "catalog=extra.yaml",
+            "after=.unwrap",
+        ],
+        str(tmp_path),
+    )
     assert len(runs) == 1
     run = runs[0]
     assert run["target"] == "parser:parse" and run["timeout"] == 10 and run["after"] == ".unwrap"
@@ -518,17 +631,20 @@ def test_defaults_are_a_five_second_limit_and_value_error():
     assert run["reference"] is None and run["catalog"] is None and run["after"] is None
 
 
-@pytest.mark.parametrize("words,fragment", [
-    ([], "Keys:"),
-    (["nonsense"], "Expected key=value words or the path of a config file"),
-    (["target=a:b"], "Missing 'seeds'"),
-    (["seeds=s"], "Missing 'target'"),
-    (["target=a:b", "seeds=s", "colour=red"], "Unknown key 'colour'"),
-    (["target=a:b", "seeds=s", "target=c:d"], "given twice"),
-    (["target=a:b", "seeds=s", "timeout=0"], "1 or more"),
-    (["target=a:b", "seeds=s", "timeout=soon"], "whole number of seconds"),
-    (["target=a:b", "seeds=s", "reject=,"], "at least one exception class name"),
-])
+@pytest.mark.parametrize(
+    "words,fragment",
+    [
+        ([], "Keys:"),
+        (["nonsense"], "Expected key=value words or the path of a config file"),
+        (["target=a:b"], "Missing 'seeds'"),
+        (["seeds=s"], "Missing 'target'"),
+        (["target=a:b", "seeds=s", "colour=red"], "Unknown key 'colour'"),
+        (["target=a:b", "seeds=s", "target=c:d"], "given twice"),
+        (["target=a:b", "seeds=s", "timeout=0"], "1 or more"),
+        (["target=a:b", "seeds=s", "timeout=soon"], "whole number of seconds"),
+        (["target=a:b", "seeds=s", "reject=,"], "at least one exception class name"),
+    ],
+)
 def test_a_bad_spec_says_what_to_fix_and_lists_the_keys_when_it_has_no_words(words, fragment):
     with pytest.raises(bi.BadInputsError) as caught:
         bi.parse_spec(words, os.getcwd())
@@ -537,16 +653,22 @@ def test_a_bad_spec_says_what_to_fix_and_lists_the_keys_when_it_has_no_words(wor
 
 def test_a_config_file_resolves_paths_against_its_own_folder(tmp_path):
     (tmp_path / "cfg").mkdir()
-    cfg = _write(tmp_path / "cfg" / "check.yaml",
-                 "target: parser.py:parse\nseeds: samples\ncatalog: fam.yaml\ntimeout: 3\n")
+    cfg = _write(
+        tmp_path / "cfg" / "check.yaml",
+        "target: parser.py:parse\nseeds: samples\ncatalog: fam.yaml\ntimeout: 3\n",
+    )
     run = bi.parse_spec([cfg], str(tmp_path))[0]
     folder = str(tmp_path / "cfg")
-    assert run["seeds"] == os.path.join(folder, "samples") and run["catalog"] == os.path.join(folder, "fam.yaml")
+    assert run["seeds"] == os.path.join(folder, "samples") and run["catalog"] == os.path.join(
+        folder, "fam.yaml"
+    )
     assert run["target"] == os.path.join(folder, "parser.py") + ":parse" and run["base"] == folder
 
 
 def test_a_config_file_can_hold_several_runs_with_shared_keys(tmp_path):
-    cfg = _write(tmp_path / "campaign.yaml", textwrap.dedent("""
+    cfg = _write(
+        tmp_path / "campaign.yaml",
+        textwrap.dedent("""
         timeout: 7
         reject: [ValueError, ParseError]
         runs:
@@ -557,7 +679,8 @@ def test_a_config_file_can_hold_several_runs_with_shared_keys(tmp_path):
             target: b:two
             seeds: s2
             timeout: 2
-    """))
+    """),
+    )
     runs = bi.parse_spec([cfg], str(tmp_path))
     assert [r["name"] for r in runs] == ["first", "second"]
     assert [r["timeout"] for r in runs] == [7, 2]
@@ -582,15 +705,25 @@ def test_the_help_lists_one_option_with_its_keys(monkeypatch, capsys):
         cli._parse_args()
     text = capsys.readouterr().out
     assert "--bad-inputs" in text and "target=parser:parse" in text
-    assert "--bad-inputs-" not in text.replace("--bad-inputs-", "--bad-inputs-", 0) or "--bad-inputs-target" not in text
-    assert "EXPERIMENTAL" not in text and "experimental" not in text.lower().split("--bad-inputs", 1)[1][:600]
+    assert (
+        "--bad-inputs-" not in text.replace("--bad-inputs-", "--bad-inputs-", 0)
+        or "--bad-inputs-target" not in text
+    )
+    assert (
+        "EXPERIMENTAL" not in text
+        and "experimental" not in text.lower().split("--bad-inputs", 1)[1][:600]
+    )
 
 
 def test_every_key_is_documented_in_the_readme():
-    readme = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md"),
-                  encoding="utf-8").read()
+    readme = open(
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "README.md"),
+        encoding="utf-8",
+    ).read()
     for key in bi.SPEC_KEYS:
-        assert "`%s`" % key in readme or "%s=" % key in readme, "the README does not mention the key %r" % key
+        assert "`%s`" % key in readme or "%s=" % key in readme, (
+            "the README does not mention the key %r" % key
+        )
 
 
 def test_a_bare_bad_inputs_prints_the_usage_and_every_key(monkeypatch, capsys):
@@ -612,26 +745,38 @@ def test_missing_seeds_stops_with_a_message_not_a_traceback(monkeypatch, tmp_pat
     assert "Seeds not found" in capsys.readouterr().err
 
 
-def test_the_command_runs_end_to_end_with_key_value_words_and_changes_nothing(monkeypatch, tmp_path, capsys):
+def test_the_command_runs_end_to_end_with_key_value_words_and_changes_nothing(
+    monkeypatch, tmp_path, capsys
+):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
     _write(tmp_path / "toy.py", TARGET)
     (tmp_path / "samples").mkdir()
     _write(tmp_path / "samples" / "one.txt", "ok")
-    _write(tmp_path / "extra.yaml", json.dumps([{"name": "bang", "op": "insert", "where": "end", "text": "!"}]))
+    _write(
+        tmp_path / "extra.yaml",
+        json.dumps([{"name": "bang", "op": "insert", "where": "end", "text": "!"}]),
+    )
     before = sorted(os.listdir(tmp_path))
-    code = _main(["--bad-inputs", "target=toy:parse", "seeds=samples", "catalog=extra.yaml", "timeout=2"], monkeypatch)
+    code = _main(
+        ["--bad-inputs", "target=toy:parse", "seeds=samples", "catalog=extra.yaml", "timeout=2"],
+        monkeypatch,
+    )
     out = capsys.readouterr().out
     assert code == 0
     assert "distinct edited inputs" in out and "nothing below is called a bug" in out
     assert sorted(os.listdir(tmp_path)) == before
 
 
-def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(monkeypatch, tmp_path, capsys):
+def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(
+    monkeypatch, tmp_path, capsys
+):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
     _write(tmp_path / "toy.py", TARGET)
     (tmp_path / "samples").mkdir()
     _write(tmp_path / "samples" / "one.txt", "ok")
-    _write(tmp_path / "check.yaml", textwrap.dedent("""
+    _write(
+        tmp_path / "check.yaml",
+        textwrap.dedent("""
         seeds: samples
         timeout: 2
         runs:
@@ -640,7 +785,8 @@ def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(monkeypatc
           - name: strict reference
             target: toy:parse
             reference: toy:strict
-    """))
+    """),
+    )
     code = _main(["--bad-inputs", "check.yaml"], monkeypatch)
     out = capsys.readouterr().out
     assert code == 0
@@ -648,12 +794,16 @@ def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(monkeypatc
     assert out.count("distinct edited inputs") == 2
 
 
-def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(monkeypatch, tmp_path, capsys):
+def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(
+    monkeypatch, tmp_path, capsys
+):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
     _write(tmp_path / "toy.py", TARGET)
     (tmp_path / "samples").mkdir()
     _write(tmp_path / "samples" / "one.txt", "ok")
-    _write(tmp_path / "check.yaml", textwrap.dedent("""
+    _write(
+        tmp_path / "check.yaml",
+        textwrap.dedent("""
         timeout: 2
         runs:
           - name: broken
@@ -662,7 +812,8 @@ def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(monk
           - name: fine
             target: toy:parse
             seeds: samples
-    """))
+    """),
+    )
     code = _main(["--bad-inputs", "check.yaml"], monkeypatch)
     cap = capsys.readouterr()
     assert code == 1
@@ -679,17 +830,32 @@ def test_bad_inputs_cannot_be_combined_with_another_mode(monkeypatch, capsys):
 # --------------------------------------------------------------------------
 
 OTHER_MODES = [
-    (["--trends"], "--trends"), (["--init"], "--init"), (["--example"], "--example"),
-    (["--compare-prompts", "CALC_TAX"], "--compare-prompts"), (["--criteria-from-docs", "x"], "--criteria-from-docs"),
-    (["--criteria-from", "f.md"], "--criteria-from"), (["--compare-criteria", "CALC_TAX"], "--compare-criteria"),
-    (["--pr-comment"], "--pr-comment"), (["--install-skill", "claude"], "--install-skill"),
-    (["--install-mcp", "claude"], "--install-mcp"), (["--mcp-config"], "--mcp-config"),
-    (["--run", "CALC_TAX"], "--run"), (["--status", "abc"], "--status"), (["--runs"], "--runs"),
-    (["--take-tests", "CALC_TAX"], "--take-tests"), (["--demo"], "--demo"), (["--validate"], "--validate"),
-    (["--explain", "CALC_TAX"], "--explain"), (["--score-suite"], "--score-suite"),
-    (["--scaffold", "m.py"], "--scaffold"), (["--check-criteria"], "--check-criteria"),
-    (["--propose-fixtures"], "--propose-fixtures"), (["--tasks", "CALC_TAX"], "--tasks"),
-    (["--generate-criteria"], "--generate-criteria"), (["--dry-run"], "--dry-run"), (["--json"], "--json"),
+    (["--trends"], "--trends"),
+    (["--init"], "--init"),
+    (["--example"], "--example"),
+    (["--compare-prompts", "CALC_TAX"], "--compare-prompts"),
+    (["--criteria-from-docs", "x"], "--criteria-from-docs"),
+    (["--criteria-from", "f.md"], "--criteria-from"),
+    (["--compare-criteria", "CALC_TAX"], "--compare-criteria"),
+    (["--pr-comment"], "--pr-comment"),
+    (["--install-skill", "claude"], "--install-skill"),
+    (["--install-mcp", "claude"], "--install-mcp"),
+    (["--mcp-config"], "--mcp-config"),
+    (["--run", "CALC_TAX"], "--run"),
+    (["--status", "abc"], "--status"),
+    (["--runs"], "--runs"),
+    (["--take-tests", "CALC_TAX"], "--take-tests"),
+    (["--demo"], "--demo"),
+    (["--validate"], "--validate"),
+    (["--explain", "CALC_TAX"], "--explain"),
+    (["--score-suite"], "--score-suite"),
+    (["--scaffold", "m.py"], "--scaffold"),
+    (["--check-criteria"], "--check-criteria"),
+    (["--propose-fixtures"], "--propose-fixtures"),
+    (["--tasks", "CALC_TAX"], "--tasks"),
+    (["--generate-criteria"], "--generate-criteria"),
+    (["--dry-run"], "--dry-run"),
+    (["--json"], "--json"),
 ]
 
 
@@ -705,7 +871,9 @@ def test_no_other_mode_runs_when_it_is_given_with_bad_inputs(extra, flag, monkey
 
 
 def test_a_relative_after_hook_is_resolved_against_the_users_folder(tmp_path):
-    run = bi.parse_spec(["target=parser.py:parse", "seeds=s", "after=helper.py:fin"], str(tmp_path))[0]
+    run = bi.parse_spec(
+        ["target=parser.py:parse", "seeds=s", "after=helper.py:fin"], str(tmp_path)
+    )[0]
     assert run["after"] == os.path.join(str(tmp_path), "helper.py") + ":fin"
     method = bi.parse_spec(["target=a:b", "seeds=s", "after=.unwrap"], str(tmp_path))[0]
     assert method["after"] == ".unwrap"
@@ -713,7 +881,9 @@ def test_a_relative_after_hook_is_resolved_against_the_users_folder(tmp_path):
 
 def test_a_hook_that_cannot_be_loaded_is_named_not_blamed_on_the_target(tmp_path):
     with pytest.raises(bi.BadInputsError) as caught:
-        bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:1], after="no_such_hook_module:fin", timeout=5)
+        bi.run_bad_inputs(
+            _target(tmp_path), ["ok"], ENTRIES[:1], after="no_such_hook_module:fin", timeout=5
+        )
     message = str(caught.value)
     assert "Could not load the after hook no_such_hook_module:fin" in message
     with pytest.raises(bi.BadInputsError) as caught:
@@ -723,8 +893,15 @@ def test_a_hook_that_cannot_be_loaded_is_named_not_blamed_on_the_target(tmp_path
 
 def test_families_the_catalog_marks_reject_survive_the_accepts_everything_notice(tmp_path):
     never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
-    entries = bi.starter_catalog() + [{"name": "must be refused", "op": "insert", "where": "end", "text": "!",
-                                       "expected": "reject"}]
+    entries = bi.starter_catalog() + [
+        {
+            "name": "must be refused",
+            "op": "insert",
+            "where": "end",
+            "text": "!",
+            "expected": "reject",
+        }
+    ]
     result = bi.run_bad_inputs(never_raises, ["Alice <alice@example.com>"], entries, timeout=5)
     report = bi.format_report(result)
     assert "accepted nearly every edited input" in report
@@ -733,9 +910,26 @@ def test_families_the_catalog_marks_reject_survive_the_accepts_everything_notice
 
 
 def test_a_reject_marked_family_is_listed_first_so_the_cap_cannot_drop_it(tmp_path):
-    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)} for i in range(20)]
-    entries.append({"name": "zzz must be refused", "op": "insert", "where": "end", "text": "!", "expected": "reject"})
-    picky = _write(tmp_path / "picky.py", "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n") + ":parse"
+    entries = [
+        {"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(65 + i)}
+        for i in range(20)
+    ]
+    entries.append(
+        {
+            "name": "zzz must be refused",
+            "op": "insert",
+            "where": "end",
+            "text": "!",
+            "expected": "reject",
+        }
+    )
+    picky = (
+        _write(
+            tmp_path / "picky.py",
+            "def parse(t):\n    if t.startswith('bad'):\n        raise ValueError(t)\n",
+        )
+        + ":parse"
+    )
     result = bi.run_bad_inputs(picky, ["ok", "bad"], entries, timeout=5)
     report = bi.format_report(result)
     assert "zzz must be refused" in report and "[catalog says reject]" in report
@@ -750,8 +944,10 @@ def test_a_reject_that_is_not_names_is_refused_with_a_message_not_a_traceback(va
     assert "reject must be" in str(caught.value)
 
 
-@pytest.mark.parametrize("key,value", [("after", "5"), ("target", "[a, b]"), ("seeds", "7"), ("reference", "true"),
-                                       ("catalog", "3")])
+@pytest.mark.parametrize(
+    "key,value",
+    [("after", "5"), ("target", "[a, b]"), ("seeds", "7"), ("reference", "true"), ("catalog", "3")],
+)
 def test_a_config_value_that_is_not_text_is_named_not_blamed_on_the_target(key, value, tmp_path):
     base = {"target": "a:b", "seeds": "s"}
     lines = "".join("%s: %s\n" % (k, v) for k, v in {**base, key: value}.items())
@@ -762,16 +958,36 @@ def test_a_config_value_that_is_not_text_is_named_not_blamed_on_the_target(key, 
 
 
 def test_the_refusal_names_every_spelling_of_the_flag(monkeypatch, capsys):
-    assert _main(["--bad-inputs", "target=t:f", "seeds=s", "--score-tests", "tests/"], monkeypatch) == 2
+    assert (
+        _main(["--bad-inputs", "target=t:f", "seeds=s", "--score-tests", "tests/"], monkeypatch)
+        == 2
+    )
     err = capsys.readouterr().err
     assert "--score-tests" in err and "--score" in err
 
 
 def test_with_a_reference_a_reject_marked_family_is_listed_first_and_tagged(tmp_path):
     never_raises = _write(tmp_path / "lenient.py", "def parse(t):\n    return t\n") + ":parse"
-    strict = _write(tmp_path / "ref.py", "def check(t):\n    if not t.endswith('~'):\n        raise ValueError(t)\n") + ":check"
-    entries = [{"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)} for i in range(20)]
-    entries.append({"name": "zzz must be refused", "op": "insert", "where": "end", "text": "!", "expected": "reject"})
+    strict = (
+        _write(
+            tmp_path / "ref.py",
+            "def check(t):\n    if not t.endswith('~'):\n        raise ValueError(t)\n",
+        )
+        + ":check"
+    )
+    entries = [
+        {"name": "family %02d" % i, "op": "insert", "where": "end", "text": chr(97 + i)}
+        for i in range(20)
+    ]
+    entries.append(
+        {
+            "name": "zzz must be refused",
+            "op": "insert",
+            "where": "end",
+            "text": "!",
+            "expected": "reject",
+        }
+    )
     result = bi.run_bad_inputs(never_raises, ["ok"], entries, timeout=5, reference=strict)
     report = bi.format_report(result)
     assert "zzz must be refused" in report and "[catalog says reject]" in report

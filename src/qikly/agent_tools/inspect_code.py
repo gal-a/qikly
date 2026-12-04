@@ -36,9 +36,12 @@ def _collection_summary(raw):
                 "test ran.\n"
                 f"{found.group(1).strip()}\n"
                 "Fix that first. Nothing else can be assessed until the module "
-                "loads.")
-    return ("COLLECTION ERROR: the test module could not be imported, so no test "
-            "ran. Fix that first; nothing else can be assessed until it loads.")
+                "loads."
+            )
+    return (
+        "COLLECTION ERROR: the test module could not be imported, so no test "
+        "ran. Fix that first; nothing else can be assessed until it loads."
+    )
 
 
 # `# Requirements: 2, 4` and `# Criteria: 2`, as test generation writes them
@@ -56,7 +59,8 @@ def _collection_summary(raw):
 _TRACE_MARKER = re.compile(
     r"^[ \t]*#[ \t]*(?:requirements?|criteri(?:on|a))[ \t]*:"
     r"[ \t]*(?:none|\d+(?:[ \t]*,[ \t]*\d+)*)[ \t]*$",
-    re.IGNORECASE | re.MULTILINE)
+    re.IGNORECASE | re.MULTILINE,
+)
 
 
 def strip_traceability_markers(text):

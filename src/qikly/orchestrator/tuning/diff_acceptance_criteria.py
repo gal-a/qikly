@@ -1,4 +1,5 @@
 import sys
+
 """
 Turns the side-by-side output of gen_and_eval_acceptance_criteria.py into a
 triage list: which real, hand-tuned criteria have no close counterpart in the
@@ -62,17 +63,55 @@ LOG_DIR = "outputs/reports/acceptance_criteria"
 # Header lines gen_and_eval_acceptance_criteria.py's run() writes, e.g.
 #   === CALC_CALENDAR: auto-generated (9) ===
 #   === CALC_CALENDAR: real, hand-tuned (13) ===
-_HEADER_RE = re.compile(r"^=== (?P<task_id>\S+): (?P<kind>auto-generated|real, hand-tuned) \((?P<n>\d+)\) ===$")
+_HEADER_RE = re.compile(
+    r"^=== (?P<task_id>\S+): (?P<kind>auto-generated|real, hand-tuned) \((?P<n>\d+)\) ===$"
+)
 _ITEM_RE = re.compile(r"^  - (?P<text>.+)$")
 
 # Structural filler, not domain content. Kept deliberately short: IDF already
 # discounts anything both lists use heavily, so this only needs to cover words
 # so ubiquitous they'd otherwise survive on rarity alone in a short list.
 _STOPWORDS = {
-    "a", "an", "and", "any", "are", "as", "at", "be", "been", "both", "but", "by",
-    "each", "for", "from", "if", "in", "into", "is", "it", "its", "must", "not",
-    "of", "on", "or", "that", "the", "their", "them", "then", "this", "to", "was",
-    "were", "when", "which", "while", "with", "would",
+    "a",
+    "an",
+    "and",
+    "any",
+    "are",
+    "as",
+    "at",
+    "be",
+    "been",
+    "both",
+    "but",
+    "by",
+    "each",
+    "for",
+    "from",
+    "if",
+    "in",
+    "into",
+    "is",
+    "it",
+    "its",
+    "must",
+    "not",
+    "of",
+    "on",
+    "or",
+    "that",
+    "the",
+    "their",
+    "them",
+    "then",
+    "this",
+    "to",
+    "was",
+    "were",
+    "when",
+    "which",
+    "while",
+    "with",
+    "would",
 }
 
 
@@ -187,11 +226,13 @@ def coverage(real, generated):
             score = _containment(rv, gv)
             if score > best_score:
                 best_j, best_score = j, score
-        rows.append({
-            "real": real[i],
-            "score": best_score,
-            "nearest": generated[best_j] if best_j is not None else None,
-        })
+        rows.append(
+            {
+                "real": real[i],
+                "score": best_score,
+                "nearest": generated[best_j] if best_j is not None else None,
+            }
+        )
     return sorted(rows, key=lambda r: r["score"])
 
 
@@ -227,9 +268,15 @@ def report(tasks, f=None, threshold=0.45, top=None):
         flagged = [r for r in rows if r["score"] < threshold]
         shown = rows[:top] if top else flagged
 
-        _out(f, f"=== {task_id}: {len(flagged)} of {len(real)} real criteria below {threshold:.2f} ===")
+        _out(
+            f,
+            f"=== {task_id}: {len(flagged)} of {len(real)} real criteria below {threshold:.2f} ===",
+        )
         if not shown:
-            _out(f, "  (nothing below threshold -- every real criterion has a close generated counterpart)")
+            _out(
+                f,
+                "  (nothing below threshold -- every real criterion has a close generated counterpart)",
+            )
         for r in shown:
             _out(f, f"  [{r['score']:.2f}] REAL    {_wrap(r['real'], 96, ' ' * 17)}")
             if r["nearest"]:
@@ -252,10 +299,24 @@ def _parse_args():
     parser = argparse.ArgumentParser(
         description="Triage which real acceptance criteria the auto-generated set appears to miss."
     )
-    parser.add_argument("--report", default=None, help="gen_and_eval report to read (default: most recent)")
-    parser.add_argument("--task", default=None, help="Comma-separated task_ids to limit the diff to")
-    parser.add_argument("--threshold", type=float, default=0.45, help="Flag real criteria whose best match scores below this (default: 0.45)")
-    parser.add_argument("--top", type=int, default=None, help="Show this many worst-covered per task instead of everything below --threshold")
+    parser.add_argument(
+        "--report", default=None, help="gen_and_eval report to read (default: most recent)"
+    )
+    parser.add_argument(
+        "--task", default=None, help="Comma-separated task_ids to limit the diff to"
+    )
+    parser.add_argument(
+        "--threshold",
+        type=float,
+        default=0.45,
+        help="Flag real criteria whose best match scores below this (default: 0.45)",
+    )
+    parser.add_argument(
+        "--top",
+        type=int,
+        default=None,
+        help="Show this many worst-covered per task instead of everything below --threshold",
+    )
     parser.add_argument("--no-log", action="store_true", help="Print only, don't write a log file")
     return parser.parse_args()
 
@@ -269,7 +330,9 @@ def main():
         wanted = {t.strip() for t in args.task.split(",") if t.strip()}
         unknown = wanted - set(tasks)
         if unknown:
-            raise SystemExit(f"Not in {os.path.basename(path)}: {', '.join(sorted(unknown))}. Has: {', '.join(sorted(tasks))}")
+            raise SystemExit(
+                f"Not in {os.path.basename(path)}: {', '.join(sorted(unknown))}. Has: {', '.join(sorted(tasks))}"
+            )
         tasks = {k: v for k, v in tasks.items() if k in wanted}
 
     f = None
@@ -282,7 +345,9 @@ def main():
     try:
         _out(f, f"Source: {path}")
         _out(f, "Low score means: no generated criterion closely echoes this real one.")
-        _out(f, "A candidate, not a finding -- verify against real code before treating it as one.\n")
+        _out(
+            f, "A candidate, not a finding -- verify against real code before treating it as one.\n"
+        )
         report(tasks, f=f, threshold=args.threshold, top=args.top)
     finally:
         if f is not None:

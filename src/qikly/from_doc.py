@@ -20,21 +20,62 @@ That refusal is the same shape as `scaffold` refusing to derive criteria from
 an implementation. Both are places where the convenient thing is the thing that
 quietly destroys the property the tool exists to provide.
 """
+
 import re
 
 # Short, ordinary words carry no signal about whether two sentences say the
 # same thing, and leaving them in makes everything look like everything else.
 _NOISE = {
-    "the", "a", "an", "and", "or", "of", "to", "in", "is", "are", "be", "must",
-    "should", "shall", "it", "its", "that", "this", "with", "for", "on", "at",
-    "as", "by", "from", "when", "if", "then", "not", "no", "any", "all", "each",
-    "every", "than", "so", "but", "was", "were", "has", "have", "will", "may",
+    "the",
+    "a",
+    "an",
+    "and",
+    "or",
+    "of",
+    "to",
+    "in",
+    "is",
+    "are",
+    "be",
+    "must",
+    "should",
+    "shall",
+    "it",
+    "its",
+    "that",
+    "this",
+    "with",
+    "for",
+    "on",
+    "at",
+    "as",
+    "by",
+    "from",
+    "when",
+    "if",
+    "then",
+    "not",
+    "no",
+    "any",
+    "all",
+    "each",
+    "every",
+    "than",
+    "so",
+    "but",
+    "was",
+    "were",
+    "has",
+    "have",
+    "will",
+    "may",
 }
 
 
 def _words(text):
-    return [w for w in re.findall(r"[a-z0-9_]+", (text or "").lower())
-            if w not in _NOISE and len(w) > 2]
+    return [
+        w for w in re.findall(r"[a-z0-9_]+", (text or "").lower()) if w not in _NOISE and len(w) > 2
+    ]
 
 
 # A task's own field and domain names recur in nearly every line it contains.
@@ -120,7 +161,8 @@ def restated(requirements, criteria, threshold=0.6):
 # stranded below the replacement block, and the file it wrote no longer
 # parsed as YAML.
 _CRITERIA_BLOCK = re.compile(
-    r"^acceptance_criteria:[ \t]*\n(?:[ \t]+[^\n]*\n|[ \t]*#[^\n]*\n)*", re.M)
+    r"^acceptance_criteria:[ \t]*\n(?:[ \t]+[^\n]*\n|[ \t]*#[^\n]*\n)*", re.M
+)
 
 
 def merge(scaffold_yaml, criteria):

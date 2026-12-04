@@ -11,6 +11,7 @@ A src/ layout is the modern packaging default, so the failure was both likely
 and maximally alarming: the user is told their suite catches nothing. These
 tests pin the guard that turns it into an error.
 """
+
 import os
 
 import pytest
@@ -34,8 +35,7 @@ def _suite(root, name):
     tests = os.path.join(root, "tests")
     os.makedirs(tests, exist_ok=True)
     with open(os.path.join(tests, "test_calc.py"), "w", encoding="utf-8") as fh:
-        fh.write("from %s import rate\n\n\n"
-                 "def test_caps():\n    assert rate(150) == 100\n" % name)
+        fh.write("from %s import rate\n\n\ndef test_caps():\n    assert rate(150) == 100\n" % name)
     return tests
 
 
@@ -48,8 +48,7 @@ def test_import_roots_sees_through_a_src_layout(tmp_path):
     """
     root = str(tmp_path)
     _pkg(root, "widget", under="src")
-    target = mutation_score.from_paths(os.path.join(root, "src", "widget"),
-                                       _suite(root, "widget"))
+    target = mutation_score.from_paths(os.path.join(root, "src", "widget"), _suite(root, "widget"))
     roots = mutation_score._import_roots(target)
     assert ("widget", "src") in roots, roots
 
@@ -63,8 +62,9 @@ def test_a_stray_init_in_src_still_finds_the_package(tmp_path):
     root = str(tmp_path)
     _pkg(root, "widget", under="src")
     open(os.path.join(root, "src", "__init__.py"), "w").close()
-    target = mutation_score.from_paths(os.path.join(root, "src", "widget", "calc.py"),
-                                       _suite(root, "widget"))
+    target = mutation_score.from_paths(
+        os.path.join(root, "src", "widget", "calc.py"), _suite(root, "widget")
+    )
     roots = mutation_score._import_roots(target)
     assert ("widget", "src") in roots, roots
 
@@ -73,8 +73,9 @@ def test_a_stray_init_in_src_scores_instead_of_being_refused(tmp_path, monkeypat
     root = str(tmp_path)
     _pkg(root, "widget", under="src")
     open(os.path.join(root, "src", "__init__.py"), "w").close()
-    target = mutation_score.from_paths(os.path.join(root, "src", "widget", "calc.py"),
-                                       _suite(root, "widget"))
+    target = mutation_score.from_paths(
+        os.path.join(root, "src", "widget", "calc.py"), _suite(root, "widget")
+    )
     # The original importable first, as an editable install makes it.
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
     result = mutation_score.score(target, mutants=2, seed=1)
@@ -86,8 +87,7 @@ def test_import_roots_handles_a_flat_layout(tmp_path):
     """A flat package imports from the workspace root, so the parent is empty."""
     root = str(tmp_path)
     _pkg(root, "widget")
-    target = mutation_score.from_paths(os.path.join(root, "widget"),
-                                       _suite(root, "widget"))
+    target = mutation_score.from_paths(os.path.join(root, "widget"), _suite(root, "widget"))
     assert ("widget", "") in mutation_score._import_roots(target)
 
 
@@ -101,9 +101,10 @@ def test_a_flat_layout_scores_rather_than_refusing(tmp_path):
     root = str(tmp_path)
     _pkg(root, "widget")
     result = mutation_score.score(
-        mutation_score.from_paths(os.path.join(root, "widget"),
-                                  _suite(root, "widget")),
-        mutants=2, seed=1)
+        mutation_score.from_paths(os.path.join(root, "widget"), _suite(root, "widget")),
+        mutants=2,
+        seed=1,
+    )
     assert result is not None
     assert result["baseline"] is True
 
@@ -123,8 +124,7 @@ def test_a_src_layout_scores_instead_of_being_refused(tmp_path, monkeypatch):
     """
     root = str(tmp_path)
     _pkg(root, "widget", under="src")
-    target = mutation_score.from_paths(os.path.join(root, "src", "widget"),
-                                       _suite(root, "widget"))
+    target = mutation_score.from_paths(os.path.join(root, "src", "widget"), _suite(root, "widget"))
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
 
     result = mutation_score.score(target, mutants=2, seed=1)
@@ -155,17 +155,21 @@ def test_a_non_package_directory_is_not_put_ahead_of_the_stdlib(tmp_path):
     utils = os.path.join(root, "utils")
     os.makedirs(utils, exist_ok=True)
     with open(os.path.join(utils, "calc.py"), "w", encoding="utf-8") as fh:
-        fh.write("def cap(x):" + chr(10) +
-                 "    return x if x <= 100 else 100" + chr(10))
+        fh.write("def cap(x):" + chr(10) + "    return x if x <= 100 else 100" + chr(10))
     # The trap: a module whose name the standard library also uses.
     with open(os.path.join(utils, "logging.py"), "w", encoding="utf-8") as fh:
         fh.write("LEVEL = 1" + chr(10))
     tests = os.path.join(root, "tests")
     os.makedirs(tests, exist_ok=True)
     with open(os.path.join(tests, "test_cap.py"), "w", encoding="utf-8") as fh:
-        fh.write("from calc import cap" + chr(10) * 3 +
-                 "def test_cap():" + chr(10) +
-                 "    assert cap(150) == 100" + chr(10))
+        fh.write(
+            "from calc import cap"
+            + chr(10) * 3
+            + "def test_cap():"
+            + chr(10)
+            + "    assert cap(150) == 100"
+            + chr(10)
+        )
 
     target = mutation_score.from_paths(utils, tests)
     ws = str(tmp_path / "ws")
@@ -174,7 +178,8 @@ def test_a_non_package_directory_is_not_put_ahead_of_the_stdlib(tmp_path):
     added = [p for p in env.get("PYTHONPATH", "").split(os.pathsep) if p]
     assert not any(p.endswith("utils") for p in added), (
         "a non-package directory holding a standard library name was put "
-        "ahead of the standard library: %s" % added)
+        "ahead of the standard library: %s" % added
+    )
 
 
 # ------------------------------------------- what the suite actually ran ---
@@ -193,8 +198,7 @@ def _write(path, text):
         fh.write(text)
 
 
-def test_a_namespace_package_on_an_installed_copy_is_refused(tmp_path,
-                                                             monkeypatch):
+def test_a_namespace_package_on_an_installed_copy_is_refused(tmp_path, monkeypatch):
     """
     `src/acme/widgets/calc.py` with no `__init__.py` in `acme`.
 
@@ -203,17 +207,18 @@ def test_a_namespace_package_on_an_installed_copy_is_refused(tmp_path,
     came from the original. Before the fix: caught 0, missed 4, no refusal.
     """
     root = str(tmp_path)
-    _write(os.path.join(root, "src", "acme", "widgets", "__init__.py"),
-           "from .calc import rate\n")
-    _write(os.path.join(root, "src", "acme", "widgets", "calc.py"),
-           "def rate(x):\n    return x if x <= 100 else 100\n")
+    _write(os.path.join(root, "src", "acme", "widgets", "__init__.py"), "from .calc import rate\n")
+    _write(
+        os.path.join(root, "src", "acme", "widgets", "calc.py"),
+        "def rate(x):\n    return x if x <= 100 else 100\n",
+    )
     tests = os.path.join(root, "tests")
-    _write(os.path.join(tests, "test_calc.py"),
-           "from acme.widgets import rate\n\n\n"
-           "def test_caps():\n    assert rate(150) == 100\n")
+    _write(
+        os.path.join(tests, "test_calc.py"),
+        "from acme.widgets import rate\n\n\ndef test_caps():\n    assert rate(150) == 100\n",
+    )
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
-    target = mutation_score.from_paths(
-        os.path.join(root, "src", "acme", "widgets"), tests)
+    target = mutation_score.from_paths(os.path.join(root, "src", "acme", "widgets"), tests)
 
     with pytest.raises(ValueError) as caught:
         mutation_score.score(target, mutants=4, seed=1)
@@ -225,8 +230,7 @@ def test_a_namespace_package_on_an_installed_copy_is_refused(tmp_path,
     assert "0 of" not in message, "never phrase a refusal as a score"
 
 
-def test_a_suite_inside_the_package_is_scored_against_the_copy(tmp_path,
-                                                               monkeypatch):
+def test_a_suite_inside_the_package_is_scored_against_the_copy(tmp_path, monkeypatch):
     """
     `--score-code src/widget --with-tests src/widget/tests`.
 
@@ -239,15 +243,17 @@ def test_a_suite_inside_the_package_is_scored_against_the_copy(tmp_path,
     where = _pkg(root, "widget", under="src")
     tests = os.path.join(where, "tests")
     _write(os.path.join(tests, "__init__.py"), "")
-    _write(os.path.join(tests, "test_calc.py"),
-           "from widget.calc import rate\n\n\n"
-           "def test_caps():\n    assert rate(150) == 100\n")
+    _write(
+        os.path.join(tests, "test_calc.py"),
+        "from widget.calc import rate\n\n\ndef test_caps():\n    assert rate(150) == 100\n",
+    )
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
     target = mutation_score.from_paths(where, tests)
 
     scored = [rel.replace(os.sep, "/") for _, rel in target.files]
     assert not any("/tests/" in "/" + rel for rel in scored), (
-        "the suite's own files were planted with faults: %s" % scored)
+        "the suite's own files were planted with faults: %s" % scored
+    )
 
     result = mutation_score.score(target, mutants=6, seed=1)
     assert result["baseline"] is True
@@ -264,11 +270,10 @@ def test_a_file_the_suite_never_runs_is_named(tmp_path):
     """
     root = str(tmp_path)
     where = _pkg(root, "widget")
-    _write(os.path.join(where, "unused.py"),
-           "def spare(x):\n    return x + 1\n")
+    _write(os.path.join(where, "unused.py"), "def spare(x):\n    return x + 1\n")
     result = mutation_score.score(
-        mutation_score.from_paths(where, _suite(root, "widget")),
-        mutants=20, seed=1)
+        mutation_score.from_paths(where, _suite(root, "widget")), mutants=20, seed=1
+    )
     assert result["baseline"] is True
     assert [os.path.basename(p) for p in result["unreached"]] == ["unused.py"]
     assert "unused.py" in mutation_score.render(result, [])
@@ -276,16 +281,19 @@ def test_a_file_the_suite_never_runs_is_named(tmp_path):
 
 # ------------------------------------------------ the second audit, 10-10 ---
 
+
 def _two_functions(root):
     """`f` is tested, `g` is not, and both have same-size mutants."""
-    _write(os.path.join(root, "calc.py"),
-           "def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
-           "def g(y):\n    if y == 5:\n        return 7\n    return 0\n")
-    _write(os.path.join(root, "tests", "test_f.py"),
-           "from calc import f\n\n\ndef test_f():\n"
-           "    assert f(3) == 1\n    assert f(4) == 2\n")
-    return mutation_score.from_paths(os.path.join(root, "calc.py"),
-                                     os.path.join(root, "tests"))
+    _write(
+        os.path.join(root, "calc.py"),
+        "def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
+        "def g(y):\n    if y == 5:\n        return 7\n    return 0\n",
+    )
+    _write(
+        os.path.join(root, "tests", "test_f.py"),
+        "from calc import f\n\n\ndef test_f():\n    assert f(3) == 1\n    assert f(4) == 2\n",
+    )
+    return mutation_score.from_paths(os.path.join(root, "calc.py"), os.path.join(root, "tests"))
 
 
 def test_the_suite_runs_without_a_bytecode_cache(tmp_path):
@@ -303,49 +311,56 @@ def test_only_untested_code_is_ever_reported_missed(tmp_path):
     """The behaviour the cache broke: every miss is in `g`, lines 7 to 10."""
     for seed in (0, 1):
         root = str(tmp_path / str(seed))
-        result = mutation_score.score(_two_functions(root), mutants=8,
-                                      seed=seed)
-        lines = [int(m["change"].rsplit("line ", 1)[1])
-                 for m in result["missed"]]
+        result = mutation_score.score(_two_functions(root), mutants=8, seed=seed)
+        lines = [int(m["change"].rsplit("line ", 1)[1]) for m in result["missed"]]
         assert all(line >= 7 for line in lines), result["missed"]
 
 
-def test_a_failed_watching_run_does_not_print_an_invented_zero(tmp_path,
-                                                               monkeypatch):
+def test_a_failed_watching_run_does_not_print_an_invented_zero(tmp_path, monkeypatch):
     """
     The guard used to read a failed watching run as "everything ran". A
     line-length test fails on any marker, and the namespace layout above
     came back as 0 of 3 with no refusal and no caveat.
     """
     root = str(tmp_path)
-    _write(os.path.join(root, "src", "acme", "widgets", "__init__.py"),
-           "from .calc import rate\n")
-    _write(os.path.join(root, "src", "acme", "widgets", "calc.py"),
-           "def rate(x):\n    return x if x <= 100 else 100\n")
+    _write(os.path.join(root, "src", "acme", "widgets", "__init__.py"), "from .calc import rate\n")
+    _write(
+        os.path.join(root, "src", "acme", "widgets", "calc.py"),
+        "def rate(x):\n    return x if x <= 100 else 100\n",
+    )
     tests = os.path.join(root, "tests")
-    _write(os.path.join(tests, "test_calc.py"),
-           "from acme.widgets import rate\n\n\n"
-           "def test_caps():\n    assert rate(150) == 100\n")
+    _write(
+        os.path.join(tests, "test_calc.py"),
+        "from acme.widgets import rate\n\n\ndef test_caps():\n    assert rate(150) == 100\n",
+    )
     # Fails on the marker however short it is, as a snapshot test would.
-    _write(os.path.join(tests, "test_snapshot.py"),
-           "import glob, os\n\nHERE = os.path.dirname(__file__)\n\n\n"
-           "def test_untouched():\n"
-           "    for p in glob.glob(os.path.join(HERE, '..', 'src', '**', '*.py'),\n"
-           "                       recursive=True):\n"
-           "        assert 'qkhit' not in open(p, encoding='utf-8').read()\n")
+    _write(
+        os.path.join(tests, "test_snapshot.py"),
+        "import glob, os\n\nHERE = os.path.dirname(__file__)\n\n\n"
+        "def test_untouched():\n"
+        "    for p in glob.glob(os.path.join(HERE, '..', 'src', '**', '*.py'),\n"
+        "                       recursive=True):\n"
+        "        assert 'qkhit' not in open(p, encoding='utf-8').read()\n",
+    )
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
-    target = mutation_score.from_paths(
-        os.path.join(root, "src", "acme", "widgets"), tests)
+    target = mutation_score.from_paths(os.path.join(root, "src", "acme", "widgets"), tests)
     with pytest.raises(ValueError) as caught:
         mutation_score.score(target, mutants=4, seed=1)
     assert "0 of" not in str(caught.value)
 
 
 def test_an_unconfirmed_run_is_flagged_above_the_score():
-    result = {"task": "t", "baseline": True, "caught": [{"file": "a.py",
-              "family": "int", "change": "x"}], "missed": [], "unscorable": 0,
-              "total": 1, "generated": False, "unreached": [],
-              "unverified": True}
+    result = {
+        "task": "t",
+        "baseline": True,
+        "caught": [{"file": "a.py", "family": "int", "change": "x"}],
+        "missed": [],
+        "unscorable": 0,
+        "total": 1,
+        "generated": False,
+        "unreached": [],
+        "unverified": True,
+    }
     text = mutation_score.render(result, [])
     assert text.index("Could not confirm") < text.index("planted faults missed")
 
@@ -358,14 +373,13 @@ def test_a_stray_init_in_a_flat_project_still_scores(tmp_path):
     """
     where = str(tmp_path / "myrepo")
     _write(os.path.join(where, "__init__.py"), "")
-    _write(os.path.join(where, "calc.py"),
-           "def rate(x):\n    return x if x <= 100 else 100\n")
+    _write(os.path.join(where, "calc.py"), "def rate(x):\n    return x if x <= 100 else 100\n")
     tests = os.path.join(where, "tests")
-    _write(os.path.join(tests, "test_calc.py"),
-           "from calc import rate\n\n\ndef test_caps():\n"
-           "    assert rate(150) == 100\n")
-    result = mutation_score.score(mutation_score.from_paths(where, tests),
-                                  mutants=3, seed=1)
+    _write(
+        os.path.join(tests, "test_calc.py"),
+        "from calc import rate\n\n\ndef test_caps():\n    assert rate(150) == 100\n",
+    )
+    result = mutation_score.score(mutation_score.from_paths(where, tests), mutants=3, seed=1)
     assert result["baseline"] is True
     assert result["caught"]
 
@@ -376,28 +390,32 @@ def test_a_script_run_as_a_subprocess_counts_as_run(tmp_path):
     runs, so it was reported as never run while its faults were caught.
     """
     root = str(tmp_path)
-    _write(os.path.join(root, "tool", "cli.py"),
-           '"""A tiny command."""\nimport sys\n\n\ndef main():\n'
-           '    print(int(sys.argv[1]) * 2)\n    return 0\n\n\n'
-           'if __name__ == "__main__":\n    sys.exit(main())\n')
-    _write(os.path.join(root, "tests", "test_cli.py"),
-           "import os, subprocess, sys\n\nHERE = os.path.dirname(__file__)\n\n\n"
-           "def test_doubles():\n"
-           "    out = subprocess.run([sys.executable, os.path.join(\n"
-           "        HERE, '..', 'tool', 'cli.py'), '21'],\n"
-           "        capture_output=True, text=True).stdout\n"
-           "    assert out.strip() == '42'\n")
+    _write(
+        os.path.join(root, "tool", "cli.py"),
+        '"""A tiny command."""\nimport sys\n\n\ndef main():\n'
+        "    print(int(sys.argv[1]) * 2)\n    return 0\n\n\n"
+        'if __name__ == "__main__":\n    sys.exit(main())\n',
+    )
+    _write(
+        os.path.join(root, "tests", "test_cli.py"),
+        "import os, subprocess, sys\n\nHERE = os.path.dirname(__file__)\n\n\n"
+        "def test_doubles():\n"
+        "    out = subprocess.run([sys.executable, os.path.join(\n"
+        "        HERE, '..', 'tool', 'cli.py'), '21'],\n"
+        "        capture_output=True, text=True).stdout\n"
+        "    assert out.strip() == '42'\n",
+    )
     result = mutation_score.score(
-        mutation_score.from_paths(os.path.join(root, "tool"),
-                                  os.path.join(root, "tests")),
-        mutants=4, seed=1)
+        mutation_score.from_paths(os.path.join(root, "tool"), os.path.join(root, "tests")),
+        mutants=4,
+        seed=1,
+    )
     assert result["unreached"] == []
     assert result["caught"]
 
 
 def test_the_marker_keeps_a_coding_line_and_a_future_import_first():
-    source = ('# -*- coding: latin-1 -*-\n"""Doc."""\n'
-              'from __future__ import annotations\nX = 1\n')
+    source = '# -*- coding: latin-1 -*-\n"""Doc."""\nfrom __future__ import annotations\nX = 1\n'
     assert mutation_score._marker_line(source) == 3
 
 
@@ -409,16 +427,17 @@ def test_the_same_directory_for_code_and_tests_says_so(tmp_path):
     assert "same directory" in str(caught.value)
 
 
-@pytest.mark.skipif(os.path.normcase("A") == "A",
-                    reason="only a case-insensitive filesystem can mismatch")
+@pytest.mark.skipif(
+    os.path.normcase("A") == "A", reason="only a case-insensitive filesystem can mismatch"
+)
 def test_the_tests_folder_is_excluded_whatever_its_case(tmp_path):
     root = str(tmp_path)
     _pkg(root, "pkg")
-    _write(os.path.join(root, "pkg", "Tests", "test_calc.py"),
-           "def test_x():\n    pass\n")
+    _write(os.path.join(root, "pkg", "Tests", "test_calc.py"), "def test_x():\n    pass\n")
     # Lowercase on the command line, capitalised on disk.
     target = mutation_score.from_paths(
-        os.path.join(root, "pkg"), os.path.join(root, "pkg", "tests"))
+        os.path.join(root, "pkg"), os.path.join(root, "pkg", "tests")
+    )
     scored = [os.path.basename(rel) for _, rel in target.files]
     assert "test_calc.py" not in scored
 
@@ -437,7 +456,8 @@ _CHILD_TEST = (
     "                           os.path.join(HERE, '..'), str(x)],\n"
     "                          capture_output=True, text=True,\n"
     "                          env=ENV).stdout.strip()\n\n\n"
-    "def test_f():\n    assert run(3) == '1'\n    assert run(4) == '2'\n")
+    "def test_f():\n    assert run(3) == '1'\n    assert run(4) == '2'\n"
+)
 
 
 def test_code_run_by_a_child_with_its_own_env_is_scored(tmp_path):
@@ -449,17 +469,19 @@ def test_code_run_by_a_child_with_its_own_env_is_scored(tmp_path):
     """
     for seed in (0, 1):
         root = str(tmp_path / str(seed))
-        _write(os.path.join(root, "calc.py"),
-               "def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
-               "def g(y):\n    if y == 5:\n        return 7\n    return 0\n")
+        _write(
+            os.path.join(root, "calc.py"),
+            "def f(x):\n    if x == 3:\n        return 1\n    return 2\n\n\n"
+            "def g(y):\n    if y == 5:\n        return 7\n    return 0\n",
+        )
         _write(os.path.join(root, "tests", "test_f.py"), _CHILD_TEST)
         result = mutation_score.score(
-            mutation_score.from_paths(os.path.join(root, "calc.py"),
-                                      os.path.join(root, "tests")),
-            mutants=8, seed=seed)
+            mutation_score.from_paths(os.path.join(root, "calc.py"), os.path.join(root, "tests")),
+            mutants=8,
+            seed=seed,
+        )
         assert result["unreached"] == []
-        lines = [int(m["change"].rsplit("line ", 1)[1])
-                 for m in result["missed"]]
+        lines = [int(m["change"].rsplit("line ", 1)[1]) for m in result["missed"]]
         assert all(line >= 7 for line in lines), result["missed"]
 
 
@@ -468,13 +490,15 @@ def test_a_file_saved_with_a_bom_is_watched(tmp_path):
     root = str(tmp_path)
     with open(os.path.join(root, "calc.py"), "w", encoding="utf-8-sig") as fh:
         fh.write("def cap(x):\n    return x if x <= 100 else 100\n")
-    _write(os.path.join(root, "tests", "test_cap.py"),
-           "from calc import cap\n\n\ndef test_cap():\n"
-           "    assert cap(150) == 100\n")
+    _write(
+        os.path.join(root, "tests", "test_cap.py"),
+        "from calc import cap\n\n\ndef test_cap():\n    assert cap(150) == 100\n",
+    )
     result = mutation_score.score(
-        mutation_score.from_paths(os.path.join(root, "calc.py"),
-                                  os.path.join(root, "tests")),
-        mutants=2, seed=1)
+        mutation_score.from_paths(os.path.join(root, "calc.py"), os.path.join(root, "tests")),
+        mutants=2,
+        seed=1,
+    )
     assert result["unverified"] is False
 
 
@@ -483,8 +507,7 @@ def test_the_marker_steps_over_a_statement_sharing_the_docstring_line():
     assert mutation_score._marker_line(source) == 2
 
 
-def test_a_namespace_package_with_its_suite_inside_is_refused(tmp_path,
-                                                             monkeypatch):
+def test_a_namespace_package_with_its_suite_inside_is_refused(tmp_path, monkeypatch):
     """
     pytest's collection ran the copy's `widgets/__init__.py` and fired its
     marker, while the test imported `acme.widgets` from the original. Both
@@ -493,17 +516,18 @@ def test_a_namespace_package_with_its_suite_inside_is_refused(tmp_path,
     root = str(tmp_path)
     pkg = os.path.join(root, "src", "acme", "widgets")
     _write(os.path.join(pkg, "__init__.py"), "from .calc import rate\n")
-    _write(os.path.join(pkg, "calc.py"),
-           "def rate(x):\n    return x if x <= 100 else 100\n")
+    _write(os.path.join(pkg, "calc.py"), "def rate(x):\n    return x if x <= 100 else 100\n")
     _write(os.path.join(pkg, "tests", "__init__.py"), "")
-    _write(os.path.join(pkg, "tests", "test_calc.py"),
-           "from acme.widgets import rate\n\n\ndef test_caps():\n"
-           "    assert rate(150) == 100\n    assert rate(5) == 5\n")
+    _write(
+        os.path.join(pkg, "tests", "test_calc.py"),
+        "from acme.widgets import rate\n\n\ndef test_caps():\n"
+        "    assert rate(150) == 100\n    assert rate(5) == 5\n",
+    )
     monkeypatch.setenv("PYTHONPATH", os.path.join(root, "src"))
     with pytest.raises(ValueError) as caught:
         mutation_score.score(
-            mutation_score.from_paths(pkg, os.path.join(pkg, "tests")),
-            mutants=4, seed=1)
+            mutation_score.from_paths(pkg, os.path.join(pkg, "tests")), mutants=4, seed=1
+        )
     assert "never ran" in str(caught.value)
 
 
@@ -511,59 +535,68 @@ def test_no_hit_file_is_left_behind(tmp_path):
     root = str(tmp_path)
     where = _pkg(root, "widget")
     mutation_score.score(
-        mutation_score.from_paths(where, _suite(root, "widget")),
-        mutants=1, seed=1)
-    leftovers = [n for _, _, names in os.walk(root) for n in names
-                 if n.endswith(mutation_score.HIT)]
+        mutation_score.from_paths(where, _suite(root, "widget")), mutants=1, seed=1
+    )
+    leftovers = [
+        n for _, _, names in os.walk(root) for n in names if n.endswith(mutation_score.HIT)
+    ]
     assert leftovers == []
 
 
-def test_a_non_editable_install_of_the_package_is_caught(tmp_path,
-                                                        monkeypatch):
+def test_a_non_editable_install_of_the_package_is_caught(tmp_path, monkeypatch):
     """
     `pip install .` copies the package to site-packages, so the file the
     suite loads is neither the workspace copy nor the user's own path. The
     release-gate audit found the invented 0 of 3 surviving exactly this.
     """
     import shutil
+
     root = str(tmp_path)
     pkg = os.path.join(root, "src", "acme", "widgets")
     _write(os.path.join(pkg, "__init__.py"), "from .calc import rate\n")
-    _write(os.path.join(pkg, "calc.py"),
-           "def rate(x):\n    return x if x <= 100 else 100\n")
+    _write(os.path.join(pkg, "calc.py"), "def rate(x):\n    return x if x <= 100 else 100\n")
     _write(os.path.join(pkg, "tests", "__init__.py"), "")
-    _write(os.path.join(pkg, "tests", "test_calc.py"),
-           "from acme.widgets import rate\n\n\ndef test_caps():\n"
-           "    assert rate(150) == 100\n    assert rate(5) == 5\n")
+    _write(
+        os.path.join(pkg, "tests", "test_calc.py"),
+        "from acme.widgets import rate\n\n\ndef test_caps():\n"
+        "    assert rate(150) == 100\n    assert rate(5) == 5\n",
+    )
     site = os.path.join(root, "site-packages")
-    shutil.copytree(os.path.join(root, "src", "acme"), os.path.join(site, "acme"),
-                    ignore=shutil.ignore_patterns("tests"))
+    shutil.copytree(
+        os.path.join(root, "src", "acme"),
+        os.path.join(site, "acme"),
+        ignore=shutil.ignore_patterns("tests"),
+    )
     monkeypatch.setenv("PYTHONPATH", site)
     with pytest.raises(ValueError) as caught:
         mutation_score.score(
-            mutation_score.from_paths(pkg, os.path.join(pkg, "tests")),
-            mutants=4, seed=1)
+            mutation_score.from_paths(pkg, os.path.join(pkg, "tests")), mutants=4, seed=1
+        )
     assert "never ran" in str(caught.value)
 
 
-def test_every_bytecode_cache_is_gone_before_each_suite_run(tmp_path,
-                                                            monkeypatch):
+def test_every_bytecode_cache_is_gone_before_each_suite_run(tmp_path, monkeypatch):
     """
     Checked directly rather than through a score, which depends on two
     mutants landing in one second and so only failed some of the time when
     the cleanup was removed.
     """
     ws = str(tmp_path)
-    for where in ("__pycache__", os.path.join("pkg", "__pycache__"),
-                  os.path.join("pkg", "deep", "__pycache__")):
+    for where in (
+        "__pycache__",
+        os.path.join("pkg", "__pycache__"),
+        os.path.join("pkg", "deep", "__pycache__"),
+    ):
         _write(os.path.join(ws, where, "calc.cpython-310.pyc"), "stale")
     _write(os.path.join(ws, "tests", "test_x.py"), "def test_x():\n    pass\n")
     seen = []
 
     def fake_run(*a, **k):
         seen.append([b for b, d, _ in os.walk(ws) if "__pycache__" in d])
+
         class Done(object):
             returncode = 0
+
         return Done()
 
     monkeypatch.setattr(mutation_score.subprocess, "run", fake_run)

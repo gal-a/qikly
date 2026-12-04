@@ -7,6 +7,7 @@ tests for a mistake in the path. And a suite that fails before any fault is
 planted printed the right advice but exited 0, which tells a script or CI that
 the score was taken.
 """
+
 import os
 
 import pytest
@@ -49,18 +50,24 @@ def test_the_command_exits_1_on_a_missing_module(here, capsys):
 
 
 def test_a_suite_that_fails_on_its_own_exits_non_zero(here):
-    (here / "calc.py").write_text("def rate(x):\n    if x > 100:\n        return 100\n    return x\n")
+    (here / "calc.py").write_text(
+        "def rate(x):\n    if x > 100:\n        return 100\n    return x\n"
+    )
     (here / "tests").mkdir()
     (here / "tests" / "test_calc.py").write_text(
-        "from calc import rate\n\ndef test_r():\n    assert rate(5) == 6\n")
+        "from calc import rate\n\ndef test_r():\n    assert rate(5) == 6\n"
+    )
     assert cli._do_score_suite(None, 2, 0, code="calc.py") == 1
 
 
 def test_a_suite_that_passes_still_exits_0(here):
-    (here / "calc.py").write_text("def rate(x):\n    if x > 100:\n        return 100\n    return x\n")
+    (here / "calc.py").write_text(
+        "def rate(x):\n    if x > 100:\n        return 100\n    return x\n"
+    )
     (here / "tests").mkdir()
     (here / "tests" / "test_calc.py").write_text(
-        "from calc import rate\n\ndef test_r():\n    assert rate(5) == 5\n")
+        "from calc import rate\n\ndef test_r():\n    assert rate(5) == 5\n"
+    )
     assert cli._do_score_suite(None, 2, 0, code="calc.py") == 0
 
 
@@ -72,12 +79,16 @@ def test_a_long_path_gets_the_windows_limit_named():
 
 def test_a_test_that_hangs_is_named_instead_of_hanging(here, monkeypatch, capsys):
     from qikly import start
+
     monkeypatch.setattr(start, "SUITE_TIMEOUT", 3)
     monkeypatch.delenv("QIKLY_SUITE_TIMEOUT", raising=False)
-    (here / "calc.py").write_text("def rate(x):\n    if x > 100:\n        return 100\n    return x\n")
+    (here / "calc.py").write_text(
+        "def rate(x):\n    if x > 100:\n        return 100\n    return x\n"
+    )
     (here / "tests").mkdir()
     (here / "tests" / "test_calc.py").write_text(
-        "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n")
+        "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n"
+    )
     assert cli._do_score_suite(None, None, None, code="calc.py") == 1
     err = capsys.readouterr().err
     assert "did not finish within 3 seconds" in err and "waiting for input" in err, err
@@ -87,12 +98,16 @@ def test_the_scoring_run_has_its_own_limit(here, monkeypatch, capsys):
     # With the number of faults given, the timing step is skipped, so the
     # untouched suite's own limit is what stops it.
     from qikly import mutation_score as ms
+
     monkeypatch.setattr(ms, "BASELINE_TIMEOUT", 3.0)
     monkeypatch.delenv("QIKLY_SUITE_TIMEOUT", raising=False)
-    (here / "calc.py").write_text("def rate(x):\n    if x > 100:\n        return 100\n    return x\n")
+    (here / "calc.py").write_text(
+        "def rate(x):\n    if x > 100:\n        return 100\n    return x\n"
+    )
     (here / "tests").mkdir()
     (here / "tests" / "test_calc.py").write_text(
-        "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n")
+        "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n"
+    )
     assert cli._do_score_suite(None, 2, 0, code="calc.py") == 1
     assert "did not finish within 3 seconds" in capsys.readouterr().out
 
@@ -121,6 +136,7 @@ def test_a_name_that_exists_exactly_is_never_refused(here, monkeypatch):
 
 def test_a_slow_suite_can_be_given_more_time(monkeypatch):
     from qikly import mutation_score as ms
+
     monkeypatch.setenv("QIKLY_SUITE_TIMEOUT", "3600")
     assert ms.suite_limit(900) == 3600
     monkeypatch.setenv("QIKLY_SUITE_TIMEOUT", "nonsense")
@@ -133,6 +149,7 @@ def test_a_huge_limit_is_the_largest_the_platform_takes(monkeypatch):
     import threading
     from qikly import mutation_score as ms
     import math
+
     for value in ("999999999", "1e12", "inf", "1e999"):
         monkeypatch.setenv("QIKLY_SUITE_TIMEOUT", value)
         limit = ms.suite_limit(900)
@@ -145,4 +162,5 @@ def test_a_huge_limit_is_the_largest_the_platform_takes(monkeypatch):
 
 def test_ninety_seconds_is_not_one_minute():
     from qikly import mutation_score as ms
+
     assert "1.5 minutes" in ms.stuck_message("x", ["tests"], 90)

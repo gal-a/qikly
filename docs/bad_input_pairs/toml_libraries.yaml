@@ -1,0 +1,11 @@
+# Both directions: each side is the target once and the referee once.
+#   qikly --bad-inputs docs/bad_input_pairs/toml_libraries.yaml
+seeds: ../bad_input_seeds/toml
+reject: ValueError, TOMLKitError
+runs:
+  - name: tomli_side accepts, tomlkit_side rejects
+    target: toml_libraries.py:tomli_side
+    reference: toml_libraries.py:tomlkit_side
+  - name: tomlkit_side accepts, tomli_side rejects
+    target: toml_libraries.py:tomlkit_side
+    reference: toml_libraries.py:tomli_side

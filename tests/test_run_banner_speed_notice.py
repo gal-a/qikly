@@ -10,27 +10,30 @@ Deliberately not a warning, and deliberately quiet for models that do not
 reason: a notice that appears when nothing is unusual is a notice people learn
 to skip, and the next one that matters goes with it.
 """
+
 import pytest
 
-from qikly.agent_api.providers.router import (effective_model, speed_notice,
-                                              thinks_before_answering)
+from qikly.agent_api.providers.router import effective_model, speed_notice, thinks_before_answering
 
 
-@pytest.mark.parametrize("provider,model,thinks", [
-    ("anthropic", "claude-sonnet-5", True),
-    ("anthropic", "claude-opus-5", True),
-    ("anthropic", "claude-haiku-4-5", False),
-    # On Gemini the flash line is the fast one and everything else reasons,
-    # pro included. Listing the reasoning models instead would go stale on the
-    # next release and call a thinking model fast, which is the wrong way to
-    # be wrong.
-    ("gemini", "gemini-3.5-flash-lite", False),
-    ("gemini", "gemini-3.5-flash", False),
-    ("gemini", "gemini-3.5-pro", True),
-    ("gemini", "gemini-9-pro-whatever-comes-next", True),
-    ("openai", "gpt-4o", False),
-    ("openai", "o3-mini", True),
-])
+@pytest.mark.parametrize(
+    "provider,model,thinks",
+    [
+        ("anthropic", "claude-sonnet-5", True),
+        ("anthropic", "claude-opus-5", True),
+        ("anthropic", "claude-haiku-4-5", False),
+        # On Gemini the flash line is the fast one and everything else reasons,
+        # pro included. Listing the reasoning models instead would go stale on the
+        # next release and call a thinking model fast, which is the wrong way to
+        # be wrong.
+        ("gemini", "gemini-3.5-flash-lite", False),
+        ("gemini", "gemini-3.5-flash", False),
+        ("gemini", "gemini-3.5-pro", True),
+        ("gemini", "gemini-9-pro-whatever-comes-next", True),
+        ("openai", "gpt-4o", False),
+        ("openai", "o3-mini", True),
+    ],
+)
 def test_which_models_reason_before_answering(provider, model, thinks):
     assert thinks_before_answering(provider, model) is thinks
 
@@ -60,7 +63,8 @@ def test_naming_a_model_overrides_the_provider_default(monkeypatch):
     model = effective_model("anthropic")
     assert model == "claude-haiku-4-5"
     assert speed_notice("anthropic", model) == [], (
-        "choosing the fast model should not then be told to choose it")
+        "choosing the fast model should not then be told to choose it"
+    )
 
 
 def test_a_pro_model_on_gemini_is_not_treated_as_the_fast_one():
@@ -153,22 +157,25 @@ def test_no_provider_restates_its_default_model_as_a_literal():
             tree = ast.parse(handle.read())
 
         assignments = [
-            node for node in tree.body
+            node
+            for node in tree.body
             if isinstance(node, ast.Assign)
-            and any(isinstance(t, ast.Name) and t.id == "DEFAULT_MODEL"
-                    for t in node.targets)
+            and any(isinstance(t, ast.Name) and t.id == "DEFAULT_MODEL" for t in node.targets)
         ]
-        assert len(assignments) == 1, (
-            "%s should set DEFAULT_MODEL exactly once, found %d"
-            % (provider, len(assignments)))
+        assert len(assignments) == 1, "%s should set DEFAULT_MODEL exactly once, found %d" % (
+            provider,
+            len(assignments),
+        )
 
         value = assignments[0].value
         assert isinstance(value, ast.Subscript), (
             "%s.py sets DEFAULT_MODEL to a literal again. Read it from "
             "providers/defaults.py, or the banner and the provider will "
-            "disagree about which model a run used." % provider)
+            "disagree about which model a run used." % provider
+        )
         assert isinstance(value.value, ast.Name) and value.value.id == "DEFAULT_MODELS", (
-            "%s.py should subscript DEFAULT_MODELS" % provider)
+            "%s.py should subscript DEFAULT_MODELS" % provider
+        )
         # The key, not just the shape. Without this the test passes on
         # `DEFAULT_MODEL = DEFAULT_MODELS["gemini"]` sitting in anthropic.py,
         # which is the copy-paste that reintroduces the banner naming a model
@@ -176,10 +183,11 @@ def test_no_provider_restates_its_default_model_as_a_literal():
         # because it cannot import the module to compare values.
         key = value.slice
         if hasattr(ast, "Index") and isinstance(key, getattr(ast, "Index")):
-            key = key.value                              # pragma: no cover
+            key = key.value  # pragma: no cover
         assert isinstance(key, ast.Constant) and key.value == provider, (
             "%s.py reads DEFAULT_MODELS[%r], not its own key"
-            % (provider, getattr(key, "value", key)))
+            % (provider, getattr(key, "value", key))
+        )
         checked.append(provider)
 
     assert checked == sorted(defaults.DEFAULT_MODELS), checked

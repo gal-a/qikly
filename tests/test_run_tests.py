@@ -12,7 +12,9 @@ So the cases below are mostly about output that does not look like the happy
 path: a summary with something after it, a collection error where no test ever
 ran, plural nouns, and zero output at all.
 """
+
 import os
+import re
 
 import pytest
 
@@ -27,6 +29,7 @@ pytestmark = pytest.mark.xdist_group("project_root")
 
 
 # --------------------------------------------------------------- counts ----
+
 
 def test_counts_read_the_final_summary_line():
     out = (
@@ -71,11 +74,7 @@ def test_counts_survive_output_after_the_summary():
     line then finds no counts and reports a confident 0/0, which looks like a
     task that ran no tests rather than a parser that lost them.
     """
-    out = (
-        "==== 2 failed, 5 passed in 0.42s ====\n"
-        "\n"
-        "DeprecationWarning: ssl module is deprecated\n"
-    )
+    out = "==== 2 failed, 5 passed in 0.42s ====\n\nDeprecationWarning: ssl module is deprecated\n"
     counts = rt._parse_counts(out)
     assert counts["passed"] == 5
     assert counts["failed"] == 2
@@ -96,6 +95,7 @@ def test_the_last_summary_wins_when_several_appear():
 
 # -------------------------------------------------------- per test rows ----
 
+
 def test_test_results_are_parsed_with_names_only():
     out = (
         "outputs/tests/T/unit/test_u.py::test_alpha PASSED  [ 33%]\n"
@@ -111,8 +111,10 @@ def test_test_results_are_parsed_with_names_only():
 
 def test_windows_paths_and_parametrised_ids_parse():
     out = (
-        r"outputs\tests\T\unit\test_u.py::test_p[1-a] PASSED [ 50%]" "\n"
-        r"outputs\tests\T\unit\test_u.py::TestC::test_m ERROR [100%]" "\n"
+        r"outputs\tests\T\unit\test_u.py::test_p[1-a] PASSED [ 50%]"
+        "\n"
+        r"outputs\tests\T\unit\test_u.py::TestC::test_m ERROR [100%]"
+        "\n"
     )
     names = rt._parse_test_results(out)
     assert names[0][0] == "test_p[1-a]"
@@ -126,6 +128,7 @@ def test_prose_mentioning_a_status_is_not_a_result_row():
 
 # ------------------------------------------------------------- reports -----
 
+
 def test_report_filename_carries_the_task_id(tmp_path, monkeypatch):
     """
     Tasks run concurrently as separate processes and can share a timestamp, so
@@ -138,8 +141,7 @@ def test_report_filename_carries_the_task_id(tmp_path, monkeypatch):
     rt._write_summary_report("ETL_EMAIL", "unit", 1, counts, rows, "20260826_120000", 3, 3)
 
     names = sorted(os.listdir(tmp_path))
-    assert names == ["CALC_TAX_unit_20260826_120000.txt",
-                     "ETL_EMAIL_unit_20260826_120000.txt"]
+    assert names == ["CALC_TAX_unit_20260826_120000.txt", "ETL_EMAIL_unit_20260826_120000.txt"]
 
 
 def test_report_names_the_failing_tests_and_appends(tmp_path, monkeypatch):
@@ -178,8 +180,15 @@ def test_a_collection_error_is_reported_as_nothing_having_run(tmp_path, monkeypa
 
 # ---------------------------------------------------------- end to end -----
 
-_LEAKY = ("PYTHONPATH", "PYTHONHOME", "PYTHONSTARTUP", "PYTEST_ADDOPTS",
-          "PYTEST_PLUGINS", "PYTEST_DEBUG_TEMPROOT", "PYTEST_CURRENT_TEST")
+_LEAKY = (
+    "PYTHONPATH",
+    "PYTHONHOME",
+    "PYTHONSTARTUP",
+    "PYTEST_ADDOPTS",
+    "PYTEST_PLUGINS",
+    "PYTEST_DEBUG_TEMPROOT",
+    "PYTEST_CURRENT_TEST",
+)
 
 
 def why(result):
@@ -189,11 +198,17 @@ def why(result):
     stat some other test's temp directory; the output alone never said how the
     child came to look at it.
     """
-    env = {k: v for k, v in os.environ.items()
-           if k in _LEAKY or k.startswith(("PYTEST", "QIKLY", "TMP", "TEMP"))}
+    env = {
+        k: v
+        for k, v in os.environ.items()
+        if k in _LEAKY or k.startswith(("PYTEST", "QIKLY", "TMP", "TEMP"))
+    }
     nl = chr(10)
     return nl.join(["%s", "--- state the child inherited ---", "cwd=%r", "env=%r"]) % (
-        result.get("raw_output"), os.getcwd(), env)
+        result.get("raw_output"),
+        os.getcwd(),
+        env,
+    )
 
 
 def isolate(monkeypatch, tmp_path):
@@ -220,11 +235,12 @@ def suite(tmp_path, monkeypatch):
 def test_run_tests_reports_a_real_pass(suite):
     tmp_path, stage_dir = suite
     (stage_dir / "test_ok.py").write_text(
-        "def test_one():\n    assert 1 == 1\n"
-        "def test_two():\n    assert 2 == 2\n")
+        "def test_one():\n    assert 1 == 1\ndef test_two():\n    assert 2 == 2\n"
+    )
 
-    result = rt.run_tests("integration", str(tmp_path / "tests"),
-                          task_id="T", iteration=1, run_timestamp="TS")
+    result = rt.run_tests(
+        "integration", str(tmp_path / "tests"), task_id="T", iteration=1, run_timestamp="TS"
+    )
     assert result["status"] == "pass", why(result)
     assert result["counts"]["passed"] == 2
     assert result["counts"]["total"] == 2
@@ -235,11 +251,12 @@ def test_run_tests_reports_a_real_pass(suite):
 def test_run_tests_reports_a_real_failure(suite):
     tmp_path, stage_dir = suite
     (stage_dir / "test_bad.py").write_text(
-        "def test_good():\n    assert True\n"
-        "def test_bad():\n    assert False\n")
+        "def test_good():\n    assert True\ndef test_bad():\n    assert False\n"
+    )
 
-    result = rt.run_tests("integration", str(tmp_path / "tests"),
-                          task_id="T", iteration=1, run_timestamp="TS")
+    result = rt.run_tests(
+        "integration", str(tmp_path / "tests"), task_id="T", iteration=1, run_timestamp="TS"
+    )
     assert result["status"] == "fail", why(result)
     assert result["counts"]["passed"] == 1, why(result)
     assert result["counts"]["failed"] == 1, why(result)
@@ -254,13 +271,15 @@ def test_run_tests_survives_a_module_that_cannot_be_imported(suite):
     tmp_path, stage_dir = suite
     (stage_dir / "test_broken.py").write_text("def test_x(:\n    pass\n")
 
-    result = rt.run_tests("integration", str(tmp_path / "tests"),
-                          task_id="T", iteration=1, run_timestamp="TS")
+    result = rt.run_tests(
+        "integration", str(tmp_path / "tests"), task_id="T", iteration=1, run_timestamp="TS"
+    )
     assert result["status"] == "fail", why(result)
     assert result["raw_output"].strip(), "the error text is what the agent gets to fix"
 
 
 # ------------------------------------------- immunity to project config ----
+
 
 def test_the_projects_own_addopts_are_neutralised():
     """
@@ -274,8 +293,10 @@ def test_the_projects_own_addopts_are_neutralised():
     whole experiment run.
     """
     import inspect
+
     src = inspect.getsource(rt.run_tests)
-    assert '"-o", "addopts="' in src or "'-o', 'addopts='" in src
+    # The two arguments, in this order, however the formatter lays them out.
+    assert re.search(r"""["']-o["'],\s*["']addopts=["']""", src)
 
 
 def test_this_project_does_not_set_quiet_on_its_own_contributors():
@@ -304,16 +325,18 @@ def test_counts_survive_a_project_that_sets_quiet(tmp_path, monkeypatch):
     """
     monkeypatch.setattr(rt, "REPORT_DIR", str(tmp_path / "reports"))
     (tmp_path / "pyproject.toml").write_text(
-        "[tool.pytest.ini_options]\naddopts = \"-q\"\n", encoding="utf-8")
+        '[tool.pytest.ini_options]\naddopts = "-q"\n', encoding="utf-8"
+    )
     stage = tmp_path / "tests" / "integration"
     stage.mkdir(parents=True)
     (stage / "test_x.py").write_text(
-        "def test_a():\n    assert True\n"
-        "def test_b():\n    assert False\n", encoding="utf-8")
+        "def test_a():\n    assert True\ndef test_b():\n    assert False\n", encoding="utf-8"
+    )
 
     monkeypatch.chdir(tmp_path)
-    result = rt.run_tests("integration", str(tmp_path / "tests"),
-                          task_id="T", iteration=1, run_timestamp="TS")
+    result = rt.run_tests(
+        "integration", str(tmp_path / "tests"), task_id="T", iteration=1, run_timestamp="TS"
+    )
     assert result["counts"]["total"] == 2, "the summary line must survive"
     assert result["counts"]["passed"] == 1, why(result)
     assert result["counts"]["failed"] == 1, why(result)
@@ -346,10 +369,10 @@ def test_the_research_harnesses_pin_their_pytest_rootdir():
             continue
         with open(path, encoding="utf-8") as handle:
             text = handle.read()
-        for call in re.finditer(r'\[sys\.executable,\s*"-m",\s*"pytest".*?\]', text,
-                                re.S):
+        for call in re.finditer(r'\[sys\.executable,\s*"-m",\s*"pytest".*?\]', text, re.S):
             if "--rootdir" not in call.group(0):
                 missing.append(name)
     assert not missing, (
         "these spawn pytest without pinning --rootdir, so it resolves to the "
-        "shared temp directory: " + ", ".join(sorted(set(missing))))
+        "shared temp directory: " + ", ".join(sorted(set(missing)))
+    )

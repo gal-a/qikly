@@ -21,7 +21,9 @@ MAX_OUTPUT_TOKENS = 8192
 def call_gemini(prompt, seed=None):
     api_key = os.environ.get("API_KEY")
     if not api_key:
-        raise RuntimeError("API_KEY environment variable is not set (required for LLM_PROVIDER=gemini)")
+        raise RuntimeError(
+            "API_KEY environment variable is not set (required for LLM_PROVIDER=gemini)"
+        )
 
     model = os.environ.get("LLM_MODEL", DEFAULT_MODEL)
     # Without a timeout this call waits forever on a stalled connection,
@@ -41,8 +43,9 @@ def call_gemini(prompt, seed=None):
     # logger would only hide it. Guarded, because the config type is not in
     # every version the dependency range allows.
     if hasattr(types, "AutomaticFunctionCallingConfig"):
-        config_kwargs["automatic_function_calling"] = (
-            types.AutomaticFunctionCallingConfig(disable=True))
+        config_kwargs["automatic_function_calling"] = types.AutomaticFunctionCallingConfig(
+            disable=True
+        )
     if seed is not None:
         # Best-effort reproducibility only -- no provider guarantees
         # bit-for-bit identical output even with temperature=0 and a fixed

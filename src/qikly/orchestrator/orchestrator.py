@@ -11,8 +11,13 @@ from datetime import datetime
 import yaml
 
 from qikly.agent_api.agent_interface import (
-    agent_generate_fix, agent_generate_patch, agent_src_code_path, task_config_path,
-    agent_generate_integration_tests, agent_generate_system_tests, agent_generate_unit_tests,
+    agent_generate_fix,
+    agent_generate_patch,
+    agent_src_code_path,
+    task_config_path,
+    agent_generate_integration_tests,
+    agent_generate_system_tests,
+    agent_generate_unit_tests,
     criteria_batches,
 )
 from qikly import approval
@@ -23,11 +28,18 @@ from qikly.agent_tools.run_tests import run_tests
 from qikly.agent_api.usage import BudgetExceeded
 from qikly.agent_tools.inspect_code import inspect_failure, failure_signature
 from qikly.orchestrator.write_scope import (
-    blocked_fault_message, implicated_files, unreachable_import_hint,
-    unwritable_imports, workaround_warning,
+    blocked_fault_message,
+    implicated_files,
+    unreachable_import_hint,
+    unwritable_imports,
+    workaround_warning,
 )
 from qikly.paths import (
-    PUBLIC_INPUTS_DIR, ensure_task_data, list_input_dir, private_input_path, private_inputs_dir,
+    PUBLIC_INPUTS_DIR,
+    ensure_task_data,
+    list_input_dir,
+    private_input_path,
+    private_inputs_dir,
     project_root,
 )
 
@@ -207,12 +219,16 @@ def _injected_run_timestamp():
     value with a separator in it would write outside the run's directories.
     """
     import re
+
     value = (os.environ.get(RUN_TIMESTAMP_ENV) or "").strip()
     if not value:
         return None
     return value if re.fullmatch(r"\d{8}_\d{6}", value) else None
+
+
 RUN_STAGES = ()
 SAVE_TRANSACTIONS = True  # overridden per run from settings.yaml
+
 
 def load_settings():
     """
@@ -247,6 +263,7 @@ def load_settings():
             f"{os.path.join(PUBLIC_INPUTS_DIR, 'config', 'settings.yaml')}"
         )
     return settings
+
 
 def discover_task_ids():
     """
@@ -293,6 +310,7 @@ def verify_task_id(task_id):
         )
     return task_id
 
+
 def _say_what_validate_finds(task_id, printer=print):
     """
     A run never called `--validate`, so an answer it could not read, `1)` or
@@ -306,15 +324,20 @@ def _say_what_validate_finds(task_id, printer=print):
     # that ended the run this exists only to inform.
     try:
         from qikly.validate import check_task
+
         errors, _ = check_task(task_config_path(task_id))
         if errors:
-            printer(f"[{task_id}] WARNING: qikly --validate finds {len(errors)} "
-                    f"problem(s) in this task file. The run goes ahead as it is, "
-                    f"and any criterion it cannot read is left out of it:")
+            printer(
+                f"[{task_id}] WARNING: qikly --validate finds {len(errors)} "
+                f"problem(s) in this task file. The run goes ahead as it is, "
+                f"and any criterion it cannot read is left out of it:"
+            )
             for error in errors:
                 printer(f"[{task_id}]   - {error}")
-            printer(f"[{task_id}]   Fix them and run  qikly --validate --tasks "
-                    f"{task_id}  to check, before the next run.")
+            printer(
+                f"[{task_id}]   Fix them and run  qikly --validate --tasks "
+                f"{task_id}  to check, before the next run."
+            )
         return errors
     except Exception:
         return []
@@ -340,6 +363,7 @@ def _warn_if_no_acceptance_criteria(task_id):
     # Read as test generation reads it: a BOM or the local encoding is fine
     # there, and plain UTF-8 here stopped the run before it began.
     from qikly.agent_api.agent_interface import _read_task
+
     task_config = yaml.safe_load(_read_task(task_id)) or {}
     if not task_config.get("acceptance_criteria"):
         print(
@@ -374,13 +398,16 @@ def generate_and_write_acceptance_criteria_if_missing(task_id, seed=None):
     generated and wrote a draft.
     """
     from qikly.agent_api.agent_interface import (
-        agent_generate_acceptance_criteria, _ACCEPTANCE_CRITERIA_RE, _format_criteria_block,
+        agent_generate_acceptance_criteria,
+        _ACCEPTANCE_CRITERIA_RE,
+        _format_criteria_block,
     )
 
     path = task_config_path(task_id)
     with open(path, "r", encoding="utf-8") as f:
         text = f.read()
     from qikly.score_questions import drop_question_lines
+
     task_config = yaml.safe_load(drop_question_lines(text)) or {}
     if task_config.get("acceptance_criteria"):
         return False
@@ -388,16 +415,23 @@ def generate_and_write_acceptance_criteria_if_missing(task_id, seed=None):
     # but they are decisions, not a missing bar: a draft written over them
     # would replace the block and undo the choices.
     from qikly.score_questions import expand_answers
+
     if any(criterion is None for _, criterion in expand_answers(text)[1]):
-        print(f"[{task_id}] --generate-criteria: some questions are answered "
-              f"\"doesn't matter\", so this file's criteria are the person's "
-              f"own decisions: nothing was generated.")
+        print(
+            f"[{task_id}] --generate-criteria: some questions are answered "
+            f"\"doesn't matter\", so this file's criteria are the person's "
+            f"own decisions: nothing was generated."
+        )
         return False
 
-    print(f"[{task_id}] --generate-criteria: no acceptance_criteria yet, generating a first draft from requirements alone...")
+    print(
+        f"[{task_id}] --generate-criteria: no acceptance_criteria yet, generating a first draft from requirements alone..."
+    )
     criteria = agent_generate_acceptance_criteria(task_id, seed=seed)
     if not criteria:
-        print(f"[{task_id}] --generate-criteria: generation returned nothing -- proceeding without acceptance_criteria.")
+        print(
+            f"[{task_id}] --generate-criteria: generation returned nothing -- proceeding without acceptance_criteria."
+        )
         return False
 
     criteria_block = _format_criteria_block(criteria)
@@ -444,6 +478,7 @@ def resolve_stage_order(settings):
         return DEFAULT_STAGE_ORDER
     return configured
 
+
 def log_transaction(entry):
     """
     Append one JSON event to this run's transactions log. Stamps "ts" (ISO
@@ -459,11 +494,14 @@ def log_transaction(entry):
         f.write(json.dumps(entry) + "\n")
         f.flush()
 
+
 def generate_patch_id():
     return str(uuid.uuid4())[:8]
 
+
 def ensure_dirs(run_patch_dir):
     os.makedirs(run_patch_dir, exist_ok=True)
+
 
 def backup_and_clear_agent_src(run_timestamp, agent_src_dir):
     """
@@ -486,6 +524,7 @@ def backup_and_clear_agent_src(run_timestamp, agent_src_dir):
     for name in entries:
         shutil.move(os.path.join(agent_src_dir, name), os.path.join(backup_dir, name))
 
+
 def backup_and_clear_generated_tests(run_timestamp, tests_dir):
     """
     Move any test files generated by a previous run out of tests_dir into a
@@ -504,6 +543,7 @@ def backup_and_clear_generated_tests(run_timestamp, tests_dir):
 
     for name in entries:
         shutil.move(os.path.join(tests_dir, name), os.path.join(backup_dir, name))
+
 
 def load_seed_spec(task_id):
     """
@@ -554,6 +594,7 @@ def load_seed_spec(task_id):
         )
     return implementation, tests
 
+
 def seed_filename(src):
     """
     The name a seeded file goes in under, or None to keep its own.
@@ -590,8 +631,7 @@ def install_seed(src, dest_dir, filename=None, keep_directory_name=False):
     """
     if not os.path.exists(src):
         raise FileNotFoundError(
-            f"seed path not found: {src} (paths are relative to the project "
-            f"root, {project_root()})"
+            f"seed path not found: {src} (paths are relative to the project root, {project_root()})"
         )
     # A seeded *package* keeps its own folder name, because the name is part
     # of the code: `from mypkg.money import to_cents`, which is how most real
@@ -614,12 +654,11 @@ def install_seed(src, dest_dir, filename=None, keep_directory_name=False):
         # every package on Linux while passing on Windows, where altsep is
         # "/". The separator checks are belt-and-braces anyway: `basename`
         # has already removed anything that could contain one.
-        if (name in ("", ".", "..") or os.sep in name
-                or (os.altsep and os.altsep in name)):
+        if name in ("", ".", "..") or os.sep in name or (os.altsep and os.altsep in name):
             raise ValueError(
                 f"seed.implementation must name a directory, not a path that "
                 f"resolves to {name!r}: {src}. Point it at the package folder "
-                f"itself, for example `implementation: \"mypkg\"`."
+                f'itself, for example `implementation: "mypkg"`.'
             )
         # A package seed makes this name importable for the whole test
         # subprocess, and PYTHONPATH sits ahead of the standard library. A
@@ -679,6 +718,7 @@ def install_seed(src, dest_dir, filename=None, keep_directory_name=False):
         raise ValueError(f"seed directory contained no files to copy: {src}")
     return written
 
+
 def validate_seed_tests(stage, installed):
     """
     Same guard as _validate_generated_tests below, applied to a seeded stage.
@@ -730,6 +770,7 @@ def validate_seed_tests(stage, installed):
             + "\n  - ".join(problems)
         )
 
+
 def _validate_generated_tests(source, stage):
     """
     Catch a garbage LLM test-generation response before it's used to gate
@@ -752,10 +793,12 @@ def _validate_generated_tests(source, stage):
         # them: a mixed file failed on correct code every attempt. Said
         # plainly, because this goes back to the agent, which, told only "no
         # test_ functions", wrote the same async tests three times running.
-        return (f"generated {stage} test file has `async def test_` functions, "
-                f"which pytest does not run here: without a plugin it skips or "
-                f"fails them. Write each as `def test_...` and call the async "
-                f"function with asyncio.run(...)")
+        return (
+            f"generated {stage} test file has `async def test_` functions, "
+            f"which pytest does not run here: without a plugin it skips or "
+            f"fails them. Write each as `def test_...` and call the async "
+            f"function with asyncio.run(...)"
+        )
     if not re.search(r"^def test_\w+\s*\(", source, re.MULTILINE):
         return f"generated {stage} test file contains no test_ functions"
 
@@ -783,7 +826,9 @@ def _validate_generated_tests(source, stage):
 
     return None
 
+
 GENERATE_TESTS_MAX_ATTEMPTS = 3
+
 
 def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None):
     """
@@ -813,14 +858,12 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
     written = []
 
     for index, batch in enumerate(batches, start=1):
-        source = _generate_one(stage, generator, task_id, seed, batch, index,
-                               guidance=guidance)
+        source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
         # One file per batch rather than one merged file. Concatenating
         # generated modules looks tidier and silently loses tests: two batches
         # that both define test_rejects_empty_row leave only the second, and
         # nothing reports the loss. Separate files let pytest collect both.
-        name = filename if len(batches) == 1 else \
-            f"{filename[:-3]}_{index}.py"
+        name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
         test_path = os.path.join(stage_dir, name)
         # utf-8, never the locale's: on Windows that is cp1252, which wrote a
         # test's `€` as the byte 0x80, a file pytest cannot parse, and could
@@ -834,16 +877,23 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
         with open(test_path, "rb") as f:
             compile(f.read(), test_path, "exec")
         written.append(test_path)
-        log_transaction({"stage": stage, "test_path": test_path,
-                         "batch": index, "batches": len(batches),
-                         "criteria_in_batch": None if batch is None else len(batch),
-                         "action": "tests_generated"})
+        log_transaction(
+            {
+                "stage": stage,
+                "test_path": test_path,
+                "batch": index,
+                "batches": len(batches),
+                "criteria_in_batch": None if batch is None else len(batch),
+                "action": "tests_generated",
+            }
+        )
 
     return written[0]
 
 
 def _takes_guidance(generator):
     import inspect
+
     try:
         params = inspect.signature(generator).parameters
     except (TypeError, ValueError):
@@ -875,7 +925,8 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
         if rejected:
             told = ((guidance + "\n\n") if guidance else "") + (
                 f"Your previous draft of this file was rejected: {rejected}. "
-                f"Write the whole file again, as valid Python.")
+                f"Write the whole file again, as valid Python."
+            )
         # Guidance is passed only when there is some, so a generator written
         # before it existed, or a test's stand-in, keeps working unchanged.
         extra = {"guidance": told} if told and _takes_guidance(generator) else {}
@@ -891,24 +942,46 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
         if attempt == GENERATE_TESTS_MAX_ATTEMPTS and REFUSAL in error:
             stripped = _strip_vacuous(source)
             if stripped != source and not _validate_generated_tests(stripped, stage):
-                log_transaction({"stage": stage, "error": error, "source": source,
-                                 "attempt": attempt, "action": "tests_generation_vacuous_stripped"})
+                log_transaction(
+                    {
+                        "stage": stage,
+                        "error": error,
+                        "source": source,
+                        "attempt": attempt,
+                        "action": "tests_generation_vacuous_stripped",
+                    }
+                )
                 return stripped
         rejected = error
         if attempt < GENERATE_TESTS_MAX_ATTEMPTS:
-            log_transaction({"stage": stage, "error": error, "source": source,
-                             "attempt": attempt, "action": "tests_generation_invalid_retry"})
+            log_transaction(
+                {
+                    "stage": stage,
+                    "error": error,
+                    "source": source,
+                    "attempt": attempt,
+                    "action": "tests_generation_invalid_retry",
+                }
+            )
         else:
             # Log the invalid source before raising: otherwise the only trace
             # of what the model produced is the error message, which is not
             # enough to tell a one-off fluke from a prompt problem.
-            log_transaction({"stage": stage, "error": error, "source": source,
-                             "attempt": attempt, "action": "tests_generation_invalid_failed"})
+            log_transaction(
+                {
+                    "stage": stage,
+                    "error": error,
+                    "source": source,
+                    "attempt": attempt,
+                    "action": "tests_generation_invalid_failed",
+                }
+            )
             raise RuntimeError(
                 f"LLM-generated {stage} tests failed validation "
                 f"{GENERATE_TESTS_MAX_ATTEMPTS} times in a row: {error}"
             )
     return source
+
 
 def agent_src_has_code(agent_src_dir):
     if not os.path.isdir(agent_src_dir):
@@ -919,8 +992,10 @@ def agent_src_has_code(agent_src_dir):
             return True
     return False
 
-def check_for_regressions(prior_stages, tests_dir, task_id, run_timestamp, total_stages,
-                          attempt_label, import_roots=None):
+
+def check_for_regressions(
+    prior_stages, tests_dir, task_id, run_timestamp, total_stages, attempt_label, import_roots=None
+):
     """
     Re-run every stage that already passed earlier in this run, to catch a
     later stage's patch silently breaking one of them -- nothing else in the
@@ -930,24 +1005,47 @@ def check_for_regressions(prior_stages, tests_dir, task_id, run_timestamp, total
     """
     for idx, prior_stage in enumerate(prior_stages, start=1):
         result = run_tests(
-            prior_stage, tests_dir, task_id=task_id, iteration=attempt_label, run_timestamp=run_timestamp,
-            stage_number=idx, total_stages=total_stages,
+            prior_stage,
+            tests_dir,
+            task_id=task_id,
+            iteration=attempt_label,
+            run_timestamp=run_timestamp,
+            stage_number=idx,
+            total_stages=total_stages,
             junit_path=junit.stage_path(task_id, run_timestamp, prior_stage),
             import_roots=import_roots,
         )
-        log_transaction({
-            "action": "test_run", "stage": prior_stage, "iteration": attempt_label, "stage_number": idx,
-            "status": result["status"], "counts": result.get("counts"), "tests": result.get("tests"),
-            "failed_tests": result.get("failed_tests"), "is_regression_check": True,
-        })
+        log_transaction(
+            {
+                "action": "test_run",
+                "stage": prior_stage,
+                "iteration": attempt_label,
+                "stage_number": idx,
+                "status": result["status"],
+                "counts": result.get("counts"),
+                "tests": result.get("tests"),
+                "failed_tests": result.get("failed_tests"),
+                "is_regression_check": True,
+            }
+        )
         if result["status"] != "pass":
             return prior_stage, result
     return None, None
 
-def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, seed=None,
-                         previous_patch=None, previous_patch_error=None,
-                         previous_ineffective_patch=None, previous_patch_too_large=False,
-                         max_patch_size=None):
+
+def run_fix_patch_cycle(
+    task_id,
+    stage,
+    failure_info,
+    run_patch_dir,
+    iteration,
+    seed=None,
+    previous_patch=None,
+    previous_patch_error=None,
+    previous_ineffective_patch=None,
+    previous_patch_too_large=False,
+    max_patch_size=None,
+):
     """
     One FIX -> PATCH -> apply cycle. Returns (success, fix_id, patch_path, error, failure_kind).
     failure_kind identifies *why* success is False ("fix_generation_failed",
@@ -957,14 +1055,16 @@ def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, 
     """
     fix_id = generate_patch_id()
 
-    log_transaction({
-        "iteration": iteration,
-        "fix_id": fix_id,
-        "stage": stage,
-        "failure": failure_info,
-        "repeat_failure": previous_ineffective_patch is not None,
-        "action": "agent_fix_requested"
-    })
+    log_transaction(
+        {
+            "iteration": iteration,
+            "fix_id": fix_id,
+            "stage": stage,
+            "failure": failure_info,
+            "repeat_failure": previous_ineffective_patch is not None,
+            "action": "agent_fix_requested",
+        }
+    )
 
     # Ask agent for FIX (reasoning)
     try:
@@ -982,39 +1082,49 @@ def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, 
         # so this fixes a ceiling that has never actually stopped a repair loop.
         raise
     except Exception as e:
-        log_transaction({
+        log_transaction(
+            {
+                "iteration": iteration,
+                "fix_id": fix_id,
+                "stage": stage,
+                "error": str(e),
+                "action": "fix_generation_failed",
+            }
+        )
+        return False, fix_id, None, str(e), "fix_generation_failed"
+
+    log_transaction(
+        {
             "iteration": iteration,
             "fix_id": fix_id,
             "stage": stage,
-            "error": str(e),
-            "action": "fix_generation_failed"
-        })
-        return False, fix_id, None, str(e), "fix_generation_failed"
-
-    log_transaction({
-        "iteration": iteration,
-        "fix_id": fix_id,
-        "stage": stage,
-        "fix": fix,
-        "action": "agent_fix_generated"
-    })
+            "fix": fix,
+            "action": "agent_fix_generated",
+        }
+    )
 
     # Ask agent for PATCH (diff), including the previous failed attempt if any
     try:
         patch = agent_generate_patch(
-            task_id, fix, seed=seed, previous_patch=previous_patch, previous_patch_error=previous_patch_error,
-            previous_patch_too_large=previous_patch_too_large
+            task_id,
+            fix,
+            seed=seed,
+            previous_patch=previous_patch,
+            previous_patch_error=previous_patch_error,
+            previous_patch_too_large=previous_patch_too_large,
         )
     except BudgetExceeded:
         raise  # see the FIX call above
     except Exception as e:
-        log_transaction({
-            "iteration": iteration,
-            "fix_id": fix_id,
-            "stage": stage,
-            "error": str(e),
-            "action": "patch_generation_failed"
-        })
+        log_transaction(
+            {
+                "iteration": iteration,
+                "fix_id": fix_id,
+                "stage": stage,
+                "error": str(e),
+                "action": "patch_generation_failed",
+            }
+        )
         return False, fix_id, None, str(e), "patch_generation_failed"
 
     patch_path = os.path.join(run_patch_dir, f"{fix_id}.diff")
@@ -1027,13 +1137,15 @@ def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, 
     with open(patch_path, "w", encoding="utf-8", newline="\n") as f:
         f.write(patch)
 
-    log_transaction({
-        "iteration": iteration,
-        "fix_id": fix_id,
-        "stage": stage,
-        "patch_path": patch_path,
-        "action": "patch_created"
-    })
+    log_transaction(
+        {
+            "iteration": iteration,
+            "fix_id": fix_id,
+            "stage": stage,
+            "patch_path": patch_path,
+            "action": "patch_created",
+        }
+    )
 
     if max_patch_size and len(patch) > max_patch_size:
         error = (
@@ -1041,27 +1153,31 @@ def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, 
             f"configured max_patch_size of {max_patch_size}. Keep the diff "
             f"smaller and change only what's necessary."
         )
-        log_transaction({
-            "iteration": iteration,
-            "fix_id": fix_id,
-            "stage": stage,
-            "error": error,
-            "action": "patch_too_large"
-        })
+        log_transaction(
+            {
+                "iteration": iteration,
+                "fix_id": fix_id,
+                "stage": stage,
+                "error": error,
+                "action": "patch_too_large",
+            }
+        )
         return False, fix_id, patch_path, error, "too_large"
 
     # The human gate, when there is one. Default is apply, so this is a
     # no-op unless someone asked for review or a dry run.
     approved, why = approval.decide(patch, fix_id, stage, iteration)
     if not approved:
-        log_transaction({
-            "iteration": iteration,
-            "fix_id": fix_id,
-            "stage": stage,
-            "patch_path": patch_path,
-            "reason": why,
-            "action": "patch_not_applied",
-        })
+        log_transaction(
+            {
+                "iteration": iteration,
+                "fix_id": fix_id,
+                "stage": stage,
+                "patch_path": patch_path,
+                "reason": why,
+                "action": "patch_not_applied",
+            }
+        )
         # The diff stays on disk. A rejection is a fact about this run, and a
         # patch that vanished when it was declined would make a steered run
         # indistinguishable from an unsteered one afterwards.
@@ -1073,16 +1189,19 @@ def run_fix_patch_cycle(task_id, stage, failure_info, run_patch_dir, iteration, 
         # this task: the repair must not be able to reach another's.
         apply_patch(patch_path, code_dir=agent_src_code_path(task_id))
     except Exception as e:
-        log_transaction({
-            "iteration": iteration,
-            "fix_id": fix_id,
-            "stage": stage,
-            "error": str(e),
-            "action": "patch_apply_failed"
-        })
+        log_transaction(
+            {
+                "iteration": iteration,
+                "fix_id": fix_id,
+                "stage": stage,
+                "error": str(e),
+                "action": "patch_apply_failed",
+            }
+        )
         return False, fix_id, patch_path, str(e), "apply_failed"
 
     return True, fix_id, patch_path, None, None
+
 
 def existing_stage_tests(tests_dir, stage):
     """Test files already on disk for one stage, ignoring the archive."""
@@ -1159,12 +1278,17 @@ def _disagreement_hint(failure_trail):
     (suite_a, tests_a), (suite_b, tests_b), (suite_c, tests_c) = failure_trail[-3:]
     if not (tests_a and tests_b and tests_c) or tests_a != tests_c or tests_a == tests_b:
         return None
-    where = (f" in the '{suite_a}' and '{suite_b}' suites" if suite_a != suite_b
-             else f" in the '{suite_a}' suite")
-    return (f"The failing tests alternate between {', '.join(tests_a)} and "
-            f"{', '.join(tests_b)}{where}: each fix for one breaks the other, which "
-            f"usually means two generated tests expect different results for the same "
-            f"case. Compare them with the acceptance criteria before changing the spec.")
+    where = (
+        f" in the '{suite_a}' and '{suite_b}' suites"
+        if suite_a != suite_b
+        else f" in the '{suite_a}' suite"
+    )
+    return (
+        f"The failing tests alternate between {', '.join(tests_a)} and "
+        f"{', '.join(tests_b)}{where}: each fix for one breaks the other, which "
+        f"usually means two generated tests expect different results for the same "
+        f"case. Compare them with the acceptance criteria before changing the spec."
+    )
 
 
 def _unit_stall_hint(stage, failure_trail, tests_dir=None):
@@ -1195,21 +1319,21 @@ def _unit_stall_hint(stage, failure_trail, tests_dir=None):
     cited = _cited_criteria(names, os.path.join(tests_dir, stage)) if tests_dir else {}
     parts = []
     for name in names[:3]:
-        parts.append("%s (criterion %s)" % (name, cited[name]) if name in cited
-                     else name)
-    return ("The unit stage failed on the same test%s every time: %s. Unit tests "
-            "are written from code that already passes the integration and system "
-            "suites, so a test that never passes may itself be wrong. Check its "
-            "expected value against the criterion it cites before changing the "
-            "code or the spec." % ("s" if len(names) > 1 else "", ", ".join(parts)))
+        parts.append("%s (criterion %s)" % (name, cited[name]) if name in cited else name)
+    return (
+        "The unit stage failed on the same test%s every time: %s. Unit tests "
+        "are written from code that already passes the integration and system "
+        "suites, so a test that never passes may itself be wrong. Check its "
+        "expected value against the criterion it cites before changing the "
+        "code or the spec." % ("s" if len(names) > 1 else "", ", ".join(parts))
+    )
 
 
 def _cited_criteria(test_names, directory):
     """{test name: the criteria its `# Criteria:` line cites}, best effort."""
     found = {}
     try:
-        files = [os.path.join(directory, f) for f in os.listdir(directory)
-                 if f.endswith(".py")]
+        files = [os.path.join(directory, f) for f in os.listdir(directory) if f.endswith(".py")]
     except OSError:
         return found
     wanted = {n.split("::")[-1].split("[")[0]: n for n in test_names}
@@ -1223,7 +1347,7 @@ def _cited_criteria(test_names, directory):
             m = re.match(r"\s*def (test_\w+)\(", line)
             if not m or m.group(1) not in wanted:
                 continue
-            for after in lines[i + 1:i + 8]:
+            for after in lines[i + 1 : i + 8]:
                 c = re.search(r"#\s*Criteria:\s*([\w ,]+)", after)
                 if c:
                     found[wanted[m.group(1)]] = c.group(1).strip()
@@ -1248,8 +1372,9 @@ def suite_check_enabled(settings=None):
     return bool((settings.get("test_generation") or {}).get("check_suites"))
 
 
-def check_and_repair_suites(task_id, tests_dir, generated_stages, seed=None,
-                            checker=None, regenerate=None, printer=print):
+def check_and_repair_suites(
+    task_id, tests_dir, generated_stages, seed=None, checker=None, regenerate=None, printer=print
+):
     """
     Check the suites written this run, rewrite any that fail once, and check again.
 
@@ -1280,20 +1405,30 @@ def check_and_repair_suites(task_id, tests_dir, generated_stages, seed=None,
     for stage in named or generated_stages:
         replaced = check_suites.suite_sources(tests_dir, [stage])
         printer(f"writing the {stage} tests again, with that finding as guidance ...")
-        regenerate(stage, tests_dir, task_id,
-                   seed=None if seed is None else seed + REGENERATION_SEED_OFFSET,
-                   guidance=check_suites.guidance_for(stage, findings))
+        regenerate(
+            stage,
+            tests_dir,
+            task_id,
+            seed=None if seed is None else seed + REGENERATION_SEED_OFFSET,
+            guidance=check_suites.guidance_for(stage, findings),
+        )
         # The replaced draft goes into the log, because a suite that vanished
         # when it was rewritten would make this step impossible to audit.
-        log_transaction({"action": "suite_regenerated", "stage": stage,
-                         "replaced": [{"file": name, "source": source}
-                                      for _, name, source in replaced]})
+        log_transaction(
+            {
+                "action": "suite_regenerated",
+                "stage": stage,
+                "replaced": [{"file": name, "source": source} for _, name, source in replaced],
+            }
+        )
 
     remaining = checker(task_id, tests_dir, generated_stages, seed=seed)
     log_transaction({"action": "suite_check", "round": 2, "findings": remaining})
     if remaining:
-        printer("the suites still disagree after one rewrite; continuing, since the "
-                "check is advice rather than a verdict:")
+        printer(
+            "the suites still disagree after one rewrite; continuing, since the "
+            "check is advice rather than a verdict:"
+        )
         for line in check_suites.report_lines(remaining):
             printer(line)
     else:
@@ -1340,6 +1475,7 @@ def orchestrate(task_id, seed=None, resume=False):
     # keeps afterwards. The version alone does not identify the code when
     # qikly runs from a checkout.
     from qikly.code_identity import describe
+
     print(f"[{task_id}] {describe()}")
     run_patch_dir = os.path.join(PATCH_DIR, task_id, run_timestamp)
 
@@ -1362,8 +1498,8 @@ def orchestrate(task_id, seed=None, resume=False):
         if seed_implementation:
             try:
                 from qikly.independence import check as check_independence, console_lines
-                evidence = check_independence(
-                    task_config_path(task_id), seed_implementation)
+
+                evidence = check_independence(task_config_path(task_id), seed_implementation)
                 for line in console_lines(task_id, evidence):
                     print(line)
                 log_transaction({"action": "criteria_independence", **evidence})
@@ -1384,11 +1520,18 @@ def orchestrate(task_id, seed=None, resume=False):
     # gets better by being generated again.
     reusable = resumable(task_id) if resume else {"tests": {}, "implementation": False}
     if reusable["tests"] or reusable["implementation"]:
-        log_transaction({"action": "resuming", "stages": sorted(reusable["tests"]),
-                         "implementation": reusable["implementation"]})
-        print(f"[{task_id}] resuming: keeping "
-              f"{', '.join(sorted(reusable['tests'])) or 'no suites'}"
-              f"{' and the implementation' if reusable['implementation'] else ''}")
+        log_transaction(
+            {
+                "action": "resuming",
+                "stages": sorted(reusable["tests"]),
+                "implementation": reusable["implementation"],
+            }
+        )
+        print(
+            f"[{task_id}] resuming: keeping "
+            f"{', '.join(sorted(reusable['tests'])) or 'no suites'}"
+            f"{' and the implementation' if reusable['implementation'] else ''}"
+        )
     else:
         backup_and_clear_generated_tests(run_timestamp, tests_dir)
 
@@ -1396,21 +1539,28 @@ def orchestrate(task_id, seed=None, resume=False):
         _, canonical_filename = TEST_GENERATORS[stage]
         installed = install_seed(path, os.path.join(tests_dir, stage), canonical_filename)
         validate_seed_tests(stage, installed)
-        log_transaction({
-            "action": "seed_installed", "kind": "tests", "stage": stage,
-            "source": path, "files": installed,
-        })
+        log_transaction(
+            {
+                "action": "seed_installed",
+                "kind": "tests",
+                "stage": stage,
+                "source": path,
+                "files": installed,
+            }
+        )
     # Say what is happening. Generating a suite is one model call per stage
     # and takes a few seconds each, during which nothing else prints: the run
     # looked hung between "Running with seed=..." and the first test result.
     # An unexplained pause in a tool that spends money reads as a fault.
-    pending = [st for st in stages
-               if st != "unit" and st not in seed_tests and st not in reusable["tests"]]
+    pending = [
+        st for st in stages if st != "unit" and st not in seed_tests and st not in reusable["tests"]
+    ]
     for number, stage in enumerate(pending, start=1):
         # No [task_id] prefix here: _run_task_process already wraps print()
         # to add one, so writing it by hand prints it twice.
-        print(f"generating {stage} tests from the spec "
-              f"({number} of {len(pending)}) ...", flush=True)
+        print(
+            f"generating {stage} tests from the spec ({number} of {len(pending)}) ...", flush=True
+        )
         generate_and_write_tests(stage, tests_dir, task_id, seed=seed)
         print(f"{stage} tests written, before any code exists", flush=True)
 
@@ -1419,8 +1569,11 @@ def orchestrate(task_id, seed=None, resume=False):
     # the coding agent sees only failure output, so it cannot tell. Only suites
     # written this run are checked; seeded and resumed suites are the user's.
     if pending and suite_check_enabled(settings):
-        print("checking the generated suites against the criteria and each other "
-              "(one model call) ...", flush=True)
+        print(
+            "checking the generated suites against the criteria and each other "
+            "(one model call) ...",
+            flush=True,
+        )
         check_and_repair_suites(task_id, tests_dir, pending, seed=seed)
 
     if not reusable["implementation"]:
@@ -1436,15 +1589,23 @@ def orchestrate(task_id, seed=None, resume=False):
         # could import it. The user's own file keeps its name.
         renamed = seed_filename(seed_implementation)
         if renamed:
-            print(f"copying {os.path.basename(seed_implementation)} in as "
-                  f"{renamed}, so the tests can import it", flush=True)
-        installed = install_seed(seed_implementation, agent_src_dir,
-                                 filename=renamed, keep_directory_name=True)
-        log_transaction({
-            "action": "seed_installed", "kind": "implementation",
-            "source": seed_implementation, "files": installed,
-            "package": seeded_package,
-        })
+            print(
+                f"copying {os.path.basename(seed_implementation)} in as "
+                f"{renamed}, so the tests can import it",
+                flush=True,
+            )
+        installed = install_seed(
+            seed_implementation, agent_src_dir, filename=renamed, keep_directory_name=True
+        )
+        log_transaction(
+            {
+                "action": "seed_installed",
+                "kind": "implementation",
+                "source": seed_implementation,
+                "files": installed,
+                "package": seeded_package,
+            }
+        )
     # Read from the task's own declaration rather than from the installed
     # tree, so a resumed run, where the seed is not reinstalled, reaches the
     # same answer as the run that installed it. The one case that misses is a
@@ -1472,22 +1633,40 @@ def orchestrate(task_id, seed=None, resume=False):
         # It doesn't count against the stage's attempt budget since we
         # already know it'll fail.
         bootstrap_result = run_tests(
-            stages[0], tests_dir, task_id=task_id, iteration=0, run_timestamp=run_timestamp,
-            stage_number=1, total_stages=len(stages),
+            stages[0],
+            tests_dir,
+            task_id=task_id,
+            iteration=0,
+            run_timestamp=run_timestamp,
+            stage_number=1,
+            total_stages=len(stages),
             junit_path=junit.stage_path(task_id, run_timestamp, stages[0]),
             import_roots=import_roots,
         )
-        log_transaction({
-            "action": "test_run", "stage": stages[0], "iteration": 0, "stage_number": 1,
-            "status": bootstrap_result["status"], "counts": bootstrap_result.get("counts"),
-            "tests": bootstrap_result.get("tests"), "failed_tests": bootstrap_result.get("failed_tests"),
-            "is_regression_check": False, "is_bootstrap": True,
-        })
+        log_transaction(
+            {
+                "action": "test_run",
+                "stage": stages[0],
+                "iteration": 0,
+                "stage_number": 1,
+                "status": bootstrap_result["status"],
+                "counts": bootstrap_result.get("counts"),
+                "tests": bootstrap_result.get("tests"),
+                "failed_tests": bootstrap_result.get("failed_tests"),
+                "is_regression_check": False,
+                "is_bootstrap": True,
+            }
+        )
         if bootstrap_result["status"] != "pass":
             failure_info = inspect_failure(bootstrap_result, strip_markers=_hide_markers())
             run_fix_patch_cycle(
-                task_id, "bootstrap", failure_info, run_patch_dir, iteration=0, seed=seed,
-                max_patch_size=max_patch_size
+                task_id,
+                "bootstrap",
+                failure_info,
+                run_patch_dir,
+                iteration=0,
+                seed=seed,
+                max_patch_size=max_patch_size,
             )
 
     # Read once per run rather than per iteration, so a settings file edited
@@ -1495,9 +1674,11 @@ def orchestrate(task_id, seed=None, resume=False):
     # describe two different experiments.
     feedback_mode = diagnostic_feedback()
     if feedback_mode != "full":
-        print(f"[{task_id}] diagnostic feedback: {feedback_mode}. The coding agent "
-              f"starts at pytest's '{run_tests_mod.TB_LADDER[0]}' traceback and is "
-              f"shown more only after a patch leaves the failure unchanged.")
+        print(
+            f"[{task_id}] diagnostic feedback: {feedback_mode}. The coding agent "
+            f"starts at pytest's '{run_tests_mod.TB_LADDER[0]}' traceback and is "
+            f"shown more only after a patch leaves the failure unchanged."
+        )
 
     # Modules this task imports from outside the one directory it may write.
     # Read once, before any stage: a patch can change the implementation but
@@ -1507,11 +1688,13 @@ def orchestrate(task_id, seed=None, resume=False):
     owned = agent_src_dir.replace(os.sep, "/")
     unwritable = unwritable_imports(agent_src_dir)
     if unwritable:
-        print(f"[{task_id}] this task imports {', '.join(unwritable)} from outside "
-              f"{owned}. Those import normally at run time; it is repairs that "
-              f"are limited to the files this task owns.", flush=True)
-        log_transaction({"action": "unwritable_imports", "files": unwritable,
-                         "code_dir": owned})
+        print(
+            f"[{task_id}] this task imports {', '.join(unwritable)} from outside "
+            f"{owned}. Those import normally at run time; it is repairs that "
+            f"are limited to the files this task owns.",
+            flush=True,
+        )
+        log_transaction({"action": "unwritable_imports", "files": unwritable, "code_dir": owned})
     # Files a failure was actually traced into, accumulated over the whole run
     # so that a stage which recovered still leaves the evidence behind.
     blocked_files = []
@@ -1557,19 +1740,33 @@ def orchestrate(task_id, seed=None, resume=False):
             # agent is shown more only once less has demonstrably not worked.
             tb_mode = traceback_mode_for(ineffective_streak, feedback_mode, attempts)
             result = run_tests(
-                stage, tests_dir, task_id=task_id, iteration=attempts, run_timestamp=run_timestamp,
-                stage_number=stage_number, total_stages=len(stages),
+                stage,
+                tests_dir,
+                task_id=task_id,
+                iteration=attempts,
+                run_timestamp=run_timestamp,
+                stage_number=stage_number,
+                total_stages=len(stages),
                 junit_path=junit.stage_path(task_id, run_timestamp, stage),
-                traceback_mode=tb_mode, import_roots=import_roots,
+                traceback_mode=tb_mode,
+                import_roots=import_roots,
             )
-            log_transaction({
-                "action": "test_run", "stage": stage, "iteration": attempts, "stage_number": stage_number,
-                "status": result["status"], "counts": result.get("counts"), "tests": result.get("tests"),
-                "failed_tests": result.get("failed_tests"), "is_regression_check": False,
-                # Recorded on every run, not only staged ones, so a comparison
-                # of two runs can tell which rung each attempt was shown.
-                "traceback_mode": tb_mode,
-            })
+            log_transaction(
+                {
+                    "action": "test_run",
+                    "stage": stage,
+                    "iteration": attempts,
+                    "stage_number": stage_number,
+                    "status": result["status"],
+                    "counts": result.get("counts"),
+                    "tests": result.get("tests"),
+                    "failed_tests": result.get("failed_tests"),
+                    "is_regression_check": False,
+                    # Recorded on every run, not only staged ones, so a comparison
+                    # of two runs can tell which rung each attempt was shown.
+                    "traceback_mode": tb_mode,
+                }
+            )
 
             # A stage passing isn't enough on its own: a patch made to reach
             # this point could have silently broken an earlier stage, since
@@ -1577,8 +1774,13 @@ def orchestrate(task_id, seed=None, resume=False):
             regressed_stage, regressed_result = None, None
             if result["status"] == "pass" and stage_number > 1:
                 regressed_stage, regressed_result = check_for_regressions(
-                    stages[:stage_number - 1], tests_dir, task_id, run_timestamp, len(stages),
-                    attempt_label=f"{attempts}-regcheck", import_roots=import_roots,
+                    stages[: stage_number - 1],
+                    tests_dir,
+                    task_id,
+                    run_timestamp,
+                    len(stages),
+                    attempt_label=f"{attempts}-regcheck",
+                    import_roots=import_roots,
                 )
 
             if result["status"] == "pass" and regressed_stage is None:
@@ -1587,10 +1789,12 @@ def orchestrate(task_id, seed=None, resume=False):
             if result["status"] != "pass":
                 failure_trail.append((stage, tuple(result.get("failed_tests") or ())))
             else:
-                failure_trail.append((regressed_stage,
-                                      tuple((regressed_result or {}).get("failed_tests") or ())))
-            hint = (_disagreement_hint(failure_trail)
-                    or _unit_stall_hint(stage, failure_trail, tests_dir))
+                failure_trail.append(
+                    (regressed_stage, tuple((regressed_result or {}).get("failed_tests") or ()))
+                )
+            hint = _disagreement_hint(failure_trail) or _unit_stall_hint(
+                stage, failure_trail, tests_dir
+            )
             hint_text = f" {hint}" if hint else ""
 
             # Which project file this failure actually points into. Only an
@@ -1601,20 +1805,29 @@ def orchestrate(task_id, seed=None, resume=False):
             # a run: a task that imports a helper is normal, and refusing work
             # that would have succeeded is the worse failure.
             failing = result if result["status"] != "pass" else (regressed_result or {})
-            for path in implicated_files(failing.get("raw_output", ""),
-                                         agent_src_dir, tests_dir):
+            for path in implicated_files(failing.get("raw_output", ""), agent_src_dir, tests_dir):
                 if path in blocked_files:
                     continue
                 blocked_files.append(path)
-                print(f"[{task_id}] this failure was traced into {path}, which this "
-                      f"task may not write", flush=True)
-                log_transaction({"action": "fault_outside_write_scope", "stage": stage,
-                                 "iteration": attempts, "file": path,
-                                 "code_dir": owned})
+                print(
+                    f"[{task_id}] this failure was traced into {path}, which this "
+                    f"task may not write",
+                    flush=True,
+                )
+                log_transaction(
+                    {
+                        "action": "fault_outside_write_scope",
+                        "stage": stage,
+                        "iteration": attempts,
+                        "file": path,
+                        "code_dir": owned,
+                    }
+                )
 
             # Evidence first, then the weaker static signal, then neither.
-            scope_text = (blocked_fault_message(blocked_files, agent_src_dir)
-                          or unreachable_import_hint(unwritable, agent_src_dir))
+            scope_text = blocked_fault_message(
+                blocked_files, agent_src_dir
+            ) or unreachable_import_hint(unwritable, agent_src_dir)
 
             if attempts > max_attempts_per_stage:
                 if regressed_stage is not None:
@@ -1630,8 +1843,15 @@ def orchestrate(task_id, seed=None, resume=False):
 
             stuck = _stuck_reason(applied_patch_hashes)
             if stuck:
-                log_transaction({"action": "stopped_stuck", "stage": stage,
-                                 "iteration": attempts, "reason": stuck, "hint": hint})
+                log_transaction(
+                    {
+                        "action": "stopped_stuck",
+                        "stage": stage,
+                        "iteration": attempts,
+                        "reason": stuck,
+                        "hint": hint,
+                    }
+                )
                 raise RuntimeError(
                     f"Stopped on stage '{stage}' after {attempts - 1} attempts: {stuck}. "
                     f"Every further attempt would cost a model call and produce the same "
@@ -1650,7 +1870,9 @@ def orchestrate(task_id, seed=None, resume=False):
                     f"latest change to outputs/agent_src/code/ broke it again.\n\n"
                     + inspect_failure(regressed_result, strip_markers=_hide_markers())
                 )
-                current_signature = f"regression:{regressed_stage}:{failure_signature(regressed_result)}"
+                current_signature = (
+                    f"regression:{regressed_stage}:{failure_signature(regressed_result)}"
+                )
 
             previous_ineffective_patch = None
             if pending_fix_patch is not None and current_signature == pending_fix_signature:
@@ -1672,19 +1894,28 @@ def orchestrate(task_id, seed=None, resume=False):
             # identical diff proves nothing can change, which is what
             # _stuck_reason above tests. So this counter only narrates.
             if ineffective_streak == 3:
-                print(f"[{task_id}] same failure for {ineffective_streak + 1} "
-                      f"attempts now, still trying", flush=True)
+                print(
+                    f"[{task_id}] same failure for {ineffective_streak + 1} "
+                    f"attempts now, still trying",
+                    flush=True,
+                )
 
             success, fix_id, patch_path, error, failure_kind = run_fix_patch_cycle(
-                task_id, stage, failure_info, run_patch_dir, iteration=attempts, seed=seed,
-                previous_patch=previous_patch, previous_patch_error=previous_patch_error,
+                task_id,
+                stage,
+                failure_info,
+                run_patch_dir,
+                iteration=attempts,
+                seed=seed,
+                previous_patch=previous_patch,
+                previous_patch_error=previous_patch_error,
                 previous_ineffective_patch=previous_ineffective_patch,
                 previous_patch_too_large=previous_patch_too_large,
-                max_patch_size=max_patch_size
+                max_patch_size=max_patch_size,
             )
             if not success:
                 previous_patch_error = error
-                previous_patch_too_large = (failure_kind == "too_large")
+                previous_patch_too_large = failure_kind == "too_large"
                 if patch_path is not None:
                     # errors="replace", for the same reason the code loader
                     # and apply_patch use it: this is a diff the model wrote,
@@ -1692,8 +1923,7 @@ def orchestrate(task_id, seed=None, resume=False):
                     # that actually happened) must reach the next prompt as a
                     # replacement character rather than end the run. Bad model
                     # output is what this loop exists to fix.
-                    with open(patch_path, "r", encoding="utf-8",
-                              errors="replace") as f:
+                    with open(patch_path, "r", encoding="utf-8", errors="replace") as f:
                         previous_patch = f.read()
                 else:
                     # FIX or PATCH generation itself failed before any diff
@@ -1711,7 +1941,8 @@ def orchestrate(task_id, seed=None, resume=False):
             with open(patch_path, "r", encoding="utf-8", errors="replace") as f:
                 pending_fix_patch = f.read()
             applied_patch_hashes.append(
-                hashlib.sha256(pending_fix_patch.encode("utf-8", "replace")).hexdigest())
+                hashlib.sha256(pending_fix_patch.encode("utf-8", "replace")).hexdigest()
+            )
 
     # All stages passed
     log_transaction({"action": "all_tests_passed"})
@@ -1723,5 +1954,10 @@ def orchestrate(task_id, seed=None, resume=False):
     if blocked_files:
         warning = workaround_warning(blocked_files, agent_src_dir)
         print(f"[{task_id}] {warning}", flush=True)
-        log_transaction({"action": "converged_with_fault_outside_write_scope",
-                         "files": blocked_files, "code_dir": owned})
+        log_transaction(
+            {
+                "action": "converged_with_fault_outside_write_scope",
+                "files": blocked_files,
+                "code_dir": owned,
+            }
+        )

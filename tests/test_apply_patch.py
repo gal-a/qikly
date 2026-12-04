@@ -9,6 +9,7 @@ CODE_ROOT prefix while resolving outside it.
 
 Both are silent when they fire, which is what makes them worth pinning.
 """
+
 import pytest
 
 from qikly.agent_tools.apply_patch import CODE_ROOT, _resolve_targets
@@ -46,13 +47,16 @@ def test_mixed_prefixes_are_rejected(tmp_path):
         _resolve_targets(p)
 
 
-@pytest.mark.parametrize("dest", [
-    "etc/passwd",
-    "outputs/agent_src/other/x.py",
-    f"{CODE_ROOT}../../../escaped.py",
-    f"{CODE_ROOT}CALC_TAX/../../../../escaped.py",
-    "../outside.py",
-])
+@pytest.mark.parametrize(
+    "dest",
+    [
+        "etc/passwd",
+        "outputs/agent_src/other/x.py",
+        f"{CODE_ROOT}../../../escaped.py",
+        f"{CODE_ROOT}CALC_TAX/../../../../escaped.py",
+        "../outside.py",
+    ],
+)
 def test_writes_outside_the_sandbox_are_rejected(tmp_path, dest):
     p = write(tmp_path, diff([dest]))
     with pytest.raises(RuntimeError, match="outside"):
@@ -72,9 +76,11 @@ def test_diff_with_no_destination_is_rejected(tmp_path):
 
 
 def test_trailing_timestamp_column_is_stripped(tmp_path):
-    p = write(tmp_path,
-              f"--- {CODE_ROOT}c.py\t2026-01-01 00:00:00\n"
-              f"+++ {CODE_ROOT}c.py\t2026-01-01 00:00:00\n@@ -1 +1 @@\n-a\n+b\n")
+    p = write(
+        tmp_path,
+        f"--- {CODE_ROOT}c.py\t2026-01-01 00:00:00\n"
+        f"+++ {CODE_ROOT}c.py\t2026-01-01 00:00:00\n@@ -1 +1 @@\n-a\n+b\n",
+    )
     _, resolved, _repairs = _resolve_targets(p)
     assert resolved == [f"{CODE_ROOT}c.py"]
 
@@ -99,8 +105,7 @@ def test_gpatch_is_preferred_over_the_system_patch(monkeypatch):
 
     def fake_which(name):
         asked.append(name)
-        return {"gpatch": "/opt/homebrew/bin/gpatch",
-                "patch": "/usr/bin/patch"}.get(name)
+        return {"gpatch": "/opt/homebrew/bin/gpatch", "patch": "/usr/bin/patch"}.get(name)
 
     monkeypatch.setattr(ap.shutil, "which", fake_which)
     assert ap._find_patch_exe() == "/opt/homebrew/bin/gpatch"
@@ -111,6 +116,7 @@ def test_the_system_patch_is_still_used_when_gpatch_is_absent(monkeypatch):
     """Linux and Windows have no gpatch, and must be unaffected."""
     from qikly.agent_tools import apply_patch as ap
 
-    monkeypatch.setattr(ap.shutil, "which",
-                        lambda name: "/usr/bin/patch" if name == "patch" else None)
+    monkeypatch.setattr(
+        ap.shutil, "which", lambda name: "/usr/bin/patch" if name == "patch" else None
+    )
     assert ap._find_patch_exe() == "/usr/bin/patch"

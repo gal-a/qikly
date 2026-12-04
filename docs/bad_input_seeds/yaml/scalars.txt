@@ -1,0 +1,7 @@
+int: -17
+float: 6.02e+23
+null_value: ~
+yes_value: true
+date: 2001-12-14
+quoted: "tab\there"
+single: 'it''s'

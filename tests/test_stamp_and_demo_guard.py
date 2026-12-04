@@ -20,7 +20,7 @@ smoke test that scored the wrong project, and this report.
 in there is thrown away. Someone who has just watched it work is standing in
 something that looks exactly like a working project.
 """
-import io
+
 import os
 import re
 import subprocess
@@ -31,22 +31,29 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src")
 
-STAMP = re.compile(r"^qikly \d+\.\d+\.\d+  "
-                   r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}  run in .+")
+STAMP = re.compile(
+    r"^qikly \d+\.\d+\.\d+  "
+    r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}  run in .+"
+)
 
 
 def _run(arguments, cwd):
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
-    return subprocess.run([sys.executable, "-m", "qikly"] + arguments,
-                          cwd=cwd, env=environment, capture_output=True,
-                          text=True, timeout=300)
+    return subprocess.run(
+        [sys.executable, "-m", "qikly"] + arguments,
+        cwd=cwd,
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
 
 
 # ------------------------------------------------------------------ stamp --
+
 
 def test_the_first_line_names_the_version_the_time_and_the_place(tmp_path):
     done = _run(["--example"], str(tmp_path))
@@ -65,8 +72,7 @@ def test_it_names_the_directory_the_user_typed_in_not_the_one_it_moved_to(tmp_pa
     """
     done = _run(["--example"], str(tmp_path))
     first = done.stdout.splitlines()[0]
-    assert str(tmp_path) in first, (
-        "the stamp does not name where the command was run:\n%s" % first)
+    assert str(tmp_path) in first, "the stamp does not name where the command was run:\n%s" % first
 
 
 def test_a_project_root_somewhere_else_is_said_out_loud(tmp_path):
@@ -80,9 +86,14 @@ def test_it_stays_quiet_when_there_is_nothing_to_warn_about(tmp_path):
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
     environment["QIKLY_PROJECT_ROOT"] = str(tmp_path)
-    done = subprocess.run([sys.executable, "-m", "qikly", "--validate"],
-                          cwd=str(tmp_path), env=environment,
-                          capture_output=True, text=True, timeout=300)
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--validate"],
+        cwd=str(tmp_path),
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert "project root is elsewhere" not in done.stdout
 
 
@@ -99,6 +110,7 @@ def test_json_output_is_left_alone(tmp_path):
 
 # ------------------------------------------------------- the demo's folder --
 
+
 @pytest.mark.parametrize("depth", [".", "outputs", "outputs/data/CALC_TAX"])
 def test_a_new_project_is_refused_inside_the_demos_copy(depth, tmp_path):
     """
@@ -114,8 +126,7 @@ def test_a_new_project_is_refused_inside_the_demos_copy(depth, tmp_path):
     done = _run(["--example"], str(scratch))
     assert "throwaway copy" in done.stdout
     assert done.returncode == 2
-    assert not (scratch / "inputs_private").exists(), (
-        "it refused and created the project anyway")
+    assert not (scratch / "inputs_private").exists(), "it refused and created the project anyway"
 
 
 def test_a_demo_inside_a_demo_is_refused_too(tmp_path):
@@ -132,7 +143,8 @@ def test_an_ordinary_directory_is_not_mistaken_for_one(tmp_path):
         d.mkdir(parents=True, exist_ok=True)
         done = _run(["--example"], str(d))
         assert "throwaway copy" not in done.stdout, (
-            "%s was treated as the demo's scratch directory" % name)
+            "%s was treated as the demo's scratch directory" % name
+        )
 
 
 def test_the_check_is_by_shape_not_by_a_path_containing_demo():
@@ -152,6 +164,7 @@ def test_the_check_is_by_shape_not_by_a_path_containing_demo():
     assert inside_a_demo(os.path.join("x", "demos", "20260927_112524")) is None
     assert inside_a_demo(os.path.join("x", "20260927_112524")) is None
     assert inside_a_demo(os.path.join("x", "demo", "2026092_112524")) is None
+
 
 def test_a_demo_dir_folder_is_recognised_too(tmp_path):
     """
@@ -183,17 +196,20 @@ def test_the_demo_folder_name_is_matched_whatever_its_case(tmp_path):
     assert inside_a_demo(os.path.join("x", "Demo", "20260927_120000"))
 
 
-@pytest.mark.parametrize("arguments", [
-    ["--score-mutants", "5"],
-    ["--score-seed", "3"],
-    ["--score-mutants", "5", "--score-seed", "3"],
-    # Found by auditing the fix for the three above, which is the point of
-    # auditing a fix: the same defect in the sibling flag nobody checked.
-    ["--artifacts-url", "https://ci.example.com/build/12"],
-    # The third one, missed by three separate audits. --html has had this
-    # check since it shipped; --json sits beside it and never did.
-    ["--json"],
-])
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--score-mutants", "5"],
+        ["--score-seed", "3"],
+        ["--score-mutants", "5", "--score-seed", "3"],
+        # Found by auditing the fix for the three above, which is the point of
+        # auditing a fix: the same defect in the sibling flag nobody checked.
+        ["--artifacts-url", "https://ci.example.com/build/12"],
+        # The third one, missed by three separate audits. --html has had this
+        # check since it shipped; --json sits beside it and never did.
+        ["--json"],
+    ],
+)
 def test_a_scoring_option_alone_never_starts_a_real_run(arguments, tmp_path):
     """
     The expensive one. Neither option triggers the scoring branch on its own,
@@ -204,8 +220,8 @@ def test_a_scoring_option_alone_never_starts_a_real_run(arguments, tmp_path):
     done = _run(arguments, str(tmp_path))
     assert done.returncode == 2, done.stdout + done.stderr
     assert "goes with" in done.stderr
-    assert "generating" not in done.stdout.lower(), (
-        "a run started:\n%s" % done.stdout[:400])
+    assert "generating" not in done.stdout.lower(), "a run started:\n%s" % done.stdout[:400]
+
 
 def test_the_refusal_says_how_to_undo_it(tmp_path):
     """
@@ -220,8 +236,8 @@ def test_the_refusal_says_how_to_undo_it(tmp_path):
     (scratch / DEMO_MARKER).write_text("demo", encoding="utf-8")
 
     done = _run(["--example"], str(scratch))
-    assert DEMO_MARKER in done.stdout, (
-        "the way out is not named:\n%s" % done.stdout)
+    assert DEMO_MARKER in done.stdout, "the way out is not named:\n%s" % done.stdout
+
 
 def test_it_says_so_before_scattering_files_through_your_home_directory(tmp_path):
     """
@@ -237,25 +253,36 @@ def test_it_says_so_before_scattering_files_through_your_home_directory(tmp_path
     home.mkdir()
     environment = dict(os.environ)
     environment["PYTHONPATH"] = SRC
-    environment["USERPROFILE"] = str(home)   # Windows
-    environment["HOME"] = str(home)          # everywhere else
-    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY",
-                 "ANTHROPIC_API_KEY"):
+    environment["USERPROFILE"] = str(home)  # Windows
+    environment["HOME"] = str(home)  # everywhere else
+    for name in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY"):
         environment.pop(name, None)
 
-    done = subprocess.run([sys.executable, "-m", "qikly", "--example"],
-                          cwd=str(home), env=environment, capture_output=True,
-                          text=True, timeout=300)
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--example"],
+        cwd=str(home),
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert "this is your home directory" in done.stdout.lower(), done.stdout
     assert "mkdir qikly-test" in done.stdout
     # Warned, not refused: the files are still created.
     assert (home / "inputs_private").is_dir(), (
-        "it warned and then did nothing, which is not what a warning is")
+        "it warned and then did nothing, which is not what a warning is"
+    )
 
     elsewhere = tmp_path / "a-project"
     elsewhere.mkdir()
-    done = subprocess.run([sys.executable, "-m", "qikly", "--example"],
-                          cwd=str(elsewhere), env=environment,
-                          capture_output=True, text=True, timeout=300)
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", "--example"],
+        cwd=str(elsewhere),
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
     assert "your home directory" not in done.stdout.lower(), (
-        "an ordinary project directory was warned about:\n%s" % done.stdout)
+        "an ordinary project directory was warned about:\n%s" % done.stdout
+    )

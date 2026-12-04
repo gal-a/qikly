@@ -12,10 +12,12 @@ shape and strict about meaning. These pin the distinctions that matter:
 no marker, a marker saying "none", and a marker naming criteria are three
 different findings and must never collapse into each other.
 """
+
 from qikly import traceability as tr
 
 
 # ------------------------------------------------------ the marker ----
+
 
 def test_a_plain_marker_reads_its_index():
     assert tr.criteria_in_docstring("Does a thing.\n\nCriteria: 3") == [3]
@@ -103,6 +105,7 @@ def test_a_file_that_does_not_parse_yields_nothing_rather_than_raising():
 
 # ----------------------------------------------------- the coverage ----
 
+
 def test_coverage_counts_each_criterion_and_names_the_uncovered():
     result = tr.coverage({"integration/test_a.py": SUITE}, criteria_count=4)
     assert result["per_criterion"] == {1: 1, 2: 1, 3: 1, 4: 0}
@@ -127,8 +130,9 @@ def test_an_index_past_the_last_criterion_is_reported_not_counted():
 
 def test_tests_are_labelled_with_the_file_they_came_from():
     """Two stages can both define test_rejects_zero_quantity."""
-    result = tr.coverage({"integration/test_a.py": SUITE, "system/test_b.py": SUITE},
-                         criteria_count=3)
+    result = tr.coverage(
+        {"integration/test_a.py": SUITE, "system/test_b.py": SUITE}, criteria_count=3
+    )
     assert result["per_criterion"][1] == 2
     assert sorted(result["tests_by_criterion"][1]) == [
         "integration/test_a.py::test_rejects_zero_quantity",
@@ -137,6 +141,7 @@ def test_tests_are_labelled_with_the_file_they_came_from():
 
 
 # -------------------------------------------------------- the prompt ----
+
 
 def test_test_generation_is_actually_asked_for_the_marker():
     """
@@ -152,6 +157,7 @@ def test_test_generation_is_actually_asked_for_the_marker():
 
 # ------------------------------------- markers the parser will not read ----
 
+
 def test_a_marker_in_the_function_body_is_counted_as_stray():
     """
     Found on the first real run, 2026-09-17. Asked for a line at the end of
@@ -164,10 +170,10 @@ def test_a_marker_in_the_function_body_is_counted_as_stray():
     unlabelled with no visible reason.
     """
     source = (
-        'def test_x():\n'
+        "def test_x():\n"
         '    """Does a thing.\n\n    Criteria: 1\n    """\n'
-        '    assert True\n'
-        '    Criteria: none\n'
+        "    assert True\n"
+        "    Criteria: none\n"
     )
     assert tr.markers_outside_docstrings(source) == 1
     result = tr.coverage({"s.py": source}, criteria_count=2)
@@ -196,6 +202,7 @@ def test_the_prompt_says_where_the_line_goes_and_bounds_the_indices():
 
 # ------------------------------- criteria and requirements are separate ----
 
+
 def test_a_requirement_index_does_not_land_on_the_criteria_line():
     """
     The defect the second real run exposed, 2026-09-17. Asked only about
@@ -219,9 +226,11 @@ def test_a_test_labelled_only_with_a_requirement_is_not_unlabelled():
     because that is the failure with a different fix. A test naming only a
     requirement obeyed the instruction and said where it came from.
     """
-    source = ('def test_writes_json():\n'
-              '    """Shape of the file.\n\n    Requirements: 9\n    """\n'
-              '    assert True\n')
+    source = (
+        "def test_writes_json():\n"
+        '    """Shape of the file.\n\n    Requirements: 9\n    """\n'
+        "    assert True\n"
+    )
     result = tr.coverage({"s.py": source}, criteria_count=5)
     assert result["tests_untraced"] == []
     assert result["tests_requirements_only"] == ["s.py::test_writes_json"]
@@ -234,19 +243,18 @@ def test_a_marker_written_one_line_below_the_docstring_is_still_read():
     stop it. Reading the body when the docstring says nothing keeps a
     labelled suite from reporting as unlabelled over a blank line.
     """
-    source = ('def test_x():\n'
-              '    """Does a thing."""\n'
-              '    assert True\n'
-              '    Criteria: 4\n')
+    source = 'def test_x():\n    """Does a thing."""\n    assert True\n    Criteria: 4\n'
     assert tr.trace_source(source) == {"test_x": [4]}
 
 
 def test_the_docstring_wins_when_both_places_carry_a_marker():
     """One source of truth, so a duplicated line cannot double count."""
-    source = ('def test_x():\n'
-              '    """Thing.\n\n    Criteria: 1\n    """\n'
-              '    assert True\n'
-              '    Criteria: none\n')
+    source = (
+        "def test_x():\n"
+        '    """Thing.\n\n    Criteria: 1\n    """\n'
+        "    assert True\n"
+        "    Criteria: none\n"
+    )
     result = tr.coverage({"s.py": source}, criteria_count=2)
     assert result["per_criterion"] == {1: 1, 2: 0}
     assert result["markers_outside_docstrings"] == 1
@@ -262,6 +270,7 @@ def test_the_prompt_gives_requirements_their_own_line():
 
 # --------------------------------- found in review before it measured ----
 
+
 def test_an_ordinary_annotated_variable_is_not_read_as_a_marker():
     """
     The body fallback's first version swept the function source with the same
@@ -273,21 +282,23 @@ def test_an_ordinary_annotated_variable_is_not_read_as_a_marker():
     the fallback reads the syntax tree: a marker is an annotated name with no
     assigned value, and a real variable has one.
     """
-    source = ('def test_discount_threshold():\n'
-              '    """Checks the discount logic."""\n'
-              '    criteria: int = 5\n'
-              '    assert criteria == 5\n')
+    source = (
+        "def test_discount_threshold():\n"
+        '    """Checks the discount logic."""\n'
+        "    criteria: int = 5\n"
+        "    assert criteria == 5\n"
+    )
     assert tr.trace_source(source) == {"test_discount_threshold": tr.UNTRACED}
 
 
 def test_an_annotated_variable_without_a_value_is_still_not_a_marker():
-    source = ('def test_x():\n    """No marker."""\n    criteria: int\n    assert True\n')
+    source = 'def test_x():\n    """No marker."""\n    criteria: int\n    assert True\n'
     assert tr.trace_source(source) == {"test_x": tr.UNTRACED}
 
 
 def test_a_negative_index_is_not_read_as_a_positive_one():
     r"""`\d+` dropped the sign and turned -1 into criterion 1."""
-    source = ('def test_x():\n    """No marker."""\n    assert True\n    Criteria: -1\n')
+    source = 'def test_x():\n    """No marker."""\n    assert True\n    Criteria: -1\n'
     assert tr.trace_source(source) == {"test_x": tr.UNTRACED}
 
 
@@ -298,7 +309,7 @@ def test_a_dash_between_numbers_is_reported_rather_than_guessed():
     criterion 4 without saying so. Both are worse than declining to read it.
     """
     assert tr.criteria_in_docstring("Criteria: 3-5") is tr.AMBIGUOUS
-    source = ('def test_x():\n    """Thing.\n\n    Criteria: 3-5\n    """\n    assert True\n')
+    source = 'def test_x():\n    """Thing.\n\n    Criteria: 3-5\n    """\n    assert True\n'
     result = tr.coverage({"s.py": source}, criteria_count=5)
     assert result["tests_ambiguous"] == ["s.py::test_x"]
     assert result["per_criterion"] == {1: 0, 2: 0, 3: 0, 4: 0, 5: 0}
@@ -313,6 +324,7 @@ def test_the_last_marker_line_wins_because_the_prompt_says_the_last_one():
 
 # ------------------------------------------------- the two call sites ----
 
+
 def test_the_report_section_survives_a_result_shape_it_did_not_expect():
     """
     The guard used to wrap only the trace() call, leaving the row building
@@ -326,7 +338,10 @@ def test_the_report_section_survives_a_result_shape_it_did_not_expect():
     original = trace_criteria.trace
     try:
         trace_criteria.trace = lambda *a, **k: {
-            "criteria_count": 2, "criteria": ["a", "b"], "per_criterion": {1: 1, 2: 0}}
+            "criteria_count": 2,
+            "criteria": ["a", "b"],
+            "per_criterion": {1: 1, 2: 0},
+        }
         assert report._coverage_section_html("T") == ""
     finally:
         trace_criteria.trace = original
@@ -340,7 +355,9 @@ def test_the_report_section_renders_a_row_per_criterion():
     try:
         trace_criteria.trace = lambda *a, **k: dict(
             tr.coverage({"s.py": SUITE}, criteria_count=4),
-            task_id="T", criteria=["first", "second", "third", "fourth"])
+            task_id="T",
+            criteria=["first", "second", "third", "fourth"],
+        )
         html = report._coverage_section_html("T")
         assert "Criteria coverage" in html
         assert "fourth" in html
@@ -372,8 +389,9 @@ def test_the_cli_maps_suites_on_disk_to_a_task_s_criteria(tmp_path, monkeypatch)
     stage = tmp_path / "integration"
     stage.mkdir()
     (stage / "test_a.py").write_text(SUITE, encoding="utf-8")
-    monkeypatch.setattr(explain, "build",
-                        lambda task_id: {"criteria": ["one", "two", "three", "four"]})
+    monkeypatch.setattr(
+        explain, "build", lambda task_id: {"criteria": ["one", "two", "three", "four"]}
+    )
 
     result = trace_criteria.trace("T", str(tmp_path))
     assert result["task_id"] == "T"
@@ -421,8 +439,7 @@ def test_a_test_in_a_class_or_a_nested_function_is_named_rather_than_lost():
     assert tr.unreachable_tests(CLASS_SUITE) == ["test_in_a_class", "test_nested"]
 
     result = tr.coverage({"s.py": CLASS_SUITE}, criteria_count=2)
-    assert result["tests_outside_supported_shape"] == [
-        "s.py::test_in_a_class", "s.py::test_nested"]
+    assert result["tests_outside_supported_shape"] == ["s.py::test_in_a_class", "s.py::test_nested"]
     # Not folded into tests_total: they were never read, so counting them
     # among the tests would imply the rest of the table describes them.
     assert result["tests_total"] == 1
@@ -446,7 +463,9 @@ def test_the_report_says_when_tests_are_missing_from_its_counts():
     try:
         trace_criteria.trace = lambda *a, **k: dict(
             tr.coverage({"s.py": CLASS_SUITE}, criteria_count=2),
-            task_id="T", criteria=["first", "second"])
+            task_id="T",
+            criteria=["first", "second"],
+        )
         html = report._coverage_section_html("T")
         assert "missing from these counts" in html
     finally:
@@ -454,6 +473,7 @@ def test_the_report_says_when_tests_are_missing_from_its_counts():
 
 
 # ---------------------- the marker must be legal Python wherever it lands ----
+
 
 def test_a_multi_index_marker_in_a_body_is_a_comment_and_not_a_syntax_error():
     """
@@ -485,19 +505,18 @@ def test_a_multi_index_marker_in_a_body_is_a_comment_and_not_a_syntax_error():
 
 
 def test_a_comment_marker_is_read_when_the_docstring_has_none():
-    source = ('def test_x():\n'
-              '    """No marker here."""\n'
-              '    assert True\n'
-              '    # Criteria: 4\n')
+    source = 'def test_x():\n    """No marker here."""\n    assert True\n    # Criteria: 4\n'
     assert tr.trace_source(source) == {"test_x": [4]}
 
 
 def test_a_commented_out_line_of_real_code_is_not_a_marker():
     """A comment is read as text, so it has to stay narrow."""
-    source = ('def test_x():\n'
-              '    """No marker."""\n'
-              '    # criteria = compute_criteria(5)\n'
-              '    assert True\n')
+    source = (
+        "def test_x():\n"
+        '    """No marker."""\n'
+        "    # criteria = compute_criteria(5)\n"
+        "    assert True\n"
+    )
     assert tr.trace_source(source) == {"test_x": tr.UNTRACED}
 
 

@@ -1,4 +1,5 @@
 import sys
+
 """
 Compares auto-generated acceptance_criteria (agent_interface.py's
 agent_generate_acceptance_criteria, generated from requirements alone)
@@ -62,9 +63,10 @@ def _parse_args():
         description="Compare auto-generated acceptance criteria against a task's real, hand-tuned ones."
     )
     parser.add_argument(
-        "--task", default=None,
+        "--task",
+        default=None,
         help="Comma-separated task_id(s), e.g. ETL_ADDRESS or ETL_ADDRESS,ETL_EMAIL "
-             "(default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))"
+        "(default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))",
     )
     parser.add_argument("--seed", type=int, default=None)
     return parser.parse_args()

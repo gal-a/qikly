@@ -11,6 +11,7 @@ The other half matters just as much. Several refusals arrive wearing a 429 and
 retrying them is pure delay: a depleted balance will still be depleted in four
 seconds, and the message already says what to do.
 """
+
 import pytest
 
 from qikly.agent_api import retry as r
@@ -18,24 +19,31 @@ from qikly.agent_api import retry as r
 
 # ------------------------------------------------------------ classifying ----
 
-@pytest.mark.parametrize("message", [
-    "429 RESOURCE_EXHAUSTED: rate limit exceeded",
-    "503 Service Unavailable",
-    "The model is overloaded. Please try again",
-    "Connection reset by peer",
-    "Read timed out",
-    "502 Bad Gateway",
-])
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "429 RESOURCE_EXHAUSTED: rate limit exceeded",
+        "503 Service Unavailable",
+        "The model is overloaded. Please try again",
+        "Connection reset by peer",
+        "Read timed out",
+        "502 Bad Gateway",
+    ],
+)
 def test_transport_failures_are_transient(message):
     assert r.classify(RuntimeError(message)) == "transient"
 
 
-@pytest.mark.parametrize("message", [
-    "429 RESOURCE_EXHAUSTED: Your project has exceeded its monthly spending cap.",
-    "429 RESOURCE_EXHAUSTED: Your prepayment credits are depleted.",
-    "401 Unauthorized: invalid api key",
-    "403 permission denied",
-])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "429 RESOURCE_EXHAUSTED: Your project has exceeded its monthly spending cap.",
+        "429 RESOURCE_EXHAUSTED: Your prepayment credits are depleted.",
+        "401 Unauthorized: invalid api key",
+        "403 permission denied",
+    ],
+)
 def test_refusals_that_retrying_cannot_fix_are_permanent(message):
     """
     Every one of these arrives as an error a naive matcher would call
@@ -56,6 +64,7 @@ def test_an_unrecognised_failure_is_not_retried():
 
 # -------------------------------------------------------------- backoff -----
 
+
 def test_a_provider_requested_delay_is_honoured():
     """Backing off for 4 seconds when told 30 wastes the attempt."""
     assert r.retry_after_seconds(RuntimeError("rate limited, retry-after: 30")) == 30.0
@@ -74,6 +83,7 @@ def test_backoff_grows_and_stays_bounded():
     class _Fixed:
         def random(self):
             return 0.5
+
     waits = [r.backoff_seconds(i, rng=_Fixed()) for i in range(8)]
     assert waits[0] < waits[1] < waits[2]
     assert max(waits) <= 60.0
@@ -84,14 +94,20 @@ def test_backoff_is_jittered():
     Tasks run concurrently. Without jitter they all wait the same interval and
     retry in the same instant, recreating the burst that caused the limit.
     """
+
     class _A:
-        def random(self): return 0.0
+        def random(self):
+            return 0.0
+
     class _B:
-        def random(self): return 1.0
+        def random(self):
+            return 1.0
+
     assert r.backoff_seconds(2, rng=_A()) != r.backoff_seconds(2, rng=_B())
 
 
 # --------------------------------------------------------------- retrying ---
+
 
 def test_a_transient_failure_is_retried_and_can_succeed():
     calls = []
@@ -141,10 +157,12 @@ def test_the_model_call_goes_through_the_retry(monkeypatch):
     import inspect
 
     from qikly.agent_api import call_llm as mod
+
     assert "with_retry" in inspect.getsource(mod.call_llm)
 
 
 # ------------------------------------------- quota: the ambiguous 429 case ---
+
 
 def test_a_per_minute_quota_is_transient():
     """
@@ -155,9 +173,13 @@ def test_a_per_minute_quota_is_transient():
     """
     from qikly.agent_api.retry import classify
 
-    assert classify(
-        "429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric "
-        "'generate_requests_per_model_per_minute'") == "transient"
+    assert (
+        classify(
+            "429 RESOURCE_EXHAUSTED: Quota exceeded for quota metric "
+            "'generate_requests_per_model_per_minute'"
+        )
+        == "transient"
+    )
 
 
 def test_a_per_day_quota_is_also_worth_waiting_for():
@@ -173,9 +195,13 @@ def test_a_depleted_balance_is_still_permanent():
     """
     from qikly.agent_api.retry import classify
 
-    assert classify(
-        "429 RESOURCE_EXHAUSTED: Your prepayment credits are depleted. "
-        "Please go to AI Studio to manage your project and billing.") == "permanent"
+    assert (
+        classify(
+            "429 RESOURCE_EXHAUSTED: Your prepayment credits are depleted. "
+            "Please go to AI Studio to manage your project and billing."
+        )
+        == "permanent"
+    )
 
 
 def test_a_spend_cap_is_permanent_even_though_it_is_a_429():

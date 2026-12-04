@@ -44,6 +44,7 @@ flattener here walks it into plain text with list items as `- ` bullets, which
 is what the existing parser expects. Plain-string descriptions from older
 instances still work.
 """
+
 import base64
 import json
 import os
@@ -61,8 +62,11 @@ TIMEOUT_SECONDS = 20
 # Field names that mean "acceptance criteria" in the wild. Matched
 # case-insensitively against the issue's own field names.
 CRITERIA_FIELD_NAMES = (
-    "acceptance criteria", "acceptance_criteria", "acceptancecriteria",
-    "criteria of acceptance", "definition of done",
+    "acceptance criteria",
+    "acceptance_criteria",
+    "acceptancecriteria",
+    "criteria of acceptance",
+    "definition of done",
 )
 
 
@@ -150,10 +154,13 @@ def _auth_header(email, token):
 
 
 def _get(url, email, token):
-    request = urllib.request.Request(url, headers={
-        "Authorization": _auth_header(email, token),
-        "Accept": "application/json",
-    })
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": _auth_header(email, token),
+            "Accept": "application/json",
+        },
+    )
     with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
         return json.loads(response.read().decode("utf-8"))
 
@@ -166,18 +173,22 @@ def fetch_issue(issue_key, base_url=None, email=None, token=None):
     base_url = (base_url or os.environ.get(ENV_BASE_URL) or "").rstrip("/")
     email = email or os.environ.get(ENV_EMAIL)
     token = token or os.environ.get(ENV_TOKEN)
-    missing = [name for name, value in
-               ((ENV_BASE_URL, base_url), (ENV_EMAIL, email), (ENV_TOKEN, token))
-               if not value]
+    missing = [
+        name
+        for name, value in ((ENV_BASE_URL, base_url), (ENV_EMAIL, email), (ENV_TOKEN, token))
+        if not value
+    ]
     if missing:
         raise ValueError(
             f"Jira needs {', '.join(missing)}. Set them in your environment; "
-            f"the token comes from id.atlassian.com under API tokens.")
+            f"the token comes from id.atlassian.com under API tokens."
+        )
 
     issue = _get(f"{base_url}/rest/api/3/issue/{issue_key}", email, token)
     try:
-        fields = {f["id"]: f.get("name", "") for f in
-                  _get(f"{base_url}/rest/api/3/field", email, token)}
+        fields = {
+            f["id"]: f.get("name", "") for f in _get(f"{base_url}/rest/api/3/field", email, token)
+        }
     except (urllib.error.URLError, ValueError, KeyError, TypeError):
         # Field names are an optimisation, not a requirement. Without them the
         # description path still works, and a run should not fail because a

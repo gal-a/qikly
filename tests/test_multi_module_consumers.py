@@ -12,9 +12,8 @@ one directory level, so a package-seeded implementation scored nothing at all
 and reported it the same way it reports a trivial module. This file exists so
 the next one is found here instead.
 """
+
 import os
-import subprocess
-import sys
 import textwrap
 
 import pytest
@@ -40,22 +39,29 @@ def packaged(tmp_path, monkeypatch):
     root = tmp_path / "proj"
     code = root / "outputs" / "agent_src" / "code" / TASK
     _write(str(code / "mypkg" / "__init__.py"), "")
-    _write(str(code / "mypkg" / "pricing.py"), """
+    _write(
+        str(code / "mypkg" / "pricing.py"),
+        """
         from mypkg.utils.rounding import half_up
 
 
         def total(x):
             return half_up(x)
-    """)
-    _write(str(code / "mypkg" / "utils" / "rounding.py"), """
+    """,
+    )
+    _write(
+        str(code / "mypkg" / "utils" / "rounding.py"),
+        """
         def half_up(x):
             return round(x, 2)
-    """)
+    """,
+    )
     monkeypatch.chdir(str(root))
     return {"root": str(root), "code": str(code)}
 
 
 # --- consumers of the code directory ----------------------------------------
+
 
 def test_the_agent_is_shown_every_module_however_deep(packaged):
     text = load_codebase(packaged["code"])
@@ -78,23 +84,28 @@ def test_a_patch_can_be_scoped_to_a_file_inside_a_subpackage(packaged):
 def test_a_patch_still_cannot_escape_through_a_subpackage(packaged):
     """The traversal guard has to survive the extra directory level."""
     text = load_target_files(
-        packaged["code"], ["outputs/agent_src/code/%s/mypkg/../../../../secret.py" % TASK])
+        packaged["code"], ["outputs/agent_src/code/%s/mypkg/../../../../secret.py" % TASK]
+    )
     assert text.strip() == "" or "secret" not in text
 
 
 def test_a_repair_lands_in_a_nested_helper(packaged):
     """The half of multi-module repair that has to work end to end."""
-    diff = _write(os.path.join(packaged["root"], "fix.diff"), """
+    diff = _write(
+        os.path.join(packaged["root"], "fix.diff"),
+        """
         --- a/outputs/agent_src/code/T/mypkg/utils/rounding.py
         +++ b/outputs/agent_src/code/T/mypkg/utils/rounding.py
         @@ -1,2 +1,2 @@
          def half_up(x):
         -    return round(x, 2)
         +    return round(x, 3)
-    """)
+    """,
+    )
     apply_patch(diff)
-    landed = open(os.path.join(packaged["code"], "mypkg", "utils", "rounding.py"),
-                  encoding="utf-8").read()
+    landed = open(
+        os.path.join(packaged["code"], "mypkg", "utils", "rounding.py"), encoding="utf-8"
+    ).read()
     assert "round(x, 3)" in landed
 
 
@@ -120,6 +131,7 @@ def test_an_empty_package_directory_does_not_count_as_code(tmp_path, monkeypatch
 
 # --- what install_seed carries, and what it leaves behind -------------------
 
+
 def test_a_package_keeps_its_data_files_and_drops_its_caches(tmp_path):
     """
     A real package has more in it than modules. Data travels, because the
@@ -139,11 +151,14 @@ def test_a_package_keeps_its_data_files_and_drops_its_caches(tmp_path):
     assert not os.path.exists(str(dest / "mypkg" / "stale.pyc"))
 
 
-@pytest.mark.parametrize("seed_path", [
-    "outputs/agent_src",          # an ancestor whose basename is ordinary
-    "outputs",
-    "outputs/agent_src/code",
-])
+@pytest.mark.parametrize(
+    "seed_path",
+    [
+        "outputs/agent_src",  # an ancestor whose basename is ordinary
+        "outputs",
+        "outputs/agent_src/code",
+    ],
+)
 def test_a_seed_containing_the_install_directory_is_refused(tmp_path, monkeypatch, seed_path):
     """
     Found by audit 2026-09-29, and it defeated the first guard entirely.
@@ -222,6 +237,7 @@ def test_two_tasks_seeded_from_the_same_package_do_not_share_a_directory(tmp_pat
 
 # --- the import root, which is the part that can reach outside the run ------
 
+
 @pytest.mark.parametrize("roots", [None, [], ()])
 def test_no_import_root_means_the_environment_is_untouched(monkeypatch, tmp_path, roots):
     """
@@ -242,12 +258,14 @@ def test_no_import_root_means_the_environment_is_untouched(monkeypatch, tmp_path
 
     monkeypatch.setattr("qikly.agent_tools.run_tests.subprocess.run", fake_run)
     from qikly.agent_tools.run_tests import run_tests
+
     with pytest.raises(KeyboardInterrupt):
         run_tests("integration", str(tmp_path), import_roots=roots)
 
     assert captured["env"] is None, (
         "no import root must mean no env argument, so the subprocess inherits "
-        "os.environ exactly as it did before package seeds existed")
+        "os.environ exactly as it did before package seeds existed"
+    )
 
 
 def test_an_import_root_is_prepended_and_keeps_what_was_there(monkeypatch, tmp_path):
@@ -265,6 +283,7 @@ def test_an_import_root_is_prepended_and_keeps_what_was_there(monkeypatch, tmp_p
 
     monkeypatch.setattr("qikly.agent_tools.run_tests.subprocess.run", fake_run)
     from qikly.agent_tools.run_tests import run_tests
+
     with pytest.raises(KeyboardInterrupt):
         run_tests("integration", str(tmp_path), import_roots=[str(tmp_path / "code")])
 
@@ -284,6 +303,7 @@ def test_an_import_root_on_an_empty_pythonpath_leaves_no_blank_entry(monkeypatch
 
     monkeypatch.setattr("qikly.agent_tools.run_tests.subprocess.run", fake_run)
     from qikly.agent_tools.run_tests import run_tests
+
     with pytest.raises(KeyboardInterrupt):
         run_tests("integration", str(tmp_path), import_roots=[str(tmp_path / "code")])
 
@@ -306,6 +326,7 @@ def test_a_package_named_like_a_standard_library_module_is_refused(tmp_path):
 
 # --- the header the agent copies into its diff ------------------------------
 
+
 def test_every_file_header_uses_forward_slashes(packaged):
     r"""
     Found by running a real pandas package through a task on 2026-09-29.
@@ -326,7 +347,8 @@ def test_every_file_header_uses_forward_slashes(packaged):
     for header in headers:
         assert "\\" not in header, (
             "a diff header is forward-slash by convention and a mixed one is "
-            "transcribed wrong: %s" % header)
+            "transcribed wrong: %s" % header
+        )
 
 
 def test_a_scoped_target_header_uses_forward_slashes_too(packaged):

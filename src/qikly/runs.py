@@ -20,6 +20,7 @@ and the thing that would update it is the process that just crashed. So
 `status()` reads what the run itself writes: the transaction log while it runs,
 the summary once it finishes.
 """
+
 import csv
 import errno
 import io
@@ -46,6 +47,7 @@ def _root():
     """The project this run belongs to, falling back to the working directory."""
     try:
         from qikly.paths import project_root
+
         return project_root()
     except Exception:
         return os.getcwd()
@@ -92,7 +94,8 @@ def check_task_id(task_id):
     if not isinstance(task_id, str) or not TASK_ID_RE.match(task_id):
         raise BadTaskId(
             "task_id must be one path segment of letters, digits, dot, dash or "
-            "underscore; got %r" % (task_id,))
+            "underscore; got %r" % (task_id,)
+        )
     if task_id in (".", ".."):
         raise BadTaskId("task_id must not be %r" % task_id)
     return task_id
@@ -166,7 +169,10 @@ def _alive(pid):
         try:
             out = subprocess.run(
                 ["tasklist", "/FI", "PID eq %d" % pid, "/FO", "CSV", "/NH"],
-                capture_output=True, text=True, timeout=20)
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
         except (OSError, subprocess.SubprocessError):
             # tasklist missing, restricted, or too slow to answer. Unknown, so
             # believed alive, and the silence rule decides in the end.
@@ -181,7 +187,7 @@ def _alive(pid):
         if os.waitpid(pid, os.WNOHANG)[0] == pid:
             return False
     except (OSError, AttributeError):
-        pass                                 # not our child, or no waitpid
+        pass  # not our child, or no waitpid
     try:
         os.kill(pid, 0)
     except OSError as exc:
@@ -220,8 +226,7 @@ def _claim_run_id(task_id, limit=120, folder=None):
             continue
         os.close(handle)
         return run_id, stamp, path
-    raise RuntimeError(
-        "could not find a free run id for %s after %d attempts" % (task_id, limit))
+    raise RuntimeError("could not find a free run id for %s after %d attempts" % (task_id, limit))
 
 
 def start(task_id, env=None, python=None, extra_args=()):
@@ -244,8 +249,14 @@ def start(task_id, env=None, python=None, extra_args=()):
     # Now the record exists first and gains its pid afterwards, so the window
     # contains a record that says "started, no pid yet" rather than nothing.
     started_at = datetime.now().astimezone().isoformat(timespec="seconds")
-    record = {"run_id": run_id, "task_id": task_id, "run_timestamp": stamp,
-              "pid": None, "started_at": started_at, "cwd": _root()}
+    record = {
+        "run_id": run_id,
+        "task_id": task_id,
+        "run_timestamp": stamp,
+        "pid": None,
+        "started_at": started_at,
+        "cwd": _root(),
+    }
     _write_record(claim, record)
 
     child_env = dict(os.environ if env is None else env)
@@ -265,11 +276,17 @@ def start(task_id, env=None, python=None, extra_args=()):
     #
     # CREATE_NEW_PROCESS_GROUP does the surviving half: without it a Ctrl+C or
     # a closing console in the parent's group reaches the run and kills it.
-    kwargs = {"stdout": subprocess.DEVNULL, "stderr": subprocess.STDOUT,
-              "stdin": subprocess.DEVNULL, "env": child_env, "cwd": _root()}
+    kwargs = {
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.STDOUT,
+        "stdin": subprocess.DEVNULL,
+        "env": child_env,
+        "cwd": _root(),
+    }
     if os.name == "nt":
-        kwargs["creationflags"] = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                                   | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
     else:
         kwargs["start_new_session"] = True
     try:
@@ -348,8 +365,11 @@ def status(run_id):
     """
     task_id, stamp = split_run_id(run_id)
     if not task_id:
-        return {"run_id": run_id, "state": "unknown",
-                "detail": "not a run id of the form <task>_<YYYYmmdd_HHMMSS>"}
+        return {
+            "run_id": run_id,
+            "state": "unknown",
+            "detail": "not a run id of the form <task>_<YYYYmmdd_HHMMSS>",
+        }
 
     record = _read_json(_record_path(run_id), {}) or {}
     summary = _read_json(os.path.join(summary_dir(), "%s_%s.json" % (task_id, stamp)))
@@ -360,20 +380,29 @@ def status(run_id):
     # never completed.
     running = _alive(record["pid"]) if record.get("pid") else bool(record)
 
-    out = {"run_id": run_id, "task_id": task_id, "run_timestamp": stamp,
-           "started_at": record.get("started_at"), "progress": progress}
+    out = {
+        "run_id": run_id,
+        "task_id": task_id,
+        "run_timestamp": stamp,
+        "started_at": record.get("started_at"),
+        "progress": progress,
+    }
 
     if summary is not None:
         out["state"] = "passed" if summary.get("passed_overall") else "failed"
-        for key in ("total_fix_attempts", "regression_fails", "apply_failed",
-                    "duration_seconds", "stage_iterations"):
+        for key in (
+            "total_fix_attempts",
+            "regression_fails",
+            "apply_failed",
+            "duration_seconds",
+            "stage_iterations",
+        ):
             if key in summary:
                 out[key] = summary[key]
         out["provenance"] = summary.get("provenance")
         out["artifacts"] = {
             "run_summary": os.path.join(summary_dir(), "%s_%s.json" % (task_id, stamp)),
-            "transactions": os.path.join(
-                log_dir(), "transactions_%s_%s.jsonl" % (task_id, stamp)),
+            "transactions": os.path.join(log_dir(), "transactions_%s_%s.jsonl" % (task_id, stamp)),
         }
     elif running and not _silent_too_long(record, progress):
         out["state"] = "running"
@@ -382,9 +411,11 @@ def status(run_id):
         # reused pid says "alive" about an unrelated process, and believing it
         # would hide the crash this state exists to name.
         out["state"] = "stalled"
-        out["detail"] = ("the process id is in use but this run has written "
-                         "nothing for over %d minutes, so that pid is probably "
-                         "somebody else's now" % (SILENCE_BEFORE_DOUBT // 60))
+        out["detail"] = (
+            "the process id is in use but this run has written "
+            "nothing for over %d minutes, so that pid is probably "
+            "somebody else's now" % (SILENCE_BEFORE_DOUBT // 60)
+        )
     elif record:
         out["state"] = "stalled"
         out["detail"] = "the process is gone and no summary was written"
@@ -442,11 +473,17 @@ def start_score(code, tests=None, mutants=None, env=None, python=None):
     """
     stem = re.sub(r"[^A-Za-z0-9_.-]+", "-", os.path.basename(os.path.normpath(code)))
     stem = stem.strip(".-") or "code"
-    score_id, stamp, claim = _claim_run_id("score-%s" % stem[:60],
-                                           folder=score_runs_dir())
-    record = {"score_id": score_id, "kind": "score", "code": code, "tests": tests,
-              "mutants": mutants, "pid": None, "cwd": _root(),
-              "started_at": datetime.now().astimezone().isoformat(timespec="seconds")}
+    score_id, stamp, claim = _claim_run_id("score-%s" % stem[:60], folder=score_runs_dir())
+    record = {
+        "score_id": score_id,
+        "kind": "score",
+        "code": code,
+        "tests": tests,
+        "mutants": mutants,
+        "pid": None,
+        "cwd": _root(),
+        "started_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+    }
     _write_record(claim, record)
 
     child_env = dict(os.environ if env is None else env)
@@ -471,11 +508,17 @@ def start_score(code, tests=None, mutants=None, env=None, python=None):
 
     os.makedirs(log_dir(), exist_ok=True)
     log = io.open(_score_log_path(score_id), "wb")
-    kwargs = {"stdout": log, "stderr": subprocess.STDOUT,
-              "stdin": subprocess.DEVNULL, "env": child_env, "cwd": _root()}
+    kwargs = {
+        "stdout": log,
+        "stderr": subprocess.STDOUT,
+        "stdin": subprocess.DEVNULL,
+        "env": child_env,
+        "cwd": _root(),
+    }
     if os.name == "nt":
-        kwargs["creationflags"] = (getattr(subprocess, "CREATE_NO_WINDOW", 0)
-                                   | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
+        kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
+            subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+        )
     else:
         kwargs["start_new_session"] = True
     try:
@@ -497,13 +540,15 @@ def start_score(code, tests=None, mutants=None, env=None, python=None):
 
 _HEADLINE_RE = re.compile(
     r"\[(?P<label>[^\]]+)\] (?P<missed>\d+) of (?P<planted>\d+) planted faults "
-    r"missed \((?P<percent>\d+)%\), (?P<caught>\d+) caught")
+    r"missed \((?P<percent>\d+)%\), (?P<caught>\d+) caught"
+)
 _REPORT_RE = re.compile(r"what it missed, one line each: (?P<path>.+?)\s*$", re.M)
 _QUESTIONS_RE = re.compile(r"(?P<n>\d+) questions? your tests leave open")
 _BANNER_RE = re.compile(r"^qikly \d")
 # The lines the command prints under "what pytest said:", indented under the
 # label: pytest's own assertion text and its FAILED summary.
 _QUOTED_RE = re.compile(r"^\[.*\]\s{4,}\S")
+
 
 def _without_pytest_text(log):
     """
@@ -520,8 +565,7 @@ def _without_pytest_text(log):
             continue
         if prefix is not None:
             lead = prefix.rstrip()
-            if lead and line.startswith(lead) \
-                    and re.match(r"\s{4,}\S", line[len(lead):]):
+            if lead and line.startswith(lead) and re.match(r"\s{4,}\S", line[len(lead) :]):
                 continue
             prefix = None
         if _QUOTED_RE.match(line):
@@ -546,8 +590,9 @@ def _missed_faults(report_path):
     section = re.search(r"^## What it missed\s*$(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not section:
         return []
-    return [m.group(1).strip() for m in
-            re.finditer(r"^\s*\d+\.\s+(.*\S)\s*$", section.group(1), re.M)]
+    return [
+        m.group(1).strip() for m in re.finditer(r"^\s*\d+\.\s+(.*\S)\s*$", section.group(1), re.M)
+    ]
 
 
 def score_result(score_id):
@@ -561,15 +606,20 @@ def score_result(score_id):
     """
     task, stamp = split_run_id(score_id)
     if not task or not task.startswith("score-"):
-        return {"score_id": score_id, "state": "unknown",
-                "detail": "not a score id of the form score-<name>_<YYYYmmdd_HHMMSS>"}
+        return {
+            "score_id": score_id,
+            "state": "unknown",
+            "detail": "not a score id of the form score-<name>_<YYYYmmdd_HHMMSS>",
+        }
     record = _read_json(os.path.join(score_runs_dir(), "%s.json" % score_id), {}) or {}
     if not record:
-        return {"score_id": score_id, "state": "unknown",
-                "detail": "no record of this score in %s" % score_runs_dir()}
+        return {
+            "score_id": score_id,
+            "state": "unknown",
+            "detail": "no record of this score in %s" % score_runs_dir(),
+        }
 
-    out = {"score_id": score_id, "started_at": record.get("started_at"),
-           "code": record.get("code")}
+    out = {"score_id": score_id, "started_at": record.get("started_at"), "code": record.get("code")}
     too_old = False
     try:
         seen = datetime.fromisoformat(str(record.get("started_at")))
@@ -594,9 +644,13 @@ def score_result(score_id):
     # to be gone, rather than answering from half the output.
     if found and (report or not running):
         out["state"] = "finished"
-        out.update(planted=int(found.group("planted")), missed=int(found.group("missed")),
-                   caught=int(found.group("caught")), missed_percent=int(found.group("percent")),
-                   headline=found.group(0).split("] ", 1)[1])
+        out.update(
+            planted=int(found.group("planted")),
+            missed=int(found.group("missed")),
+            caught=int(found.group("caught")),
+            missed_percent=int(found.group("percent")),
+            headline=found.group(0).split("] ", 1)[1],
+        )
         # Only a report qikly itself writes: the log also holds whatever the
         # caller's own tests printed, which could name any file.
         if report and "qikly-suite-score" in re.split(r"[\\/]", report.group("path")):
@@ -618,6 +672,7 @@ def score_result(score_id):
         out["detail"] = "\n".join(tail[-8:])
     else:
         out["state"] = "stalled"
-        out["detail"] = ("the process is gone and wrote nothing, or ran longer "
-                         "than %d hours" % (SCORE_MAX_SECONDS // 3600))
+        out["detail"] = "the process is gone and wrote nothing, or ran longer than %d hours" % (
+            SCORE_MAX_SECONDS // 3600
+        )
     return out

@@ -12,6 +12,7 @@ load_target_files reads paths the MODEL chose. That makes its path handling a
 containment boundary, not a convenience: a FIX naming ../../../etc/passwd, or
 a path on another drive, must be refused without taking the run down with it.
 """
+
 import os
 
 import pytest
@@ -35,6 +36,7 @@ def code_dir(tmp_path):
 
 # ------------------------------------------------------- load_codebase ----
 
+
 def test_loads_every_python_file_with_a_header(code_dir):
     text = cl.load_codebase(str(code_dir))
     assert "def extract():" in text
@@ -56,8 +58,7 @@ def test_archived_runs_are_not_loaded(code_dir):
     # "old". The loaded text carries absolute paths in its "# FILE:" headers,
     # so the substring matched the tmpdir rather than anything loaded.
     archive = os.path.join(str(code_dir), "old")
-    assert not any(line.startswith("# FILE:") and archive in line
-                   for line in text.splitlines())
+    assert not any(line.startswith("# FILE:") and archive in line for line in text.splitlines())
 
 
 def test_non_python_files_are_skipped(code_dir):
@@ -69,6 +70,7 @@ def test_missing_directory_is_empty_rather_than_an_error(tmp_path):
 
 
 # --------------------------------------------------- load_target_files ----
+
 
 def test_loads_only_the_named_file(code_dir):
     text = cl.load_target_files(str(code_dir), [str(code_dir / "etl.py")])
@@ -112,10 +114,13 @@ def test_a_file_that_does_not_exist_yet_is_skipped(code_dir):
 
 
 def test_one_bad_path_does_not_discard_the_good_ones(code_dir, tmp_path):
-    text = cl.load_target_files(str(code_dir), [
-        str(tmp_path / "elsewhere.py"),
-        str(code_dir / "etl.py"),
-    ])
+    text = cl.load_target_files(
+        str(code_dir),
+        [
+            str(tmp_path / "elsewhere.py"),
+            str(code_dir / "etl.py"),
+        ],
+    )
     assert "def extract():" in text
 
 
@@ -134,6 +139,7 @@ def test_an_empty_target_list_is_empty(code_dir):
 
 
 # ------------------------------------------------- undecodable content ----
+
 
 def test_a_stray_byte_in_generated_code_does_not_end_the_run(code_dir):
     """
@@ -155,6 +161,7 @@ def test_a_stray_byte_in_a_target_file_does_not_end_the_run(code_dir):
 
 
 # ------------------------------ every read of model output, not just some ----
+
 
 def test_every_touch_of_the_models_diff_names_its_encoding():
     """
@@ -185,7 +192,7 @@ def test_every_touch_of_the_models_diff_names_its_encoding():
                 text = handle.read()
             for call in re.finditer(r"open\(\s*patch_path[^)]*\)", text):
                 snippet = call.group(0)
-                line = text[:call.start()].count(chr(10)) + 1
+                line = text[: call.start()].count(chr(10)) + 1
                 if '"w"' in snippet or "'w'" in snippet:
                     if "encoding=" not in snippet:
                         unencoded_writes.append(f"{name}:{line}")
@@ -194,7 +201,9 @@ def test_every_touch_of_the_models_diff_names_its_encoding():
 
     assert not unencoded_writes, (
         "these write the model's diff without naming an encoding, so the "
-        "platform locale decides: " + ", ".join(unencoded_writes))
+        "platform locale decides: " + ", ".join(unencoded_writes)
+    )
     assert not strict_reads, (
         "these read the model's diff with strict decoding, so one stray byte "
-        "ends the run: " + ", ".join(strict_reads))
+        "ends the run: " + ", ".join(strict_reads)
+    )

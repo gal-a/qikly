@@ -31,6 +31,7 @@ transaction log records the decision, so a run that was steered can be told
 apart from one that was not. A patch that vanished when it was declined would
 make those two runs look identical afterwards.
 """
+
 import os
 import sys
 
@@ -57,13 +58,19 @@ def mode():
 
 def _summarise(patch):
     """Counts a reviewer wants before reading a word of the diff."""
-    added = sum(1 for line in patch.split("\n")
-                if line.startswith("+") and not line.startswith("+++"))
-    removed = sum(1 for line in patch.split("\n")
-                  if line.startswith("-") and not line.startswith("---"))
-    files = sorted({line.split(" ", 1)[1].strip()
-                    for line in patch.split("\n")
-                    if line.startswith("+++ ") and len(line.split(" ", 1)) > 1})
+    added = sum(
+        1 for line in patch.split("\n") if line.startswith("+") and not line.startswith("+++")
+    )
+    removed = sum(
+        1 for line in patch.split("\n") if line.startswith("-") and not line.startswith("---")
+    )
+    files = sorted(
+        {
+            line.split(" ", 1)[1].strip()
+            for line in patch.split("\n")
+            if line.startswith("+++ ") and len(line.split(" ", 1)) > 1
+        }
+    )
     return added, removed, files
 
 

@@ -18,6 +18,7 @@ The last test in this file is the one that matters most. It reads the table
 out of the page and fails if a row exists with no test above it, so a row
 added later cannot quietly become an undocumented promise.
 """
+
 import os
 import re
 
@@ -33,6 +34,7 @@ REFERENCE = os.path.join(ROOT, "docs", "TASK_FILE_REFERENCE.md")
 
 # ------------------------------------------------------- row: just looking --
 
+
 def test_demo_writes_only_inside_its_own_folder(tmp_path, monkeypatch):
     """
     The table promises "a throwaway folder". If the demo could write outside
@@ -47,8 +49,8 @@ def test_demo_writes_only_inside_its_own_folder(tmp_path, monkeypatch):
 
 # ------------------------------------ row: code someone else wrote (part 2) --
 
-def test_scaffold_writes_the_interface_and_refuses_to_write_the_criteria(tmp_path,
-                                                                         monkeypatch):
+
+def test_scaffold_writes_the_interface_and_refuses_to_write_the_criteria(tmp_path, monkeypatch):
     """
     The row claims scaffold produces part 2 and leaves 1 and 3 to you. The
     refusal is the load-bearing half: criteria read out of an implementation
@@ -60,7 +62,8 @@ def test_scaffold_writes_the_interface_and_refuses_to_write_the_criteria(tmp_pat
     assert cli._do_scaffold("billing.py", None) == 0
 
     written = yaml.safe_load(
-        (tmp_path / "inputs_private/config/tasks/BILLING_VERIFY.yaml").read_text(encoding="utf-8"))
+        (tmp_path / "inputs_private/config/tasks/BILLING_VERIFY.yaml").read_text(encoding="utf-8")
+    )
     assert written["interface"]["module"]
     assert written["interface"]["integration_functions"]
     assert "TODO" in written["acceptance_criteria"][0]
@@ -70,6 +73,7 @@ def test_scaffold_writes_the_interface_and_refuses_to_write_the_criteria(tmp_pat
 
 
 # --------------------------------------------- row: requirements only (1) --
+
 
 def test_init_creates_a_runnable_layout_with_a_starter_task(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
@@ -82,8 +86,8 @@ def test_init_creates_a_runnable_layout_with_a_starter_task(tmp_path, monkeypatc
 
 # --------------------------------------------- row: want a draft of the bar --
 
-def test_generate_criteria_writes_a_draft_into_a_task_that_has_none(tmp_path,
-                                                                    monkeypatch):
+
+def test_generate_criteria_writes_a_draft_into_a_task_that_has_none(tmp_path, monkeypatch):
     """
     The row this file exists for. It was covered only by a test asserting the
     flag defaults to False, which says nothing about whether the flag does
@@ -93,10 +97,9 @@ def test_generate_criteria_writes_a_draft_into_a_task_that_has_none(tmp_path,
 
     task = tmp_path / "NEEDS_BAR.yaml"
     task.write_text(
-        'task_id: "NEEDS_BAR"\n'
-        "requirements:\n"
-        '  - "Reject any row whose amount is not positive"\n',
-        encoding="utf-8")
+        'task_id: "NEEDS_BAR"\nrequirements:\n  - "Reject any row whose amount is not positive"\n',
+        encoding="utf-8",
+    )
     out = tmp_path / "written.yaml"
     monkeypatch.setattr(orch, "task_config_path", lambda t: str(task))
     # It reads the task wherever it lives but writes to inputs_private, so
@@ -106,11 +109,13 @@ def test_generate_criteria_writes_a_draft_into_a_task_that_has_none(tmp_path,
     monkeypatch.setattr(orch, "private_input_path", lambda rel: str(out))
     monkeypatch.setattr(
         "qikly.agent_api.agent_interface.agent_generate_acceptance_criteria",
-        lambda *a, **k: ["amount 0 is rejected and 0.01 is accepted"])
+        lambda *a, **k: ["amount 0 is rejected and 0.01 is accepted"],
+    )
 
     assert orch.generate_and_write_acceptance_criteria_if_missing("NEEDS_BAR") is True
-    assert yaml.safe_load(out.read_text(encoding="utf-8"))[
-        "acceptance_criteria"] == ["amount 0 is rejected and 0.01 is accepted"]
+    assert yaml.safe_load(out.read_text(encoding="utf-8"))["acceptance_criteria"] == [
+        "amount 0 is rejected and 0.01 is accepted"
+    ]
     assert "acceptance_criteria" not in task.read_text(encoding="utf-8"), (
         "the task it read was edited in place; a bundled example must stay untouched"
     )
@@ -130,18 +135,22 @@ def test_generate_criteria_never_clobbers_a_bar_you_wrote(tmp_path, monkeypatch)
         '  - "Reject any row whose amount is not positive"\n'
         "acceptance_criteria:\n"
         '  - "mine, written by hand"\n',
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     monkeypatch.setattr(orch, "task_config_path", lambda t: str(task))
     monkeypatch.setattr(
         "qikly.agent_api.agent_interface.agent_generate_acceptance_criteria",
-        lambda *a, **k: pytest.fail("a model was called for a task that already has a bar"))
+        lambda *a, **k: pytest.fail("a model was called for a task that already has a bar"),
+    )
 
     assert orch.generate_and_write_acceptance_criteria_if_missing("HAS_BAR") is False
-    assert yaml.safe_load(task.read_text(encoding="utf-8"))[
-        "acceptance_criteria"] == ["mine, written by hand"]
+    assert yaml.safe_load(task.read_text(encoding="utf-8"))["acceptance_criteria"] == [
+        "mine, written by hand"
+    ]
 
 
 # ------------------------------------------------- row: you wrote all three --
+
 
 def test_a_task_with_all_three_parts_is_discoverable_and_withholds_the_third():
     """
@@ -163,11 +172,13 @@ def test_a_task_with_all_three_parts_is_discoverable_and_withholds_the_third():
 
 # ------------------------------------------------------ row: doubt the spec --
 
+
 def test_check_criteria_gates_on_a_contradiction(monkeypatch, capsys):
     from qikly.orchestrator.tuning import check_criteria as cc
 
-    monkeypatch.setattr(cc, "check", lambda t, seed=None: [
-        {"criterion": "c", "conflicts_with": "r", "why": "w"}])
+    monkeypatch.setattr(
+        cc, "check", lambda t, seed=None: [{"criterion": "c", "conflicts_with": "r", "why": "w"}]
+    )
     assert cli._do_check_criteria("CALC_TAX") == 1
     assert "contradiction" in capsys.readouterr().out
 
@@ -180,6 +191,7 @@ def test_check_criteria_exits_zero_on_a_clean_spec(monkeypatch):
 
 
 # ----------------------------------------------------------- row: it stopped --
+
 
 def test_resume_reads_the_disk_rather_than_trusting_the_flag():
     """
@@ -194,6 +206,7 @@ def test_resume_reads_the_disk_rather_than_trusting_the_flag():
 
 
 # ------------------------------------------------- the table cannot outgrow us --
+
 
 def _documented_commands():
     """The `qikly ...` command in each row of the reference's use-case table."""
@@ -231,10 +244,18 @@ def test_every_row_of_the_table_names_a_flag_that_exists():
             args = []
             for flag in flags:
                 args.append(flag)
-                if flag in ("--tasks", "--scaffold", "--task-id", "--demo-dir",
-                            "--criteria-from", "--criteria-from-jira",
-                            "--explain", "--compare-criteria", "--artifacts-url",
-                            "--criteria-from-docs"):
+                if flag in (
+                    "--tasks",
+                    "--scaffold",
+                    "--task-id",
+                    "--demo-dir",
+                    "--criteria-from",
+                    "--criteria-from-jira",
+                    "--explain",
+                    "--compare-criteria",
+                    "--artifacts-url",
+                    "--criteria-from-docs",
+                ):
                     args.append("X")
             sys.argv = ["qikly"] + args
             try:
@@ -253,15 +274,25 @@ def test_the_table_still_has_a_row_for_every_use_case_we_test():
     commands = _documented_commands()
     assert len(commands) >= 8, f"the table lost rows: {commands}"
     joined = " ".join(commands)
-    for flag in ("--demo", "--scaffold", "--init", "--generate-criteria",
-                 "--check-criteria", "--resume", "--criteria-from"):
+    for flag in (
+        "--demo",
+        "--scaffold",
+        "--init",
+        "--generate-criteria",
+        "--check-criteria",
+        "--resume",
+        "--criteria-from",
+    ):
         # Matched as a whole flag. A substring match let --criteria-from-docs
         # stand in for the ticket row, which had been missing from the
         # reference all along.
         assert re.search(re.escape(flag) + r"(?![\w-])", joined), (
-            f"{flag} is no longer documented in the table")
-    assert any(c.strip() in ("qikly --tasks <MY_TASKS>", "qikly --tasks &lt;MY_TASKS&gt;")
-               for c in commands), "the plain run, the case the tool is built for, is missing"
+            f"{flag} is no longer documented in the table"
+        )
+    assert any(
+        c.strip() in ("qikly --tasks <MY_TASKS>", "qikly --tasks &lt;MY_TASKS&gt;")
+        for c in commands
+    ), "the plain run, the case the tool is built for, is missing"
 
 
 # --------------------------------------- row: the rules are in a ticket -----
@@ -278,7 +309,9 @@ def test_criteria_can_be_lifted_from_a_ticket(tmp_path, monkeypatch):
     ticket.write_text(
         "PROJ-1 Something\n\n"
         "Description\n- not a criterion\n\n"
-        "## Acceptance Criteria\n- a real rule\n", encoding="utf-8")
+        "## Acceptance Criteria\n- a real rule\n",
+        encoding="utf-8",
+    )
     tasks = tmp_path / "inputs_private" / "config" / "tasks"
     tasks.mkdir(parents=True)
     (tasks / "T.yaml").write_text('task_id: "T"\n', encoding="utf-8")
@@ -290,6 +323,7 @@ def test_criteria_can_be_lifted_from_a_ticket(tmp_path, monkeypatch):
 
 
 # ------------------------------ the troubleshooting section is executable ---
+
 
 def _troubleshooting():
     """The dedicated page. The README carries a summary and a link to it."""
@@ -322,8 +356,7 @@ def test_every_flag_it_recommends_parses():
             try:
                 cli._parse_args()
             except SystemExit:
-                pytest.fail(f"the troubleshooting section recommends {flag}, "
-                            f"which does not parse")
+                pytest.fail(f"the troubleshooting section recommends {flag}, which does not parse")
     finally:
         sys.argv = argv
 
@@ -338,8 +371,10 @@ def test_the_settings_keys_it_names_exist():
     import yaml
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "src", "qikly", "inputs_public", "config",
-                           "settings.yaml"), encoding="utf-8") as handle:
+    with open(
+        os.path.join(root, "src", "qikly", "inputs_public", "config", "settings.yaml"),
+        encoding="utf-8",
+    ) as handle:
         settings = yaml.safe_load(handle)
 
     block = _troubleshooting()
@@ -359,7 +394,7 @@ def test_it_leads_with_the_thing_that_matters_most():
     """
     block = _troubleshooting()
     first = block.index("## 1.")
-    assert "stronger model" in block[first:first + 120].lower()
+    assert "stronger model" in block[first : first + 120].lower()
     # And the README's summary must not bury it either, since that is where
     # most people will read it.
     import os
@@ -367,7 +402,7 @@ def test_it_leads_with_the_thing_that_matters_most():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, "README.md"), encoding="utf-8") as handle:
         readme = handle.read()
-    summary = readme[readme.index("## When a run does not converge"):]
+    summary = readme[readme.index("## When a run does not converge") :]
     assert "stronger model" in summary[:900]
 
 
@@ -378,7 +413,7 @@ def test_it_ends_by_saying_one_run_proves_nothing():
     """
     block = _troubleshooting()
     assert "artifact, not a rate" in block
-    assert "--repeat" in block[block.index("artifact, not a rate"):]
+    assert "--repeat" in block[block.index("artifact, not a rate") :]
     # It has to be near the end, where a reader lands after trying everything,
     # not buried among the ten checks.
     assert block.index("artifact, not a rate") > len(block) * 0.75
@@ -407,8 +442,7 @@ def test_scaffold_says_which_code_a_run_will_test():
     assert "implementation:" in scaffold.SEED_EXISTING
     # On a line basis, not a substring: SEED_NONE mentions `seed:` inside a
     # comment explaining its absence, which is the opposite of declaring one.
-    active = [l for l in scaffold.SEED_NONE.splitlines()
-              if l.strip().startswith("seed:")]
+    active = [l for l in scaffold.SEED_NONE.splitlines() if l.strip().startswith("seed:")]
     assert not active, f"the fresh-implementation task declares a seed: {active}"
     assert "{seed_block}" in scaffold.TASK_TEMPLATE, "the ending is chosen, not fixed"
 
@@ -426,11 +460,15 @@ def test_the_reference_marks_the_three_parts_consistently():
     with open(REFERENCE, encoding="utf-8") as handle:
         text = handle.read()
     assert "| #1 | #2 | #3 |" in text, "the table's columns lost their marks"
-    definitions = text[:text.index("| Where you are starting |")]
-    for number, part in (("1.", "requirements"), ("2.", "interface"),
-                         ("3.", "acceptance_criteria")):
+    definitions = text[: text.index("| Where you are starting |")]
+    for number, part in (
+        ("1.", "requirements"),
+        ("2.", "interface"),
+        ("3.", "acceptance_criteria"),
+    ):
         assert "%s **`%s`**" % (number, part) in definitions, (
-            "part %s is not defined as %s above the table" % (number, part))
+            "part %s is not defined as %s above the table" % (number, part)
+        )
 
 
 def test_the_page_answers_the_two_models_objection():
@@ -447,8 +485,7 @@ def test_the_page_answers_the_two_models_objection():
     # Matched on the objection being raised and answered, not on one phrasing:
     # this text was rewritten once for being too long to follow.
     assert "another for the tests" in page, "the objection is not stated"
-    assert "does not fix the underlying issue" in page, (
-        "the objection is stated but not answered")
+    assert "does not fix the underlying issue" in page, "the objection is stated but not answered"
     assert "what they were shown" in page, "the answer does not name the reason"
 
 
@@ -485,18 +522,18 @@ def test_the_worked_example_quotes_a_real_run():
     import os
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "docs", "design_1_case_study.md"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "docs", "design_1_case_study.md"), encoding="utf-8") as handle:
         design = handle.read()
-    example = design[_worked_example(design):
-                     _after_worked_example(design)]
+    example = design[_worked_example(design) : _after_worked_example(design)]
 
     # The failing assertion, the reasoning it produced, and the one-character
     # fix. Each is a direct quote from the run.
-    for quoted in ("test_tax_rate_validation_rules",
-                   "assert 150.0 <= 100",
-                   "lacks an upper bound check",
-                   "tax_rate > 100"):
+    for quoted in (
+        "test_tax_rate_validation_rules",
+        "assert 150.0 <= 100",
+        "lacks an upper bound check",
+        "tax_rate > 100",
+    ):
         assert quoted in example, f"the worked example no longer quotes {quoted!r}"
 
     # The test body itself, pinned line by line against the artifact, because
@@ -504,24 +541,29 @@ def test_the_worked_example_quotes_a_real_run():
     # document printed a `test_integration_tax_rate_bounds` with a second loop
     # over the rejected rows, and built a paragraph on that loop. No run ever
     # produced either. The real test is eight lines and checks one direction.
-    for line in ("def test_tax_rate_validation_rules():",
-                 "rows_1 = extract(INPUT_01)",
-                 "rows_2 = extract(INPUT_02)",
-                 'result = transform(rows_1 + rows_2)',
-                 'for row in result["accepted"]:',
-                 'rate = float(row["tax_rate"])',
-                 "assert 0 <= rate <= 100"):
+    for line in (
+        "def test_tax_rate_validation_rules():",
+        "rows_1 = extract(INPUT_01)",
+        "rows_2 = extract(INPUT_02)",
+        "result = transform(rows_1 + rows_2)",
+        'for row in result["accepted"]:',
+        'rate = float(row["tax_rate"])',
+        "assert 0 <= rate <= 100",
+    ):
         assert line in example, (
-            f"the worked example's test body no longer matches the artifact: "
-            f"{line!r} is missing")
+            f"the worked example's test body no longer matches the artifact: {line!r} is missing"
+        )
 
     assert "test_integration_tax_rate_bounds" not in design, (
-        "that test name appears in no run artifact; it was an illustration")
+        "that test name appears in no run artifact; it was an illustration"
+    )
 
     # And the criterion it never saw has to still exist in the shipped task,
     # or the example is describing a rule the reader cannot go and find.
-    with open(os.path.join(root, "src", "qikly", "inputs_public", "config",
-                           "tasks", "CALC_TAX.yaml"), encoding="utf-8") as handle:
+    with open(
+        os.path.join(root, "src", "qikly", "inputs_public", "config", "tasks", "CALC_TAX.yaml"),
+        encoding="utf-8",
+    ) as handle:
         assert "more than 100% is also" in handle.read()
 
 
@@ -534,22 +576,21 @@ def test_the_design_opens_with_the_diagram_and_the_example():
     import os
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "docs", "design_1_case_study.md"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "docs", "design_1_case_study.md"), encoding="utf-8") as handle:
         design = handle.read()
 
     diagram = design.index("```mermaid")
     example = _worked_example(design)
     argument = _after_worked_example(design)
     assert diagram < example < argument, (
-        "the diagram and the worked example must both come before the argument")
+        "the diagram and the worked example must both come before the argument"
+    )
 
     # Measured from where the prose starts, not from byte zero: every part
     # carries a maintenance comment and a part-of-three nav table, and those
     # are not what buries a diagram.
     prose_starts = design.index("# Engineering a Better System")
-    assert diagram - prose_starts < 3000, (
-        "the diagram is too far down to frame what follows")
+    assert diagram - prose_starts < 3000, "the diagram is too far down to frame what follows"
 
 
 def test_the_hero_image_quotes_the_same_run_as_the_article():
@@ -571,29 +612,34 @@ def test_the_hero_image_quotes_the_same_run_as_the_article():
     import os
 
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    with open(os.path.join(root, "docs", "images", "qikly_hero.svg"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "docs", "images", "qikly_hero.svg"), encoding="utf-8") as handle:
         hero = handle.read()
-    with open(os.path.join(root, "docs", "design_1_case_study.md"),
-              encoding="utf-8") as handle:
+    with open(os.path.join(root, "docs", "design_1_case_study.md"), encoding="utf-8") as handle:
         design = handle.read()
     with open(os.path.join(root, "README.md"), encoding="utf-8") as handle:
         readme = handle.read()
 
     assert "![" in design and "images/qikly_hero.png" in design, (
-        "the article no longer shows the header image")
+        "the article no longer shows the header image"
+    )
 
     # The one claim the picture still makes, and the prose it must match.
     assert "9/9 passed" in hero and "9/9 passed" in design, (
-        "the article and the header image disagree about what passed")
+        "the article and the header image disagree about what passed"
+    )
 
     # And the pill stays gone: a second command in the image competes with
     # the one the page is asking a visitor to run.
-    assert "qikly " + chr(45) * 2 + "demo" not in hero, (
-        "the demo pill is back in the hero image")
+    assert "qikly " + chr(45) * 2 + "demo" not in hero, "the demo pill is back in the hero image"
 
     # The rule the coding agent had to reconstruct, on the code card.
     assert "rate &gt; 100" in hero
+
+    # The social card is the same picture with its own words, from its own
+    # source, so it carries the same two facts.
+    with open(os.path.join(root, "docs", "images", "qikly_social.svg"), encoding="utf-8") as handle:
+        card = handle.read()
+    assert "9/9 passed" in card and "rate &gt; 100" in card
 
     # The image no longer offers a command, so there is nothing here to keep
     # in step with the README. The check that mattered, that a command shown

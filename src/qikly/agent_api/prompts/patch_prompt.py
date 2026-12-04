@@ -1,8 +1,15 @@
 from qikly.agent_api.prompts.template_loader import load_template
 
 
-def build_patch_prompt(agent_md, task, fix, codebase_text, previous_patch=None, previous_patch_error=None,
-                        previous_patch_too_large=False):
+def build_patch_prompt(
+    agent_md,
+    task,
+    fix,
+    codebase_text,
+    previous_patch=None,
+    previous_patch_error=None,
+    previous_patch_too_large=False,
+):
     retry_section = ""
     if previous_patch_too_large and previous_patch:
         retry_section = load_template(

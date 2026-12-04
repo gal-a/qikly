@@ -31,6 +31,7 @@ visible in aggregate.
 Writes outputs/reports/fixture_proposals/<task>_<timestamp>.md. Nothing else
 changes.
 """
+
 import argparse
 import os
 import sys
@@ -51,6 +52,7 @@ MAX_PROPOSALS = 8
 
 def _criteria(task_id):
     from qikly.score_questions import drop_question_lines
+
     with open(task_config_path(task_id), encoding="utf-8") as handle:
         text = drop_question_lines(handle.read())
     return (yaml.safe_load(text) or {}).get("acceptance_criteria") or []
@@ -86,8 +88,7 @@ def _machine_share(task_id):
     accepted = set()
     for directory in {os.path.dirname(p) for p in paths}:
         try:
-            with open(os.path.join(directory, ACCEPTED_FILE),
-                      encoding="utf-8") as handle:
+            with open(os.path.join(directory, ACCEPTED_FILE), encoding="utf-8") as handle:
                 accepted |= {l.strip() for l in handle if l.strip()}
         except OSError:
             pass
@@ -113,8 +114,7 @@ def render(task_id, criteria, proposals):
     lines = [
         f"# Fixture proposals for {task_id}",
         "",
-        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}. "
-        "Nothing here has been applied.",
+        f"Generated {datetime.now().strftime('%Y-%m-%d %H:%M')}. Nothing here has been applied.",
         "",
         "A criterion no row can trigger produces a test that passes whatever the",
         "code does. Each proposal below names the criterion it exists to make",
@@ -133,10 +133,13 @@ def render(task_id, criteria, proposals):
         "",
     ]
     if total:
-        lines += [f"Your fixtures are currently **{machine} of {total} rows** "
-                  f"machine-proposed ({100 * machine / total:.0f}%). Data that "
-                  "drifts toward whatever a model finds interesting stops "
-                  "describing what you actually process.", ""]
+        lines += [
+            f"Your fixtures are currently **{machine} of {total} rows** "
+            f"machine-proposed ({100 * machine / total:.0f}%). Data that "
+            "drifts toward whatever a model finds interesting stops "
+            "describing what you actually process.",
+            "",
+        ]
 
     # Still counted as unreachable by every caller, which is true: nothing in
     # the data reaches them. They are listed apart because there is no row
@@ -146,8 +149,7 @@ def render(task_id, criteria, proposals):
     covered = [p for p in proposals if p.get("covered")]
 
     if not unreachable and not no_row:
-        lines += ["Nothing to propose: every criterion already has data that "
-                  "reaches it.", ""]
+        lines += ["Nothing to propose: every criterion already has data that reaches it.", ""]
     for p in unreachable[:MAX_PROPOSALS]:
         i = p["criterion"]
         lines += [
@@ -165,29 +167,37 @@ def render(task_id, criteria, proposals):
             "",
         ]
     if len(unreachable) > MAX_PROPOSALS:
-        lines += [f"{len(unreachable) - MAX_PROPOSALS} further proposal(s) were "
-                  f"withheld: {MAX_PROPOSALS} is the cap for one round, so the "
-                  "fixtures cannot be rewritten in a single sitting.", ""]
+        lines += [
+            f"{len(unreachable) - MAX_PROPOSALS} further proposal(s) were "
+            f"withheld: {MAX_PROPOSALS} is the cap for one round, so the "
+            "fixtures cannot be rewritten in a single sitting.",
+            "",
+        ]
     if no_row:
-        lines += ["## No row can reach these", "",
-                  "Nothing in the data reaches these criteria, and no row in a text "
-                  "file could: they need a different input, such as another audio "
-                  "or image file, named in the task's `inputs`. Criteria: "
-                  + ", ".join(str(p["criterion"]) for p in sorted(
-                      no_row, key=lambda x: x["criterion"])), ""]
+        lines += [
+            "## No row can reach these",
+            "",
+            "Nothing in the data reaches these criteria, and no row in a text "
+            "file could: they need a different input, such as another audio "
+            "or image file, named in the task's `inputs`. Criteria: "
+            + ", ".join(str(p["criterion"]) for p in sorted(no_row, key=lambda x: x["criterion"])),
+            "",
+        ]
     if covered:
-        lines += ["## Already reachable", "",
-                  "No row needed for criteria: "
-                  + ", ".join(str(p["criterion"]) for p in sorted(
-                      covered, key=lambda x: x["criterion"])), ""]
+        lines += [
+            "## Already reachable",
+            "",
+            "No row needed for criteria: "
+            + ", ".join(str(p["criterion"]) for p in sorted(covered, key=lambda x: x["criterion"])),
+            "",
+        ]
     return "\n".join(lines)
 
 
 def _write(task_id, criteria, proposals, out_dir=OUT_DIR, label=""):
     """The one place this module writes, and what it writes is a report."""
     os.makedirs(out_dir, exist_ok=True)
-    path = os.path.join(
-        out_dir, f"{task_id}_{label}{datetime.now().strftime('%Y%m%d_%H%M%S')}.md")
+    path = os.path.join(out_dir, f"{task_id}_{label}{datetime.now().strftime('%Y%m%d_%H%M%S')}.md")
     with open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(render(task_id, criteria, proposals))
     return path
@@ -201,9 +211,11 @@ def propose(task_id, seed=None):
     proposals = agent_propose_fixture_rows(task_id, criteria, seed=seed)
     path = _write(task_id, criteria, proposals)
     unreachable = sum(1 for p in proposals if not p.get("covered"))
-    print(f"[{task_id}] {unreachable} of {len(criteria)} criteria have no data "
-          f"that reaches them. Proposals written to {path}, and nothing else "
-          f"was changed.")
+    print(
+        f"[{task_id}] {unreachable} of {len(criteria)} criteria have no data "
+        f"that reaches them. Proposals written to {path}, and nothing else "
+        f"was changed."
+    )
     return path
 
 
@@ -231,8 +243,9 @@ def propose_for_refinement(task_id, criteria, first_new, seed=None, out_dir=OUT_
     if added <= 0:
         return None, 0, 0
     proposals = agent_propose_fixture_rows(task_id, criteria, seed=seed)
-    unreachable = sum(1 for p in proposals
-                      if not p.get("covered") and p.get("criterion", 0) >= first_new)
+    unreachable = sum(
+        1 for p in proposals if not p.get("covered") and p.get("criterion", 0) >= first_new
+    )
     ordered = sorted(proposals, key=lambda p: p.get("criterion", 0) < first_new)
     return _write(task_id, criteria, ordered, out_dir, label="refined_"), unreachable, added
 
@@ -249,6 +262,7 @@ def main():
     args = ap.parse_args()
 
     from qikly.orchestrator.orchestrator import discover_task_ids
+
     ids = [t.strip() for t in args.tasks.split(",")] if args.tasks else discover_task_ids()
     for task_id in ids:
         try:

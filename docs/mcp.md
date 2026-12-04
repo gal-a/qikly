@@ -39,7 +39,7 @@ how it finds your tasks, and it is the same rule the CLI follows.
 
 ## One-click install, and which editors have it
 
-The README badge installs into **VS Code**. It writes the `uvx` command above,
+The README link installs into **VS Code**. It writes the `uvx` command above,
 so it needs uv and installs nothing itself. The same redirect serves Insiders
 from its own host:
 
@@ -80,23 +80,28 @@ profile. Those hold every other server you have, and the project file is also
 the right place on its own terms, because the setting that reliably goes wrong
 is which folder the server treats as the project.
 
+For Claude Code it also writes `.claude/settings.json`, adding rules that keep
+the assistant's file tools out of your generated tests and saved criteria
+reports, and out of your task files if you ask. See
+[One thing you have to do yourself](#one-thing-you-have-to-do-yourself).
+
 It merges rather than overwrites, so your other servers and every other key in
 the file survive, and it copies the file to a timestamped backup first. Running
 it twice changes nothing and says so.
 
-It refuses in three cases, and prints the block for you to paste instead:
+It leaves a file alone and prints the block for you to paste instead:
 
 | It stops when | Because |
 |---|---|
 | the file holds comments | VS Code's `mcp.json` is JSONC, and writing it back as JSON would delete every comment you wrote |
 | a `qikly` entry exists and differs | you changed it on purpose. `--force` says otherwise |
 | the file is not valid JSON | guessing what you meant is how a config gets lost |
+| the file is not UTF-8, repeats a key, or holds a number too large to keep | writing it back would change it |
+| the file or its folder leads outside the project through a link | it promises to write inside the project only |
 
 **If `claude` is not a command**, it is bundled inside the VS Code extension
 rather than installed on `PATH`, at
-`%USERPROFILE%\.vscode\extensionsnthropic.claude-code-<version>-<platform>
-esources
-ative-binary\claude.exe`.
+`%USERPROFILE%\.vscode\extensions\anthropic.claude-code-<version>-<platform>\resources\native-binary\claude.exe`.
 The version is in the path, so it moves on every extension update. You do not
 need the CLI for any of this; it is only how you check the registration from a
 terminal.
@@ -266,17 +271,56 @@ key, without any tool call being involved.
 This matters more than it first sounds, because the natural way to use this
 server is to let the same agent both write your code and call `qikly_run`.
 
-So tell your agent to leave the generated tests alone. In Claude Code, add to
-`.claude/settings.json`:
+**In Claude Code, `qikly --install-mcp` sets this up for you.** It adds two rules
+to the project's `.claude/settings.json`, keeps everything already there, and
+backs the file up first:
 
 ```json
 {
   "permissions": {
-    "deny": ["Read(./outputs/tests/**)"]
+    "deny": [
+      "Read(/outputs/tests/**)",
+      "Read(/outputs/reports/acceptance_criteria/**)"
+    ]
   }
 }
 ```
 
-Or add `outputs/tests/` to whatever your host uses to keep files out of an
-agent's reach. Reading the *summary* is fine and useful. Reading the tests is
+**The task files hold the criteria themselves, and are not locked by default.**
+In the guided setup your assistant writes your answers into them, which a lock
+would prevent. If someone else writes your criteria, or a different session
+writes the code, lock them too:
+
+```bash
+qikly --install-mcp claude --lock-task-files
+```
+
+That adds `"Read(/inputs_private/config/tasks/**)"`. Running the command again
+without the flag does not remove it; delete the line to unlock.
+
+If the file holds comments or is not valid JSON, the command leaves it alone and
+prints the block to paste. The leading slash anchors each rule at the project
+folder, so open that folder in Claude Code.
+
+What the rules do and do not do:
+
+- Claude Code's file tools cannot read a locked path, and its Edit tool cannot
+  change it. Blocking the Write tool too needs a recent Claude Code (2.1.228 or
+  later), and notebook editing is not covered.
+- Claude Code applies them to file commands it recognises, such as `cat`. They do
+  **not** stop a program the agent runs, such as a Python script or a qikly
+  command that prints criteria, from opening the files. See Anthropic's
+  [permissions documentation](https://code.claude.com/docs/en/permissions).
+- Closing that gap needs a sandbox that cannot see those paths, or an agent that
+  works on a copy of the project without them. Claude Code's own sandbox is not
+  available on native Windows.
+- Other run records under `outputs/`, the example tasks inside the installed
+  package and any `--demo` folder are not covered.
+
+**Other hosts** are not set up by this command, and I have not tested their
+exclusion features. Keep these paths out of the agent's reach with whatever your
+host provides. If it provides nothing, the only protection is not mounting those
+folders where the agent works.
+
+Reading the *summary* is fine and useful. Reading the tests or the task file is
 the one habit that quietly undoes the reason you installed this.

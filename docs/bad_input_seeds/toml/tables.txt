@@ -1,0 +1,9 @@
+[server]
+host = "example.com"
+[server.limits]
+timeout = { read = 5, unit = "s" }
+[[user]]
+name = "alice"
+"quoted key" = false
+[[user]]
+name = "bob"

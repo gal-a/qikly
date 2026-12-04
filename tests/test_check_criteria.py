@@ -12,6 +12,7 @@ that would otherwise have gone ahead. And it must tolerate whatever shape the
 model replies in, because a checker that dies on a fenced code block is a new
 way for runs to fail rather than a way to stop them failing.
 """
+
 import pytest
 
 from qikly.orchestrator.tuning import check_criteria as cc
@@ -25,9 +26,9 @@ pytestmark = pytest.mark.xdist_group("project_root")
 
 # ---------------------------------------------------------------- parsing ---
 
+
 def test_a_plain_json_array_is_read():
-    out = cc.parse_findings(
-        '[{"criterion": "c", "conflicts_with": "r", "why": "w"}]')
+    out = cc.parse_findings('[{"criterion": "c", "conflicts_with": "r", "why": "w"}]')
     assert out == [{"criterion": "c", "conflicts_with": "r", "why": "w"}]
 
 
@@ -47,7 +48,7 @@ def test_an_empty_array_means_no_contradictions():
 
 def test_unparseable_output_yields_nothing_rather_than_raising():
     """A malformed reply must not become a new way for a run to die."""
-    for bad in ("", None, "not json at all", "{", "[oops]", "{\"a\": 1}"):
+    for bad in ("", None, "not json at all", "{", "[oops]", '{"a": 1}'):
         assert cc.parse_findings(bad) == []
 
 
@@ -62,13 +63,14 @@ def test_a_quoted_statement_does_not_carry_the_prompts_bullet():
     faithfully returns the bullet too, and it reads as part of the sentence.
     """
     out = cc.parse_findings(
-        '[{"criterion": "- fail below 2.5 m", '
-        '"conflicts_with": "- fail below 2 m", "why": "w"}]')
+        '[{"criterion": "- fail below 2.5 m", "conflicts_with": "- fail below 2 m", "why": "w"}]'
+    )
     assert out[0]["criterion"] == "fail below 2.5 m"
     assert out[0]["conflicts_with"] == "fail below 2 m"
 
 
 # ----------------------------------------------------------------- prompt ---
+
 
 def test_the_prompt_carries_both_halves():
     p = cc.build_prompt(["req one"], ["crit one"])
@@ -132,6 +134,7 @@ def test_check_passes_the_tasks_description_through(monkeypatch):
 
     monkeypatch.setattr(m, "call_llm", capture)
     from qikly.paths import chdir_to_project_root
+
     chdir_to_project_root()
     cc.check("CALC_TAX")
     assert "DESCRIPTION:" in seen["prompt"]
@@ -140,6 +143,7 @@ def test_check_passes_the_tasks_description_through(monkeypatch):
 
 # ---------------------------------------------------------------- reporting -
 
+
 def test_a_clean_spec_reports_nothing_found(capsys):
     n = cc.report("T", [])
     assert n == 0
@@ -147,8 +151,9 @@ def test_a_clean_spec_reports_nothing_found(capsys):
 
 
 def test_findings_are_printed_with_both_sides_and_the_reason(capsys):
-    n = cc.report("T", [{"criterion": "reject 0", "conflicts_with": "accept all",
-                         "why": "cannot both"}])
+    n = cc.report(
+        "T", [{"criterion": "reject 0", "conflicts_with": "accept all", "why": "cannot both"}]
+    )
     out = capsys.readouterr().out
     assert n == 1
     assert "reject 0" in out and "accept all" in out and "cannot both" in out
@@ -166,6 +171,7 @@ def test_the_report_says_it_is_advisory(capsys):
 
 # ------------------------------------------------------------------ check ---
 
+
 def test_a_provider_failure_returns_no_findings_rather_than_raising(monkeypatch):
     import qikly.agent_api.call_llm as m
 
@@ -179,6 +185,7 @@ def test_a_provider_failure_returns_no_findings_rather_than_raising(monkeypatch)
 def test_a_task_with_no_criteria_is_skipped_without_a_call(monkeypatch):
     called = []
     import qikly.agent_api.call_llm as m
+
     monkeypatch.setattr(m, "call_llm", lambda *a, **k: called.append(1))
     assert cc.check("NO_SUCH_TASK_AT_ALL") == []
     assert called == []

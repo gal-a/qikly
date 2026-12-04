@@ -14,6 +14,7 @@ must take none of this: no plugin on the command line, no environment
 variable, no `env` argument at all. If those fail, the mechanism has grown a
 reach beyond the case it was built for.
 """
+
 import os
 import subprocess
 import sys
@@ -41,12 +42,14 @@ def _captured_invocation(monkeypatch, tmp_path, **kwargs):
 
     monkeypatch.setattr("qikly.agent_tools.run_tests.subprocess.run", fake_run)
     from qikly.agent_tools.run_tests import run_tests
+
     with pytest.raises(KeyboardInterrupt):
         run_tests("integration", str(tmp_path), **kwargs)
     return seen
 
 
 # --- the regression guard ----------------------------------------------------
+
 
 def test_a_flat_task_gets_no_plugin_and_no_environment(monkeypatch, tmp_path):
     seen = _captured_invocation(monkeypatch, tmp_path)
@@ -94,8 +97,7 @@ def test_run_tests_names_the_plugin_without_importing_it():
 
     assert rt.IMPORT_ROOTS_PLUGIN == plugin.__name__
     assert rt.IMPORT_ROOTS_ENV == plugin.ENV_VAR
-    assert not hasattr(rt, "import_roots_plugin"), (
-        "run_tests must name the plugin, not import it")
+    assert not hasattr(rt, "import_roots_plugin"), "run_tests must name the plugin, not import it"
 
 
 def test_the_plugin_exposes_pytest_s_own_hook():
@@ -106,6 +108,7 @@ def test_the_plugin_exposes_pytest_s_own_hook():
 
 
 # --- what it does when it is on ----------------------------------------------
+
 
 def test_a_package_task_names_the_plugin_and_sets_the_variable(monkeypatch, tmp_path):
     code = str(tmp_path / "code")
@@ -141,6 +144,7 @@ def test_installing_twice_does_not_grow_sys_path(monkeypatch):
 
 # --- the behaviour that matters, in a real subprocess ------------------------
 
+
 @pytest.fixture
 def shadowed(tmp_path):
     """A user's own package at the project root, and the run's copy of it."""
@@ -148,28 +152,36 @@ def shadowed(tmp_path):
     code = root / "outputs" / "agent_src" / "code" / "T"
     _write(str(root / "mypkg" / "__init__.py"), 'ORIGIN = "theirs"\n')
     _write(str(code / "mypkg" / "__init__.py"), 'ORIGIN = "the run"\n')
-    _write(str(root / "outputs" / "tests" / "T" / "integration" / "test_which.py"),
-           "from mypkg import ORIGIN\n\n\n"
-           "def test_which():\n"
-           "    assert ORIGIN == 'the run', ORIGIN\n")
+    _write(
+        str(root / "outputs" / "tests" / "T" / "integration" / "test_which.py"),
+        "from mypkg import ORIGIN\n\n\ndef test_which():\n    assert ORIGIN == 'the run', ORIGIN\n",
+    )
     return {"root": str(root), "code": str(code)}
 
 
 def _run_pytest(shadowed, with_plugin):
     env = dict(os.environ)
-    src = os.path.dirname(os.path.dirname(os.path.abspath(
-        __import__("qikly").__file__)))
+    src = os.path.dirname(os.path.dirname(os.path.abspath(__import__("qikly").__file__)))
     parts = [shadowed["code"], src]
     env["PYTHONPATH"] = os.pathsep.join(parts + [env.get("PYTHONPATH", "")])
-    cmd = [sys.executable, "-m", "pytest", "outputs/tests/T/integration", "-q",
-           "--tb=line", "-p", "no:cacheprovider", "-o", "addopts="]
+    cmd = [
+        sys.executable,
+        "-m",
+        "pytest",
+        "outputs/tests/T/integration",
+        "-q",
+        "--tb=line",
+        "-p",
+        "no:cacheprovider",
+        "-o",
+        "addopts=",
+    ]
     if with_plugin:
         env[ENV_VAR] = shadowed["code"]
         cmd += ["-p", "qikly._pytest_import_roots"]
     else:
         env.pop(ENV_VAR, None)
-    return subprocess.run(cmd, cwd=shadowed["root"], env=env,
-                          capture_output=True, text=True)
+    return subprocess.run(cmd, cwd=shadowed["root"], env=env, capture_output=True, text=True)
 
 
 def test_without_the_plugin_the_users_copy_wins(shadowed):

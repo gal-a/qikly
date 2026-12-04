@@ -177,6 +177,24 @@ CI runs this on Python 3.10 to 3.14, on Linux, plus Windows and macOS. Keep
 on different workers and fail for reasons that are not bugs. Serial runs take
 8 to 12 minutes.
 
+### Lint it
+
+```bash
+pip install ruff==0.17.6
+ruff check
+ruff format --check
+```
+
+`ruff format` (without `--check`) fixes the layout in place, at 100 characters a line.
+The commit that first formatted the code is listed in `.git-blame-ignore-revs`, so
+`git blame` can skip it: run `git config blame.ignoreRevsFile .git-blame-ignore-revs`
+once in your clone (GitHub's blame view already does).
+
+CI runs the same command in a `lint` job and fails on new errors. The rules are the
+ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names and a few
+statement-level slips. The layout is checked by `ruff format --check`. To run both before each commit, `prek install` (or `pre-commit install`) reads
+`.pre-commit-config.yaml`, which pins the same Ruff version.
+
 ### Where things are
 
 - `src/qikly/` is the package. `cli.py` is the entry point, `mutation.py` and

@@ -12,6 +12,7 @@ question, found by running it. The answers stay the person's: see
 `start_options` for how those values are found without reading an answer off
 the code.
 """
+
 import json
 import os
 import re
@@ -22,10 +23,23 @@ from qikly import start_options as so
 
 
 SCORE_CAP_ONE, SCORE_CAP_MANY = 60, 150
-_SKIP_DIRS = {"tests", "test", "venv", ".venv", "env", "outputs",
-              "inputs_private", "inputs_public", "qikly-suite-score",
-              "node_modules", "__pycache__", "build", "dist", "site-packages",
-              "demo"}
+_SKIP_DIRS = {
+    "tests",
+    "test",
+    "venv",
+    ".venv",
+    "env",
+    "outputs",
+    "inputs_private",
+    "inputs_public",
+    "qikly-suite-score",
+    "node_modules",
+    "__pycache__",
+    "build",
+    "dist",
+    "site-packages",
+    "demo",
+}
 _ROOT_MARKERS = ("pyproject.toml", "setup.cfg", "setup.py", ".git")
 
 
@@ -43,6 +57,7 @@ SUITE_TIMEOUT = 900
 
 def _suite_limit():
     from qikly.mutation_score import suite_limit
+
     return suite_limit(SUITE_TIMEOUT)
 
 
@@ -68,10 +83,10 @@ def is_terminal():
     try:
         import ctypes
         import msvcrt
+
         handle = msvcrt.get_osfhandle(sys.stdin.fileno())
         mode = ctypes.c_uint()
-        return bool(ctypes.windll.kernel32.GetConsoleMode(handle,
-                                                          ctypes.byref(mode)))
+        return bool(ctypes.windll.kernel32.GetConsoleMode(handle, ctypes.byref(mode)))
     except Exception:
         return True
 
@@ -81,8 +96,7 @@ class Console(object):
 
     def __init__(self, ask=input, say=print, interactive=None):
         self._ask, self._say = ask, say
-        self.interactive = (is_terminal() if interactive is None
-                            else interactive)
+        self.interactive = is_terminal() if interactive is None else interactive
         if ask is input and self.interactive:
             _utf8_stdin()
 
@@ -126,9 +140,13 @@ def _is_console():
     try:
         import ctypes
         import msvcrt
+
         mode = ctypes.c_uint()
-        return bool(ctypes.windll.kernel32.GetConsoleMode(
-            msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(mode)))
+        return bool(
+            ctypes.windll.kernel32.GetConsoleMode(
+                msvcrt.get_osfhandle(sys.stdin.fileno()), ctypes.byref(mode)
+            )
+        )
     except Exception:
         return False
 
@@ -146,7 +164,7 @@ def choose(console, options, lead=None):
     gets one line saying why and the menu's prompt again: there is no
     default, so Enter never picks anything.
     """
-    for line in (lead or []):
+    for line in lead or []:
         console.say(line)
     for number, label in enumerate(options, 1):
         console.say(f"  {number}. {label}")
@@ -160,15 +178,14 @@ def choose(console, options, lead=None):
         if cleaned.isdigit() and 1 <= int(cleaned) <= count:
             return int(cleaned)
         if not raw:
-            console.say(f"Nothing was chosen. Please type a number from 1 to "
-                        f"{count}.")
+            console.say(f"Nothing was chosen. Please type a number from 1 to {count}.")
         elif cleaned.isdigit():
-            console.say(f"There is no option {cleaned}. Please type a number "
-                        f"from 1 to {count}.")
+            console.say(f"There is no option {cleaned}. Please type a number from 1 to {count}.")
         else:
             typed = raw if len(raw) <= 40 else raw[:37] + "..."
-            console.say(f"\"{typed}\" is not one of the numbers. Please "
-                        f"type a number from 1 to {count}.")
+            console.say(
+                f'"{typed}" is not one of the numbers. Please type a number from 1 to {count}.'
+            )
 
 
 def free_text(console, what, example=None):
@@ -184,6 +201,7 @@ def free_text(console, what, example=None):
 
 
 # ----------------------------------------------------------------- finding --
+
 
 def project_root(path, cwd=None):
     """
@@ -201,21 +219,24 @@ def project_root(path, cwd=None):
         if parent == probe:
             break
         probe = parent
-    if cwd and (current == os.path.abspath(cwd)
-                or current.startswith(os.path.abspath(cwd) + os.sep)):
+    if cwd and (
+        current == os.path.abspath(cwd) or current.startswith(os.path.abspath(cwd) + os.sep)
+    ):
         return os.path.abspath(cwd)
     return current
 
 
 def _is_module(name):
-    return (name.endswith(".py") and name not in ("__init__.py", "__main__.py",
-                                                  "conftest.py", "setup.py")
-            and not name.startswith("test_") and not name.endswith("_test.py"))
+    return (
+        name.endswith(".py")
+        and name not in ("__init__.py", "__main__.py", "conftest.py", "setup.py")
+        and not name.startswith("test_")
+        and not name.endswith("_test.py")
+    )
 
 
 def _is_test(name):
-    return name.endswith(".py") and (name.startswith("test_")
-                                     or name.endswith("_test.py"))
+    return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
 
 
 def modules_in(folder):
@@ -229,8 +250,7 @@ def modules_in(folder):
 
     out = []
     for here, dirs, names in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS
-                         and not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS and not d.startswith("."))
         for n in sorted(names):
             path = os.path.join(here, n)
             if _is_module(n) or (n == "__init__.py" and has_code(path)):
@@ -266,8 +286,9 @@ _DEFINES_TEST = re.compile(r"^\s*(?:(?:async\s+)?def\s+test|class\s+Test)", re.M
 def _test_files(root):
     out = []
     for here, dirs, names in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in _SKIP_DIRS - {"tests", "test"}
-                         and not d.startswith("."))
+        dirs[:] = sorted(
+            d for d in dirs if d not in _SKIP_DIRS - {"tests", "test"} and not d.startswith(".")
+        )
         out += [os.path.join(here, n) for n in sorted(names) if _is_test(n)]
     return out
 
@@ -288,8 +309,11 @@ def _imports(source, stem, own=None):
     """
     own = set(own or ()) | {stem}
     for found in re.finditer(r"^\s*(?:from\s+([\w.]+)|import\s+([\w., ]+))", source, re.M):
-        dotted = [found.group(1)] if found.group(1) else \
-            [n.strip().split(" ")[0] for n in found.group(2).split(",")]
+        dotted = (
+            [found.group(1)]
+            if found.group(1)
+            else [n.strip().split(" ")[0] for n in found.group(2).split(",")]
+        )
         for name in dotted:
             parts = name.split(".")
             if stem in parts and parts[0] in own:
@@ -314,6 +338,7 @@ def _specific(code):
     card_number`, which never names the module `card`.
     """
     import ast
+
     paths = [code] if os.path.isfile(code) else modules_in(code)
     modules, public = set(), set()
     for p in paths:
@@ -326,14 +351,18 @@ def _specific(code):
             tree = ast.parse(_read(p))
         except SyntaxError:
             continue
-        public |= {n.name for n in tree.body
-                   if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-                   and not n.name.startswith("_")}
+        public |= {
+            n.name
+            for n in tree.body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and not n.name.startswith("_")
+        }
     return modules, public
 
 
 def _imports_specifically(source, modules, public, packages):
     import ast
+
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -343,8 +372,9 @@ def _imports_specifically(source, modules, public, packages):
         # an import of a project's geo/path.py.
         own = packages | modules
         if isinstance(node, ast.Import):
-            if any(set(a.name.split(".")) & modules and a.name.split(".")[0] in own
-                   for a in node.names):
+            if any(
+                set(a.name.split(".")) & modules and a.name.split(".")[0] in own for a in node.names
+            ):
                 return True
         elif isinstance(node, ast.ImportFrom) and node.module:
             parts = node.module.split(".")
@@ -381,15 +411,18 @@ def _importing(code, files):
     packages = set(import_names(code)) - modules if os.path.isfile(code) else set()
     if os.path.isdir(code):
         packages = set()
-    narrow = [f for f in files
-              if _imports_specifically(_read(f), modules, public,
-                                       set(import_names(code)) | packages)]
+    narrow = [
+        f
+        for f in files
+        if _imports_specifically(_read(f), modules, public, set(import_names(code)) | packages)
+    ]
     names = import_names(code)
     broad = [f for f in files if any(_imports(_read(f), s, names) for s in names)]
     if os.path.isdir(code):
         # A whole package is tested by everything that imports it, including
         # `import humanize` followed by `humanize.naturalsize(...)`.
         return sorted(set(narrow) | set(broad))
+
     # Tests --take-tests copied in are added to the user's own, never chosen
     # instead of them. They import the module by name, so they always looked
     # more specific: on email-validator the next --score ran only qikly's
@@ -421,30 +454,32 @@ def auto_tests(code, cwd=None):
     if code_dir == common or code_dir.startswith(common + os.sep):
         # The user's own folders first: iniconfig's one test file in testing/
         # was outvoted by the folder --take-tests copied tests into.
-        own = [d for d in folders
-               if "qikly_generated" not in d.replace("\\", "/").split("/")] or folders
+        own = [
+            d for d in folders if "qikly_generated" not in d.replace("\\", "/").split("/")
+        ] or folders
         return max(set(own), key=own.count)
     return common
 
 
-QUICK_ENOUGH = 300   # seconds of scoring before the user is asked first
+QUICK_ENOUGH = 300  # seconds of scoring before the user is asked first
 
 
-def how_many(console, target, tests, cwd, many, workers=1):
+def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kinds=()):
     """
     (faults it could plant, faults to plant): every one up to the cap, fewer
     when the suite is slow. With a fixed 12, `--score` said 9 of 12 missed
     where a full count of the same code said 10 of 13.
     """
     from qikly import mutation_score as ms
-    sites = sum(len(ms.sites(_read(path))) for path, _ in target.files)
-    planted = min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
+
+    sites = sum(len(ms.sites(_read(path), None, kinds)) for path, _ in target.files)
+    planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
-        planted = _fit_to_time(console, tests, cwd, planted, workers)
+        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive)
     return sites, planted
 
 
-def _fit_to_time(console, tests, cwd, planted, workers=1):
+def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
     """
     How many faults to plant, given how long the suite takes. Every fault
     runs the whole suite once, and tabulate's folder ran for over an hour
@@ -453,15 +488,31 @@ def _fit_to_time(console, tests, cwd, planted, workers=1):
     when there is nobody to ask.
     """
     import time
+
     started = time.monotonic()
     try:
-        subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "--color=no",
-                        "-p", "no:cacheprovider", tests], cwd=cwd,
-                       capture_output=True, text=True, timeout=_suite_limit())
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-q",
+                "-x",
+                "--color=no",
+                "-p",
+                "no:cacheprovider",
+                tests,
+            ],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=_suite_limit(),
+        )
     except subprocess.TimeoutExpired:
         # It went on to the scoring run, which then hung for good on the same
         # test: 15 minutes of nothing on screen, then forever.
         from qikly.mutation_score import stuck_message
+
         raise SuiteStuck(stuck_message("score", [tests], _suite_limit()))
     except OSError:
         return planted
@@ -475,30 +526,49 @@ def _fit_to_time(console, tests, cwd, planted, workers=1):
     total = each * planted
 
     def minutes(seconds):
-        return f"{seconds / 60:.0f} minute{'' if round(seconds / 60) == 1 else 's'}" \
-            if seconds >= 90 else f"{seconds:.0f} seconds"
+        return (
+            f"{seconds / 60:.0f} minute{'' if round(seconds / 60) == 1 else 's'}"
+            if seconds >= 90
+            else f"{seconds:.0f} seconds"
+        )
 
     if total <= QUICK_ENOUGH:
         return planted
+    if exhaustive:
+        # Asked for every fault: say what it costs, never shrink it.
+        console.say(
+            f"Your tests take about {alone:.0f} seconds to run, and each "
+            f"planted fault runs them once"
+            + (f", {workers} at a time" if workers > 1 else "")
+            + f", so all {planted} will take about {minutes(total)}."
+        )
+        return planted
     sample = min(planted, max(12, int(QUICK_ENOUGH / each)))
-    console.say(f"Your tests take about {alone:.0f} seconds to run, and each "
-                f"planted fault runs them once"
-                + (f", {workers} at a time" if workers > 1 else "")
-                + f", so all {planted} would take about {minutes(total)}.")
+    console.say(
+        f"Your tests take about {alone:.0f} seconds to run, and each "
+        f"planted fault runs them once"
+        + (f", {workers} at a time" if workers > 1 else "")
+        + f", so all {planted} would take about {minutes(total)}."
+    )
     if sample >= planted:
         # A sample of 12 from 10 is all of them, and offering it read as a cut.
         console.say(f"That is fewer than a useful sample, so all {planted} are planted.")
         return planted
     if not console.interactive:
-        console.say(f"Planting a sample of {sample} instead, about "
-                    f"{minutes(each * sample)}. More questions come from more "
-                    f"faults; in a terminal you can choose.")
+        console.say(
+            f"Planting a sample of {sample} instead, about "
+            f"{minutes(each * sample)}. More questions come from more "
+            f"faults; in a terminal you can choose."
+        )
         return sample
-    picked = choose(console, [
-        f"plant a sample of {sample}, about {minutes(each * sample)}",
-        f"plant all {planted}, about {minutes(total)}",
-        "type how many to plant",
-    ])
+    picked = choose(
+        console,
+        [
+            f"plant a sample of {sample}, about {minutes(each * sample)}",
+            f"plant all {planted}, about {minutes(total)}",
+            "type how many to plant",
+        ],
+    )
     if picked == 1:
         return sample
     if picked == 2:
@@ -513,15 +583,30 @@ def _fit_to_time(console, tests, cwd, planted, workers=1):
 def score_questions_pasteable(path, cwd=None):
     """A path to print in a command: relative, forward slashes, quoted if spaced."""
     from qikly import score_questions
+
     return score_questions._pasteable(shown(path, cwd or os.getcwd()))
 
 
 def _pytest_tail(tests, cwd, lines=12, env=None):
     try:
-        done = subprocess.run([sys.executable, "-m", "pytest", "-x", "-q",
-                               "--color=no", "-p", "no:cacheprovider", tests],
-                              cwd=cwd, capture_output=True, text=True, timeout=300,
-                              env=env)
+        done = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "pytest",
+                "-x",
+                "-q",
+                "--color=no",
+                "-p",
+                "no:cacheprovider",
+                tests,
+            ],
+            cwd=cwd,
+            capture_output=True,
+            text=True,
+            timeout=300,
+            env=env,
+        )
     except (subprocess.TimeoutExpired, OSError):
         return ["(pytest could not be run)"]
     out = [l for l in (done.stdout + done.stderr).splitlines() if l.strip()]
@@ -546,13 +631,16 @@ def enrich(questions, missed):
         source = sources.get(path)
         for item in missed:
             kind, line = sq.split_change(item.get("change"))
-            if (item.get("path") == path and line == q.get("line")
-                    and sq.ask(kind, source, line) == q.get("question")):
+            if (
+                item.get("path") == path
+                and line == q.get("line")
+                and sq.ask(kind, source, line) == q.get("question")
+            ):
                 q["kind"] = kind
                 # Found once per file: worked out again for every question,
                 # tabulate's 3,000 lines took five and a half minutes here.
                 if path not in sites:
-                    sites[path] = ms.sites(source or "")
+                    sites[path] = ms.sites_on(source or "", None)
                 for family, index, described in sites[path]:
                     if described == item["change"]:
                         q["mutant"] = make_mutant(source, index, family)[0]
@@ -584,8 +672,7 @@ def group(questions):
         return re.sub(r"\b\d+(\.\d+)?\b", "N", text)
 
     for q in questions:
-        mark = (q.get("path") or q.get("file"), q.get("function"), q.get("question"),
-                shape(q))
+        mark = (q.get("path") or q.get("file"), q.get("function"), q.get("question"), shape(q))
         if mark in seen:
             seen[mark].setdefault("also", []).append(q.get("line"))
             continue
@@ -597,15 +684,18 @@ def group(questions):
         if not name:
             return 1
         return 2 if name.split(".")[-1].startswith("_") else 0
+
     return sorted(kept, key=rank)
 
 
 # -------------------------------------------------------------- one module --
 
+
 def _call_in(text):
     """(function, args) for a typed answer that opens with a literal call,
     such as "apply_discount(100, 0) returns 100.0", else None."""
     import ast
+
     found = re.match(r"\s*(\w+\(.*?\))(?=\s|$)", text)
     if not found:
         return None
@@ -613,8 +703,11 @@ def _call_in(text):
         node = ast.parse(found.group(1), mode="eval").body
         if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name):
             return None
-        return (node.func.id, [ast.literal_eval(a) for a in node.args],
-                {k.arg: ast.literal_eval(k.value) for k in node.keywords if k.arg})
+        return (
+            node.func.id,
+            [ast.literal_eval(a) for a in node.args],
+            {k.arg: ast.literal_eval(k.value) for k in node.keywords if k.arg},
+        )
     except (SyntaxError, ValueError, TypeError):
         return None
 
@@ -636,8 +729,9 @@ def build_rows(state, columns, source, test_sources):
 
     rows, typical = [], {}
     # A class is called by its own name, with its constructor's arguments.
-    functions = {f.name: [a.arg for a in f.args.posonlyargs + f.args.args]
-                 for f in read_interface(source)}
+    functions = {
+        f.name: [a.arg for a in f.args.posonlyargs + f.args.args] for f in read_interface(source)
+    }
 
     def values_of(function, args, kwargs):
         values = dict(zip(functions[function], args))
@@ -666,8 +760,11 @@ def build_rows(state, columns, source, test_sources):
                 values.update(kwargs)
                 rows.append(values)
                 for k, v in values.items():
-                    typical[k] = typical.get(k) if k in typical and not \
-                        _is_default(source, name, k, typical.get(k)) else v
+                    typical[k] = (
+                        typical.get(k)
+                        if k in typical and not _is_default(source, name, k, typical.get(k))
+                        else v
+                    )
     out = []
     for values in rows:
         row = []
@@ -712,10 +809,16 @@ def package_seed(text, module, cwd):
         return text
     top = os.path.join(start_probe.import_base(module, root), dotted.split(".")[0])
     seed = shown(top, cwd).replace(os.sep, "/")
-    text = re.sub(r'^(  module: )".*"$', lambda m: m.group(1) + json.dumps(dotted),
-                  text, count=1, flags=re.M)
-    text = re.sub(r'^(  implementation: )".*"$', lambda m: m.group(1) + json.dumps(seed),
-                  text, count=1, flags=re.M)
+    text = re.sub(
+        r'^(  module: )".*"$', lambda m: m.group(1) + json.dumps(dotted), text, count=1, flags=re.M
+    )
+    text = re.sub(
+        r'^(  implementation: )".*"$',
+        lambda m: m.group(1) + json.dumps(seed),
+        text,
+        count=1,
+        flags=re.M,
+    )
     return text
 
 
@@ -725,13 +828,16 @@ def run_from_inside(module, cwd):
     that package, or None: it has no package name to be imported by there.
     """
     from qikly import start_probe
+
     if os.path.basename(module) != "__init__.py":
         return None
     if start_probe.dotted_name(module, project_root(module, cwd)) != "__init__":
         return None
     pkg = os.path.basename(os.path.dirname(os.path.abspath(module)))
-    return (f"it is the package {pkg} itself, run from inside it. Run the "
-            f"command from the folder above: cd .. then qikly --scaffold {pkg}")
+    return (
+        f"it is the package {pkg} itself, run from inside it. Run the "
+        f"command from the folder above: cd .. then qikly --scaffold {pkg}"
+    )
 
 
 def rows_from_tests(module, cwd, columns):
@@ -752,6 +858,7 @@ def _numbered(option):
     beside the value in question, from the option's own label.
     """
     from qikly.score_questions import VALUE
+
     pins, call = option.get("pins") or {}, option.get("call") or ""
     if "raises" in pins:
         criterion = f"{call} raises {pins['raises']}"
@@ -788,14 +895,16 @@ def hinted(questions, module, cwd, budget=HINT_BUDGET):
     checked between questions, so one slow question can run past it.
     """
     import time
+
     started = time.monotonic()
     try:
         tests = auto_tests(module, cwd)
         test_sources = _test_sources(tests) if tests else []
         root = project_root(module, cwd)
         source = _read(module)
-        missed = [{"path": q.get("path"), "change": q.get("change")}
-                  for q in questions if q.get("change")]
+        missed = [
+            {"path": q.get("path"), "change": q.get("change")} for q in questions if q.get("change")
+        ]
         qs = enrich(group([dict(q) for q in questions]), missed)
     except Exception:
         return list(questions)
@@ -827,10 +936,10 @@ def hinted(questions, module, cwd, budget=HINT_BUDGET):
             # only so the shuffle starts from the same order every run. Each
             # with the criterion its number becomes, so a person can answer
             # with the number.
-            ordered = sorted(behaviours,
-                             key=lambda o: json.dumps(o.get("pins"), sort_keys=True))
-            q.update(hint_prompt=prompt,
-                     hint_options=[_numbered(o) for o in so._shuffled(ordered, mark)])
+            ordered = sorted(behaviours, key=lambda o: json.dumps(o.get("pins"), sort_keys=True))
+            q.update(
+                hint_prompt=prompt, hint_options=[_numbered(o) for o in so._shuffled(ordered, mark)]
+            )
             by_mark[mark] = q
         out.append(q)
     return out

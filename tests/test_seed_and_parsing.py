@@ -6,6 +6,7 @@ vacuously: pytest reports "no tests ran", the loop reads that as success, and
 the run converges against nothing at all. The parsers are pinned because a
 regex that drops the last item in a list is invisible until you count.
 """
+
 import os
 
 import pytest
@@ -82,18 +83,22 @@ def test_criteria_list_survives_a_trailing_newline():
 
 
 def test_tagged_criteria_keep_their_category_and_final_item():
-    text = ('- [parsing_looseness] accepts scientific notation\n'
-            '- [silent_failure] skips a missing file\n'
-            '- [internal_consistency] strips on accept but not on reject')
+    text = (
+        "- [parsing_looseness] accepts scientific notation\n"
+        "- [silent_failure] skips a missing file\n"
+        "- [internal_consistency] strips on accept but not on reject"
+    )
     got = ai._extract_tagged_criteria_list(text)
     assert len(got) == 3
 
 
 def test_target_files_are_extracted_from_a_fix():
-    fix = ("Root cause: rounding.\n"
-           "target_files:\n"
-           "  - outputs/agent_src/code/CALC_TAX/calc.py\n"
-           "  - outputs/agent_src/code/CALC_TAX/util.py\n")
+    fix = (
+        "Root cause: rounding.\n"
+        "target_files:\n"
+        "  - outputs/agent_src/code/CALC_TAX/calc.py\n"
+        "  - outputs/agent_src/code/CALC_TAX/util.py\n"
+    )
     got = ai._extract_target_files(fix)
     assert len(got) == 2
     assert all(g.endswith(".py") for g in got)

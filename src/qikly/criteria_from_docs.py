@@ -34,6 +34,7 @@ documentation. Note that a model may also know a well-known project's
 implementation from pretraining, so "never saw the source" is a statement
 about this program rather than about everything the model has read.
 """
+
 import json
 import os
 import re
@@ -143,8 +144,7 @@ _ESCAPE = re.compile(r'\\(?:(["\\/bfnrt]|u[0-9a-fA-F]{4})|)')
 # `\b` arrives as a backspace and a literal `\n` in prose as a line break, so
 # the quote no longer matches the document, and an honest criterion would be
 # reported as a fabricated citation.
-_UNESCAPE = {"\x08": r"\b", "\x0c": r"\f", "\r": r"\r", "\n": r"\n",
-             "\t": r"\t"}
+_UNESCAPE = {"\x08": r"\b", "\x0c": r"\f", "\r": r"\r", "\n": r"\n", "\t": r"\t"}
 
 
 def _loads(text):
@@ -162,22 +162,22 @@ def _loads(text):
     it first quietly lost every criterion holding a stray backslash.
     """
     if "{" not in text:
-        raise ValueError("the model did not return a JSON object. It began: "
-                         "%s" % _squash(text)[:300])
-    repaired = _ESCAPE.sub(
-        lambda m: m.group(0) if m.group(1) else r"\\", text)
+        raise ValueError(
+            "the model did not return a JSON object. It began: %s" % _squash(text)[:300]
+        )
+    repaired = _ESCAPE.sub(lambda m: m.group(0) if m.group(1) else r"\\", text)
     # The largest of everything that parses, not the first thing that does.
     # A restated format example always parses, so returning the first hit
     # handed back the example whenever the real answer after it was
     # truncated or held a stray backslash, and the real criteria were lost.
-    options = [o for o in (_first_reply(text), _first_reply(repaired),
-                           _salvage(repaired)) if o is not None]
+    options = [
+        o for o in (_first_reply(text), _first_reply(repaired), _salvage(repaired)) if o is not None
+    ]
     if options:
         return max(options, key=_size)
     # The call has been paid for, so show what came back rather than only
     # that it failed.
-    raise ValueError("the model's reply is not valid JSON. It began: %s"
-                     % _squash(text)[:300])
+    raise ValueError("the model's reply is not valid JSON. It began: %s" % _squash(text)[:300])
 
 
 def _first_reply(text):
@@ -214,8 +214,7 @@ def _reply_objects(text):
 
 
 def _size(obj):
-    return sum(len(v) for v in (obj.get("criteria"), obj.get("rejected"))
-               if isinstance(v, list))
+    return sum(len(v) for v in (obj.get("criteria"), obj.get("rejected")) if isinstance(v, list))
 
 
 def _salvage(text):
@@ -247,8 +246,7 @@ def _salvage(text):
         # An item, never a whole reply object: after an empty
         # `"criteria": []` the next `{` can be the real reply, which would
         # otherwise be counted as one criterion with no criterion in it.
-        if isinstance(obj, dict) and not ("criteria" in obj
-                                          or "rejected" in obj):
+        if isinstance(obj, dict) and not ("criteria" in obj or "rejected" in obj):
             out[key].append(obj)
     return out if (out["criteria"] or out["rejected"]) else None
 
@@ -264,9 +262,10 @@ def _shown(s):
     For the report only, never for matching. An ANSI colour code in a quoted
     line, or a DEL in the model's reason, made the whole output unparseable.
     """
-    return "".join(ch if ch.isprintable() else "\\x%02x" % ord(ch)
-                   if ord(ch) < 0x100 else "\\u%04x" % ord(ch)
-                   for ch in _squash(s))
+    return "".join(
+        ch if ch.isprintable() else "\\x%02x" % ord(ch) if ord(ch) < 0x100 else "\\u%04x" % ord(ch)
+        for ch in _squash(s)
+    )
 
 
 def _as_quoted(quote, bodies):
@@ -281,8 +280,7 @@ def _as_quoted(quote, bodies):
     # The rare escapes first on their own, because a real line break in the
     # same quote as a regex `\b` must stay a line break; then everything.
     for keep in ("\n\t", ""):
-        restored = "".join(ch if ch in keep else _UNESCAPE.get(ch, ch)
-                           for ch in quote)
+        restored = "".join(ch if ch in keep else _UNESCAPE.get(ch, ch) for ch in quote)
         if restored != quote and _is_quoted(restored, bodies):
             return restored
     return None
@@ -326,8 +324,9 @@ def _is_quoted(quote, bodies, min_words=4):
         # consecutive code lines, each matched whole.
         if len(lines) > 1:
             for i in range(len(units) - len(lines) + 1):
-                if (texts[i:i + len(lines)] == lines
-                        and any(code for _, code in units[i:i + len(lines)])):
+                if texts[i : i + len(lines)] == lines and any(
+                    code for _, code in units[i : i + len(lines)]
+                ):
                     return True
         wanted = _strip_marker(_squash(quote))
         for text, code in units:
@@ -369,11 +368,12 @@ def _whole_sentences(quote, text):
     start = text.find(quote)
     while start >= 0:
         end = start + len(quote)
-        starts = start == 0 or (_SENTENCE_END.search(text[:start].rstrip())
-                                and text[start - 1] == " "
-                                and _SENTENCE_START.match(quote))
-        ends = end == len(text) or (_SENTENCE_END.search(quote)
-                                    and text[end] == " ")
+        starts = start == 0 or (
+            _SENTENCE_END.search(text[:start].rstrip())
+            and text[start - 1] == " "
+            and _SENTENCE_START.match(quote)
+        )
+        ends = end == len(text) or (_SENTENCE_END.search(quote) and text[end] == " ")
         if starts and ends:
             return True
         start = text.find(quote, start + 1)
@@ -414,8 +414,7 @@ def _units(body):
         if grid:
             columns = [l.strip().strip("|").split("|") for l in grid]
             width = max(len(c) for c in columns)
-            cells = [_squash(" ".join(c[i] for c in columns if i < len(c)))
-                     for i in range(width)]
+            cells = [_squash(" ".join(c[i] for c in columns if i < len(c))) for i in range(width)]
             units.append((_squash(" ".join(cells)), False))
             units.extend((cell, False) for cell in cells if cell)
             del grid[:]
@@ -470,8 +469,7 @@ def _units(body):
             # body of any other, such as `.. note::`, is a paragraph of its
             # own.
             flush()
-            opens_literal = bool(re.match(
-                r"^\.\. (?:code-block|code|sourcecode)::", line))
+            opens_literal = bool(re.match(r"^\.\. (?:code-block|code|sourcecode)::", line))
             continue
         if csv_table and not indented:
             csv_table = False
@@ -480,8 +478,7 @@ def _units(body):
             # is the one place a quoted, comma-separated line is a row.
             flush()
             try:
-                cells = next(csv.reader([line], skipinitialspace=True,
-                                        quotechar=line[0]))
+                cells = next(csv.reader([line], skipinitialspace=True, quotechar=line[0]))
             except (csv.Error, StopIteration):
                 cells = []
             units.append((_squash(line), False))
@@ -567,12 +564,14 @@ def extract(paths, seed=None):
         raise ValueError(
             "those documents total %d characters, over the %d limit. Name "
             "the few pages that make behavioural claims rather than the "
-            "whole set." % (len(docs), _MAX_CHARS))
+            "whole set." % (len(docs), _MAX_CHARS)
+        )
 
     reply = call_llm("test_system", PROMPT.format(docs=docs), seed=seed)
     data = _loads(reply)
 
     criteria, unquoted = [], []
+
     # A criterion the parser lost, through a truncated reply or a quote
     # ending in a backslash, otherwise vanished without appearing in either
     # list. It is counted, so the report can at least say so.
@@ -589,8 +588,9 @@ def extract(paths, seed=None):
     seen = max(sum(criteria_in(o) for o in _reply_objects(reply)), kept_count)
     lost = reply.count('"criterion"') - seen
     if lost > 0:
-        unquoted.append({"criterion": "(%d more in the model's reply could "
-                                      "not be parsed)" % lost, "source": ""})
+        unquoted.append(
+            {"criterion": "(%d more in the model's reply could not be parsed)" % lost, "source": ""}
+        )
     for item in data.get("criteria") or []:
         # A reply is a model's output, not a contract: an item may be a bare
         # string, or carry a number where a sentence belongs.
@@ -605,13 +605,12 @@ def extract(paths, seed=None):
                 # The criterion went through the same JSON decoding, so the
                 # same backspace or form feed is in it. Line breaks and tabs
                 # are left alone: in a criterion they are only whitespace.
-                criterion = "".join(_UNESCAPE[ch] if ch in "\x08\x0c\r"
-                                    else ch for ch in criterion)
+                criterion = "".join(_UNESCAPE[ch] if ch in "\x08\x0c\r" else ch for ch in criterion)
             criteria.append({"criterion": criterion, "source": found})
         else:
-            unquoted.append({"criterion": criterion,
-                             "source": source if isinstance(source, str)
-                             else ""})
+            unquoted.append(
+                {"criterion": criterion, "source": source if isinstance(source, str) else ""}
+            )
 
     # Rejections are checked too. One printed beside a `>` marker looks
     # exactly like a verified quote, so an invented sentence would be
@@ -621,18 +620,19 @@ def extract(paths, seed=None):
         if not isinstance(item, dict):
             continue
         sentence = item.get("sentence")
-        found = (_as_quoted(sentence, bodies) if isinstance(sentence, str)
-                 else None)
+        found = _as_quoted(sentence, bodies) if isinstance(sentence, str) else None
         if found is not None:
             kind = item.get("kind")
-            rejected.append({
-                "sentence": found,
-                # Only an ambiguous claim is evidence that documentation is
-                # imprecise. A sentence that was never a claim is ordinary
-                # prose, and counting it would inflate the finding.
-                "kind": kind if kind in ("ambiguous_claim", "not_a_claim")
-                else "unlabelled",
-                "why": str(item.get("why") or "").strip()})
+            rejected.append(
+                {
+                    "sentence": found,
+                    # Only an ambiguous claim is evidence that documentation is
+                    # imprecise. A sentence that was never a claim is ordinary
+                    # prose, and counting it would inflate the finding.
+                    "kind": kind if kind in ("ambiguous_claim", "not_a_claim") else "unlabelled",
+                    "why": str(item.get("why") or "").strip(),
+                }
+            )
     return criteria, rejected, unquoted
 
 
@@ -662,35 +662,39 @@ def render(paths, criteria, rejected, unquoted):
             lines.append("  # > %s" % _shown(item["source"]))
             # json.dumps escapes C0 controls but leaves DEL and C1 raw, which
             # YAML refuses, so those are escaped as well.
-            dumped = json.dumps(_squash(item["criterion"]),
-                                ensure_ascii=False)
-            lines.append("  - %s" % "".join(
-                "\\u%04x" % ord(ch) if 0x7f <= ord(ch) <= 0x9f else ch
-                for ch in dumped))
+            dumped = json.dumps(_squash(item["criterion"]), ensure_ascii=False)
+            lines.append(
+                "  - %s"
+                % "".join("\\u%04x" % ord(ch) if 0x7F <= ord(ch) <= 0x9F else ch for ch in dumped)
+            )
     else:
-        lines.append("# No testable claim found. That is a finding about the "
-                     "documentation rather than an error.")
+        lines.append(
+            "# No testable claim found. That is a finding about the "
+            "documentation rather than an error."
+        )
 
     if rejected:
-        ambiguous = [r for r in rejected
-                     if r.get("kind") != "not_a_claim"]
+        ambiguous = [r for r in rejected if r.get("kind") != "not_a_claim"]
         other = len(rejected) - len(ambiguous)
-        lines += ["", "# Claims that cannot be tested as written (%d)%s. "
-                      "Each asserts something about behaviour but leaves "
-                      "the answer open:"
-                  % (len(ambiguous),
-                     ", plus %d sentences that make no claim" % other
-                     if other else "")]
+        lines += [
+            "",
+            "# Claims that cannot be tested as written (%d)%s. "
+            "Each asserts something about behaviour but leaves "
+            "the answer open:"
+            % (len(ambiguous), ", plus %d sentences that make no claim" % other if other else ""),
+        ]
         for item in ambiguous:
             lines.append("#   > %s" % _shown(item.get("sentence")))
             lines.append("#     %s" % _shown(item.get("why")))
 
     if unquoted:
-        lines += ["", "# Dropped because the quote could not be found as a "
-                      "whole sentence of one of these documents (%d). A "
-                      "model will invent a citation, so each is checked and "
-                      "an unverifiable criterion is not reported:"
-                  % len(unquoted)]
+        lines += [
+            "",
+            "# Dropped because the quote could not be found as a "
+            "whole sentence of one of these documents (%d). A "
+            "model will invent a citation, so each is checked and "
+            "an unverifiable criterion is not reported:" % len(unquoted),
+        ]
         for item in unquoted:
             lines.append("#   %s" % _shown(item.get("criterion")))
             # The claimed source, so a reader can tell a fabricated citation
@@ -698,12 +702,14 @@ def render(paths, criteria, rejected, unquoted):
             # two are indistinguishable, and that hid a serious fault: every
             # requirement in a project's formal requirements table was
             # dropped, because a table row is not a sentence.
-            lines.append("#     claimed: %s"
-                         % (_shown(item.get("source")) or "(none given)"))
+            lines.append("#     claimed: %s" % (_shown(item.get("source")) or "(none given)"))
 
-    lines += ["", "# Each criterion is the model's wording of the quote above "
-                  "it, and only the quote is checked. Read the two together "
-                  "before using them. Only the files named at the top were "
-                  "sent; if any of them is source code, these criteria "
-                  "describe that code rather than a standard for it."]
+    lines += [
+        "",
+        "# Each criterion is the model's wording of the quote above "
+        "it, and only the quote is checked. Read the two together "
+        "before using them. Only the files named at the top were "
+        "sent; if any of them is source code, these criteria "
+        "describe that code rather than a standard for it.",
+    ]
     return "\n".join(lines)

@@ -1,4 +1,5 @@
 import sys
+
 """
 A live terminal view of one or more V&V tasks' currently-running (or most
 recent) run, tailing their transactions_<task_id>_*.jsonl logs as run.py
@@ -150,14 +151,16 @@ class TaskWatcher:
                     text, style = "iterating", "cyan"
             else:
                 text, style = "not started", "dim"
-            rows.append({
-                "stage": stage,
-                "iteration": info["iteration"],
-                "last_result": info["last_result"],
-                "fix_attempts": info["fix_attempts"],
-                "status_text": text,
-                "status_style": style,
-            })
+            rows.append(
+                {
+                    "stage": stage,
+                    "iteration": info["iteration"],
+                    "last_result": info["last_result"],
+                    "fix_attempts": info["fix_attempts"],
+                    "status_text": text,
+                    "status_style": style,
+                }
+            )
         return rows
 
 
@@ -188,10 +191,13 @@ def render(watchers):
 def _parse_args():
     parser = argparse.ArgumentParser(description="Live terminal view of V&V task runs.")
     parser.add_argument(
-        "--tasks", default=None,
-        help="Comma-separated task_ids to watch (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))"
+        "--tasks",
+        default=None,
+        help="Comma-separated task_ids to watch (default: every task under config/tasks/ (yours in inputs_private/, plus the bundled ones))",
     )
-    parser.add_argument("--interval", type=float, default=POLL_INTERVAL, help="Poll interval in seconds")
+    parser.add_argument(
+        "--interval", type=float, default=POLL_INTERVAL, help="Poll interval in seconds"
+    )
     return parser.parse_args()
 
 
@@ -202,7 +208,9 @@ def main():
     task_ids = [t.strip() for t in args.tasks.split(",")] if args.tasks else discover_task_ids()
     task_ids = [t for t in task_ids if t]
     if not task_ids:
-        print("No tasks found under config/tasks/ (yours in inputs_private/, plus the bundled ones), and none given via --tasks.")
+        print(
+            "No tasks found under config/tasks/ (yours in inputs_private/, plus the bundled ones), and none given via --tasks."
+        )
         return
 
     watchers = [TaskWatcher(t) for t in task_ids]

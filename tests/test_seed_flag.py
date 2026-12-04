@@ -5,6 +5,7 @@ Every model call reads AGENT_SEED, default 42. Three runs of jambo's task
 under the default wrote byte-identical tests, so a study that meant to take
 three samples took one. --seed sets AGENT_SEED before any command runs.
 """
+
 import os
 import sys
 
@@ -17,6 +18,7 @@ def _seed_seen_by_a_command(monkeypatch, argv):
     def fake(host):
         seen["seed"] = os.environ.get("AGENT_SEED")
         return 0
+
     monkeypatch.setattr(cli, "_do_mcp_config", fake)
     monkeypatch.setattr(sys, "argv", ["qikly", *argv, "--mcp-config", "claude"])
     assert cli.main() == 0

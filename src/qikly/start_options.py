@@ -23,6 +23,7 @@ off the code.** So:
   that reaches the line, nothing is offered and the question is asked as the
   score report asked it.
 """
+
 import ast
 import hashlib
 import random
@@ -43,6 +44,7 @@ def path_module(path, root):
     and one's test calls were offered for the other.
     """
     import os
+
     rel = os.path.relpath(os.path.splitext(os.path.abspath(path))[0], os.path.abspath(root))
     return rel.replace(os.sep, ".").replace("/", ".")
 
@@ -63,10 +65,13 @@ def _names_for(tree, function, module):
                     source = node.module or ""
                     # Or the package above it, which re-exports it: isodate's
                     # tests import parse_date from isodate, not isodate.isodates.
-                    if (module is None or source == module
-                            or module.endswith("." + source)
-                            or source.endswith("." + module)
-                            or ("." + module).find("." + source + ".") >= 0):
+                    if (
+                        module is None
+                        or source == module
+                        or module.endswith("." + source)
+                        or source.endswith("." + module)
+                        or ("." + module).find("." + source + ".") >= 0
+                    ):
                         matching.add(alias.asname or alias.name)
     if not imported:
         return {function}
@@ -117,8 +122,11 @@ def _parametrize_rows(func, module_level):
     """How many rows a test's parametrize tables give, up to ROWS_READ."""
     most = 1
     for deco in func.decorator_list:
-        if (isinstance(deco, ast.Call) and getattr(deco.func, "attr", "") == "parametrize"
-                and len(deco.args) >= 2):
+        if (
+            isinstance(deco, ast.Call)
+            and getattr(deco.func, "attr", "") == "parametrize"
+            and len(deco.args) >= 2
+        ):
             rows_node = deco.args[1]
             if isinstance(rows_node, ast.Name):
                 rows_node = module_level.get(rows_node.id)
@@ -138,8 +146,11 @@ def _parametrized(func, module_level, row=0):
     isodate's six-digit years, which start further down its table.
     """
     for deco in func.decorator_list:
-        if not (isinstance(deco, ast.Call) and getattr(deco.func, "attr", "") == "parametrize"
-                and len(deco.args) >= 2):
+        if not (
+            isinstance(deco, ast.Call)
+            and getattr(deco.func, "attr", "") == "parametrize"
+            and len(deco.args) >= 2
+        ):
             continue
         if any(k.arg == "indirect" for k in deco.keywords):
             # The rows go to fixtures, which may turn them into anything.
@@ -192,8 +203,10 @@ def _bindings(func, module_level, row, call):
     for node in ast.walk(func):
         if isinstance(node, ast.Assign):
             targets = node.targets
-        elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor,
-                               ast.comprehension, ast.NamedExpr)):
+        elif isinstance(
+            node,
+            (ast.AugAssign, ast.AnnAssign, ast.For, ast.AsyncFor, ast.comprehension, ast.NamedExpr),
+        ):
             targets = [node.target]
         elif isinstance(node, (ast.With, ast.AsyncWith)):
             targets = [i.optional_vars for i in node.items if i.optional_vars]
@@ -204,9 +217,12 @@ def _bindings(func, module_level, row, call):
                 if isinstance(name, ast.Name):
                     seen[name.id] = seen.get(name.id, 0) + 1
         # A plain assignment made before the call is the value it gets.
-        if (isinstance(node, ast.Assign) and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-                and node.lineno < getattr(call, "lineno", 0)):
+        if (
+            isinstance(node, ast.Assign)
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], ast.Name)
+            and node.lineno < getattr(call, "lineno", 0)
+        ):
             value = _literal(node.value)
             if value is not _NOT_LITERAL:
                 out[node.targets[0].id] = value
@@ -286,8 +302,7 @@ def _literal_calls(test_sources, function, module):
                 known = _bindings(func, module_level, row, node) if func else {}
                 try:
                     args = [_value(a, known) for a in node.args]
-                    kwargs = {k.arg: _value(k.value, known)
-                              for k in node.keywords if k.arg}
+                    kwargs = {k.arg: _value(k.value, known) for k in node.keywords if k.arg}
                 except (ValueError, TypeError, SyntaxError):
                     continue
                 if (args, kwargs) not in found:
@@ -369,9 +384,13 @@ def _boundary_variable(source, line, edge):
     except SyntaxError:
         return None
     for node in ast.walk(tree):
-        if (isinstance(node, ast.Compare) and getattr(node, "lineno", None) == line
-                and len(node.ops) == 1 and ast.unparse(node.comparators[0]) == edge
-                and isinstance(node.left, ast.Name)):
+        if (
+            isinstance(node, ast.Compare)
+            and getattr(node, "lineno", None) == line
+            and len(node.ops) == 1
+            and ast.unparse(node.comparators[0]) == edge
+            and isinstance(node.left, ast.Name)
+        ):
             return node.left.id
     return None
 
@@ -403,8 +422,7 @@ def _neighbours(edge, source=None):
     try:
         value = ast.literal_eval(edge)
     except (ValueError, SyntaxError):
-        value = (constant_value(source, edge)
-                 if source and edge.isidentifier() else None)
+        value = constant_value(source, edge) if source and edge.isidentifier() else None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     step = 1 if isinstance(value, int) else 0.01
@@ -432,7 +450,7 @@ def literal_defaults(source, function):
         return {}
     a = node.args
     named = a.posonlyargs + a.args
-    pairs = list(zip(named[len(named) - len(a.defaults):], a.defaults))
+    pairs = list(zip(named[len(named) - len(a.defaults) :], a.defaults))
     pairs += [(x, d) for x, d in zip(a.kwonlyargs, a.kw_defaults) if d is not None]
     out = {}
     for arg, default in pairs:
@@ -445,8 +463,11 @@ def literal_defaults(source, function):
 
 def _usable_calls(test_sources, function, positional, keyword_only, module=None):
     known = set(positional) | set(keyword_only)
-    return [(a, k) for a, k in literal_calls(test_sources, function, module)
-            if len(a) <= len(positional) and set(k) <= known]
+    return [
+        (a, k)
+        for a, k in literal_calls(test_sources, function, module)
+        if len(a) <= len(positional) and set(k) <= known
+    ]
 
 
 def boundary_options(question, source, test_sources, root):
@@ -469,18 +490,20 @@ def boundary_options(question, source, test_sources, root):
     positional, keyword_only = found
     if variable not in positional and variable not in keyword_only:
         return None
-    bases = _usable_calls(test_sources, function, positional, keyword_only,
-                          path_module(question["path"], root))
+    bases = _usable_calls(
+        test_sources, function, positional, keyword_only, path_module(question["path"], root)
+    )
     if not bases:
         return None
     at, below, above = near
-    built = [_with(bases[0], positional, keyword_only, variable, v)
-             for v in (at, below, above)]
+    built = [_with(bases[0], positional, keyword_only, variable, v) for v in (at, below, above)]
     if None in built:
         return None
-    outcomes = start_probe.run_calls(question["path"], root,
-                                     [(function, built[1][0], built[1][1]),
-                                      (function, built[2][0], built[2][1])])
+    outcomes = start_probe.run_calls(
+        question["path"],
+        root,
+        [(function, built[1][0], built[1][1]), (function, built[2][0], built[2][1])],
+    )
     if not outcomes or outcomes[0] == outcomes[1]:
         return None
     call = call_text(function, built[0][0], built[0][1])
@@ -488,42 +511,66 @@ def boundary_options(question, source, test_sources, root):
     behaviours = []
     for value, outcome in ((below, outcomes[0]), (above, outcomes[1])):
         if "raises" in outcome:
-            label = (f"raise {outcome['raises']}, as {variable} {value!r} "
-                     f"does now")
+            label = f"raise {outcome['raises']}, as {variable} {value!r} does now"
             pins = {"raises": outcome["raises"]}
         else:
-            label = (f"return a value, as {variable} {value!r} does now "
-                     f"(it returns {outcome['returns']}); you will type which "
-                     f"value")
+            label = (
+                f"return a value, as {variable} {value!r} does now "
+                f"(it returns {outcome['returns']}); you will type which "
+                f"value"
+            )
             pins = {"returns": None, "like": outcome["returns"]}
-        behaviours.append({"kind": BEHAVIOUR, "label": label, "call": call,
-                           "pins": pins, "args": built[0][0],
-                           "kwargs": built[0][1], "function": function})
-    prompt = (f"Your tests never try {variable} at exactly {shown_edge}. "
-              f"What should {call} do?")
+        behaviours.append(
+            {
+                "kind": BEHAVIOUR,
+                "label": label,
+                "call": call,
+                "pins": pins,
+                "args": built[0][0],
+                "kwargs": built[0][1],
+                "function": function,
+            }
+        )
+    prompt = f"Your tests never try {variable} at exactly {shown_edge}. What should {call} do?"
     if all("raises" not in o for o in outcomes) and all(
-            _is_category(o["returns"]) for o in outcomes):
+        _is_category(o["returns"]) for o in outcomes
+    ):
         # A category on each side, such as 'B' at 89 and 'A' at 91: which one
         # the edge belongs to is the whole decision, so both are offered as
         # they are, the current neighbour's value labelled.
         behaviours = [
-            {"kind": BEHAVIOUR, "call": call, "args": built[0][0],
-             "kwargs": built[0][1], "function": function,
-             "pins": {"returns": o["returns"]},
-             "label": f"return {o['returns']}, as {variable} {v!r} does now"}
-            for v, o in ((below, outcomes[0]), (above, outcomes[1]))]
+            {
+                "kind": BEHAVIOUR,
+                "call": call,
+                "args": built[0][0],
+                "kwargs": built[0][1],
+                "function": function,
+                "pins": {"returns": o["returns"]},
+                "label": f"return {o['returns']}, as {variable} {v!r} does now",
+            }
+            for v, o in ((below, outcomes[0]), (above, outcomes[1]))
+        ]
         return prompt, _shuffled(behaviours, question["question"])
     if all("raises" not in o for o in outcomes):
         # Both sides return a number, so "return a value, as 9 does" and
         # "return a value, as 11 does" were two options that both led to the
         # same question, and the right number may be neither. One option,
         # with both neighbours shown, is clearer.
-        context = (f"{variable} {below!r} returns {outcomes[0]['returns']} now, "
-                   f"and {variable} {above!r} returns {outcomes[1]['returns']}")
-        return prompt, [{"kind": BEHAVIOUR, "call": call, "args": built[0][0],
-                         "kwargs": built[0][1], "function": function,
-                         "pins": {"returns": None, "like": outcomes[0]["returns"]},
-                         "label": f"type the value it should return ({context})"}]
+        context = (
+            f"{variable} {below!r} returns {outcomes[0]['returns']} now, "
+            f"and {variable} {above!r} returns {outcomes[1]['returns']}"
+        )
+        return prompt, [
+            {
+                "kind": BEHAVIOUR,
+                "call": call,
+                "args": built[0][0],
+                "kwargs": built[0][1],
+                "function": function,
+                "pins": {"returns": None, "like": outcomes[0]["returns"]},
+                "label": f"type the value it should return ({context})",
+            }
+        ]
     return prompt, _shuffled(behaviours, question["question"])
 
 
@@ -551,7 +598,9 @@ def _is_number(text):
 
 _FILE_EXT = re.compile(
     r"\.(txt|csv|tsv|json|ya?ml|toml|ini|cfg|env|py|log|md|xml|html?|pdf|png|jpe?g|gif|"
-    r"dat|db|sqlite|zip|gz|tar|parquet|xlsx?|docx?|pptx?)$", re.IGNORECASE)
+    r"dat|db|sqlite|zip|gz|tar|parquet|xlsx?|docx?|pptx?)$",
+    re.IGNORECASE,
+)
 
 
 def _pathlike(value):
@@ -574,11 +623,16 @@ def _variants(value):
     if isinstance(value, int):
         # And one fraction: rounding, and anything else about decimals, only
         # shows on a value that has some.
-        return [value + 1, value - 1, value * 3 + 7, -value - 1, 0,
-                value * 20 + 1, value + 0.333]
+        return [value + 1, value - 1, value * 3 + 7, -value - 1, 0, value * 20 + 1, value + 0.333]
     if isinstance(value, float):
-        return [value + 0.333, round(value * 1.37, 4), value + 1,
-                -value - 1.0, 0.0, value * 20 + 1.0]
+        return [
+            value + 0.333,
+            round(value * 1.37, 4),
+            value + 1,
+            -value - 1.0,
+            0.0,
+            value * 20 + 1.0,
+        ]
     if isinstance(value, str):
         if _pathlike(value):
             # A path is left as the tests gave it: `out.txt` + "x" made a
@@ -605,10 +659,16 @@ def _public_functions(source):
         tree = ast.parse(source)
     except SyntaxError:
         return []
-    return [n.name for n in tree.body
-            if (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                or isinstance(n, ast.ClassDef) and _callable(source, n.name) is not None)
-            and not n.name.startswith("_")]
+    return [
+        n.name
+        for n in tree.body
+        if (
+            isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            or isinstance(n, ast.ClassDef)
+            and _callable(source, n.name) is not None
+        )
+        and not n.name.startswith("_")
+    ]
 
 
 def _readable(a, b):
@@ -618,11 +678,17 @@ def _readable(a, b):
     so two of them say nothing; one beside a raise is still a real
     difference, and reads as "a Spec object".
     """
+
     def plain(o):
         if "returns" in o and _ADDRESS.search(o["returns"]):
-            return dict(o, returns=_ADDRESS.sub(lambda m: "a %s object" % m.group(1).split(".")[-1],
-                                                o["returns"]))
+            return dict(
+                o,
+                returns=_ADDRESS.sub(
+                    lambda m: "a %s object" % m.group(1).split(".")[-1], o["returns"]
+                ),
+            )
         return o
+
     held = [o for o in (a, b) if "returns" in o and _ADDRESS.search(o["returns"])]
     if not held:
         return a, b
@@ -634,12 +700,35 @@ def _readable(a, b):
 _IO = re.compile(r"\bopen\(|\bos\.|\bshutil\.|\bPath\(|\.write\w*\(|\bsubprocess\.|\bsocket\.")
 
 
-_IO_MODULES = {"os", "shutil", "subprocess", "socket", "pathlib", "tempfile", "glob",
-               "requests", "urllib", "http", "ftplib", "smtplib", "sqlite3"}
-_IO_NAMES = {"open", "Path", "remove", "unlink", "rmtree", "makedirs", "mkdir", "system",
-             "urlopen"}
-_IO_METHODS = {"write_text", "write_bytes", "read_text", "read_bytes", "unlink",
-               "mkdir", "rmdir", "touch", "rename", "replace", "chmod"}
+_IO_MODULES = {
+    "os",
+    "shutil",
+    "subprocess",
+    "socket",
+    "pathlib",
+    "tempfile",
+    "glob",
+    "requests",
+    "urllib",
+    "http",
+    "ftplib",
+    "smtplib",
+    "sqlite3",
+}
+_IO_NAMES = {"open", "Path", "remove", "unlink", "rmtree", "makedirs", "mkdir", "system", "urlopen"}
+_IO_METHODS = {
+    "write_text",
+    "write_bytes",
+    "read_text",
+    "read_bytes",
+    "unlink",
+    "mkdir",
+    "rmdir",
+    "touch",
+    "rename",
+    "replace",
+    "chmod",
+}
 
 
 def _does_io(source, name):
@@ -713,19 +802,23 @@ def difference_options(question, source, test_sources, root, mutant):
     function = question.get("function")
     rounds = []
     if function and not _does_io(source, function):
-        rounds.append([(function, a, k) for a, k in
-                       _candidates(source, test_sources, function, module, 60)])
+        rounds.append(
+            [(function, a, k) for a, k in _candidates(source, test_sources, function, module, 60)]
+        )
     # Then through the public functions, sharing the 60 calls between them,
     # leaving out any that reads or writes files or the system: a question
     # about a helper ran `save(path)` and wrote next to the user's data.
-    public = [f for f in _public_functions(source)
-              if f != function and not _does_io(source, f)]
+    public = [f for f in _public_functions(source) if f != function and not _does_io(source, f)]
     share = max(5, 60 // max(len(public), 1))
-    rounds.append([(name, a, k) for name in public
-                   for a, k in _candidates(source, test_sources, name, module, share)][:60])
+    rounds.append(
+        [
+            (name, a, k)
+            for name in public
+            for a, k in _candidates(source, test_sources, name, module, share)
+        ][:60]
+    )
     for through, calls in enumerate(rounds, 1 if len(rounds) == 2 else 2):
-        found = _first_difference(question, function, calls, root, mutant,
-                                  through=through == 2)
+        found = _first_difference(question, function, calls, root, mutant, through=through == 2)
         if found:
             return found
     return None
@@ -746,15 +839,20 @@ def _line_place(question, line):
     if not line:
         return "top", None
     for node in ast.walk(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and \
-                node.lineno <= line <= (node.end_lineno or node.lineno):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.lineno <= line <= (
+            node.end_lineno or node.lineno
+        ):
             first = min([node.lineno] + [d.lineno for d in node.decorator_list])
             if node.body and line < node.body[0].lineno:
                 return "signature", (first, node.body[0].lineno - 1)
             # The innermost function holding it decides, so keep looking.
-            inner = [n for n in ast.walk(node) if n is not node and isinstance(
-                n, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and n.lineno <= line <= (n.end_lineno or n.lineno)]
+            inner = [
+                n
+                for n in ast.walk(node)
+                if n is not node
+                and isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+                and n.lineno <= line <= (n.end_lineno or n.lineno)
+            ]
             if not inner:
                 return "body", None
     return "top", None
@@ -773,9 +871,13 @@ def _first_difference(question, function, calls, root, mutant, through=False):
     where, span = _line_place(question, line)
     traced = through and where in ("body", "signature")
     result = start_probe.run_calls(
-        question["path"], root, calls, mutant=mutant,
+        question["path"],
+        root,
+        calls,
+        mutant=mutant,
         line=line if traced and where == "body" else None,
-        span=span if traced and where == "signature" else None)
+        span=span if traced and where == "signature" else None,
+    )
     if not result:
         return None
     now, changed_outcomes = result[0], result[1]
@@ -791,20 +893,37 @@ def _first_difference(question, function, calls, root, mutant, through=False):
         if a is not None:
             call = call_text(name, args, kwargs)
             behaviours = [
-                {"kind": BEHAVIOUR, "call": call, "args": args, "kwargs": kwargs,
-                 "function": name, "pins": a,
-                 "label": _verb(a)},
-                {"kind": BEHAVIOUR, "call": call, "args": args, "kwargs": kwargs,
-                 "function": name, "pins": b,
-                 "label": _verb(b)},
+                {
+                    "kind": BEHAVIOUR,
+                    "call": call,
+                    "args": args,
+                    "kwargs": kwargs,
+                    "function": name,
+                    "pins": a,
+                    "label": _verb(a),
+                },
+                {
+                    "kind": BEHAVIOUR,
+                    "call": call,
+                    "args": args,
+                    "kwargs": kwargs,
+                    "function": name,
+                    "pins": b,
+                    "label": _verb(b),
+                },
             ]
             prompt = f"What should {call} do?"
             if name != function:
                 # Said, so the call is not mistaken for the line's own.
-                prompt += (f" (It runs through {function}, line {line}.)"
-                           if where in ("body", "signature") and function else
-                           (f" (It depends on line {line}.)" if line else
-                            " (It depends on the code that was changed.)"))
+                prompt += (
+                    f" (It runs through {function}, line {line}.)"
+                    if where in ("body", "signature") and function
+                    else (
+                        f" (It depends on line {line}.)"
+                        if line
+                        else " (It depends on the code that was changed.)"
+                    )
+                )
             return prompt, _shuffled(behaviours, question["question"])
     return None
 
@@ -818,9 +937,11 @@ def _candidates(source, test_sources, function, module, limit):
     if not found:
         return []
     positional, keyword_only = found
-    bases = [b for b in _usable_calls(test_sources, function, positional,
-                                      keyword_only, module)
-             if not any(_pathlike(v) for v in list(b[0]) + list(b[1].values()))]
+    bases = [
+        b
+        for b in _usable_calls(test_sources, function, positional, keyword_only, module)
+        if not any(_pathlike(v) for v in list(b[0]) + list(b[1].values()))
+    ]
     if not bases:
         return []
     candidates = []
@@ -841,7 +962,7 @@ def _candidates(source, test_sources, function, module, limit):
             dropped = (list(first[0]), {k: v for k, v in first[1].items() if k != name})
             if dropped not in candidates:
                 candidates.append(dropped)
-        names = positional[:len(base[0])] + list(base[1])
+        names = positional[: len(base[0])] + list(base[1])
         # And the arguments the call left at their default: a branch behind
         # `express=False` is only reached by trying `express=True`.
         defaults = literal_defaults(source, function)
@@ -906,7 +1027,6 @@ def menu(question, source, test_sources, root, mutant=None):
     decisions and free text, in a fixed order after the shuffled behaviours.
     """
     built = None
-    kind = question.get("kind") or ""
     if question.get("edge"):
         built = boundary_options(question, source, test_sources, root)
     elif _on_a_comparison(question, source):

@@ -24,6 +24,7 @@ because "did this task pass" is a question about the whole run, and an importer
 handed three files has to be told how they relate. A single `<testsuites>`
 element with one `<testsuite>` per stage says it directly.
 """
+
 import os
 import xml.etree.ElementTree as ET
 

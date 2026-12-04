@@ -5,6 +5,7 @@ Each answers a question someone asks before they will run this tool at all:
 what will it cost, is my task file even right, and can I see the withholding
 rather than being told about it. All three work offline.
 """
+
 import json
 import os
 
@@ -21,6 +22,7 @@ pytestmark = pytest.mark.xdist_group("project_root")
 
 # ============================================================= forecast =====
 
+
 def test_the_estimate_says_which_kind_of_estimate_it_is(tmp_path, monkeypatch):
     """
     A number from your own runs and a number from shipped defaults are not
@@ -34,9 +36,17 @@ def test_the_estimate_says_which_kind_of_estimate_it_is(tmp_path, monkeypatch):
 def test_history_is_preferred_over_the_defaults(tmp_path, monkeypatch):
     monkeypatch.setattr(forecast, "USAGE_DIR", str(tmp_path))
     for i in range(4):
-        (tmp_path / f"T_2026010{i}_000000.json").write_text(json.dumps({
-            "task": "T", "calls": 7, "input_tokens": 1000, "output_tokens": 200,
-        }), encoding="utf-8")
+        (tmp_path / f"T_2026010{i}_000000.json").write_text(
+            json.dumps(
+                {
+                    "task": "T",
+                    "calls": 7,
+                    "input_tokens": 1000,
+                    "output_tokens": 200,
+                }
+            ),
+            encoding="utf-8",
+        )
     projection = forecast.estimate(["T"], "gemini-3.5-flash-lite")
     assert projection["basis"] == "your own runs"
     assert projection["calls"] == 7
@@ -49,9 +59,17 @@ def test_the_median_is_used_so_one_stall_cannot_dominate(tmp_path, monkeypatch):
     """
     monkeypatch.setattr(forecast, "USAGE_DIR", str(tmp_path))
     for i, calls in enumerate([5, 5, 5, 500]):
-        (tmp_path / f"T_2026010{i}_000000.json").write_text(json.dumps({
-            "task": "T", "calls": calls, "input_tokens": 100, "output_tokens": 10,
-        }), encoding="utf-8")
+        (tmp_path / f"T_2026010{i}_000000.json").write_text(
+            json.dumps(
+                {
+                    "task": "T",
+                    "calls": calls,
+                    "input_tokens": 100,
+                    "output_tokens": 10,
+                }
+            ),
+            encoding="utf-8",
+        )
     assert forecast.estimate(["T"], "gemini-3.5-flash-lite")["calls"] == 5
 
 
@@ -65,7 +83,8 @@ def test_it_reads_the_field_names_the_writer_actually_writes(tmp_path, monkeypat
 
     keys = set(Usage().as_dict())
     assert {"calls", "input_tokens", "output_tokens"} <= keys, (
-        f"forecast.py reads calls/input_tokens/output_tokens; usage writes {sorted(keys)}")
+        f"forecast.py reads calls/input_tokens/output_tokens; usage writes {sorted(keys)}"
+    )
 
 
 def test_repetitions_multiply_the_estimate(tmp_path, monkeypatch):
@@ -95,6 +114,7 @@ def test_the_estimate_is_never_presented_as_a_price(tmp_path, monkeypatch):
 
 
 # ============================================================== explain =====
+
 
 def test_it_reads_the_real_withholding_function():
     """
@@ -139,10 +159,12 @@ def test_a_leak_would_be_reported_as_a_failure(monkeypatch):
     chdir_to_project_root()
     monkeypatch.setattr(
         "qikly.agent_api.agent_interface._task_without_acceptance_criteria",
-        lambda task_id: "acceptance_criteria leaked straight through")
+        lambda task_id: "acceptance_criteria leaked straight through",
+    )
     monkeypatch.setattr(
         "qikly.agent_api.agent_interface._read_task",
-        lambda task_id: 'task_id: "T"\nacceptance_criteria:\n  - "leaked straight through"\n')
+        lambda task_id: 'task_id: "T"\nacceptance_criteria:\n  - "leaked straight through"\n',
+    )
     facts = explain.build("T")
     assert facts["withheld_ok"] is False
     assert facts["leaked"] == ["leaked straight through"]
@@ -151,6 +173,7 @@ def test_a_leak_would_be_reported_as_a_failure(monkeypatch):
 
 # ============================================================= validate =====
 
+
 def _task(tmp_path, body, name="T.yaml"):
     path = tmp_path / name
     path.write_text(body, encoding="utf-8")
@@ -158,9 +181,12 @@ def _task(tmp_path, body, name="T.yaml"):
 
 
 def test_a_clean_task_produces_nothing(tmp_path):
-    path = _task(tmp_path, 'task_id: "T"\nrequirements: "do it"\n'
-                           'interface: {module: "m"}\n'
-                           'acceptance_criteria:\n  - "0 is rejected"\n')
+    path = _task(
+        tmp_path,
+        'task_id: "T"\nrequirements: "do it"\n'
+        'interface: {module: "m"}\n'
+        'acceptance_criteria:\n  - "0 is rejected"\n',
+    )
     assert validate.check_task(path) == ([], [])
 
 
@@ -176,23 +202,32 @@ def test_criteria_as_a_single_string_is_an_error(tmp_path):
     criterion built from every rule run together, which then generates one
     enormous test, and nothing else complains.
     """
-    errors, _ = validate.check_task(_task(
-        tmp_path, 'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
-                  'acceptance_criteria: "everything must be correct"\n'))
+    errors, _ = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
+            'acceptance_criteria: "everything must be correct"\n',
+        )
+    )
     assert any("single string" in e for e in errors)
 
 
 def test_a_task_id_that_disagrees_with_the_filename_is_an_error(tmp_path):
     """--tasks names one thing and the run reports another."""
-    errors, _ = validate.check_task(_task(
-        tmp_path, 'task_id: "OTHER"\nrequirements: "r"\ninterface: {module: "m"}\n'))
+    errors, _ = validate.check_task(
+        _task(tmp_path, 'task_id: "OTHER"\nrequirements: "r"\ninterface: {module: "m"}\n')
+    )
     assert any("but the file is" in e for e in errors)
 
 
 def test_a_missing_fixture_is_caught_before_the_suites_are_paid_for(tmp_path):
-    errors, _ = validate.check_task(_task(
-        tmp_path, 'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
-                  'inputs:\n  - "no/such/file.csv"\n'))
+    errors, _ = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
+            'inputs:\n  - "no/such/file.csv"\n',
+        )
+    )
     assert any("input file not found" in e for e in errors)
 
 
@@ -201,17 +236,25 @@ def test_a_vague_criterion_is_a_warning_not_an_error(tmp_path):
     Advisory on purpose. "reject large amounts" runs fine and measures less
     than its author thinks, which is a different problem from a broken file.
     """
-    errors, warnings = validate.check_task(_task(
-        tmp_path, 'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
-                  'acceptance_criteria:\n  - "amounts must be reasonable"\n'))
+    errors, warnings = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
+            'acceptance_criteria:\n  - "amounts must be reasonable"\n',
+        )
+    )
     assert errors == []
     assert any("without naming a value" in w for w in warnings)
 
 
 def test_a_criterion_naming_a_boundary_is_not_warned_about(tmp_path):
-    _, warnings = validate.check_task(_task(
-        tmp_path, 'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
-                  'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n'))
+    _, warnings = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
+            'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n',
+        )
+    )
     assert warnings == []
 
 
@@ -223,19 +266,27 @@ def test_a_verify_task_with_nothing_seeded_is_warned_about(tmp_path):
     about their own module when it describes code qikly wrote a minute
     earlier. Checked on 2026-10-01: such a task validated as ok, 0 warnings.
     """
-    _, warnings = validate.check_task(_task(
-        tmp_path, 'task_id: "T_VERIFY"\nrequirements: "r"\n'
-                  'interface: {module: "m"}\n'
-                  'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n'))
+    _, warnings = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T_VERIFY"\nrequirements: "r"\n'
+            'interface: {module: "m"}\n'
+            'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n',
+        )
+    )
     assert any("no seed.implementation" in w for w in warnings), warnings
 
 
 def test_a_verify_task_that_seeds_something_is_not_warned_about(tmp_path):
-    _, warnings = validate.check_task(_task(
-        tmp_path, 'task_id: "T_VERIFY"\nrequirements: "r"\n'
-                  'interface: {module: "m"}\n'
-                  'seed: {implementation: "mine.py"}\n'
-                  'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n'))
+    _, warnings = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T_VERIFY"\nrequirements: "r"\n'
+            'interface: {module: "m"}\n'
+            'seed: {implementation: "mine.py"}\n'
+            'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n',
+        )
+    )
     assert not any("no seed.implementation" in w for w in warnings), warnings
 
 
@@ -248,36 +299,46 @@ def test_a_verify_task_with_a_seed_that_is_not_a_mapping_is_an_error(tmp_path):
     Checked on 2026-10-01: a string seed and a list seed both crashed.
     """
     for bad in ('"mine.py"', '["mine.py"]'):
-        errors, _ = validate.check_task(_task(
-            tmp_path, 'task_id: "T_VERIFY"\n'
-                      'requirements: "r"\n'
-                      'interface: {module: "m"}\n'
-                      'seed: %s\n' % bad +
-                      'acceptance_criteria:\n  - "100 is accepted"\n'))
+        errors, _ = validate.check_task(
+            _task(
+                tmp_path,
+                'task_id: "T_VERIFY"\n'
+                'requirements: "r"\n'
+                'interface: {module: "m"}\n'
+                "seed: %s\n" % bad + 'acceptance_criteria:\n  - "100 is accepted"\n',
+            )
+        )
         assert any("must be a mapping" in e for e in errors), (bad, errors)
+
 
 def test_a_task_not_named_verify_is_left_alone(tmp_path):
     """Generating an implementation is the other legitimate job."""
-    _, warnings = validate.check_task(_task(
-        tmp_path, 'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
-                  'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n'))
+    _, warnings = validate.check_task(
+        _task(
+            tmp_path,
+            'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\n'
+            'acceptance_criteria:\n  - "100 is accepted and 101 is rejected"\n',
+        )
+    )
     assert not any("no seed.implementation" in w for w in warnings), warnings
 
 
 def _restating_task(task_id):
     """A task whose output requirement fully contains an output criterion."""
-    return chr(10).join([
-        'task_id: "%s"' % task_id,
-        'requirements:',
-        '  - "Write the result to outputs/data/%s/output.json as a single '
-        'JSON object with two keys: accepted and rejected"' % task_id,
-        'interface: {module: "m"}',
-        'acceptance_criteria:',
-        '  - "Output JSON is a single object with accepted and rejected keys"',
-        '  - "a customer identifier shorter than 3 characters raises ValueError"',
-        '  - "every log line carries the offending column"',
-        '',
-    ])
+    return chr(10).join(
+        [
+            'task_id: "%s"' % task_id,
+            "requirements:",
+            '  - "Write the result to outputs/data/%s/output.json as a single '
+            'JSON object with two keys: accepted and rejected"' % task_id,
+            'interface: {module: "m"}',
+            "acceptance_criteria:",
+            '  - "Output JSON is a single object with accepted and rejected keys"',
+            '  - "a customer identifier shorter than 3 characters raises ValueError"',
+            '  - "every log line carries the offending column"',
+            "",
+        ]
+    )
 
 
 def test_one_finding_repeated_across_tasks_is_printed_once(tmp_path):
@@ -287,8 +348,10 @@ def test_one_finding_repeated_across_tasks_is_printed_once(tmp_path):
     JSON shape and the suite should still check it. The finding is real and
     printing it nine times buried the findings that were not boilerplate.
     """
-    results = {t: validate.check_task(_task(tmp_path, _restating_task(t), t + ".yaml"))
-               for t in ("A", "B", "C")}
+    results = {
+        t: validate.check_task(_task(tmp_path, _restating_task(t), t + ".yaml"))
+        for t in ("A", "B", "C")
+    }
     text, errors = validate.render(results)
 
     assert errors == 0
@@ -302,8 +365,9 @@ def test_one_finding_repeated_across_tasks_is_printed_once(tmp_path):
 
 def test_a_finding_in_only_two_tasks_is_still_printed_per_task(tmp_path):
     """Collapsing a pair hides which file it was in and saves one line."""
-    results = {t: validate.check_task(_task(tmp_path, _restating_task(t), t + ".yaml"))
-               for t in ("A", "B")}
+    results = {
+        t: validate.check_task(_task(tmp_path, _restating_task(t), t + ".yaml")) for t in ("A", "B")
+    }
     text, _ = validate.render(results)
     assert text.count("restates a criterion") == 2
     assert "A.yaml" in text and "B.yaml" in text
@@ -330,6 +394,7 @@ def test_the_shipped_tasks_all_validate():
 
 
 # ================================================== the pre-commit hook =====
+
 
 def test_the_hook_runs_the_free_check_and_not_a_paid_one():
     """
@@ -367,7 +432,8 @@ def test_the_demo_shows_the_withholding_before_it_runs():
     source = inspect.getsource(cli._demo_body)
     assert "from qikly.explain import" in source
     assert source.index("qikly.explain") < source.index("subprocess.Popen"), (
-        "the explanation has to come before the run, not after it")
+        "the explanation has to come before the run, not after it"
+    )
     assert "except Exception" in source
 
 
@@ -379,7 +445,8 @@ def test_the_demo_explains_the_task_it_is_about_to_run():
     chdir_to_project_root()
     facts = explain.build(cli.DEMO_TASK)
     assert facts["criteria_count"] > 0, (
-        f"{cli.DEMO_TASK} is the demo task and has no criteria to withhold")
+        f"{cli.DEMO_TASK} is the demo task and has no criteria to withhold"
+    )
     assert facts["withheld_ok"]
 
 
@@ -437,11 +504,14 @@ def test_a_bundled_task_validates_on_a_fresh_install(tmp_path, monkeypatch):
 
 def test_a_genuinely_missing_fixture_is_still_an_error(tmp_path):
     path = tmp_path / "T.yaml"
-    path.write_text('task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\ninputs:\n  - "inputs_private/data/T/nope.csv"\n',
-                    encoding="utf-8")
+    path.write_text(
+        'task_id: "T"\nrequirements: "r"\ninterface: {module: "m"}\ninputs:\n  - "inputs_private/data/T/nope.csv"\n',
+        encoding="utf-8",
+    )
     errors, _ = validate.check_task(str(path))
     assert any("input file not found" in e for e in errors), (
-        "the fix must not swallow a real missing fixture")
+        "the fix must not swallow a real missing fixture"
+    )
 
 
 @pytest.mark.parametrize("count", [1, 2, 3, 4, 12])
@@ -455,8 +525,10 @@ def test_the_criteria_preview_never_promises_more_than_it_prints(count):
     """
     NL = chr(10)
     criteria = [f"criterion {i}" for i in range(1, count + 1)]
-    before = NL.join(["requirements:", "  - r", "acceptance_criteria:"]
-                     + [f"  - {c}" for c in criteria]) + NL
+    before = (
+        NL.join(["requirements:", "  - r", "acceptance_criteria:"] + [f"  - {c}" for c in criteria])
+        + NL
+    )
     after = NL.join(["requirements:", "  - r"]) + NL
     facts = {
         "task_id": "T",
@@ -472,8 +544,11 @@ def test_the_criteria_preview_never_promises_more_than_it_prints(count):
     }
     out = explain.render(facts)
 
-    listed = [ln for ln in out.splitlines() if ln.strip().startswith(
-        tuple(f"{i}. criterion" for i in range(1, 4)))]
+    listed = [
+        ln
+        for ln in out.splitlines()
+        if ln.strip().startswith(tuple(f"{i}. criterion" for i in range(1, 4)))
+    ]
     assert len(listed) == min(count, 3)
 
     if count > 3:
@@ -481,5 +556,6 @@ def test_the_criteria_preview_never_promises_more_than_it_prints(count):
         assert f"... and {count - 3} more" in out
     else:
         assert "The first three" not in out, (
-            f"{count} criteria on file, but the label still promises three")
+            f"{count} criteria on file, but the label still promises three"
+        )
         assert "more" not in out.split("THE CODING AGENT")[0]

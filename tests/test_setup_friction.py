@@ -6,14 +6,16 @@ asked the user to delete one, told them to run a task whose input file did not
 exist, and --validate then passed a file still full of TODO placeholders with
 no warning at all.
 """
+
 import os
 
 import yaml
 
 from qikly import cli, scaffold, validate
 
-MODULE = ("def extract(input_path):\n    pass\n\n"
-          "def run_billing(input_paths, output_path):\n    pass\n")
+MODULE = (
+    "def extract(input_path):\n    pass\n\ndef run_billing(input_paths, output_path):\n    pass\n"
+)
 
 
 def _module(tmp_path, monkeypatch):
@@ -27,6 +29,7 @@ def _task(tmp_path, name):
 
 
 # ------------------------------------------------------------ one task file ----
+
 
 def test_scaffold_writes_one_task_that_tests_the_existing_code(tmp_path, monkeypatch, capsys):
     _module(tmp_path, monkeypatch)
@@ -57,8 +60,10 @@ def test_the_fresh_flag_parses():
 
 # ------------------------------------------------------------- next steps ----
 
+
 def test_the_next_steps_name_the_missing_input_and_validate_before_running(
-        tmp_path, monkeypatch, capsys):
+    tmp_path, monkeypatch, capsys
+):
     _module(tmp_path, monkeypatch)
     cli._do_scaffold("billing.py", None)
     out = capsys.readouterr().out.replace("\\", "/")
@@ -67,8 +72,7 @@ def test_the_next_steps_name_the_missing_input_and_validate_before_running(
     assert "Then: qikly --tasks" not in out
 
 
-def test_the_input_step_is_skipped_when_the_data_is_already_there(
-        tmp_path, monkeypatch, capsys):
+def test_the_input_step_is_skipped_when_the_data_is_already_there(tmp_path, monkeypatch, capsys):
     _module(tmp_path, monkeypatch)
     data = tmp_path / "inputs_private" / "data" / "BILLING"
     data.mkdir(parents=True)
@@ -79,6 +83,7 @@ def test_the_input_step_is_skipped_when_the_data_is_already_there(
 
 # --------------------------------------------------------- --validate TODO ----
 
+
 def test_validate_warns_about_leftover_todo_placeholders(tmp_path):
     task = tmp_path / "T.yaml"
     task.write_text(
@@ -86,7 +91,8 @@ def test_validate_warns_about_leftover_todo_placeholders(tmp_path):
         'requirements:\n  - "TODO: describe what this module must do"\n'
         'interface:\n  module: "m"\n'
         'acceptance_criteria:\n  - "0 is rejected and 1 is accepted"\n',
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     errors, warnings = validate.check_task(str(task))
     assert not errors
     assert any("TODO" in w and "requirements" in w for w in warnings), warnings
@@ -99,12 +105,14 @@ def test_a_finished_task_draws_no_todo_warning(tmp_path):
         'requirements:\n  - "Read the file and validate each row"\n'
         'interface:\n  module: "m"\n'
         'acceptance_criteria:\n  - "0 is rejected and 1 is accepted"\n',
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     _errors, warnings = validate.check_task(str(task))
     assert not any("TODO" in w for w in warnings), warnings
 
 
 # --------------------------------------------------------------- the words ----
+
 
 def test_the_scaffold_template_uses_decisions_and_consequences():
     assert "The decisions" in scaffold.TASK_TEMPLATE
@@ -129,6 +137,7 @@ def test_the_landing_page_offers_the_quick_start_where_people_start():
 
 # ---------------------------------------------------------------- over MCP ----
 
+
 def test_the_mcp_scaffold_returns_the_task_that_tests_the_existing_code(tmp_path):
     """The command line and the editor must hand over the same default task."""
     from qikly import mcp_tools
@@ -149,7 +158,8 @@ def test_the_todo_warning_ignores_a_requirement_about_todo_comments(tmp_path):
         'requirements:\n  - "Flag any line containing a TODO comment as pending work"\n'
         'interface:\n  module: "m"\n'
         'acceptance_criteria:\n  - "0 is rejected and 1 is accepted"\n',
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     _errors, warnings = validate.check_task(str(task))
     assert not any("placeholders" in w for w in warnings), warnings
 

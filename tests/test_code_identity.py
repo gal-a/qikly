@@ -7,6 +7,7 @@ history are stamped 0.1.0 across weeks of changing code. The commit closes
 that gap, and the guard below is the part that has to be right, because the
 failure it prevents is a confident wrong answer rather than a missing one.
 """
+
 import os
 
 from qikly import code_identity
@@ -30,8 +31,9 @@ def test_a_venv_inside_someone_elses_repo_is_not_mistaken_for_qikly(tmp_path, mo
     their_repo = tmp_path / "their-project"
     package = their_repo / ".venv" / "Lib" / "site-packages" / "qikly"
     package.mkdir(parents=True)
-    monkeypatch.setattr(code_identity, "_git",
-                        lambda args, cwd: str(their_repo) if args[0] == "rev-parse" else None)
+    monkeypatch.setattr(
+        code_identity, "_git", lambda args, cwd: str(their_repo) if args[0] == "rev-parse" else None
+    )
     assert code_identity.checkout_root(str(package)) is None
 
 
@@ -40,8 +42,9 @@ def test_the_qikly_checkout_is_recognised(tmp_path, monkeypatch):
     root = tmp_path / "qikly"
     package = root / "src" / "qikly"
     package.mkdir(parents=True)
-    monkeypatch.setattr(code_identity, "_git",
-                        lambda args, cwd: str(root) if args[0] == "rev-parse" else None)
+    monkeypatch.setattr(
+        code_identity, "_git", lambda args, cwd: str(root) if args[0] == "rev-parse" else None
+    )
     assert code_identity.checkout_root(str(package)) == str(root)
 
 
@@ -55,6 +58,7 @@ def test_this_checkout_reports_its_commit():
     package_dir = os.path.dirname(os.path.abspath(qikly.__file__))
     if code_identity.checkout_root(package_dir) is None:
         import pytest
+
         pytest.skip("not running from a qikly checkout")
     info = code_identity.identity(refresh=True)
     assert len(info["git_commit"]) == 12
@@ -68,7 +72,8 @@ def test_describe_reads_as_one_line():
     assert code_identity.describe(tagged) == "qikly 0.4.3 (tag v0.4.3)"
     untagged = dict(plain, git_commit="abcdef123456", git_dirty=True)
     assert code_identity.describe(untagged) == (
-        "qikly 0.4.3 (commit abcdef123456), uncommitted changes")
+        "qikly 0.4.3 (commit abcdef123456), uncommitted changes"
+    )
 
 
 def test_the_cache_is_a_copy_a_caller_cannot_corrupt():

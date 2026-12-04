@@ -25,6 +25,27 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    # Seconds. Same condition as the other jobs: a push to a branch of this repository and
+    # the pull request opened from it check the same commit, so one run covers both, and a
+    # pull request from a fork has no push run here, so it still runs. Ruff is pinned, so a
+    # new release of it cannot turn this red on a day nobody touched the code; the version
+    # is raised by hand, together with `rev` in .pre-commit-config.yaml (a test holds the
+    # two together).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Ruff
+        run: |
+          python -m pip install "ruff==0.17.6"
+          ruff check
+          ruff format --check
+
   test:
     # A push to a branch of this repository and the pull request opened from it
     # test the same commit, so running both paid for the whole matrix twice.
@@ -52,15 +73,22 @@ jobs:
         # nothing else closes, and a private repository bills macOS minutes at
         # ten times the Linux rate, so one is the honest number until the
         # repository is public and they are free.
-        include:
-          - { os: ubuntu-latest, python-version: "3.10" }
-          - { os: ubuntu-latest, python-version: "3.11" }
-          - { os: ubuntu-latest, python-version: "3.12" }
-          - { os: ubuntu-latest, python-version: "3.13" }
-          - { os: ubuntu-latest, python-version: "3.14" }
-          - { os: windows-latest, python-version: "3.10" }
-          - { os: windows-latest, python-version: "3.13" }
-          - { os: macos-latest, python-version: "3.12" }
+        #
+        # It runs on main, on a fork's pull request, weekly and by hand, not on
+        # every branch push: its runner often started 5 to 7 minutes after the
+        # others, and the whole run waited for it. The list is built as text
+        # because a matrix cannot drop one entry on a condition.
+        include: >-
+          ${{ fromJSON(format('[{0}{1}]',
+          '{"os":"ubuntu-latest","python-version":"3.10"},
+          {"os":"ubuntu-latest","python-version":"3.11"},
+          {"os":"ubuntu-latest","python-version":"3.12"},
+          {"os":"ubuntu-latest","python-version":"3.13"},
+          {"os":"ubuntu-latest","python-version":"3.14"},
+          {"os":"windows-latest","python-version":"3.10"},
+          {"os":"windows-latest","python-version":"3.13"}',
+          (github.event_name != 'push' || github.ref == 'refs/heads/main')
+          && ',{"os":"macos-latest","python-version":"3.12"}' || '')) }}
 
     steps:
       - uses: actions/checkout@v5

@@ -49,6 +49,7 @@ a failure had been traced into a file it could not write. That is the
 workaround signature, and it is the one line in here that is a warning rather
 than a note.
 """
+
 import ast
 import os
 import re
@@ -213,9 +214,11 @@ def implicated_files(raw_output, code_dir, tests_dir, project_root="."):
             continue
         if not _inside(path, project_root, project_root):
             continue
-        if (_inside(path, code_dir, project_root)
-                or _inside(path, tests_dir, project_root)
-                or _is_test_file(path)):
+        if (
+            _inside(path, code_dir, project_root)
+            or _inside(path, tests_dir, project_root)
+            or _is_test_file(path)
+        ):
             continue
         found.add(os.path.relpath(path, os.path.abspath(project_root)).replace("\\", "/"))
     return sorted(found)

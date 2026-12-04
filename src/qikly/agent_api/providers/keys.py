@@ -11,6 +11,7 @@ which was not set. The good key was sitting in `GEMINI_API_KEY` the whole time,
 one character longer than the one that worked. Naming the variable the key was
 actually read from, and its length, turns that hunt into a glance.
 """
+
 import os
 
 _source = None  # the environment variable the current API_KEY was taken from
@@ -62,8 +63,10 @@ def defect(value):
     if not value:
         return None
     if value.startswith("﻿"):
-        return ("starts with a byte order mark, so it was probably pasted from "
-                "a file saved as UTF-8 with BOM")
+        return (
+            "starts with a byte order mark, so it was probably pasted from "
+            "a file saved as UTF-8 with BOM"
+        )
     if value != value.strip():
         return "has leading or trailing whitespace"
     if len(value) >= 2 and value[0] == value[-1] and value[0] in _QUOTES:
@@ -106,8 +109,10 @@ def auth_hint(provider=None):
     var = source() or "API_KEY"
     if not key:
         return f"No key is set: {var} is empty."
-    hint = (f"If this looks like an auth error, the key in use came from "
-            f"{var} and is {len(key)} characters long")
+    hint = (
+        f"If this looks like an auth error, the key in use came from "
+        f"{var} and is {len(key)} characters long"
+    )
     problem = defect(key)
     if problem:
         hint += f", and it {problem}"

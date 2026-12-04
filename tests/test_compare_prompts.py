@@ -14,16 +14,14 @@ Two things are being guarded, and the second matters more than the first.
 No run is ever started: `run_arms` takes an injected runner, which is the
 only reason the alternation and the environment can be tested at all.
 """
-import json
-import os
 
-import pytest
+import json
+
 
 from qikly.orchestrator import compare_prompts as cp
 
 
-def write(tmp_path, task, stamp, *, passed=True, attempts=4, seconds=600,
-          overrides=None, schema=7):
+def write(tmp_path, task, stamp, *, passed=True, attempts=4, seconds=600, overrides=None, schema=7):
     d = tmp_path / "outputs" / "reports" / "run_summary"
     d.mkdir(parents=True, exist_ok=True)
     payload = {
@@ -36,11 +34,11 @@ def write(tmp_path, task, stamp, *, passed=True, attempts=4, seconds=600,
     }
     if schema >= 7:
         payload["prompt_overrides"] = overrides or {}
-    (d / ("%s_%s.json" % (task, stamp))).write_text(
-        json.dumps(payload), encoding="utf-8")
+    (d / ("%s_%s.json" % (task, stamp))).write_text(json.dumps(payload), encoding="utf-8")
 
 
 # ------------------------------------------------------------- arms --------
+
 
 def test_a_stock_run_is_named_as_such():
     assert cp.arm_of({"prompt_overrides": {}}) == cp.STOCK
@@ -68,6 +66,7 @@ def test_an_old_summary_is_unknown_rather_than_stock():
 
 # ------------------------------------------------------------ loading ------
 
+
 def test_runs_are_grouped_by_arm(tmp_path):
     write(tmp_path, "T", "001")
     write(tmp_path, "T", "002", overrides={"fix_prompt.md": "deadbeef"})
@@ -90,9 +89,11 @@ def test_a_corrupt_summary_is_skipped_and_announced(tmp_path, capsys):
 
 
 def test_stats_report_counts_and_the_spread(tmp_path):
-    rows = [{"passed_overall": True, "total_fix_attempts": 2, "duration_seconds": 60},
-            {"passed_overall": False, "total_fix_attempts": 8, "duration_seconds": 120},
-            {"passed_overall": True, "total_fix_attempts": 4, "duration_seconds": 180}]
+    rows = [
+        {"passed_overall": True, "total_fix_attempts": 2, "duration_seconds": 60},
+        {"passed_overall": False, "total_fix_attempts": 8, "duration_seconds": 120},
+        {"passed_overall": True, "total_fix_attempts": 4, "duration_seconds": 180},
+    ]
     s = cp.stats(rows)
     assert (s["n"], s["converged"]) == (3, 2)
     assert (s["attempts_median"], s["attempts_min"], s["attempts_max"]) == (4, 2, 8)
@@ -100,6 +101,7 @@ def test_stats_report_counts_and_the_spread(tmp_path):
 
 
 # ------------------------------------------------------- the refusals ------
+
 
 def test_one_arm_alone_is_not_compared(tmp_path):
     for i in range(5):
@@ -121,8 +123,7 @@ def test_a_difference_inside_the_noise_is_not_called_a_result(tmp_path):
     for i, a in enumerate([2, 6, 10]):
         write(tmp_path, "T", "10%d" % i, attempts=a)
     for i, a in enumerate([3, 7, 11]):
-        write(tmp_path, "T", "20%d" % i, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, attempts=a, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "smaller than the noise" in out
     assert "not evidence" in out
@@ -137,8 +138,7 @@ def test_one_outlying_run_does_not_veto_a_difference(tmp_path):
     for i, a in enumerate([2, 2, 2, 2, 30]):
         write(tmp_path, "T", "10%d" % i, attempts=a)
     for i, a in enumerate([8, 8, 8, 9, 8]):
-        write(tmp_path, "T", "20%d" % i, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, attempts=a, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "worth following up" in out
 
@@ -147,8 +147,7 @@ def test_a_difference_beyond_the_noise_is_still_not_a_measurement(tmp_path):
     for i, a in enumerate([2, 2, 3]):
         write(tmp_path, "T", "10%d" % i, attempts=a)
     for i, a in enumerate([20, 20, 21]):
-        write(tmp_path, "T", "20%d" % i, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, attempts=a, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "worth following up" in out
     assert "not yet a measurement" in out
@@ -171,8 +170,7 @@ def test_one_abandoned_arm_does_not_block_the_verdict(tmp_path):
     for i, a in enumerate([2, 2, 3]):
         write(tmp_path, "T", "10%d" % i, attempts=a)
     for i, a in enumerate([20, 20, 21]):
-        write(tmp_path, "T", "20%d" % i, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, attempts=a, overrides={"f.md": "aaaaaaaa"})
     write(tmp_path, "T", "300", attempts=5, overrides={"f.md": "bbbbbbbb"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "artifact, not a rate" not in out
@@ -187,6 +185,7 @@ def test_arms_on_different_models_are_refused(tmp_path):
         p = tmp_path / "outputs" / "reports" / "run_summary"
         write(tmp_path, "T", "10%d" % i)
         import json as _j
+
         f = p / ("T_10%d.json" % i)
         d = _j.loads(f.read_text(encoding="utf-8"))
         d["provenance"] = {"model": "model-a"}
@@ -194,6 +193,7 @@ def test_arms_on_different_models_are_refused(tmp_path):
     for i in range(3):
         write(tmp_path, "T", "20%d" % i, overrides={"f.md": "aaaaaaaa"})
         import json as _j
+
         f = tmp_path / "outputs" / "reports" / "run_summary" / ("T_20%d.json" % i)
         d = _j.loads(f.read_text(encoding="utf-8"))
         d["provenance"] = {"model": "model-b"}
@@ -206,10 +206,17 @@ def test_arms_on_different_models_are_refused(tmp_path):
 def test_one_configuration_throughout_is_compared(tmp_path):
     """The commensurability guard must not refuse everything."""
     import json as _j
+
     for i, (stamp, a, ov) in enumerate(
-            [("100", 2, None), ("101", 2, None), ("102", 3, None),
-             ("200", 20, {"f.md": "a" * 8}), ("201", 20, {"f.md": "a" * 8}),
-             ("202", 21, {"f.md": "a" * 8})]):
+        [
+            ("100", 2, None),
+            ("101", 2, None),
+            ("102", 3, None),
+            ("200", 20, {"f.md": "a" * 8}),
+            ("201", 20, {"f.md": "a" * 8}),
+            ("202", 21, {"f.md": "a" * 8}),
+        ]
+    ):
         write(tmp_path, "T", stamp, attempts=a, overrides=ov)
         f = tmp_path / "outputs" / "reports" / "run_summary" / ("T_%s.json" % stamp)
         d = _j.loads(f.read_text(encoding="utf-8"))
@@ -230,8 +237,7 @@ def test_an_arm_that_fails_fast_is_not_called_faster(tmp_path):
     for i, a in enumerate([6, 6, 7]):
         write(tmp_path, "T", "10%d" % i, passed=True, attempts=a)
     for i in range(3):
-        write(tmp_path, "T", "20%d" % i, passed=False, attempts=2,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, passed=False, attempts=2, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "did not converge equally" in out
     assert "0 of 3" in out and "3 of 3" in out
@@ -243,8 +249,7 @@ def test_attempts_are_compared_when_both_arms_got_there(tmp_path):
     for i, a in enumerate([2, 2, 3]):
         write(tmp_path, "T", "10%d" % i, passed=True, attempts=a)
     for i, a in enumerate([20, 20, 21]):
-        write(tmp_path, "T", "20%d" % i, passed=True, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, passed=True, attempts=a, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
     assert "did not converge" not in out
     assert "worth following up" in out
@@ -255,18 +260,15 @@ def test_a_partial_convergence_difference_also_refuses(tmp_path):
     for i in range(3):
         write(tmp_path, "T", "10%d" % i, passed=True, attempts=5)
     for i in range(3):
-        write(tmp_path, "T", "20%d" % i, passed=i < 2, attempts=5,
-              overrides={"f.md": "aaaaaaaa"})
-    assert "did not converge equally" in cp.verdict(
-        cp.group(cp.load("T", root=str(tmp_path))))
+        write(tmp_path, "T", "20%d" % i, passed=i < 2, attempts=5, overrides={"f.md": "aaaaaaaa"})
+    assert "did not converge equally" in cp.verdict(cp.group(cp.load("T", root=str(tmp_path))))
 
 
 def test_no_arm_is_ever_declared_the_winner(tmp_path):
     for i, a in enumerate([2, 2, 3]):
         write(tmp_path, "T", "10%d" % i, attempts=a)
     for i, a in enumerate([20, 20, 21]):
-        write(tmp_path, "T", "20%d" % i, attempts=a,
-              overrides={"f.md": "aaaaaaaa"})
+        write(tmp_path, "T", "20%d" % i, attempts=a, overrides={"f.md": "aaaaaaaa"})
     out = cp.verdict(cp.group(cp.load("T", root=str(tmp_path)))).lower()
     assert "better" not in out and "winner" not in out and "improve" not in out
 
@@ -280,7 +282,7 @@ def test_unassignable_runs_are_listed_and_not_pooled(tmp_path, capsys):
 
 
 def test_percentages_are_not_printed(tmp_path, capsys):
-    """"3 of 5" survives being read quickly; "60%" does not."""
+    """ "3 of 5" survives being read quickly; "60%" does not."""
     for i in range(5):
         write(tmp_path, "T", "00%d" % i, passed=i < 3)
     cp.report("T", root=str(tmp_path))
@@ -295,6 +297,7 @@ def test_an_empty_tree_says_so_rather_than_crashing(tmp_path, capsys):
 
 
 # ----------------------------------------------------------- running -------
+
 
 def test_the_arms_alternate(tmp_path):
     seen = []
@@ -321,8 +324,7 @@ def test_the_stock_arm_sets_the_switch_and_the_other_clears_it(monkeypatch):
     actively clear an inherited switch rather than assume it is absent.
     """
     calls = []
-    monkeypatch.setattr(cp.subprocess, "run",
-                        lambda cmd, **kw: calls.append(kw["env"]))
+    monkeypatch.setattr(cp.subprocess, "run", lambda cmd, **kw: calls.append(kw["env"]))
     monkeypatch.setenv(cp.PROMPT_OVERRIDES_ENV, "off")
     cp._spawn("T", "off")
     cp._spawn("T", "on")

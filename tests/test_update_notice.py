@@ -16,6 +16,7 @@ comes off, a title that is only a version is dropped, and anything long is cut,
 because this prints on every invocation and the title comes from a remote API
 that can return whatever it likes.
 """
+
 import pytest
 
 from qikly import version_check as vc
@@ -24,13 +25,14 @@ from qikly import version_check as vc
 @pytest.fixture
 def notice(monkeypatch):
     """Drive check_for_update with a chosen latest version and release title."""
+
     def run(latest, title, installed="0.3.5"):
         monkeypatch.delenv(vc.NO_CHECK_ENV, raising=False)
         monkeypatch.setattr(vc, "__version__", installed)
-        monkeypatch.setattr(vc, "_get_json",
-                            lambda url: {"info": {"version": latest}})
+        monkeypatch.setattr(vc, "_get_json", lambda url: {"info": {"version": latest}})
         monkeypatch.setattr(vc, "_release_title", lambda: title)
         return vc.check_for_update()
+
     return run
 
 
@@ -57,8 +59,9 @@ def test_a_title_that_is_only_the_version_is_dropped(notice, title):
 
 def test_no_title_at_all_still_produces_a_notice(notice):
     msg = notice("0.3.6", None)
-    assert msg == ("qikly 0.3.6 is available (you have 0.3.5; upgrade with: "
-                   "pip install --upgrade qikly)")
+    assert msg == (
+        "qikly 0.3.6 is available (you have 0.3.5; upgrade with: pip install --upgrade qikly)"
+    )
 
 
 def test_the_notice_names_the_upgrade_flag(notice):
@@ -103,6 +106,7 @@ def test_the_opt_out_wins_over_everything(notice, monkeypatch):
 
 
 # ------------------------------------------- and again on the way out -------
+
 
 def test_the_notice_is_repeated_at_the_end(monkeypatch, capsys):
     """

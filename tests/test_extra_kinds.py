@@ -1,0 +1,251 @@
+# -*- coding: utf-8 -*-
+"""
+The three opt-in kinds of fault (`--score-kinds`): arguments removed, values
+replaced by None, and string text changed.
+
+They are off by default because a default family would reorder the seeded sample
+and move every score taken before it, so the first thing pinned here is that the
+default faults are exactly what they were. The rest pin what each kind leaves
+out: a blind judging of mutmut's survivors found removals of an argument equal
+to its default, None in a message, and changes to a log text mostly noise.
+"""
+
+import ast
+import os
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+from qikly import mutation as m
+from qikly import mutation_score as ms
+from qikly import score_questions
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(os.path.dirname(HERE), "src")
+PRICING = os.path.join(os.path.dirname(HERE), "docs", "examples", "pricing")
+
+CODE = '''\
+"""A module docstring."""
+import logging
+
+LOG = logging.getLogger("pricing")
+
+
+def build(x, tags=None, flag=False):
+    return x
+
+
+class Row:
+    def __init__(self, row, tags=()):
+        super().__init__()
+        self.row = row
+        self.tags = tags
+
+    def __repr__(self):
+        return "Row(%s)" % self.row
+
+
+def fail(code):
+    raise ValueError("bad code %s" % code)
+
+
+def go(rows, offset=0):
+    """Docstring."""
+    LOG.info("starting", offset)
+    print("rows", rows)
+    r = Row(rows[0], tags=rows[1])
+    out = build(r, tags=offset, flag=False)
+    go(rows, offset)
+    a, b = rows
+    label = "name"
+    message = f"row {a}"
+    empty = {}
+    return out
+'''
+
+
+def _described(family, source=CODE):
+    return [m.make_mutant(source, i, family)[1] for i in range(m.count_sites(source, family))]
+
+
+def _at(text):
+    """The line of CODE holding this text."""
+    return [n for n, line in enumerate(CODE.splitlines(), 1) if text in line][0]
+
+
+def _lines(family):
+    return sorted(int(d.rsplit("line ", 1)[1]) for d in _described(family))
+
+
+def test_the_default_faults_are_exactly_what_they_were():
+    """A new family must never move the seeded sample of the old ones."""
+    default = ms.sites(CODE)
+    assert {family for family, _, _ in default} <= set(m.FAMILIES)
+    assert default == ms.sites(CODE, None, ())
+    assert default == ms.sites(CODE, None, ("strings", "none", "arguments"))[: len(default)]
+
+
+def test_the_default_faults_for_a_small_module_are_pinned():
+    source = "def f(x):\n    if x > 3:\n        return 1\n    return 2\n"
+    assert ms.sites(source) == [
+        ("arithmetic", 0, "int 3 -> 4, line 2"),
+        ("arithmetic", 1, "> became >=, line 2"),
+        ("arithmetic", 2, "int 1 -> 2, line 3"),
+        ("arithmetic", 3, "int 2 -> 3, line 4"),
+    ]
+
+
+def test_every_extra_fault_is_valid_python():
+    for family in m.EXTRA_FAMILIES:
+        for i in range(m.count_sites(CODE, family)):
+            mutated, _ = m.make_mutant(CODE, i, family)
+            assert mutated and mutated != ast.unparse(ast.parse(CODE))
+            ast.parse(mutated)
+
+
+def test_arguments_drops_a_keyword_argument_that_matters():
+    described = _described("arguments")
+    assert f"argument `tags` removed from a call, line {_at('r = Row(')}" in described
+    assert f"argument `tags` removed from a call, line {_at('out = build(')}" in described
+
+
+def test_arguments_leaves_an_argument_equal_to_its_default():
+    """`flag=False` is what `build` does anyway, so dropping it changes nothing."""
+    assert not any("`flag`" in d for d in _described("arguments"))
+
+
+def test_arguments_drops_a_last_positional_only_where_the_module_says_it_has_a_default():
+    described = _described("arguments")
+    assert f"last argument removed from a call, line {_at('    go(rows, offset)')}" in described
+    unknown = "def f(x):\n    return other(x, 3)\n"
+    assert _described("arguments", unknown) == []
+
+
+def test_arguments_leaves_logging_print_and_super_init_alone():
+    lines = _lines("arguments")
+    assert _at("super().__init__") not in lines
+    assert _at("LOG.info") not in lines
+    assert _at('print("rows"') not in lines
+
+
+def test_arguments_leaves_a_positional_that_has_no_default():
+    source = "def g(a, b):\n    return a\n\n\ndef f(x):\n    return g(x, 1)\n"
+    assert _described("arguments", source) == []
+
+
+def test_none_replaces_a_call_argument_and_an_assigned_value():
+    described = _described("none")
+    assert any(d.startswith("argument replaced by None") for d in described)
+    assert any(d.startswith("assigned value replaced by None") for d in described)
+
+
+def test_none_leaves_messages_representations_and_empty_values_alone():
+    lines = _lines("none")
+    for text in (
+        '"Row(%s)"',  # __repr__
+        "raise ValueError",
+        "LOG.info",
+        'print("rows"',
+        "super().__init__",
+        'message = f"row',
+        "empty = {}",
+        'label = "name"',  # a constant
+        "a, b = rows",  # tuple unpacking
+    ):
+        assert _at(text) not in lines, text
+
+
+def test_strings_changes_a_data_string_only():
+    described = _described("strings")
+    assert described == [f"string text changed, line {_at('label = ')}"]
+
+
+def test_strings_leaves_docstrings_messages_loggers_and_reprs_alone():
+    lines = _lines("strings")
+    for text in (
+        '"""A module',
+        'getLogger("pricing")',
+        '"Row(%s)"',
+        "raise ValueError",
+        '"""Docstring',
+        "LOG.info",
+        'print("rows"',
+        'message = f"row',
+    ):
+        assert _at(text) not in lines, text
+
+
+def test_strings_wraps_the_text():
+    mutated, _ = m.make_mutant(CODE, 0, "strings")
+    assert "XXnameXX" in mutated
+
+
+def test_extra_kinds_appear_in_the_site_list_only_when_asked():
+    assert not [s for s in ms.sites(CODE) if s[0] in m.EXTRA_FAMILIES]
+    asked = ms.sites(CODE, None, ("arguments",))
+    assert {s[0] for s in asked} - set(m.FAMILIES) == {"arguments"}
+
+
+def test_a_fault_on_a_skip_line_is_left_out_for_the_new_kinds_too():
+    source = "def g(a, b=1):\n    return a\n\n\ndef f(x):\n    return g(x, b=2)  # qikly: skip\n"
+    dropped = []
+    assert ms.sites(source, dropped, ("arguments",)) == [
+        s for s in ms.sites(source, [], ()) if s[0] in m.FAMILIES
+    ]
+    assert any(d[0] == "arguments" for d in dropped)
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "argument `tags` removed from a call, line 3",
+        "last argument removed from a call, line 3",
+        "argument replaced by None, line 3",
+        "argument `tags` replaced by None, line 3",
+        "assigned value replaced by None, line 3",
+        "string text changed, line 3",
+    ],
+)
+def test_each_new_kind_has_a_question(kind):
+    asked = score_questions.ask(kind.rsplit(", line", 1)[0])
+    assert asked and asked.startswith("Your tests pass")
+
+
+def _run(*args, cwd=PRICING):
+    return subprocess.run(
+        [sys.executable, "-m", "qikly", *args],
+        capture_output=True,
+        text=True,
+        cwd=cwd,
+        env=dict(os.environ, PYTHONPATH=SRC, QIKLY_NO_VERSION_CHECK="1", PYTHONUTF8="1"),
+    )
+
+
+def test_the_flag_needs_score():
+    done = _run("--score-kinds", "none")
+    assert done.returncode == 2 and "--score-kinds" in done.stderr
+
+
+def test_an_unknown_kind_is_refused():
+    done = _run("--score", "pricing.py", "--with-tests", "tests", "--score-kinds", "colours")
+    assert done.returncode == 2
+    assert "arguments, none, strings or all" in done.stderr
+
+
+def test_the_report_says_the_extra_kinds_were_planted(tmp_path):
+    where = str(tmp_path / "p")
+    shutil.copytree(
+        PRICING, where, ignore=shutil.ignore_patterns("__pycache__", "qikly-suite-score")
+    )
+    plain = _run(
+        "--score", "pricing.py", "--with-tests", "tests", "--score-workers", "2", cwd=where
+    )
+    more = _run(
+        "--score", "pricing.py", "--with-tests", "tests", "--score-kinds", "all",
+        "--score-workers", "2", cwd=where,
+    )  # fmt: skip
+    assert plain.returncode in (0, 1) and more.returncode in (0, 1), more.stderr
+    assert "Extra kinds of fault" not in plain.stdout
+    assert "Extra kinds of fault were planted" in more.stdout

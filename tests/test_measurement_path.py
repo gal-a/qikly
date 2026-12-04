@@ -16,6 +16,7 @@ this file is a record of measured gaps rather than a guess at what might break.
 The register throughout is: assert the property a reader depends on, not the
 implementation that currently provides it.
 """
+
 import datetime
 import json
 import re
@@ -27,6 +28,7 @@ from qikly.orchestrator.reports import aggregate_report, metrics_report
 
 
 # ------------------------------------------------- provenance is present ----
+
 
 def test_provenance_names_the_model_and_the_provider():
     """
@@ -60,6 +62,7 @@ def test_provenance_survives_a_broken_settings_file(monkeypatch):
     thing that fails one, so unreadable settings degrade to a thinner block
     rather than an exception.
     """
+
     def boom():
         raise OSError("settings unreadable")
 
@@ -69,6 +72,7 @@ def test_provenance_survives_a_broken_settings_file(monkeypatch):
 
 
 # ------------------------------------------------ output identity ----------
+
 
 def test_the_label_decides_the_filename(tmp_path, monkeypatch):
     """
@@ -82,11 +86,18 @@ def test_the_label_decides_the_filename(tmp_path, monkeypatch):
     monkeypatch.setattr(aggregate_report, "RUN_SUMMARY_DIR", str(tmp_path / "in"))
     monkeypatch.setattr(aggregate_report, "AGGREGATE_DIR", str(tmp_path / "out"))
     (tmp_path / "in").mkdir()
-    (tmp_path / "in" / "T_20260101_000000.json").write_text(json.dumps({
-        "schema_version": max(aggregate_report.SUPPORTED_SCHEMAS),
-        "task_id": "T", "run_timestamp": "20260101_000000",
-        "passed_overall": True, "stage_iterations": {"unit": 1},
-    }), encoding="utf-8")
+    (tmp_path / "in" / "T_20260101_000000.json").write_text(
+        json.dumps(
+            {
+                "schema_version": max(aggregate_report.SUPPORTED_SCHEMAS),
+                "task_id": "T",
+                "run_timestamp": "20260101_000000",
+                "passed_overall": True,
+                "stage_iterations": {"unit": 1},
+            }
+        ),
+        encoding="utf-8",
+    )
 
     html_path, json_path = aggregate_report.generate_aggregate_report(label="my_label")
     assert "my_label" in html_path and "my_label" in json_path
@@ -94,6 +105,7 @@ def test_the_label_decides_the_filename(tmp_path, monkeypatch):
 
 
 # ------------------------------------------------ the repetition warning ----
+
 
 def test_a_single_repetition_is_called_out_as_not_a_measurement(capsys, monkeypatch):
     """
@@ -106,8 +118,10 @@ def test_a_single_repetition_is_called_out_as_not_a_measurement(capsys, monkeypa
     monkeypatch.setattr(run_all, "discover_task_ids", lambda: ["T"], raising=False)
     monkeypatch.setattr("qikly.orchestrator.orchestrator.discover_task_ids", lambda: ["T"])
     monkeypatch.setattr(run_all, "_run_stage", lambda *a, **k: 0)
-    monkeypatch.setattr("sys.argv", ["run_all", "--tasks", "T", "--repeat", "1",
-                                     "--skip-eval", "--skip-refine", "--yes"])
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_all", "--tasks", "T", "--repeat", "1", "--skip-eval", "--skip-refine", "--yes"],
+    )
     run_all.main()
     out = capsys.readouterr().out
     assert "not a measurement" in out
@@ -119,8 +133,10 @@ def test_many_repetitions_are_not_called_out_that_way(capsys, monkeypatch):
 
     monkeypatch.setattr("qikly.orchestrator.orchestrator.discover_task_ids", lambda: ["T"])
     monkeypatch.setattr(run_all, "_run_stage", lambda *a, **k: 0)
-    monkeypatch.setattr("sys.argv", ["run_all", "--tasks", "T", "--repeat", "5",
-                                     "--skip-eval", "--skip-refine", "--yes"])
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_all", "--tasks", "T", "--repeat", "5", "--skip-eval", "--skip-refine", "--yes"],
+    )
     run_all.main()
     out = capsys.readouterr().out
     assert "not a measurement" not in out
@@ -138,30 +154,48 @@ def test_seeds_only_vary_when_there_is_more_than_one_repetition(monkeypatch):
 
     seen = []
     monkeypatch.setattr("qikly.orchestrator.orchestrator.discover_task_ids", lambda: ["T"])
-    monkeypatch.setattr(run_all, "_run_stage",
-                        lambda label, cmd, env=None: seen.append(env) or 0)
-    monkeypatch.setattr("sys.argv", ["run_all", "--tasks", "T", "--repeat", "1",
-                                     "--seed", "7", "--skip-eval", "--skip-refine", "--yes"])
+    monkeypatch.setattr(run_all, "_run_stage", lambda label, cmd, env=None: seen.append(env) or 0)
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "run_all",
+            "--tasks",
+            "T",
+            "--repeat",
+            "1",
+            "--seed",
+            "7",
+            "--skip-eval",
+            "--skip-refine",
+            "--yes",
+        ],
+    )
     run_all.main()
     assert seen, "no stage ran"
     assert all("AGENT_SEED" not in (env or {}) for env in seen), (
         "a single run had its seed overridden, so it cannot be reproduced "
-        "from the seed it was asked for")
+        "from the seed it was asked for"
+    )
 
 
 # ----------------------------------------------- rendered numbers ----------
+
 
 def _summary(n, passed):
     """One run summary, in the shape run_summary.py actually writes."""
     return {
         "schema_version": max(aggregate_report.SUPPORTED_SCHEMAS),
         "provenance": {"model": "test-model", "provider": "test"},
-        "task_id": "T", "task_name": "T", "run_timestamp": f"20260101_{n:06d}",
-        "passed_overall": passed, "total_fix_attempts": 8, "regression_fails": 0,
-        "apply_failed": 0, "ineffective_patches": 0,
+        "task_id": "T",
+        "task_name": "T",
+        "run_timestamp": f"20260101_{n:06d}",
+        "passed_overall": passed,
+        "total_fix_attempts": 8,
+        "regression_fails": 0,
+        "apply_failed": 0,
+        "ineffective_patches": 0,
         "stage_iterations": {"integration": 2, "system": 1, "unit": 3},
-        "patch_outcomes": {"applied": 6, "apply_failed": 0,
-                           "too_large": 0, "generation_failed": 0},
+        "patch_outcomes": {"applied": 6, "apply_failed": 0, "too_large": 0, "generation_failed": 0},
         "duration_seconds": 50,
         "stage_first_attempt_pass": {"integration": False, "system": True, "unit": False},
     }
@@ -173,8 +207,7 @@ def _agg(converged=6, total=10):
     A fixture that guesses at the shape drifts away from the producer, which is
     the same class of defect this file exists to catch.
     """
-    return aggregate_report.aggregate(
-        [_summary(i, i < converged) for i in range(total)])
+    return aggregate_report.aggregate([_summary(i, i < converged) for i in range(total)])
 
 
 def test_an_interval_that_exists_is_rendered():
@@ -238,7 +271,8 @@ def test_outcome_percentages_are_taken_over_the_real_total():
     guards division by zero; the `and` inverts its whole meaning.
     """
     html = metrics_report._outcome_breakdown_html(
-        {"applied": 3, "apply_failed": 1, "too_large": 0, "generation_failed": 0})
+        {"applied": 3, "apply_failed": 1, "too_large": 0, "generation_failed": 0}
+    )
     pcts = [int(x) for x in re.findall(r"width:\s*([0-9]+(?:\.[0-9]+)?)%", html)]
     assert pcts, "no bar widths rendered"
     assert sum(pcts) <= 101, f"widths sum to {sum(pcts)}%, so the denominator is wrong"
@@ -246,25 +280,45 @@ def test_outcome_percentages_are_taken_over_the_real_total():
 
 def test_no_outcomes_at_all_does_not_divide_by_zero():
     metrics_report._outcome_breakdown_html(
-        {"applied": 0, "apply_failed": 0, "too_large": 0, "generation_failed": 0})
+        {"applied": 0, "apply_failed": 0, "too_large": 0, "generation_failed": 0}
+    )
 
 
 # ----------------------------------------- the reports stay well formed ----
+
 
 def _metrics_html():
     """The metrics report, rendered through its real entry point."""
     summary = _summary(0, True)
     stage_details = {
-        "integration": {"iterations": 2, "first_attempt_pass": False,
-                        "regression_checks": 0, "regression_failures": 0},
-        "system": {"iterations": 1, "first_attempt_pass": True,
-                   "regression_checks": 1, "regression_failures": 0},
-        "unit": {"iterations": 3, "first_attempt_pass": False,
-                 "regression_checks": 2, "regression_failures": 1},
+        "integration": {
+            "iterations": 2,
+            "first_attempt_pass": False,
+            "regression_checks": 0,
+            "regression_failures": 0,
+        },
+        "system": {
+            "iterations": 1,
+            "first_attempt_pass": True,
+            "regression_checks": 1,
+            "regression_failures": 0,
+        },
+        "unit": {
+            "iterations": 3,
+            "first_attempt_pass": False,
+            "regression_checks": 2,
+            "regression_failures": 1,
+        },
     }
     return metrics_report.render_metrics_html(
-        "T", "20260101_000000", summary, summary["patch_outcomes"],
-        stage_details, datetime.timedelta(seconds=90), {"task_name": "T"})
+        "T",
+        "20260101_000000",
+        summary,
+        summary["patch_outcomes"],
+        stage_details,
+        datetime.timedelta(seconds=90),
+        {"task_name": "T"},
+    )
 
 
 REPORT_RENDERERS = [
@@ -327,6 +381,7 @@ def test_the_report_still_has_the_structure_a_reader_looks_for(name, render):
 
 # ------------------------------------------------------ boundary counts ----
 
+
 def test_two_timestamps_are_enough_to_measure_a_duration():
     """
     `if len(timestamps) < 2` survived becoming `<=`, which discards the
@@ -334,9 +389,12 @@ def test_two_timestamps_are_enough_to_measure_a_duration():
     project has documented as the hardest for a generated suite to catch, so
     its own boundaries are worth stating explicitly.
     """
-    assert metrics_report.compute_duration(
-        [{"ts": "2026-01-01T00:00:00"},
-         {"ts": "2026-01-01T00:00:30"}]) is not None
+    assert (
+        metrics_report.compute_duration(
+            [{"ts": "2026-01-01T00:00:00"}, {"ts": "2026-01-01T00:00:30"}]
+        )
+        is not None
+    )
 
 
 def test_one_timestamp_is_not():
@@ -345,20 +403,35 @@ def test_one_timestamp_is_not():
 
 # --------------------------------------- selecting the right runs ----------
 
+
 def _write_summary(directory, task, stamp, passed=True):
     directory.mkdir(parents=True, exist_ok=True)
-    (directory / f"{task}_{stamp}.json").write_text(json.dumps({
-        "schema_version": max(aggregate_report.SUPPORTED_SCHEMAS),
-        "provenance": {"model": "m", "provider": "p"},
-        "task_id": task, "task_name": task, "run_timestamp": stamp,
-        "passed_overall": passed, "total_fix_attempts": 1, "regression_fails": 0,
-        "apply_failed": 0, "ineffective_patches": 0,
-        "stage_iterations": {"integration": 1, "system": 1, "unit": 1},
-        "patch_outcomes": {"applied": 1, "apply_failed": 0,
-                           "too_large": 0, "generation_failed": 0},
-        "duration_seconds": 10,
-        "stage_first_attempt_pass": {"integration": True, "system": True, "unit": True},
-    }), encoding="utf-8")
+    (directory / f"{task}_{stamp}.json").write_text(
+        json.dumps(
+            {
+                "schema_version": max(aggregate_report.SUPPORTED_SCHEMAS),
+                "provenance": {"model": "m", "provider": "p"},
+                "task_id": task,
+                "task_name": task,
+                "run_timestamp": stamp,
+                "passed_overall": passed,
+                "total_fix_attempts": 1,
+                "regression_fails": 0,
+                "apply_failed": 0,
+                "ineffective_patches": 0,
+                "stage_iterations": {"integration": 1, "system": 1, "unit": 1},
+                "patch_outcomes": {
+                    "applied": 1,
+                    "apply_failed": 0,
+                    "too_large": 0,
+                    "generation_failed": 0,
+                },
+                "duration_seconds": 10,
+                "stage_first_attempt_pass": {"integration": True, "system": True, "unit": True},
+            }
+        ),
+        encoding="utf-8",
+    )
 
 
 def test_last_n_selects_the_newest_runs_not_an_arbitrary_n(tmp_path, monkeypatch):
@@ -380,7 +453,8 @@ def test_last_n_selects_the_newest_runs_not_an_arbitrary_n(tmp_path, monkeypatch
     payloads, _ = aggregate_report.load_summaries(last=2)
     got = [p["run_timestamp"] for p in payloads]
     assert got == ["20260201_000000", "20260301_000000"], (
-        f"--last 2 returned {got}, so it is not selecting the newest runs")
+        f"--last 2 returned {got}, so it is not selecting the newest runs"
+    )
 
 
 def test_summaries_come_back_oldest_first(tmp_path, monkeypatch):
@@ -394,6 +468,7 @@ def test_summaries_come_back_oldest_first(tmp_path, monkeypatch):
 
 
 # ------------------------------------------ writing twice is not an error ---
+
 
 def test_a_second_aggregate_does_not_fail_on_an_existing_directory(tmp_path, monkeypatch):
     """
@@ -416,15 +491,18 @@ def test_a_second_aggregate_does_not_fail_on_an_existing_directory(tmp_path, mon
 def test_writing_a_run_summary_twice_is_not_an_error(tmp_path, monkeypatch):
     """The same guard on the writer side, for the same reason."""
     monkeypatch.setattr(run_summary, "RUN_SUMMARY_DIR", str(tmp_path / "s"))
-    monkeypatch.setattr(run_summary, "build_payload",
-                        lambda task_id, ts=None: {"task_id": "T", "run_timestamp": ts})
+    monkeypatch.setattr(
+        run_summary, "build_payload", lambda task_id, ts=None: {"task_id": "T", "run_timestamp": ts}
+    )
     assert run_summary.record("T", "20260101_000000")
     assert run_summary.record("T", "20260101_000001"), (
-        "the second summary of the session failed to write")
+        "the second summary of the session failed to write"
+    )
     assert len(list((tmp_path / "s").glob("*.json"))) == 2
 
 
 # -------------------------------------------------- the pooled interval ----
+
 
 def test_the_pooled_interval_is_rendered_when_it_exists():
     """

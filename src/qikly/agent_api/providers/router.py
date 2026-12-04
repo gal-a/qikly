@@ -5,6 +5,7 @@ variable (default: gemini) -- see README's "LLM provider" section. Mixed
 per-mode routing to different providers isn't supported yet; `mode` is
 used by route_model() to pick that agent's provider and model.
 """
+
 import importlib
 import contextlib
 import os
@@ -61,6 +62,7 @@ def default_model_for(provider):
         # in CI, which is how the run banner came to print `<provider default>`
         # there and the right model here. The table imports nothing.
         from qikly.agent_api.providers.defaults import default_model
+
         return default_model(provider)
 
 
@@ -110,8 +112,11 @@ def _reject_unusable(var, value):
 
 # Substrings that mean "the name never resolved", across platforms and SDKs.
 _DNS_HINTS = (
-    "getaddrinfo", "name or service not known", "nodename nor servname",
-    "temporary failure in name resolution", "no address associated",
+    "getaddrinfo",
+    "name or service not known",
+    "nodename nor servname",
+    "temporary failure in name resolution",
+    "no address associated",
 )
 
 
@@ -141,14 +146,20 @@ def _explain_call_failure(exc, provider):
     names = " ".join(type(c).__name__.lower() for c in chain)
 
     if isinstance(exc, socket.gaierror) or any(h in blob for h in _DNS_HINTS):
-        return (f"Cannot reach the {provider} API server: the hostname did not "
-                f"resolve. Check your internet connection, DNS, VPN or proxy.")
+        return (
+            f"Cannot reach the {provider} API server: the hostname did not "
+            f"resolve. Check your internet connection, DNS, VPN or proxy."
+        )
     if "timeout" in names or "timed out" in blob:
-        return (f"Timed out reaching the {provider} API server. Check your "
-                f"connection, or retry if the provider is briefly degraded.")
+        return (
+            f"Timed out reaching the {provider} API server. Check your "
+            f"connection, or retry if the provider is briefly degraded."
+        )
     if any(isinstance(c, (ConnectionError, OSError)) for c in chain) or "connect" in names:
-        return (f"Cannot reach the {provider} API server: the connection failed "
-                f"({type(exc).__name__}). Check your internet connection, VPN or proxy.")
+        return (
+            f"Cannot reach the {provider} API server: the connection failed "
+            f"({type(exc).__name__}). Check your internet connection, VPN or proxy."
+        )
     return f"The {provider} call failed ({type(exc).__name__}): {exc}"
 
 
@@ -174,9 +185,11 @@ def _inferred_provider():
         return None  # generic key: it belongs to the default, whatever it is
     if any(os.environ.get(v) for v in _KEY_VARS[DEFAULT_PROVIDER]):
         return None
-    candidates = [name for name, variables in _KEY_VARS.items()
-                  if name != DEFAULT_PROVIDER
-                  and any(os.environ.get(v) for v in variables)]
+    candidates = [
+        name
+        for name, variables in _KEY_VARS.items()
+        if name != DEFAULT_PROVIDER and any(os.environ.get(v) for v in variables)
+    ]
     return candidates[0] if len(candidates) == 1 else None
 
 
@@ -188,9 +201,11 @@ def _resolve_provider_name():
             # Said out loud, every time. A tool that silently picks a provider
             # is a tool that silently picks who gets billed, and the next
             # question after an unexpected charge is "which one did it use".
-            print(f"No LLM_PROVIDER set and no key for {DEFAULT_PROVIDER}, but "
-                  f"{inferred} is configured. Using {inferred}. "
-                  f"Set LLM_PROVIDER to choose explicitly.")
+            print(
+                f"No LLM_PROVIDER set and no key for {DEFAULT_PROVIDER}, but "
+                f"{inferred} is configured. Using {inferred}. "
+                f"Set LLM_PROVIDER to choose explicitly."
+            )
             os.environ["LLM_PROVIDER"] = inferred
             return inferred
 
@@ -214,7 +229,7 @@ def _resolve_call_fn(provider):
         raise RuntimeError(
             f"LLM_PROVIDER={provider!r} requires its SDK package to be installed and "
             f"importable, which failed ({type(e).__name__}: {e}). Install/repair it "
-            f"and retry -- see README's \"LLM provider\" section."
+            f'and retry -- see README\'s "LLM provider" section.'
         ) from e
     return getattr(module, fn_name)
 
@@ -244,24 +259,31 @@ def validate_config():
         # usual cause is an LLM_PROVIDER left over from trying something else.
         # Saying "get a Gemini key" to someone holding an OpenAI one sends them
         # off to the wrong company.
-        others = [(name, var) for name, variables in _KEY_VARS.items() if name != provider
-                  for var in variables if os.environ.get(var)]
+        others = [
+            (name, var)
+            for name, variables in _KEY_VARS.items()
+            if name != provider
+            for var in variables
+            if os.environ.get(var)
+        ]
         if others:
             name, var = others[0]
-            problems[0] += (f". {var} is set, though: to use it, set "
-                            f"LLM_PROVIDER={name} instead of {provider}")
+            problems[0] += (
+                f". {var} is set, though: to use it, set LLM_PROVIDER={name} instead of {provider}"
+            )
     if problems:
         # Say where to get one. This message is the moment somebody needs the
         # setup page, and it named what was missing and nothing about how to
         # fix it, which left the answer only on a landing page they had
         # already left.
         raise RuntimeError(
-            f"LLM_PROVIDER={provider!r} requires " + " and ".join(problems)
+            f"LLM_PROVIDER={provider!r} requires "
+            + " and ".join(problems)
             + ".\nHow to get a key and set it, for all three providers: "
             "https://github.com/gal-a/qikly/blob/main/docs/PROVIDER_KEY_SETUP.md"
-            "\nOr run something free first: qikly --explain CALC_TAX")
+            "\nOr run something free first: qikly --explain CALC_TAX"
+        )
     return provider
-
 
 
 # Each of the four agents can run on its own provider and model. The mode
@@ -315,7 +337,8 @@ def _agent_config(role):
     """
     try:
         from qikly.orchestrator.orchestrator import load_settings
-        agents = (load_settings().get("agents") or {})
+
+        agents = load_settings().get("agents") or {}
     except Exception:
         return {}
     cfg = dict(agents.get("default") or {})

@@ -46,24 +46,30 @@ def _parse_test_results(combined_output):
         # dropped the test, and a failing stage was printed with no names.
         r"^(\S+::[^\s\[]+(?:\[[^\]\n]*\])?)\s+(PASSED|FAILED|ERROR|SKIPPED)\b",
         combined_output,
-        re.MULTILINE
+        re.MULTILINE,
     ):
         test_id, status = match.groups()
         results.append((test_id.split("::", 1)[-1], status.lower()))
     return results
 
 
-def _write_summary_report(task_id, stage, iteration, counts, test_results, run_timestamp, stage_number, total_stages):
+def _write_summary_report(
+    task_id, stage, iteration, counts, test_results, run_timestamp, stage_number, total_stages
+):
     os.makedirs(REPORT_DIR, exist_ok=True)
     # task_id is part of the filename (not just the log line) so two tasks'
     # reports never collide even if their run_timestamps happen to match --
     # a real possibility when several tasks run concurrently as separate
     # processes.
-    filename = f"{task_id}_{stage}_{run_timestamp}.txt" if run_timestamp else f"{task_id}_{stage}.txt"
+    filename = (
+        f"{task_id}_{stage}_{run_timestamp}.txt" if run_timestamp else f"{task_id}_{stage}.txt"
+    )
     report_path = os.path.join(REPORT_DIR, filename)
 
     if stage_number is not None:
-        stage_prefix = f"[stage {stage_number}/{total_stages}]" if total_stages else f"[stage {stage_number}]"
+        stage_prefix = (
+            f"[stage {stage_number}/{total_stages}]" if total_stages else f"[stage {stage_number}]"
+        )
         prefix = f"{stage_prefix} [iteration {iteration}]"
     else:
         prefix = f"[iteration {iteration}]"
@@ -82,8 +88,10 @@ def _write_summary_report(task_id, stage, iteration, counts, test_results, run_t
         # deliberate bootstrap against no code and the rest are the agent
         # failing to produce a module that imports.
         if iteration == 0:
-            line = (f"{prefix} no code exists yet, so nothing ran: this first "
-                    f"failure is expected and costs no attempt")
+            line = (
+                f"{prefix} no code exists yet, so nothing ran: this first "
+                f"failure is expected and costs no attempt"
+            )
         else:
             line = f"{prefix} no test ran: the module could not be imported"
     else:
@@ -122,9 +130,18 @@ TB_LADDER = ("line", "short", "auto")
 TB_FULL = "auto"
 
 
-def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None,
-              stage_number=None, total_stages=None, junit_path=None,
-              traceback_mode=TB_FULL, import_roots=None):
+def run_tests(
+    stage,
+    tests_dir,
+    task_id=None,
+    iteration=None,
+    run_timestamp=None,
+    stage_number=None,
+    total_stages=None,
+    junit_path=None,
+    traceback_mode=TB_FULL,
+    import_roots=None,
+):
     """
     Run pytest for the given stage's tests under <tests_dir>/<stage>/ and
     return a structured result:
@@ -147,19 +164,26 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
     """
 
     cmd = [
-        sys.executable, "-m", "pytest", os.path.join(tests_dir, stage), "-v", "--disable-warnings",
+        sys.executable,
+        "-m",
+        "pytest",
+        os.path.join(tests_dir, stage),
+        "-v",
+        "--disable-warnings",
         # pytest's cache dir defaults to <rootdir>/.pytest_cache, shared by
         # every invocation regardless of task -- across concurrent processes
         # for different tasks that's a real collision risk. Nothing here
         # relies on the cache (no --lf/--ff), so just turn it off.
-        "-p", "no:cacheprovider",
+        "-p",
+        "no:cacheprovider",
         # Ignore the project's own pytest addopts. A user's pyproject.toml can
         # set anything there, and some values silently break the counts this
         # tool reports: -q combines with a -q of our own into -qq, which
         # suppresses pytest's final count line, and every number then parses
         # as zero. A suite that ran and failed becomes indistinguishable from
         # one that never ran.
-        "-o", "addopts=",
+        "-o",
+        "addopts=",
         # How much of each failure to print. Never affects what this module
         # parses: the counts come from pytest's final summary line and the
         # per-test results from the `-v` listing, and no traceback mode
@@ -189,8 +213,7 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
         env = dict(os.environ)
         existing = env.get("PYTHONPATH", "")
         roots = [os.path.abspath(r) for r in import_roots]
-        env["PYTHONPATH"] = os.pathsep.join(
-            roots + ([existing] if existing else []))
+        env["PYTHONPATH"] = os.pathsep.join(roots + ([existing] if existing else []))
         # PYTHONPATH is not enough on its own, and this is the whole reason
         # the plugin exists. `python -m pytest` puts the working directory at
         # the *front* of sys.path, ahead of everything PYTHONPATH contributes,
@@ -203,18 +226,9 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
         cmd += ["-p", IMPORT_ROOTS_PLUGIN]
 
     try:
-        proc = subprocess.run(
-            cmd,
-            capture_output=True,
-            text=True,
-            env=env
-        )
+        proc = subprocess.run(cmd, capture_output=True, text=True, env=env)
     except Exception as e:
-        return {
-            "status": "fail",
-            "raw_output": str(e),
-            "failed_tests": ["pytest_execution_error"]
-        }
+        return {"status": "fail", "raw_output": str(e), "failed_tests": ["pytest_execution_error"]}
 
     stdout = proc.stdout
     stderr = proc.stderr
@@ -222,7 +236,9 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
 
     counts = _parse_counts(combined)
     test_results = _parse_test_results(combined)
-    _write_summary_report(task_id, stage, iteration, counts, test_results, run_timestamp, stage_number, total_stages)
+    _write_summary_report(
+        task_id, stage, iteration, counts, test_results, run_timestamp, stage_number, total_stages
+    )
 
     if proc.returncode == 0:
         return {
@@ -230,7 +246,7 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
             "raw_output": combined,
             "failed_tests": [],
             "counts": counts,
-            "tests": test_results
+            "tests": test_results,
         }
 
     failed = []
@@ -243,5 +259,5 @@ def run_tests(stage, tests_dir, task_id=None, iteration=None, run_timestamp=None
         "raw_output": combined,
         "failed_tests": failed,
         "counts": counts,
-        "tests": test_results
+        "tests": test_results,
     }

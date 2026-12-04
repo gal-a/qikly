@@ -28,6 +28,7 @@ Every test here skips when the SDK is absent, because only the Gemini SDK is a
 dependency. On a machine with all three installed, this is the file that fails
 when an upstream bump breaks something.
 """
+
 import inspect
 
 import pytest
@@ -55,7 +56,7 @@ def _sent_keywords(source, call_marker):
     """
     import re
 
-    body = source[source.index(call_marker):]
+    body = source[source.index(call_marker) :]
     depth, end = 0, None
     for i, char in enumerate(body):
         if char == "(":
@@ -70,6 +71,7 @@ def _sent_keywords(source, call_marker):
 
 # ------------------------------------------------------------- anthropic ----
 
+
 def test_anthropic_sends_only_what_messages_create_accepts():
     """
     The one that was broken. SDK 1.x dropped `temperature`, and sending it
@@ -81,13 +83,13 @@ def test_anthropic_sends_only_what_messages_create_accepts():
     accepted = _accepted(anthropic.Anthropic(api_key="x").messages.create)
     if accepted is None:
         pytest.skip("this SDK takes **kwargs, so nothing can be checked")
-    sent = _sent_keywords(inspect.getsource(provider.call_anthropic),
-                          "client.messages.create(")
+    sent = _sent_keywords(inspect.getsource(provider.call_anthropic), "client.messages.create(")
     unknown = sent - accepted
     assert not unknown, (
         f"call_anthropic sends {sorted(unknown)}, which anthropic "
         f"{anthropic.__version__} does not accept. This raises TypeError "
-        f"before a request is sent.")
+        f"before a request is sent."
+    )
 
 
 def test_anthropic_client_accepts_the_timeout_we_pass():
@@ -116,6 +118,7 @@ def test_anthropic_has_no_determinism_lever_and_the_code_says_so():
 
 # ---------------------------------------------------------------- openai ----
 
+
 def test_openai_sends_only_what_chat_completions_accepts():
     openai = _sdk("openai")
     from qikly.agent_api.providers import openai as provider
@@ -123,13 +126,14 @@ def test_openai_sends_only_what_chat_completions_accepts():
     accepted = _accepted(openai.OpenAI(api_key="x").chat.completions.create)
     if accepted is None:
         pytest.skip("this SDK takes **kwargs, so nothing can be checked")
-    sent = _sent_keywords(inspect.getsource(provider.call_openai),
-                          "client.chat.completions.create(")
+    sent = _sent_keywords(
+        inspect.getsource(provider.call_openai), "client.chat.completions.create("
+    )
     # kwargs is unpacked, so its contents are checked separately below.
     unknown = (sent - accepted) - {"kwargs"}
     assert not unknown, (
-        f"call_openai sends {sorted(unknown)}, which openai "
-        f"{openai.__version__} does not accept.")
+        f"call_openai sends {sorted(unknown)}, which openai {openai.__version__} does not accept."
+    )
 
 
 def test_the_optional_openai_arguments_are_still_real():
@@ -145,10 +149,12 @@ def test_the_optional_openai_arguments_are_still_real():
     for name in ("temperature", "seed"):
         assert name in accepted, (
             f"openai {openai.__version__} no longer accepts {name!r}, so the "
-            f"determinism claim in the README does not hold for this provider")
+            f"determinism claim in the README does not hold for this provider"
+        )
 
 
 # ---------------------------------------------------------------- gemini ----
+
 
 def test_gemini_sends_only_what_its_config_accepts():
     """
@@ -165,5 +171,5 @@ def test_gemini_sends_only_what_its_config_accepts():
     sent = _sent_keywords(inspect.getsource(provider), "GenerateContentConfig(")
     unknown = sent - accepted - {"self"}
     assert not unknown, (
-        f"the Gemini provider sets {sorted(unknown)}, which this "
-        f"google-genai does not accept.")
+        f"the Gemini provider sets {sorted(unknown)}, which this google-genai does not accept."
+    )

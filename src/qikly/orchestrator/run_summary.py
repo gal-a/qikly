@@ -15,6 +15,7 @@ truth and both are wrong.
 Nothing here transmits anything. This module writes a local file and stops:
 there is no network call in it, and no collection endpoint exists.
 """
+
 import json
 import os
 
@@ -69,8 +70,7 @@ def _criteria_coverage(task_id):
             "per_criterion": result["per_criterion"],
             "uncovered": result["uncovered"],
             "tests_ambiguous": len(result.get("tests_ambiguous") or []),
-            "tests_outside_supported_shape":
-                len(result.get("tests_outside_supported_shape") or []),
+            "tests_outside_supported_shape": len(result.get("tests_outside_supported_shape") or []),
         }
     except Exception:
         return None
@@ -96,6 +96,7 @@ def _provenance():
     out = {"recorded_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds")}
     try:
         from qikly.orchestrator.orchestrator import criteria_per_batch, load_settings
+
         settings = load_settings() or {}
         agents = settings.get("agents") or {}
         default = agents.get("default") or {}
@@ -109,29 +110,38 @@ def _provenance():
         out["provider"] = env_provider or default.get("provider")
         model = os.environ.get("LLM_MODEL")
         if not model:
-            switched = (env_provider and default.get("provider")
-                        and env_provider != default.get("provider"))
+            switched = (
+                env_provider and default.get("provider") and env_provider != default.get("provider")
+            )
             model = None if switched else default.get("model")
         if not model:
             from qikly.agent_api.providers.router import default_model_for
+
             model = default_model_for(out["provider"])
         out["model"] = model
         out["criteria_per_batch"] = criteria_per_batch()
         out["max_retries_per_stage"] = (settings.get("orchestrator") or {}).get(
-            "max_retries_per_stage")
+            "max_retries_per_stage"
+        )
         # How much of a failing test the coding agent was shown. These decide
         # what a run is measuring as directly as the model does, and leaving
         # them out meant an aggregate could pool a narrow arm with a wide one
         # and say nothing: the comparison the guard exists for was the one it
         # could not see.
-        from qikly.orchestrator.orchestrator import (diagnostic_feedback,
-                                                     traceability_markers_visible)
+        from qikly.orchestrator.orchestrator import (
+            diagnostic_feedback,
+            traceability_markers_visible,
+        )
+
         out["diagnostic_feedback"] = diagnostic_feedback()
         out["traceability_markers_visible"] = traceability_markers_visible()
         # Only the agents that actually override the default are worth
         # recording; the rest are the default by definition.
-        overrides = {name: cfg.get("model") for name, cfg in agents.items()
-                     if name != "default" and isinstance(cfg, dict) and cfg.get("model")}
+        overrides = {
+            name: cfg.get("model")
+            for name, cfg in agents.items()
+            if name != "default" and isinstance(cfg, dict) and cfg.get("model")
+        }
         if overrides:
             out["agent_model_overrides"] = overrides
     except Exception:
@@ -140,6 +150,7 @@ def _provenance():
         # Version, Python, and for a source checkout the commit: the version
         # alone only identifies the code for an install from PyPI.
         from qikly.code_identity import identity
+
         out.update(identity())
     except Exception:
         pass
@@ -169,13 +180,13 @@ def _prompt_fingerprint():
     out = {}
     try:
         from qikly.paths import PUBLIC_INPUTS_DIR, resolve_input
+
         shipped_dir = os.path.join(PUBLIC_INPUTS_DIR, "agent_defs")
         for name in sorted(os.listdir(shipped_dir)):
             if not name.endswith(".md"):
                 continue
             used = resolve_input("agent_defs/" + name)
-            if os.path.abspath(used) == os.path.abspath(
-                    os.path.join(shipped_dir, name)):
+            if os.path.abspath(used) == os.path.abspath(os.path.join(shipped_dir, name)):
                 continue
             with open(used, "rb") as handle:
                 out[name] = hashlib.sha256(handle.read()).hexdigest()[:8]

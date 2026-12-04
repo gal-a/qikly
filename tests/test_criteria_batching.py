@@ -19,6 +19,7 @@ tested too.
 Default is off, and that matters: every published number was measured with one
 call carrying the whole bar, so batching must not switch itself on.
 """
+
 import os
 
 import pytest
@@ -34,6 +35,7 @@ pytestmark = pytest.mark.xdist_group("project_root")
 
 
 # --------------------------------------------------------- the setting ----
+
 
 def test_batching_is_off_in_the_shipped_defaults():
     """
@@ -60,8 +62,9 @@ def test_batching_is_off_in_the_shipped_defaults():
 def test_a_malformed_setting_falls_back_to_off(monkeypatch):
     """A typo in settings.yaml must not silently reshape every run."""
     for bad in ("", None, "many", [], {}):
-        monkeypatch.setattr(orch, "load_settings",
-                            lambda b=bad: {"test_generation": {"criteria_per_batch": b}})
+        monkeypatch.setattr(
+            orch, "load_settings", lambda b=bad: {"test_generation": {"criteria_per_batch": b}}
+        )
         assert orch.criteria_per_batch() == 0
 
 
@@ -73,12 +76,14 @@ def test_a_missing_section_falls_back_to_off(monkeypatch):
 
 
 def test_a_positive_setting_is_read(monkeypatch):
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 4}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 4}}
+    )
     assert orch.criteria_per_batch() == 4
 
 
 # ------------------------------------------------------------ batching ----
+
 
 def test_batching_off_means_one_call_with_the_whole_bar():
     """None is the signal for "show the config untouched", not "show nothing"."""
@@ -123,6 +128,7 @@ def test_more_criteria_means_more_calls():
 
 # --------------------------------------------- the task text handed over ----
 
+
 def test_the_whole_config_is_passed_through_when_criteria_is_none():
     raw = ai._read_task("CALC_TAX")
     assert ai._task_with_criteria("CALC_TAX", None) == raw
@@ -151,7 +157,7 @@ def test_awkward_criteria_text_still_produces_valid_yaml():
 
     nasty = [
         "rejects a value matching ^\\d{2,}$",
-        'quotes: "double" and \'single\'',
+        "quotes: \"double\" and 'single'",
         "a tab\there and a newline\nthere",
         "trailing backslash \\",
         "unicode: éü中",
@@ -169,6 +175,7 @@ def test_a_task_with_no_criteria_yields_no_batches_to_split():
 
 # ------------------------------------------------------- file per batch ----
 
+
 def test_each_batch_is_written_to_its_own_file(tmp_path, monkeypatch):
     """
     Merging into one file silently drops same-named tests from later batches.
@@ -182,8 +189,9 @@ def test_each_batch_is_written_to_its_own_file(tmp_path, monkeypatch):
         n = len(calls)
         return f"def test_generated_{n}():\n    assert 1 + 1 == 2\n"
 
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (fake_generator, "test_integration.py")})
+    monkeypatch.setattr(
+        orch, "TEST_GENERATORS", {"integration": (fake_generator, "test_integration.py")}
+    )
     monkeypatch.setattr(orch, "criteria_per_batch", lambda: 3)
     monkeypatch.setattr(orch, "log_transaction", lambda *a, **k: None)
 
@@ -197,12 +205,14 @@ def test_each_batch_is_written_to_its_own_file(tmp_path, monkeypatch):
 
 def test_a_single_batch_keeps_the_plain_filename(tmp_path, monkeypatch):
     """Batching off must leave the on-disk layout exactly as it was."""
+
     def fake_generator(task_id, seed=None, criteria=None):
         assert criteria is None, "the whole bar goes in one call when batching is off"
         return "def test_x():\n    assert 1 + 1 == 2\n"
 
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (fake_generator, "test_integration.py")})
+    monkeypatch.setattr(
+        orch, "TEST_GENERATORS", {"integration": (fake_generator, "test_integration.py")}
+    )
     monkeypatch.setattr(orch, "criteria_per_batch", lambda: 0)
     monkeypatch.setattr(orch, "log_transaction", lambda *a, **k: None)
 
@@ -222,8 +232,9 @@ def test_batches_do_not_all_get_the_same_seed(tmp_path, monkeypatch):
         seeds.append(seed)
         return "def test_x():\n    assert 1 + 1 == 2\n"
 
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (fake_generator, "test_integration.py")})
+    monkeypatch.setattr(
+        orch, "TEST_GENERATORS", {"integration": (fake_generator, "test_integration.py")}
+    )
     monkeypatch.setattr(orch, "criteria_per_batch", lambda: 3)
     monkeypatch.setattr(orch, "log_transaction", lambda *a, **k: None)
 
@@ -235,8 +246,7 @@ def test_an_invalid_batch_still_raises_rather_than_writing_junk(tmp_path, monkey
     def broken(task_id, seed=None, criteria=None):
         return "def test_x(:\n    pass\n"
 
-    monkeypatch.setattr(orch, "TEST_GENERATORS",
-                        {"integration": (broken, "test_integration.py")})
+    monkeypatch.setattr(orch, "TEST_GENERATORS", {"integration": (broken, "test_integration.py")})
     monkeypatch.setattr(orch, "criteria_per_batch", lambda: 3)
     monkeypatch.setattr(orch, "log_transaction", lambda *a, **k: None)
 
@@ -246,6 +256,7 @@ def test_an_invalid_batch_still_raises_rather_than_writing_junk(tmp_path, monkey
 
 # ------------------------------------------- disabling batching locally ----
 
+
 def test_batching_can_be_disabled_for_one_convergence(monkeypatch):
     """
     A convergence whose only purpose is to produce code for a reviewer to read
@@ -254,8 +265,9 @@ def test_batching_can_be_disabled_for_one_convergence(monkeypatch):
     batching on it returned no new criteria on 14 of 24 attempts, against 3 of
     16 with it off.
     """
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 4}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 4}}
+    )
     assert orch.criteria_per_batch() == 4
     with orch.criteria_batching_disabled():
         assert orch.criteria_per_batch() == 0
@@ -263,8 +275,9 @@ def test_batching_can_be_disabled_for_one_convergence(monkeypatch):
 
 
 def test_the_override_is_restored_even_if_the_body_raises(monkeypatch):
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 4}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 4}}
+    )
     with pytest.raises(RuntimeError):
         with orch.criteria_batching_disabled():
             raise RuntimeError("convergence failed")
@@ -272,8 +285,9 @@ def test_the_override_is_restored_even_if_the_body_raises(monkeypatch):
 
 
 def test_nesting_restores_the_outer_value(monkeypatch):
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 6}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 6}}
+    )
     with orch.criteria_batching_disabled():
         with orch.criteria_batching_disabled():
             assert orch.criteria_per_batch() == 0
@@ -303,16 +317,18 @@ def test_a_batch_size_can_be_forced_for_one_arm(monkeypatch):
     sizes, so the override has to take a value rather than only turning
     batching off.
     """
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 4}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 4}}
+    )
     with orch.criteria_batching(2):
         assert orch.criteria_per_batch() == 2
     assert orch.criteria_per_batch() == 4
 
 
 def test_forcing_zero_is_the_same_as_disabling(monkeypatch):
-    monkeypatch.setattr(orch, "load_settings",
-                        lambda: {"test_generation": {"criteria_per_batch": 4}})
+    monkeypatch.setattr(
+        orch, "load_settings", lambda: {"test_generation": {"criteria_per_batch": 4}}
+    )
     with orch.criteria_batching(0):
         assert orch.criteria_per_batch() == 0
     assert orch.criteria_per_batch() == 4

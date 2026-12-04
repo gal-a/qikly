@@ -14,6 +14,7 @@ Two decisions are pinned here because both are easy to undo by accident:
   state is derived         never stored, because the process that would have
                            to update a stored state is the one that crashed
 """
+
 import io
 import json
 import os
@@ -66,11 +67,16 @@ def _record(run_id, pid, started_at=None):
     when that rule was added. Tests that care about age pass it explicitly.
     """
     task, stamp = runs.split_run_id(run_id)
-    _write(os.path.join(runs.runs_dir(), run_id + ".json"),
-           {"run_id": run_id, "task_id": task, "run_timestamp": stamp,
+    _write(
+        os.path.join(runs.runs_dir(), run_id + ".json"),
+        {
+            "run_id": run_id,
+            "task_id": task,
+            "run_timestamp": stamp,
             "pid": pid,
-            "started_at": started_at or datetime.now().astimezone().isoformat(
-                timespec="seconds")})
+            "started_at": started_at or datetime.now().astimezone().isoformat(timespec="seconds"),
+        },
+    )
 
 
 def _log(run_id, rows):
@@ -83,13 +89,21 @@ def _log(run_id, rows):
 
 def _summary(run_id, passed):
     task, stamp = runs.split_run_id(run_id)
-    _write(os.path.join(runs.summary_dir(), "%s_%s.json" % (task, stamp)),
-           {"task_id": task, "run_timestamp": stamp, "passed_overall": passed,
-            "total_fix_attempts": 3, "duration_seconds": 22,
-            "provenance": {"provider": "gemini", "model": "gemini-3.5-flash-lite"}})
+    _write(
+        os.path.join(runs.summary_dir(), "%s_%s.json" % (task, stamp)),
+        {
+            "task_id": task,
+            "run_timestamp": stamp,
+            "passed_overall": passed,
+            "total_fix_attempts": 3,
+            "duration_seconds": 22,
+            "provenance": {"provider": "gemini", "model": "gemini-3.5-flash-lite"},
+        },
+    )
 
 
 # ------------------------------------------------------------- the run id ----
+
 
 def test_the_run_id_is_the_string_every_artefact_already_uses():
     run_id = runs.make_run_id("CALC_TAX", "20260910_120000")
@@ -97,10 +111,18 @@ def test_the_run_id_is_the_string_every_artefact_already_uses():
     assert runs.split_run_id(run_id) == ("CALC_TAX", "20260910_120000")
 
 
-@pytest.mark.parametrize("bad", [
-    "", "CALC_TAX", "CALC_TAX_2026", "CALC_TAX_20260910", "20260910_120000",
-    "../../etc/passwd", "CALC_TAX_20260910_12000",
-])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "",
+        "CALC_TAX",
+        "CALC_TAX_2026",
+        "CALC_TAX_20260910",
+        "20260910_120000",
+        "../../etc/passwd",
+        "CALC_TAX_20260910_12000",
+    ],
+)
 def test_a_string_that_is_not_a_run_id_is_refused(bad):
     assert runs.split_run_id(bad) == (None, None)
 
@@ -112,6 +134,7 @@ def test_status_of_a_malformed_id_says_so_rather_than_raising():
 
 
 # --------------------------------------------------------------- states ------
+
 
 def test_a_run_with_a_live_process_and_no_summary_is_running(project, monkeypatch):
     run_id = "CALC_TAX_20260910_120000"
@@ -154,14 +177,23 @@ def test_a_run_nobody_started_is_unknown(project):
 
 # -------------------------------------------------------------- progress -----
 
+
 def test_progress_comes_from_the_log_the_run_writes(project, monkeypatch):
     run_id = "CALC_TAX_20260910_120000"
     _record(run_id, pid=1)
-    _log(run_id, [
-        {"ts": "2026-09-10T12:00:01", "stage": "integration", "action": "tests_generated"},
-        {"ts": "2026-09-10T12:00:09", "stage": "integration", "action": "test_run",
-         "iteration": 2, "status": "failed"},
-    ])
+    _log(
+        run_id,
+        [
+            {"ts": "2026-09-10T12:00:01", "stage": "integration", "action": "tests_generated"},
+            {
+                "ts": "2026-09-10T12:00:09",
+                "stage": "integration",
+                "action": "test_run",
+                "iteration": 2,
+                "status": "failed",
+            },
+        ],
+    )
     monkeypatch.setattr(runs, "_alive", lambda pid: True)
     p = runs.status(run_id)["progress"]
     assert p["events"] == 2
@@ -182,7 +214,7 @@ def test_a_half_written_line_does_not_break_progress(project, monkeypatch):
     path = os.path.join(runs.log_dir(), "transactions_%s_%s.jsonl" % (task, stamp))
     with io.open(path, "w", encoding="utf-8", newline="\n") as handle:
         handle.write(json.dumps({"action": "tests_generated", "stage": "unit"}) + "\n")
-        handle.write('{"action": "test_ru')          # torn write
+        handle.write('{"action": "test_ru')  # torn write
     monkeypatch.setattr(runs, "_alive", lambda pid: True)
     p = runs.status(run_id)["progress"]
     assert p["events"] == 1
@@ -206,6 +238,7 @@ def test_no_log_yet_is_empty_progress_not_an_error(project, monkeypatch):
 
 # ------------------------------------------------------------ listing --------
 
+
 def test_runs_are_listed_newest_first(project, monkeypatch):
     for stamp in ("20260910_090000", "20260910_120000", "20260909_235959"):
         _record("CALC_TAX_%s" % stamp, pid=1)
@@ -224,29 +257,32 @@ def test_listing_an_absent_directory_is_empty_rather_than_an_error(tmp_path, mon
 
 # ------------------------------------------------- the injected timestamp ----
 
+
 def test_the_orchestrator_accepts_a_timestamp_the_parent_chose(monkeypatch):
     """
     This is what makes a detached run addressable: the parent knows where the
     run will write before the run has written anything.
     """
     from qikly.orchestrator import orchestrator as o
+
     monkeypatch.setenv(o.RUN_TIMESTAMP_ENV, "20260910_120000")
     assert o._injected_run_timestamp() == "20260910_120000"
 
 
-@pytest.mark.parametrize("bad", ["", "bad", "../../etc", "2026091_120000",
-                                 "20260910_120000/../x"])
+@pytest.mark.parametrize("bad", ["", "bad", "../../etc", "2026091_120000", "20260910_120000/../x"])
 def test_a_timestamp_that_could_escape_the_output_tree_is_refused(monkeypatch, bad):
     """
     It becomes part of several file paths, so a separator in it would write
     outside the run's own directories.
     """
     from qikly.orchestrator import orchestrator as o
+
     monkeypatch.setenv(o.RUN_TIMESTAMP_ENV, bad)
     assert o._injected_run_timestamp() is None
 
 
 # ----------------------------------------------------- how it is launched ----
+
 
 def test_the_child_is_launched_without_a_console_window(monkeypatch, tmp_path):
     """
@@ -282,7 +318,8 @@ def test_the_child_is_launched_without_a_console_window(monkeypatch, tmp_path):
         assert flags & sp.CREATE_NO_WINDOW, "a console window would open"
         assert flags & sp.CREATE_NEW_PROCESS_GROUP, "closing the terminal would kill it"
         assert not flags & getattr(sp, "DETACHED_PROCESS", 0), (
-            "DETACHED_PROCESS makes CREATE_NO_WINDOW be ignored")
+            "DETACHED_PROCESS makes CREATE_NO_WINDOW be ignored"
+        )
     else:
         assert captured.get("start_new_session") is True
 
@@ -296,7 +333,8 @@ def test_the_child_gets_the_timestamp_the_parent_chose(monkeypatch, tmp_path):
         pid = 1234
 
     def fake_popen(cmd, **kwargs):
-        captured.update(kwargs); captured["cmd"] = cmd
+        captured.update(kwargs)
+        captured["cmd"] = cmd
         return _Proc()
 
     monkeypatch.setattr(runs.subprocess, "Popen", fake_popen)
@@ -312,6 +350,7 @@ def test_the_child_gets_the_timestamp_the_parent_chose(monkeypatch, tmp_path):
 
 # ------------------------------------------- a pid that is somebody else's ---
 
+
 def test_a_live_pid_that_has_written_nothing_for_ages_is_not_believed(project, monkeypatch):
     """
     `_alive` is the only signal separating running from stalled, and a pid gets
@@ -320,8 +359,9 @@ def test_a_live_pid_that_has_written_nothing_for_ages_is_not_believed(project, m
     this state exists to name would be hidden.
     """
     run_id = "CALC_TAX_20260910_120000"
-    old = (datetime.now().astimezone()
-           - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT + 60)).isoformat(timespec="seconds")
+    old = (
+        datetime.now().astimezone() - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT + 60)
+    ).isoformat(timespec="seconds")
     _record(run_id, pid=4242, started_at=old)
     monkeypatch.setattr(runs, "_alive", lambda pid: True)
     out = runs.status(run_id)
@@ -341,11 +381,20 @@ def test_a_run_that_is_quiet_but_recent_is_still_running(project, monkeypatch):
 def test_recent_log_activity_keeps_a_long_run_alive(project, monkeypatch):
     """Age is measured from the last transaction, not from the start."""
     run_id = "CALC_TAX_20260910_120000"
-    long_ago = (datetime.now().astimezone()
-                - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT * 3)).isoformat(timespec="seconds")
+    long_ago = (
+        datetime.now().astimezone() - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT * 3)
+    ).isoformat(timespec="seconds")
     _record(run_id, pid=4242, started_at=long_ago)
-    _log(run_id, [{"action": "test_run", "stage": "unit",
-                   "ts": datetime.now().isoformat(timespec="seconds")}])
+    _log(
+        run_id,
+        [
+            {
+                "action": "test_run",
+                "stage": "unit",
+                "ts": datetime.now().isoformat(timespec="seconds"),
+            }
+        ],
+    )
     monkeypatch.setattr(runs, "_alive", lambda pid: True)
     assert runs.status(run_id)["state"] == "running"
 
@@ -360,9 +409,21 @@ def test_an_unreadable_timestamp_never_turns_a_run_into_a_crash(project, monkeyp
 
 # --------------------------------------------------- hostile task ids --------
 
-@pytest.mark.parametrize("bad", [
-    "../../evil", "a/b", "a\b", "..", ".", "", None, 42, "with space",
-])
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "../../evil",
+        "a/b",
+        "a\b",
+        "..",
+        ".",
+        "",
+        None,
+        42,
+        "with space",
+    ],
+)
 def test_a_task_id_that_could_escape_the_output_tree_is_refused(bad):
     """
     It arrives straight from an MCP tool call and becomes part of several file
@@ -381,14 +442,14 @@ def test_ordinary_task_ids_still_work(good):
 
 def test_start_refuses_a_hostile_task_id_before_launching_anything(project, monkeypatch):
     launched = []
-    monkeypatch.setattr(runs.subprocess, "Popen",
-                        lambda *a, **k: launched.append(a) or None)
+    monkeypatch.setattr(runs.subprocess, "Popen", lambda *a, **k: launched.append(a) or None)
     with pytest.raises(runs.BadTaskId):
         runs.start("../../evil")
     assert not launched, "a process was started for a rejected task id"
 
 
 # ------------------------------------------------------ id collisions --------
+
 
 def test_two_starts_in_the_same_second_get_different_ids(project, monkeypatch):
     """
@@ -426,6 +487,7 @@ class _FrozenDatetime:
 
 # ------------------------------------------- what progress is allowed to say --
 
+
 def test_progress_copies_an_allowlist_and_not_the_whole_row(project):
     """
     A transaction row carries `failure` (whole pytest output), `fix` (the
@@ -440,14 +502,21 @@ def test_progress_copies_an_allowlist_and_not_the_whole_row(project):
     """
     run_id = "CALC_TAX_20260910_120000"
     _record(run_id, pid=4242)
-    _log(run_id, [{
-        "stage": "unit", "action": "test_run", "iteration": 2,
-        "ts": datetime.now().isoformat(timespec="seconds"),
-        "failure": "ZZLEAKFAILURE assert 0.19 == 0.2",
-        "fix": "ZZLEAKFIX the boundary must be inclusive at 100000",
-        "test_path": "outputs/tests/CALC_TAX/unit/test_unit.py",
-        "criteria_in_batch": 7,
-    }])
+    _log(
+        run_id,
+        [
+            {
+                "stage": "unit",
+                "action": "test_run",
+                "iteration": 2,
+                "ts": datetime.now().isoformat(timespec="seconds"),
+                "failure": "ZZLEAKFAILURE assert 0.19 == 0.2",
+                "fix": "ZZLEAKFIX the boundary must be inclusive at 100000",
+                "test_path": "outputs/tests/CALC_TAX/unit/test_unit.py",
+                "criteria_in_batch": 7,
+            }
+        ],
+    )
     monkey = runs.status(run_id)["progress"]
     assert monkey["stage"] == "unit" and monkey["iteration"] == 2
     blob = json.dumps(monkey)
@@ -462,15 +531,21 @@ def test_a_finished_runs_response_carries_no_free_text(project):
     """
     run_id = "CALC_TAX_20260910_120000"
     _record(run_id, pid=4242)
-    _write(os.path.join(runs.summary_dir(), "CALC_TAX_20260910_120000.json"),
-           {"passed_overall": True, "total_fix_attempts": 3,
-            "why": "ZZLEAKWHY because the criterion said 100000 was inclusive"})
+    _write(
+        os.path.join(runs.summary_dir(), "CALC_TAX_20260910_120000.json"),
+        {
+            "passed_overall": True,
+            "total_fix_attempts": 3,
+            "why": "ZZLEAKWHY because the criterion said 100000 was inclusive",
+        },
+    )
     out = runs.status(run_id)
     assert out["state"] == "passed"
     assert "ZZLEAKWHY" not in json.dumps(out, default=str)
 
 
 # ------------------------------------------ asking the OS about a process ----
+
 
 def test_a_broken_process_lookup_does_not_invent_a_crash(project, monkeypatch):
     """
@@ -527,6 +602,7 @@ def test_an_image_name_containing_a_comma_does_not_confuse_the_parser(project, m
 
 # ------------------------------------------ the moment before a pid exists ---
 
+
 def test_a_run_that_has_a_record_but_no_pid_yet_is_not_a_crash(project):
     """
     start() writes its record before launching, so there is a moment where the
@@ -537,10 +613,16 @@ def test_a_run_that_has_a_record_but_no_pid_yet_is_not_a_crash(project):
     """
     run_id = "CALC_TAX_20260910_120000"
     task, stamp = runs.split_run_id(run_id)
-    _write(os.path.join(runs.runs_dir(), run_id + ".json"),
-           {"run_id": run_id, "task_id": task, "run_timestamp": stamp,
+    _write(
+        os.path.join(runs.runs_dir(), run_id + ".json"),
+        {
+            "run_id": run_id,
+            "task_id": task,
+            "run_timestamp": stamp,
             "pid": None,
-            "started_at": datetime.now().astimezone().isoformat(timespec="seconds")})
+            "started_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        },
+    )
     assert runs.status(run_id)["state"] == "running"
 
 
@@ -552,11 +634,13 @@ def test_a_launch_that_never_completed_still_ends_up_stalled(project):
     """
     run_id = "CALC_TAX_20260910_120000"
     task, stamp = runs.split_run_id(run_id)
-    old = (datetime.now().astimezone()
-           - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT + 60)).isoformat(timespec="seconds")
-    _write(os.path.join(runs.runs_dir(), run_id + ".json"),
-           {"run_id": run_id, "task_id": task, "run_timestamp": stamp,
-            "pid": None, "started_at": old})
+    old = (
+        datetime.now().astimezone() - timedelta(seconds=runs.SILENCE_BEFORE_DOUBT + 60)
+    ).isoformat(timespec="seconds")
+    _write(
+        os.path.join(runs.runs_dir(), run_id + ".json"),
+        {"run_id": run_id, "task_id": task, "run_timestamp": stamp, "pid": None, "started_at": old},
+    )
     assert runs.status(run_id)["state"] == "stalled"
 
 
@@ -574,8 +658,7 @@ def test_start_writes_the_record_before_it_launches_anything(project, monkeypatc
         # The child is told which run it is through the environment, so the
         # record to look for can be named from the same value.
         stamp = k["env"]["QIKLY_RUN_TIMESTAMP"]
-        seen["record"] = _read(
-            os.path.join(runs.runs_dir(), "SPY_%s.json" % stamp))
+        seen["record"] = _read(os.path.join(runs.runs_dir(), "SPY_%s.json" % stamp))
         return Fake()
 
     monkeypatch.setattr(runs.subprocess, "Popen", spy)

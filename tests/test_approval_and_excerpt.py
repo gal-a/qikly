@@ -9,18 +9,16 @@ Both defaults are unchanged. Patches still apply, and files under the threshold
 are still loaded whole. What changed is that there is now a third option in
 each case, where before there was none.
 """
-import os
 
 import pytest
 
 from qikly import approval
 from qikly.agent_api.code_loader.code_loader import load_target_files
-from qikly.agent_api.code_loader.excerpt import (DEFAULT_MAX_CHARS,
-                                                 excerpt_source,
-                                                 relevant_names)
+from qikly.agent_api.code_loader.excerpt import DEFAULT_MAX_CHARS, excerpt_source, relevant_names
 
 
 # ============================================================ approval ======
+
 
 @pytest.fixture(autouse=True)
 def _default_mode(monkeypatch):
@@ -95,7 +93,7 @@ def test_the_review_screen_leads_with_the_counts(monkeypatch, capsys):
     """
     monkeypatch.setenv(approval.ENV_MODE, approval.REVIEW)
     monkeypatch.setattr("builtins.input", lambda *a: "n")
-    patch = ("--- a/x.py\n+++ b/x.py\n@@ -1 +1,2 @@\n" "-old\n+new\n+also new\n")
+    patch = "--- a/x.py\n+++ b/x.py\n@@ -1 +1,2 @@\n-old\n+new\n+also new\n"
     approval.decide(patch, "f1", "unit", 3)
     err = capsys.readouterr().err
     assert "+2 / -1" in err
@@ -247,8 +245,7 @@ def test_loading_with_context_excerpts_a_large_file(tmp_path):
     big.write_text(BIG + "\n# pad\n" * 4000, encoding="utf-8")
     assert len(big.read_text(encoding="utf-8")) > DEFAULT_MAX_CHARS
 
-    loaded = load_target_files(str(code_dir), [str(big)],
-                              context="compute_tax rounds wrongly")
+    loaded = load_target_files(str(code_dir), [str(big)], context="compute_tax rounds wrongly")
     assert 'float(row["amount"])' in loaded, "the relevant function was dropped"
     assert "def helper(a, b): ..." in loaded, "the irrelevant one was not collapsed"
 

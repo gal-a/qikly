@@ -20,6 +20,7 @@ before a run rather than after it.
     python -m qikly.orchestrator.tuning.trace_criteria --tasks ADAS_HEADWAY
     python -m qikly.orchestrator.tuning.trace_criteria --json coverage.json
 """
+
 import json
 import os
 import sys
@@ -48,8 +49,10 @@ def trace(task_id, tests_dir, stages=STAGES):
 def report(result):
     """One task's coverage, as a block a person reads in the terminal."""
     print("=" * 72)
-    print("  %s: %d tests across %d criteria"
-          % (result["task_id"], result["tests_total"], result["criteria_count"]))
+    print(
+        "  %s: %d tests across %d criteria"
+        % (result["task_id"], result["tests_total"], result["criteria_count"])
+    )
     print("=" * 72)
 
     for index, text in enumerate(result["criteria"], start=1):
@@ -60,31 +63,38 @@ def report(result):
 
     if result["uncovered"]:
         print()
-        print("  No test names criteria: %s"
-              % ", ".join(str(i) for i in result["uncovered"]))
+        print("  No test names criteria: %s" % ", ".join(str(i) for i in result["uncovered"]))
     if result["tests_untraced"]:
         print()
-        print("  Unlabelled tests (%d), the generator ignored the instruction:"
-              % len(result["tests_untraced"]))
+        print(
+            "  Unlabelled tests (%d), the generator ignored the instruction:"
+            % len(result["tests_untraced"])
+        )
         for where in result["tests_untraced"][:10]:
             print("    %s" % where)
         if len(result["tests_untraced"]) > 10:
             print("    ... and %d more" % (len(result["tests_untraced"]) - 10))
     if result["tests_requirements_only"]:
         print()
-        print("  From the requirements rather than a criterion: %d"
-              % len(result["tests_requirements_only"]))
+        print(
+            "  From the requirements rather than a criterion: %d"
+            % len(result["tests_requirements_only"])
+        )
     if result.get("tests_outside_supported_shape"):
         print()
-        print("  %d test(s) sit in a class or inside another function, which this"
-              % len(result["tests_outside_supported_shape"]))
+        print(
+            "  %d test(s) sit in a class or inside another function, which this"
+            % len(result["tests_outside_supported_shape"])
+        )
         print("  reader does not see, so they are missing from every count above:")
         for where in result["tests_outside_supported_shape"][:10]:
             print("    %s" % where)
     if result.get("markers_outside_docstrings"):
         print()
-        print("  %d Criteria: line(s) sit in a function body rather than a docstring,"
-              % result["markers_outside_docstrings"])
+        print(
+            "  %d Criteria: line(s) sit in a function body rather than a docstring,"
+            % result["markers_outside_docstrings"]
+        )
         print("  so they are dead code and are not counted.")
     if result["out_of_range"]:
         print()
@@ -100,8 +110,11 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(
         description="Map generated tests to the acceptance criteria they name. "
-                    "Reads suites already on disk and makes no model call.")
-    parser.add_argument("--tasks", help="comma-separated task ids; all tasks with suites if omitted")
+        "Reads suites already on disk and makes no model call."
+    )
+    parser.add_argument(
+        "--tasks", help="comma-separated task ids; all tasks with suites if omitted"
+    )
     parser.add_argument("--json", metavar="PATH", help="also write the full mapping as JSON")
     args = parser.parse_args(argv)
 

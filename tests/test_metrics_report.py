@@ -15,9 +15,9 @@ The second is that regression checks are not iterations. A stage re-runs
 earlier stages' tests after each fix, and counting those re-runs as iterations
 would roughly double the reported cost of every stage after the first.
 """
+
 from datetime import timedelta
 
-import pytest
 
 from qikly.orchestrator.reports import metrics_report as mr
 from qikly.orchestrator.reports import report as rp
@@ -33,9 +33,11 @@ def _test_run(status="pass", regression=False):
 
 # ------------------------------------------------- fix cycle outcomes ----
 
+
 def test_a_clean_cycle_is_applied():
-    assert mr._classify_fix_cycle_outcome(
-        _cycle("agent_fix_generated", "patch_created")) == "applied"
+    assert (
+        mr._classify_fix_cycle_outcome(_cycle("agent_fix_generated", "patch_created")) == "applied"
+    )
 
 
 def test_a_patch_that_did_not_apply_is_not_counted_as_applied():
@@ -43,20 +45,28 @@ def test_a_patch_that_did_not_apply_is_not_counted_as_applied():
     patch_created and patch_apply_failed appear together in exactly the case
     the report exists to surface. Order of the checks decides which wins.
     """
-    assert mr._classify_fix_cycle_outcome(
-        _cycle("patch_created", "patch_apply_failed")) == "apply_failed"
+    assert (
+        mr._classify_fix_cycle_outcome(_cycle("patch_created", "patch_apply_failed"))
+        == "apply_failed"
+    )
 
 
 def test_generation_failure_outranks_everything_else():
-    assert mr._classify_fix_cycle_outcome(
-        _cycle("fix_generation_failed", "patch_created")) == "generation_failed"
-    assert mr._classify_fix_cycle_outcome(
-        _cycle("patch_generation_failed", "patch_too_large")) == "generation_failed"
+    assert (
+        mr._classify_fix_cycle_outcome(_cycle("fix_generation_failed", "patch_created"))
+        == "generation_failed"
+    )
+    assert (
+        mr._classify_fix_cycle_outcome(_cycle("patch_generation_failed", "patch_too_large"))
+        == "generation_failed"
+    )
 
 
 def test_too_large_outranks_apply_failure():
-    assert mr._classify_fix_cycle_outcome(
-        _cycle("patch_too_large", "patch_apply_failed")) == "too_large"
+    assert (
+        mr._classify_fix_cycle_outcome(_cycle("patch_too_large", "patch_apply_failed"))
+        == "too_large"
+    )
 
 
 def test_a_cycle_that_produced_nothing_is_a_generation_failure():
@@ -73,8 +83,7 @@ def test_patch_outcomes_ignore_blocks_that_are_not_fix_cycles():
         {"type": "tests_generated", "steps": []},
     ]
     counts = mr.compute_patch_outcomes(blocks)
-    assert counts == {"applied": 1, "apply_failed": 1, "too_large": 0,
-                      "generation_failed": 0}
+    assert counts == {"applied": 1, "apply_failed": 1, "too_large": 0, "generation_failed": 0}
 
 
 def test_patch_outcomes_of_nothing_are_all_zero():
@@ -83,9 +92,13 @@ def test_patch_outcomes_of_nothing_are_all_zero():
 
 # ------------------------------------------------------------ duration ----
 
+
 def test_duration_spans_first_to_last_event():
-    events = [{"ts": "2026-08-26T10:00:00"}, {"ts": "2026-08-26T10:02:30"},
-              {"ts": "2026-08-26T10:41:07"}]
+    events = [
+        {"ts": "2026-08-26T10:00:00"},
+        {"ts": "2026-08-26T10:02:30"},
+        {"ts": "2026-08-26T10:41:07"},
+    ]
     assert mr.compute_duration(events) == timedelta(minutes=41, seconds=7)
 
 
@@ -112,16 +125,21 @@ def test_duration_formats_by_magnitude():
 
 # ------------------------------------------------------ stage details ----
 
+
 def test_regression_checks_are_not_counted_as_iterations():
     """
     Later stages re-run earlier stages' tests after every fix. Counting those
     as iterations roughly doubles the reported cost of every stage after the
     first.
     """
-    groups = {"system": [
-        _test_run("fail"), _test_run("pass"),
-        _test_run("pass", regression=True), _test_run("fail", regression=True),
-    ]}
+    groups = {
+        "system": [
+            _test_run("fail"),
+            _test_run("pass"),
+            _test_run("pass", regression=True),
+            _test_run("fail", regression=True),
+        ]
+    }
     d = mr.compute_stage_details(groups)["system"]
     assert d["iterations"] == 2
     assert d["regression_checks"] == 2
@@ -144,12 +162,12 @@ def test_a_stage_with_no_primary_run_did_not_pass_first_time():
 
 def test_stage_order_is_preserved():
     """The report presents stages in the order they ran, not alphabetically."""
-    groups = {"integration": [_test_run()], "system": [_test_run()],
-              "unit": [_test_run()]}
+    groups = {"integration": [_test_run()], "system": [_test_run()], "unit": [_test_run()]}
     assert list(mr.compute_stage_details(groups)) == ["integration", "system", "unit"]
 
 
 # -------------------------------------------------- timeline rendering ----
+
 
 def test_timeline_outcome_labels_follow_the_same_precedence():
     """

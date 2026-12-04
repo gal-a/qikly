@@ -15,19 +15,21 @@ reads each summary's own run_timestamp rather than parsing the filename,
 because both task_id and timestamp contain underscores and filename splitting
 is ambiguous the moment a task_id gains a part.
 """
+
 import json
 import os
 
-import pytest
 
 from qikly.orchestrator import run_all
 
 
 # --------------------------------------------------------- child env ----
 
+
 def test_the_package_parent_is_on_the_child_path():
     """Without this a clone fails on every stage after the first."""
     import qikly
+
     expected = os.path.dirname(os.path.dirname(os.path.abspath(qikly.__file__)))
     env = run_all._subprocess_env()
     assert env["PYTHONPATH"].split(os.pathsep)[0] == expected
@@ -63,6 +65,7 @@ def test_the_parent_environment_is_not_mutated(monkeypatch):
 
 # ------------------------------------------------------- timestamps ----
 
+
 def _summary(tmp_path, name, payload):
     p = tmp_path / name
     p.write_text(json.dumps(payload), encoding="utf-8")
@@ -76,10 +79,10 @@ def test_timestamps_come_from_the_file_contents_not_the_name(tmp_path):
     plausible looking string.
     """
     paths = [
-        _summary(tmp_path, "ETL_NAME_SPLIT_20260826_120000.json",
-                 {"run_timestamp": "20260826_120000"}),
-        _summary(tmp_path, "CALC_TAX_20260826_130000.json",
-                 {"run_timestamp": "20260826_130000"}),
+        _summary(
+            tmp_path, "ETL_NAME_SPLIT_20260826_120000.json", {"run_timestamp": "20260826_120000"}
+        ),
+        _summary(tmp_path, "CALC_TAX_20260826_130000.json", {"run_timestamp": "20260826_130000"}),
     ]
     assert run_all._run_timestamps_from(paths) == {"20260826_120000", "20260826_130000"}
 
@@ -121,12 +124,14 @@ def test_no_files_is_an_empty_set(tmp_path):
 
 # ------------------------------------------------------------ stages ----
 
+
 def test_a_failing_stage_reports_its_code_and_does_not_raise(capsys):
     """
     A sweep runs reporting stages after the run stages. If a failure in one
     aborted the sweep, a single bad task would cost every other task's report.
     """
     import sys
+
     code = run_all._run_stage("probe", [sys.executable, "-c", "raise SystemExit(3)"])
     assert code == 3
     assert "exited with code 3" in capsys.readouterr().out
@@ -134,12 +139,14 @@ def test_a_failing_stage_reports_its_code_and_does_not_raise(capsys):
 
 def test_a_passing_stage_returns_zero_quietly(capsys):
     import sys
+
     code = run_all._run_stage("probe", [sys.executable, "-c", "pass"])
     assert code == 0
     assert "exited with code" not in capsys.readouterr().out
 
 
 # ------------------------------------------- a stage that cannot progress ----
+
 
 def test_three_identical_patches_is_stuck():
     """
@@ -244,6 +251,7 @@ def test_the_generation_progress_lines_do_not_prefix_the_task_twice():
 
 # ------------------------------------------- what produced these numbers ----
 
+
 def test_a_run_summary_records_what_produced_it():
     """
     A convergence rate is a property of a configuration as much as of a tool.
@@ -280,7 +288,8 @@ def test_recording_provenance_never_costs_the_run(monkeypatch):
 
     monkeypatch.setattr(
         "qikly.orchestrator.orchestrator.load_settings",
-        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("settings unreadable")))
+        lambda *a, **k: (_ for _ in ()).throw(RuntimeError("settings unreadable")),
+    )
     p = run_summary._provenance()
     assert "recorded_at" in p, "the timestamp survives even when settings do not"
 

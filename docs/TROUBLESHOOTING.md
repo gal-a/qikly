@@ -329,9 +329,9 @@ python -m qikly.orchestrator.run_all --tasks <MY_TASKS> --repeat 10 \
 ```
 
 That writes an aggregate with a confidence interval instead of a pass count.
-Ten runs is usually enough to tell a real difference from noise, and it is
-worth knowing that at n=10 the intervals are wide: this project has measured
-the same unchanged task at 72% and then 90% on consecutive sweeps.
+Ten runs shows roughly how often a task converges, but at n=10 the intervals
+are wide: this project has measured the same unchanged task at 72% and then
+90% on consecutive sweeps. Telling two versions apart takes far more runs.
 
 If a change looks like an improvement after one run, it is not yet evidence of
 anything.

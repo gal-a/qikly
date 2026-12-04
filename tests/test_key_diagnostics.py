@@ -18,6 +18,7 @@ Two behaviours come out of that, and they are deliberately different in kind:
 The split matters. A refusal that has aged badly costs the user their whole
 run; a hint that has aged badly costs a sentence. So shape never refuses.
 """
+
 import os
 
 import pytest
@@ -27,11 +28,11 @@ from qikly.agent_api.providers import router as R
 
 
 REAL_SHAPES = [
-    "AIza" + "b" * 35,          # Google AI Studio, older format, 39
-    "AQ.Ab8" + "c" * 47,        # Google AI Studio, newer format, 53
-    "sk-proj-" + "d" * 40,      # OpenAI
+    "AIza" + "b" * 35,  # Google AI Studio, older format, 39
+    "AQ.Ab8" + "c" * 47,  # Google AI Studio, newer format, 53
+    "sk-proj-" + "d" * 40,  # OpenAI
     "sk-ant-api03-" + "e" * 40,  # Anthropic
-    "gem-key",                  # the short fakes the rest of the suite uses
+    "gem-key",  # the short fakes the rest of the suite uses
     "x",
 ]
 
@@ -46,22 +47,26 @@ def _forget_source(monkeypatch):
 
 # --------------------------------------------------------------- defect ----
 
+
 @pytest.mark.parametrize("value", REAL_SHAPES)
 def test_a_usable_key_has_no_defect(value):
     assert keys.defect(value) is None
 
 
-@pytest.mark.parametrize("value,phrase", [
-    (" AIzaxxxx", "whitespace"),
-    ("AIzaxxxx ", "whitespace"),
-    ("\tAIzaxxxx", "whitespace"),
-    ('"AIzaxxxx"', "quotes"),
-    ("'AIzaxxxx'", "quotes"),
-    ("﻿AIzaxxxx", "byte order mark"),
-    ("AIza\x00xxxx", "control character"),
-    ("AIza xxxx", "space"),
-    ("AIzaxxxxé", "non-ASCII"),
-])
+@pytest.mark.parametrize(
+    "value,phrase",
+    [
+        (" AIzaxxxx", "whitespace"),
+        ("AIzaxxxx ", "whitespace"),
+        ("\tAIzaxxxx", "whitespace"),
+        ('"AIzaxxxx"', "quotes"),
+        ("'AIzaxxxx'", "quotes"),
+        ("﻿AIzaxxxx", "byte order mark"),
+        ("AIza\x00xxxx", "control character"),
+        ("AIza xxxx", "space"),
+        ("AIzaxxxxé", "non-ASCII"),
+    ],
+)
 def test_characters_no_key_ever_contains_are_named(value, phrase):
     problem = keys.defect(value)
     assert problem is not None
@@ -88,6 +93,7 @@ def test_the_release_day_key_is_not_refused():
 
 # ------------------------------------------------------------ refusal ------
 
+
 def test_a_defective_key_is_refused_before_any_model_call(monkeypatch):
     for name in ("API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(name, raising=False)
@@ -110,6 +116,7 @@ def test_a_defective_generic_key_names_api_key(monkeypatch):
 
 # ------------------------------------------------------------- source ------
 
+
 def test_the_source_variable_is_remembered(monkeypatch):
     for name in ("API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.delenv(name, raising=False)
@@ -126,6 +133,7 @@ def test_a_preset_generic_key_is_recorded_as_its_own_source(monkeypatch):
 
 
 # ---------------------------------------------------------- auth hint ------
+
 
 def test_the_hint_names_the_variable_the_key_came_from(monkeypatch):
     """The regression. The message used to say API_KEY unconditionally."""
@@ -193,15 +201,16 @@ def test_no_provider_still_mentions_the_wrong_variable():
     is banned from the package outright.
     """
     import pathlib
+
     root = pathlib.Path(R.__file__).resolve().parent
     offenders = [
-        p.name for p in root.glob("*.py")
-        if "check API_KEY" in p.read_text(encoding="utf-8")
+        p.name for p in root.glob("*.py") if "check API_KEY" in p.read_text(encoding="utf-8")
     ]
     assert offenders == [], f"these still hardcode the wrong variable: {offenders}"
 
 
 # ------------------------------------------- across the process boundary ----
+
 
 def test_the_source_travels_to_a_child_process(monkeypatch):
     """
