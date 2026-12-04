@@ -105,6 +105,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
+        "skipped": result.get("skipped", 0) if scored else 0,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
         "misses": misses,
@@ -168,13 +169,21 @@ def _count(n, word):
 def _sample_lines(document):
     """A line saying this was a sample, when more faults were possible."""
     planted, possible = document.get("attempted") or 0, document.get("possible") or 0
+    left_out = document.get("skipped") or 0
+    out = []
+    if left_out:
+        out += [
+            "",
+            f"{left_out} {'fault was' if left_out == 1 else 'faults were'} left out "
+            f"because the code marks them to skip.",
+        ]
     if planted and possible > planted:
-        return [
+        out += [
             "",
             f"A sample: {planted} of {possible} possible faults were planted. "
             f"{_code('--score-mutants ' + str(possible))} plants them all.",
         ]
-    return []
+    return out
 
 
 def comment(document):

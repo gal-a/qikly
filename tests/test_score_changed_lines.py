@@ -536,3 +536,8 @@ def test_the_json_carries_the_counts_the_sample_line_uses():
     }
     document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
     assert (document["possible"], document["attempted"]) == (50, 12)
+
+
+def test_the_comment_and_json_say_when_faults_were_left_out():
+    assert "2 faults were left out" in so.comment(_document(skipped=2))
+    assert "left out" not in so.comment(_document(skipped=0))

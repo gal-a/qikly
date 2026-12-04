@@ -671,5 +671,42 @@ def test_the_changed_lines_path_skips_marked_lines_too():
 
 def test_the_report_counts_the_faults_it_skipped():
     result = _two_fault_result(skipped=3)
-    assert "3 possible faults were not planted" in ms.render(result, [])
-    assert "not planted" not in ms.render(_two_fault_result(skipped=0), [])
+    assert "3 faults were left out" in ms.render(result, [])
+    assert "left out" not in ms.render(_two_fault_result(skipped=0), [])
+
+
+def test_a_marker_on_the_last_line_of_a_wrapped_statement_covers_the_statement():
+    source = "x = max(\n    1,\n    2,\n)  # qikly: skip\ny = 5\n"
+    lines, dropped = _planted_lines(source)
+    assert not lines & {1, 2, 3, 4} and dropped
+    assert 5 in lines
+
+
+def test_a_marker_on_a_wrapped_signature_skips_the_function():
+    source = (
+        "def f(\n    a=1,\n):  # qikly: skip\n    return a > 2\n\n\ndef g(a=3):\n    return a > 4\n"
+    )
+    lines, _ = _planted_lines(source)
+    assert not lines & {1, 2, 3, 4}
+    assert 7 in lines or 8 in lines
+
+
+def test_a_marker_on_an_if_header_skips_only_the_header():
+    source = "def f(x):\n    if x > 1:  # qikly: skip\n        return x + 2\n    return 0\n"
+    lines, _ = _planted_lines(source)
+    assert 2 not in lines and 3 in lines
+
+
+def test_the_marker_must_be_the_whole_phrase():
+    assert ms.skipped_lines("x = 1  # qikly: skipped? no\n") == set()
+    assert ms.skipped_lines("x = 1  #qikly:skip\n") == {1}
+    assert ms.skipped_lines("x = 1  # not a marker\n") == set()
+
+
+def test_a_run_where_every_fault_is_marked_says_so(tmp_path, monkeypatch, capsys):
+    (tmp_path / "a.py").write_text("x = 1 + 2  # qikly: skip\n", encoding="utf-8")
+    target = ms.Target("a.py", [(str(tmp_path / "a.py"), "a.py")], ["tests"], str(tmp_path))
+    monkeypatch.setattr(ms, "score", lambda *a, **k: None)
+    ms.run(target, invoked_from=str(tmp_path))
+    out = capsys.readouterr().out
+    assert "nothing to score" in out and "left out" in out and "no Python files" not in out

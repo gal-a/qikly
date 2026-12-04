@@ -358,16 +358,18 @@ def _inside(path, directory):
         return False
 
 
-SKIP_MARKERS = ("qikly: skip", "pragma: no mutate")
+SKIP_MARKER = re.compile(r"#\s*(?:qikly:\s*skip|pragma:\s*no mutate)(?![\w])")
 
 
 def skipped_lines(source):
     """
     The line numbers no fault is planted on: lines whose comment says
     `# qikly: skip` (or `# pragma: no mutate`, which mutmut users already
-    write), the whole of a function or class when the comment is on its `def`
-    or `class` line, and the signatures of `@overload` functions, which are
-    type annotations that never run.
+    write); the whole statement when the comment is on any line of a simple
+    statement, and the header when it is on any line of an `if`, `for` or
+    `while` header; the whole of a function or class when the comment is on
+    any line of its signature or decorators; and the whole of any definition
+    decorated `@overload` (or `x.overload`), whose signatures never run.
     """
     import io
     import tokenize
@@ -375,7 +377,7 @@ def skipped_lines(source):
     marked = set()
     try:
         for token in tokenize.generate_tokens(io.StringIO(source).readline):
-            if token.type == tokenize.COMMENT and any(m in token.string for m in SKIP_MARKERS):
+            if token.type == tokenize.COMMENT and SKIP_MARKER.search(token.string):
                 marked.add(token.start[0])
     except (tokenize.TokenError, IndentationError, SyntaxError):
         pass
@@ -385,15 +387,23 @@ def skipped_lines(source):
         return marked
     out = set(marked)
     for node in ast.walk(tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            continue
-        first = min([node.lineno] + [d.lineno for d in node.decorator_list])
-        overload = any(
-            (d.id if isinstance(d, ast.Name) else getattr(d, "attr", None)) == "overload"
-            for d in node.decorator_list
-        )
-        if overload or marked & set(range(first, node.lineno + 1)):
-            out.update(range(first, (node.end_lineno or node.lineno) + 1))
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+            overload = any(
+                (d.id if isinstance(d, ast.Name) else getattr(d, "attr", None)) == "overload"
+                for d in node.decorator_list
+            )
+            signature_end = max(node.lineno, node.body[0].lineno - 1) if node.body else node.lineno
+            if overload or marked & set(range(first, signature_end + 1)):
+                out.update(range(first, (node.end_lineno or node.lineno) + 1))
+        elif isinstance(node, ast.stmt):
+            body = getattr(node, "body", None)
+            if isinstance(body, list) and body:
+                span = range(node.lineno, max(node.lineno, body[0].lineno - 1) + 1)
+            else:
+                span = range(node.lineno, (node.end_lineno or node.lineno) + 1)
+            if marked & set(span):
+                out.update(span)
     return out
 
 
@@ -1443,10 +1453,22 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+def _skipped_everywhere(target):
+    """How many faults the skip markers left out, for a run with nothing else to plant."""
+    left_out = []
+    for path, _ in target.files:
+        try:
+            with open(path, encoding="utf-8-sig", errors="replace") as handle:
+                sites(handle.read(), left_out)
+        except (OSError, SyntaxError, ValueError):
+            continue
+    return len(left_out)
+
+
 def skip_note(count):
     """One sentence for the faults left out because the code said to skip them."""
     return (
-        f"{count} possible {'fault was' if count == 1 else 'faults were'} not planted: "
+        f"{count} {'fault was' if count == 1 else 'faults were'} left out: "
         f"the line is marked `# qikly: skip` or `# pragma: no mutate`, or sits in an "
         f"`@overload` signature."
     )
@@ -1937,7 +1959,10 @@ def run(
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
-        if target.task_id is None:
+        left_out = _skipped_everywhere(target)
+        if left_out:
+            print(f"[{task_id}] nothing to score: " + skip_note(left_out))
+        elif target.task_id is None:
             print(
                 f"[{task_id}] nothing to score: no Python files to mutate, "
                 f"or no tests at the path given."
