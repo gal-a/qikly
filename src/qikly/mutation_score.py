@@ -955,7 +955,7 @@ def _marker_line(source):
     return at
 
 
-def _unreached(workspace, target, env=None, trace=None):
+def _unreached(workspace, target, env=None, trace=None, timeout=None):
     """
     The scored files the suite never executed, found by watching it once.
 
@@ -1020,7 +1020,10 @@ def _unreached(workspace, target, env=None, trace=None):
             watching["QIKLY_TRACE_FILES"] = json.dumps(
                 [r.replace("\\", "/") for _, r in target.files]
             )
-        if _suite_verdict(workspace, target, watching, plugin=tuple(plugins)) != "pass":
+        if (
+            _suite_verdict(workspace, target, watching, plugin=tuple(plugins), timeout=timeout)
+            != "pass"
+        ):
             return None
         if trace is not None:
             try:
@@ -1597,6 +1600,13 @@ def _make_copies(workspace, tmp, env, workers):
     copies, envs = [workspace], [env]
     for number in range(1, workers):
         other = os.path.join(tmp, f"ws{number}")
+        # A fresh name if an earlier set left a folder behind: a delete that
+        # half failed (a test's server still holding a file open on Windows)
+        # must not turn into a crash here.
+        extra = 0
+        while os.path.exists(other):
+            extra += 1
+            other = os.path.join(tmp, f"ws{number}_{extra}")
         shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
         copies.append(other)
         envs.append(_moved_env(env, workspace, other))
@@ -1627,7 +1637,11 @@ def _check_together(workspace, tmp, target, env, workers, trace=None):
     watch_env = _moved_env(env, workspace, watch)
     began = time.monotonic()
     with ThreadPoolExecutor(max_workers=workers + 1) as pool:
-        watching = pool.submit(_unreached, watch, target, watch_env, trace)
+        # With the same limit as the copies: a suite that hangs on untouched
+        # code must be reported as stuck, not waited on for ever.
+        watching = pool.submit(
+            _unreached, watch, target, watch_env, trace, suite_limit(BASELINE_TIMEOUT)
+        )
         together = list(
             pool.map(
                 lambda i: _suite_verdict(
@@ -1643,7 +1657,13 @@ def _check_together(workspace, tmp, target, env, workers, trace=None):
             shutil.rmtree(folder, ignore_errors=True)
         return None
     shutil.rmtree(watch, ignore_errors=True)
-    return copies, envs, time.monotonic() - began, unreached
+    seconds = time.monotonic() - began
+    if unreached is None:
+        # The watching run did not pass beside the copies. That may be the
+        # extra copy running at once, not the marker, so ask again alone, as
+        # the old order did, before reading None as "unknown".
+        unreached = _unreached(workspace, target, env, trace)
+    return copies, envs, seconds, unreached
 
 
 def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None):
@@ -1661,8 +1681,8 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, w
     Each copy keeps the rules a single workspace has: one fault planted at a
     time in it, the original restored after, and every __pycache__ in it
     deleted before each run (PYTHONDONTWRITEBYTECODE stays set as well). The
-    copies are taken after the watching run has restored the originals, and
-    without any __pycache__, so no copy starts from a cache another wrote.
+    copies are taken from the untouched workspace, and without any
+    __pycache__, so no copy starts from a cache another wrote.
     """
     import queue
     import time
