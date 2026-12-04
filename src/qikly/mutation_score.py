@@ -1602,6 +1602,23 @@ def sampled(planted, possible):
     )
 
 
+def unscorable_note(unscorable, attempted):
+    """
+    One sentence for faults that stopped pytest from running the tests at all,
+    or "" when there were none. A fault in code that runs as the package loads,
+    such as a metaclass, breaks collection, so there is no verdict: it is in
+    neither the caught nor the missed count, and without this line the planted
+    faults add up to fewer than the run says it planted.
+    """
+    if not unscorable or not attempted:
+        return ""
+    return (
+        f"{unscorable} of the {attempted} planted faults stopped pytest from running your "
+        f"tests at all, usually because the fault is in code that runs when the package is "
+        f"imported. They are in neither count above."
+    )
+
+
 def kinds_note(kinds):
     """One sentence saying extra kinds of fault were planted, so the score is not the default one."""
     if not kinds:
@@ -1702,6 +1719,8 @@ def render(result, gaps):
             lines += [note, ""]
         if result.get("kinds"):
             lines += [kinds_note(result["kinds"]), ""]
+        if result.get("unscorable"):
+            lines += [unscorable_note(result["unscorable"], result.get("attempted")), ""]
         if result.get("skipped"):
             lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
@@ -2233,6 +2252,8 @@ def run(
         print(f"[{task_id}] {skip_note(result['skipped'])}")
     if total and result.get("kinds"):
         print(f"[{task_id}] {kinds_note(result['kinds'])}")
+    if total and result.get("unscorable"):
+        print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
     # Not with --changed-since: the command already said how many of the
     # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))

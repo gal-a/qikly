@@ -200,6 +200,13 @@ def _sample_lines(document):
     planted, possible = document.get("attempted") or 0, document.get("possible") or 0
     left_out = document.get("skipped") or 0
     out = []
+    stopped = document.get("unscorable") or 0
+    if stopped and planted:
+        out += [
+            "",
+            f"{stopped} of the {planted} planted faults stopped pytest from running the "
+            f"tests at all, so they are in neither count.",
+        ]
     if left_out:
         out += [
             "",
