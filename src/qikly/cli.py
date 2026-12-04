@@ -1029,6 +1029,16 @@ def _parse_args():
         "full run of your suite, so this is the time it takes.",
     )
     parser.add_argument(
+        "--score-kinds",
+        default=None,
+        metavar="KINDS",
+        help="With --score: also plant these kinds of fault, as a comma-separated "
+        "list of arguments (a call made without one of its arguments), none (a "
+        "value replaced by None) and strings (a string's text changed), or all. "
+        "Off by default, so scores stay comparable with earlier ones; the "
+        "report says when they are on.",
+    )
+    parser.add_argument(
         "--score-exhaustive",
         action="store_true",
         help="With --score: plant every fault qikly can find in the code, "
@@ -2093,6 +2103,23 @@ def _do_score(args):
             file=sys.stderr,
         )
         return 2
+    kinds = ()
+    if args.score_kinds is not None:
+        from qikly.mutation import EXTRA_FAMILIES
+
+        asked = [k.strip().lower() for k in args.score_kinds.split(",") if k.strip()]
+        if asked == ["all"]:
+            asked = list(EXTRA_FAMILIES)
+        wrong = [k for k in asked if k not in EXTRA_FAMILIES]
+        if wrong or not asked:
+            print(
+                f"--score-kinds takes arguments, none, strings or all, not "
+                f"{args.score_kinds!r}, as in: qikly --score pricing.py "
+                f"--with-tests tests/ --score-kinds arguments,none",
+                file=sys.stderr,
+            )
+            return 2
+        kinds = tuple(k for k in EXTRA_FAMILIES if k in asked)
     if args.score_exhaustive and args.score_mutants is not None:
         print(
             "--score-exhaustive plants every fault, so --score-mutants has "
@@ -2112,6 +2139,8 @@ def _do_score(args):
     ):
         if value:
             again += [flag, pasteable(value, INVOKED_FROM) if flag != "--changed-since" else value]
+    if kinds:
+        again += ["--score-kinds", ",".join(kinds)]
     record = {"command": " ".join(again)}
     quiet = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
     with quiet:
@@ -2125,6 +2154,7 @@ def _do_score(args):
             since=args.changed_since,
             record=record,
             exhaustive=args.score_exhaustive,
+            kinds=kinds,
         )
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
@@ -2166,6 +2196,7 @@ def _do_score_suite(
     since=None,
     record=None,
     exhaustive=False,
+    kinds=(),
 ):
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2319,7 +2350,7 @@ def _do_score_suite(
                     continue
                 try:
                     with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                        on_changes += len(sites_on(handle.read(), changed[where]))
+                        on_changes += len(sites_on(handle.read(), changed[where], None, kinds))
                 except SyntaxError as exc:
                     return failed(
                         f"{os.path.basename(path)}, line {exc.lineno}, does not "
@@ -2356,6 +2387,7 @@ def _do_score_suite(
                     os.path.isdir(code),
                     workers=workers,
                     exhaustive=exhaustive,
+                    kinds=kinds,
                 )
             except (start.Stop, EOFError, KeyboardInterrupt):
                 print("\nStopped before anything was planted.")
@@ -2389,6 +2421,7 @@ def _do_score_suite(
                 changed=changed,
                 since=since if changed is not None else None,
                 record=record,
+                kinds=kinds,
             )
         except Exception as exc:
             message = (
@@ -3862,6 +3895,12 @@ def main():
             "qikly --score-suite --tasks CALC_TAX --score-mutants 8",
         ),
         (
+            "--score-kinds",
+            args.score_kinds is not None,
+            "--score",
+            "qikly --score pricing.py --with-tests tests/ --score-kinds arguments",
+        ),
+        (
             "--score-exhaustive",
             bool(args.score_exhaustive),
             "--score",
@@ -3945,6 +3984,7 @@ def main():
             "--score-mutants": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-seed": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-exhaustive": bool(args.score_code),
+            "--score-kinds": bool(args.score_code),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
             "--changed-since": bool(args.score_code),
             "--max-missed": bool(args.score_code),

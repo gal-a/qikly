@@ -102,6 +102,153 @@ def _reads_as(name):
 
 
 FAMILIES = ("arithmetic", "validation")
+
+# Three more kinds of fault, planted only when asked for (`--score-kinds`), because a
+# default family would reorder the seeded sample and move every score made before it.
+# A blind judging of mutmut's survivors found each worth a different amount, so each
+# keeps the changes judged to matter and leaves out the ones that did not:
+#   arguments  an argument dropped from a call
+#   none       a value replaced by None
+#   strings    a string's text changed
+EXTRA_FAMILIES = ("arguments", "none", "strings")
+
+_LOG_ATTRS = frozenset(
+    (
+        "debug",
+        "info",
+        "warning",
+        "warn",
+        "error",
+        "critical",
+        "exception",
+        "log",
+        "format",
+        "getLogger",
+    )
+)
+
+
+def _is_message_call(node):
+    """print, logging, warnings.warn and str.format: text for a reader, not behaviour."""
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id in ("print", "warn")
+    return isinstance(func, ast.Attribute) and func.attr in _LOG_ATTRS
+
+
+def _is_super_init(node):
+    func = node.func
+    return (
+        isinstance(func, ast.Attribute)
+        and isinstance(func.value, ast.Call)
+        and isinstance(func.value.func, ast.Name)
+        and func.value.func.id == "super"
+    )
+
+
+def _is_none(node):
+    return isinstance(node, ast.Constant) and node.value is None
+
+
+def _local_functions(tree):
+    """name -> the one def in this module it can mean, or None when two share a name.
+
+    A class name stands for its __init__, so `Row(row, tags=tags)` can be checked."""
+    found = {}
+
+    def add(name, fn, method):
+        found[name] = None if name in found else (fn, method)
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    add(item.name, item, True)
+                    if item.name == "__init__":
+                        add(node.name, item, True)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name not in found:
+                found[node.name] = (node, False)
+    return found
+
+
+def _callee_name(node):
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id
+    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
+        if func.value.id in ("self", "cls"):
+            return func.attr
+    return None
+
+
+def _positional_defaults(fn, method):
+    """For each positional parameter the call fills, whether it has a default."""
+    args = fn.args
+    params = list(args.posonlyargs) + list(args.args)
+    if method and params and params[0].arg in ("self", "cls"):
+        params = params[1:]
+    start = len(params) - len(args.defaults)
+    return [i >= start for i in range(len(params))]
+
+
+def _keyword_default(fn, name):
+    """The default expression of a parameter taken by keyword, or None."""
+    args = fn.args
+    params = list(args.posonlyargs) + list(args.args)
+    offset = len(params) - len(args.defaults)
+    for i, p in enumerate(params):
+        if p.arg == name and i >= offset:
+            return args.defaults[i - offset]
+    for p, default in zip(args.kwonlyargs, args.kw_defaults):
+        if p.arg == name and default is not None:
+            return default
+    return None
+
+
+def _removable_arguments(node, local):
+    """[(kind, index)] of the arguments of this call whose removal changes behaviour.
+
+    A keyword argument can always go unless it is None or the parameter's own default.
+    A positional one goes only when it is the last, and the callee is defined in this
+    module with a default for that parameter: otherwise dropping it is a TypeError that
+    any test running the line catches, which says nothing about what the suite checks."""
+    if _is_message_call(node) or _is_super_init(node):
+        return []
+    found = local.get(_callee_name(node)) if local is not None else None
+    out = []
+    for i, kw in enumerate(node.keywords):
+        if kw.arg is None or _is_none(kw.value):
+            continue
+        if found:
+            default = _keyword_default(found[0], kw.arg)
+            if default is not None and ast.dump(default) == ast.dump(kw.value):
+                continue
+        out.append(("kw", i))
+    if (
+        found
+        and node.args
+        and not any(isinstance(a, ast.Starred) for a in node.args)
+        and not _is_none(node.args[-1])
+    ):
+        defaults = _positional_defaults(*found)
+        last = len(node.args) - 1
+        if last < len(defaults) and defaults[last]:
+            out.append(("pos", last))
+    return out
+
+
+def _none_target(node):
+    """A value worth replacing with None: not a constant, a message, or an empty container."""
+    if isinstance(node, (ast.Constant, ast.JoinedStr, ast.Starred, ast.Lambda)):
+        return False
+    if isinstance(node, (ast.List, ast.Tuple, ast.Set)) and not node.elts:
+        return False
+    if isinstance(node, ast.Dict) and not node.keys:
+        return False
+    return True
+
+
 # "behaviour" is planted only on the lines a pull request changes (`--changed-since`),
 # which is where a change that touched only a `not` or a returned value used to read as
 # "nothing to score". On a whole module most of its faults are caught by any test that
@@ -235,10 +382,51 @@ class _Mutator(ast.NodeTransformer):
         self.applied = None
         self.spans = []
         self.redundant = {}
+        self.local = None
 
     def visit_Module(self, node):
         self.redundant = _redundant_anchors(node)
+        self.local = _local_functions(node) if self.family == "arguments" else None
         self.generic_visit(node)
+        return node
+
+    def visit_FunctionDef(self, node):
+        # A __repr__ or __str__ is text for a reader: nothing in it is worth changing.
+        if self.family in ("none", "strings") and node.name in ("__repr__", "__str__"):
+            return node
+        self.generic_visit(node)
+        return node
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_JoinedStr(self, node):
+        # An f-string is a message; its literal parts are not worth changing.
+        if self.family in ("none", "strings"):
+            return node
+        self.generic_visit(node)
+        return node
+
+    def visit_Expr(self, node):
+        # A docstring, or a bare string, is documentation.
+        if (
+            self.family == "strings"
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        ):
+            return node
+        self.generic_visit(node)
+        return node
+
+    def visit_Assign(self, node):
+        self.generic_visit(node)
+        if (
+            self.family == "none"
+            and len(node.targets) == 1
+            and isinstance(node.targets[0], (ast.Name, ast.Attribute, ast.Subscript))
+            and _none_target(node.value)
+        ):
+            if self._hit("assigned value replaced by None", node, over=node.value):
+                node.value = ast.copy_location(ast.Constant(value=None), node.value)
         return node
 
     def _hit(self, kind, node=None, over=None):
@@ -289,6 +477,11 @@ class _Mutator(ast.NodeTransformer):
 
     # ------------------------------------------------------- both ----------
     def visit_Constant(self, node):
+        if self.family == "strings":
+            if isinstance(node.value, str) and node.value.strip():
+                if self._hit("string text changed", node):
+                    return ast.copy_location(ast.Constant(value="XX" + node.value + "XX"), node)
+            return node
         if self.family == "arithmetic":
             if isinstance(node.value, bool):
                 if self._hit(f"bool {node.value} -> {not node.value}", node):
@@ -329,7 +522,34 @@ class _Mutator(ast.NodeTransformer):
         return node
 
     def visit_Call(self, node):
+        if self.family in ("none", "strings") and (_is_message_call(node) or _is_super_init(node)):
+            return node
         self.generic_visit(node)
+        if self.family == "arguments":
+            for kind, i in _removable_arguments(node, self.local):
+                if kind == "kw":
+                    name = node.keywords[i].arg
+                    if self._hit(f"argument `{name}` removed from a call", node):
+                        del node.keywords[i]
+                        return node
+                elif self._hit("last argument removed from a call", node):
+                    node.args.pop()
+                    return node
+            return node
+        if self.family == "none":
+            for i, arg in enumerate(node.args):
+                if _none_target(arg) and self._hit("argument replaced by None", node, over=arg):
+                    node.args[i] = ast.copy_location(ast.Constant(value=None), arg)
+                    return node
+            for kw in node.keywords:
+                if (
+                    kw.arg is not None
+                    and _none_target(kw.value)
+                    and self._hit(f"argument `{kw.arg}` replaced by None", node, over=kw.value)
+                ):
+                    kw.value = ast.copy_location(ast.Constant(value=None), kw.value)
+                    return node
+            return node
         if self.family != "validation":
             return node
         # x.strip() -> x, so one code path stops normalising while others do.

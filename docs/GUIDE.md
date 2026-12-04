@@ -22,6 +22,14 @@ detail, the data, running, output, configuration, CI and the feature list. The
   so, and a different seed plants the same ones. `--score --score-exhaustive`
   lifts the limits and plants every fault qikly can find, after saying how long
   that will take; it cannot be combined with `--score-mutants`.
+- `--score-kinds arguments,none,strings` (or `all`) also plants three more kinds
+  of fault: a call made without one of its arguments, a value replaced by `None`,
+  and a string's text changed. They are off by default, because adding them
+  changes which faults a seed picks and so every score taken before. Each leaves
+  out the changes that proved to be noise: an argument equal to its default,
+  logging and `print` calls, `super().__init__`, messages in `raise`, f-strings,
+  docstrings and `__repr__`. The report says when they were planted, and a score
+  with them is not comparable with one without.
 - A change no test could notice can be marked so it is not planted again. Put
   `# qikly: skip` (or mutmut's `# pragma: no mutate`, written exactly so) on any
   line of a statement to skip that statement, on an `if` or `for` header to skip
