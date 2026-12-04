@@ -1052,6 +1052,17 @@ def _parse_args():
         "alone, it falls back to one at a time and says so.",
     )
     parser.add_argument(
+        "--score-select",
+        action="store_true",
+        help="Experimental, with --score: run one traced pass of your tests first, "
+        "then try each planted fault against only the tests that call the "
+        "function it is in (and every test that starts a process or reads "
+        "your source). A fault in a function no test calls is reported as "
+        "missed without a run. Much faster on a slow suite; the verdicts "
+        "should match a normal score, and the report says how many faults ran "
+        "fewer tests.",
+    )
+    parser.add_argument(
         "--changed-since",
         metavar="REF",
         default=None,
@@ -2110,6 +2121,7 @@ def _do_score(args):
             workers=args.score_workers,
             since=args.changed_since,
             record=record,
+            select=args.score_select,
         )
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
@@ -2142,7 +2154,15 @@ def _do_score(args):
 
 
 def _do_score_suite(
-    tasks, mutants, seed, code=None, tests=None, workers=None, since=None, record=None
+    tasks,
+    mutants,
+    seed,
+    code=None,
+    tests=None,
+    workers=None,
+    since=None,
+    record=None,
+    select=False,
 ):
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2365,6 +2385,7 @@ def _do_score_suite(
                 changed=changed,
                 since=since if changed is not None else None,
                 record=record,
+                select=select,
             )
         except Exception as exc:
             message = (
@@ -3849,6 +3870,12 @@ def main():
             "--score-suite, or --score with --with-tests",
             "qikly --score pricing.py --with-tests tests/ --score-workers 2",
         ),
+        (
+            "--score-select",
+            args.score_select,
+            "--score",
+            "qikly --score pricing.py --with-tests tests/ --score-select",
+        ),
         # Found by the audit of the fix above, which is the point of auditing
         # a fix: the same unguarded fallthrough, in the sibling flag nobody
         # thought to check. Given alone it reached the ordinary run path and
@@ -3915,6 +3942,7 @@ def main():
             "--score-mutants": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-seed": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
+            "--score-select": bool(args.score_code),
             "--changed-since": bool(args.score_code),
             "--max-missed": bool(args.score_code),
             "--artifacts-url": bool(args.pr_comment),

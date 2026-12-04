@@ -645,7 +645,7 @@ def _drop_bytecode(workspace):
             dirs.remove("__pycache__")
 
 
-def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
+def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, only_files=None):
     """
     "pass", "fail" or "error" for the suite in this workspace.
 
@@ -654,11 +654,18 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
     suite at all, usually a collection error. Reading anything non-zero as
     "the suite noticed" credits a mutant that broke collection as a fault
     caught, when no assertion ever ran.
+
+    `only_files`, test files relative to the workspace, replaces the suite's
+    folders: pytest then collects just those, which is most of the saving when
+    a few tests are picked from a large suite.
     """
+    plugins = [plugin] if isinstance(plugin, str) else list(plugin or [])
     _drop_bytecode(workspace)
-    for directory in target.suites:
-        where = os.path.join(workspace, directory)
-        if not os.path.exists(where):
+    wanted = [only_files] if only_files else [[d] for d in target.suites]
+    for group in wanted:
+        where = [os.path.join(workspace, d) for d in group]
+        where = [w for w in where if os.path.exists(w)]
+        if not where:
             continue
         try:
             result = subprocess.run(
@@ -666,7 +673,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                     sys.executable,
                     "-m",
                     "pytest",
-                    where,
+                    *where,
                     "-q",
                     "--tb=no",
                     # Stop at the first failing test: one is enough for "fail", and
@@ -683,7 +690,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                     "-p",
                     "no:cacheprovider",
                 ]
-                + (["-p", plugin] if plugin else []),
+                + [x for name in plugins for x in ("-p", name)],
                 cwd=workspace,
                 capture_output=True,
                 text=True,
@@ -791,6 +798,122 @@ _WATCH_PLUGIN = (
 )
 
 
+# Records, for each test, which functions of the scored files it called, so a
+# fault can be tried against only the tests that run the function it is in.
+# Calls made while collecting, in fixtures, or by the plugin's own hooks go to
+# `shared`: they ran for every test, so a fault there is tried against all of
+# them. A test that starts a process, or reads a scored source file, is
+# `opaque`: what it exercises cannot be seen, so it is always run.
+_TRACE_PLUGIN = r"""
+import json, os, sys, threading
+import pytest
+
+OUT = os.environ.get("QIKLY_TRACE_OUT")
+ROOT = os.path.normcase(os.path.realpath(os.environ.get("QIKLY_TRACE_ROOT", "."))) + os.sep
+SCORED = set(json.loads(os.environ.get("QIKLY_TRACE_FILES", "[]")))
+SOURCES = {os.path.normcase(os.path.realpath(os.path.join(ROOT, *r.split("/")))) for r in SCORED}
+state = {"phase": None, "test": None}
+per_test, shared, opaque, order, seen = {}, set(), set(), [], {}
+
+
+def _relative(filename):
+    hit = seen.get(filename, 0)
+    if hit == 0:
+        real = os.path.normcase(os.path.realpath(filename))
+        hit = real[len(ROOT):].replace(os.sep, "/") if real.startswith(ROOT) else None
+        if hit not in SCORED:
+            hit = None
+        seen[filename] = hit
+    return hit
+
+
+def prof(frame, event, arg):
+    if event != "call":
+        return
+    code = frame.f_code
+    rel = _relative(code.co_filename)
+    if rel is None:
+        return
+    key = (rel, code.co_firstlineno)
+    if state["phase"] == "call" and state["test"] is not None:
+        per_test.setdefault(state["test"], set()).add(key)
+    else:
+        shared.add(key)
+
+
+_SPAWN = ("subprocess.Popen", "os.system", "os.fork", "os.forkpty", "winapi.CreateProcess")
+
+
+def audit(event, args):
+    test = state["test"]
+    if test is None:
+        return
+    if event in _SPAWN or event.startswith(("os.exec", "os.spawn", "os.posix_spawn")):
+        opaque.add(test)
+    elif event == "open" and args and isinstance(args[0], (str, bytes, os.PathLike)):
+        try:
+            name = os.fsdecode(args[0])
+        except Exception:
+            return
+        if os.path.normcase(os.path.realpath(name)) in SOURCES:
+            opaque.add(test)
+
+
+sys.addaudithook(audit)
+sys.setprofile(prof)
+threading.setprofile(prof)
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_protocol(item, nextitem):
+    state["test"] = item.nodeid
+    order.append(item.nodeid)
+    yield
+    state["test"] = None
+    state["phase"] = None
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_call(item):
+    state["phase"] = "call"
+    yield
+    state["phase"] = "after"
+
+
+def pytest_sessionfinish(session, exitstatus):
+    sys.setprofile(None)
+    threading.setprofile(None)
+    if not OUT:
+        return
+    with open(OUT, "w", encoding="utf-8") as handle:
+        json.dump(
+            {
+                "order": order,
+                "per_test": {k: sorted(v) for k, v in per_test.items()},
+                "shared": sorted(shared),
+                "opaque": sorted(opaque),
+            },
+            handle,
+        )
+"""
+
+# Keeps only the tests a fault is to be tried against.
+_SELECT_PLUGIN = r"""
+import json, os
+
+
+def pytest_collection_modifyitems(config, items):
+    path = os.environ.get("QIKLY_SELECT")
+    if not path:
+        return
+    with open(path, encoding="utf-8") as handle:
+        keep = set(json.load(handle))
+    gone = [i for i in items if i.nodeid not in keep]
+    config.hook.pytest_deselected(items=gone)
+    items[:] = [i for i in items if i.nodeid in keep]
+"""
+
+
 def _marker_line(source):
     """
     The 0-based line index the marker goes before, as early as Python allows.
@@ -832,7 +955,7 @@ def _marker_line(source):
     return at
 
 
-def _unreached(workspace, target, env=None):
+def _unreached(workspace, target, env=None, trace=None):
     """
     The scored files the suite never executed, found by watching it once.
 
@@ -876,6 +999,14 @@ def _unreached(workspace, target, env=None):
                 handle.write(bom + b"".join(chunks))
         with open(os.path.join(marks, "_qikly_watch.py"), "w", encoding="utf-8") as handle:
             handle.write(_WATCH_PLUGIN)
+        plugins = ["_qikly_watch"]
+        trace_out = os.path.join(marks, "trace.json")
+        if trace is not None:
+            import json
+
+            with open(os.path.join(marks, "_qikly_trace.py"), "w", encoding="utf-8") as handle:
+                handle.write(_TRACE_PLUGIN)
+            plugins.append("_qikly_trace")
         loaded_list = os.path.join(marks, "loaded.txt")
         # The marks directory holds only the plugin, so putting it first on
         # the path cannot shadow anything the suite imports.
@@ -883,8 +1014,20 @@ def _unreached(workspace, target, env=None):
         existing = watching.get("PYTHONPATH", "")
         watching["PYTHONPATH"] = os.pathsep.join([marks] + ([existing] if existing else []))
         watching["QIKLY_LOADED"] = loaded_list
-        if _suite_verdict(workspace, target, watching, plugin="_qikly_watch") != "pass":
+        if trace is not None:
+            watching["QIKLY_TRACE_OUT"] = trace_out
+            watching["QIKLY_TRACE_ROOT"] = workspace
+            watching["QIKLY_TRACE_FILES"] = json.dumps(
+                [r.replace("\\", "/") for _, r in target.files]
+            )
+        if _suite_verdict(workspace, target, watching, plugin=tuple(plugins)) != "pass":
             return None
+        if trace is not None:
+            try:
+                with open(trace_out, encoding="utf-8") as handle:
+                    trace.update(json.load(handle))
+            except (OSError, ValueError):
+                trace.clear()
         try:
             with open(loaded_list, encoding="utf-8") as handle:
                 loaded = set(handle.read().splitlines())
@@ -957,7 +1100,15 @@ class NeverRan(ValueError):
     """The suite passed without running the code being scored."""
 
 
-def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT, workers=1, changed=None):
+def score(
+    target,
+    mutants=DEFAULT_MUTANTS,
+    seed=None,
+    code_root=CODE_ROOT,
+    workers=1,
+    changed=None,
+    select=False,
+):
     """
     Plant faults one at a time and report which the suite caught.
 
@@ -984,16 +1135,16 @@ def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT, worke
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     try:
-        result = _score_once(target, mutants, seed, code_root, workers, changed)
+        result = _score_once(target, mutants, seed, code_root, workers, changed, select)
     except ValueError:
         # NeverRan, or the wider copy tripping the file-count limit. Either
         # way the plain root is still worth trying, and if it fails too its
         # own error is the one the reader needs.
         if fallback is None:
             raise
-        return _score_once(fallback, mutants, seed, code_root, workers, changed)
+        return _score_once(fallback, mutants, seed, code_root, workers, changed, select)
     if result is not None and not result["baseline"] and fallback is not None:
-        wider = _score_once(fallback, mutants, seed, code_root, workers, changed)
+        wider = _score_once(fallback, mutants, seed, code_root, workers, changed, select)
         if wider is not None and wider["baseline"]:
             return wider
     return result
@@ -1026,7 +1177,7 @@ def _generated_suite_task(target):
     return None
 
 
-def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
+def _score_once(target, mutants, seed, code_root, workers=1, changed=None, select=False):
     files = target.files
     if not target:
         return None
@@ -1050,7 +1201,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
             where = key(path)
             found = sites_on(source, changed[where], dropped) if where in changed else []
         for family, index, described in found:
-            candidates.append((path, relative, source, family, index, described))
+            candidates.append((path, relative, source, family, index, described, None))
     if not candidates:
         return None
 
@@ -1074,7 +1225,20 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         import time
 
         workers = max(1, min(int(workers or 1), len(candidates)))
-        early = _check_together(workspace, tmp, target, env, workers) if workers > 1 else None
+        trace = {} if select else None
+        if select:
+            # Where the selection plugin lives, and where each fault's list goes.
+            select_dir = os.path.join(tmp, "select")
+            os.makedirs(select_dir)
+            with open(os.path.join(select_dir, "_qikly_select.py"), "w", encoding="utf-8") as h:
+                h.write(_SELECT_PLUGIN)
+            existing = env.get("PYTHONPATH", "")
+            env = dict(env)
+            env["PYTHONPATH"] = os.pathsep.join([select_dir] + ([existing] if existing else []))
+            env["QIKLY_SELECT_DIR"] = select_dir
+        early = (
+            _check_together(workspace, tmp, target, env, workers, trace) if workers > 1 else None
+        )
         if early is not None:
             baseline_passed, stuck = True, False
             fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * early[2])
@@ -1105,7 +1269,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
 
         # A green baseline is not enough on its own: a suite that imports an
         # installed copy also passes, and then reports every mutant missed.
-        unreached = early[3] if early is not None else _unreached(workspace, target, env)
+        unreached = early[3] if early is not None else _unreached(workspace, target, env, trace)
         unverified = unreached is None
         unreached = unreached or []
         if unreached and len(unreached) == len(files):
@@ -1136,6 +1300,21 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         # really is untested. Named, so its misses are not read as weak tests.
         never_ran = sorted(unreached)
 
+        if trace:
+            from qikly.mutation import site_spans
+
+            selector = Selector(trace, target.files)
+            spans = {}
+            chosen = []
+            for path, relative, source, family, index, described, _ in candidates:
+                if (path, family) not in spans:
+                    spans[(path, family)] = site_spans(source, family)
+                span = spans[(path, family)][index]
+                chosen.append(
+                    (path, relative, source, family, index, described)
+                    + (selector.pick(relative, source, span),)
+                )
+            candidates = chosen
         fell_back = False
         verdicts = None
         if workers > 1:
@@ -1159,7 +1338,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         # Tallied in the sampled order whatever order the runs finished in,
         # so a parallel score and a sequential one list the same faults the
         # same way.
-        for (path, relative, source, family, index, described), verdict in zip(
+        for (path, relative, source, family, index, described, _), verdict in zip(
             candidates, verdicts
         ):
             if verdict is None:
@@ -1216,6 +1395,8 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         "site_files": site_files,
         "sites": site_count,
         "attempted": len(candidates),
+        "selected": bool(trace),
+        "ran_fewer_tests": sum(1 for c in candidates if c[6] is not None),
         "skipped": len(dropped),
         "workers": workers,
         "parallel_fallback": fell_back,
@@ -1232,6 +1413,98 @@ def default_workers():
     return max(1, min(4, os.cpu_count() or 1))
 
 
+class Selector(object):
+    """
+    Which tests to try a fault against, from one traced run of the suite.
+
+    A fault inside a function is tried against the tests that called that
+    function, plus every test that starts a process or reads the source
+    (they cannot be seen), and a fault in code that ran at import, in a
+    fixture, or outside any function is tried against every test. A function
+    no test called gets no run at all: nothing can notice it.
+    """
+
+    def __init__(self, trace, files):
+        self.order = trace.get("order") or []
+        self.shared = {tuple(k) for k in trace.get("shared") or []}
+        self.opaque = set(trace.get("opaque") or [])
+        self.called = {}
+        for test, keys in (trace.get("per_test") or {}).items():
+            for key in keys:
+                self.called.setdefault(tuple(key), set()).add(test)
+        self.files = files
+
+    @staticmethod
+    def scopes(source):
+        """[(first line of the code, first body line, last line)] for each function."""
+        import ast
+
+        out = []
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+                out.append((first, node.body[0].lineno, node.end_lineno))
+            elif isinstance(node, ast.Lambda):
+                out.append((node.lineno, node.lineno, node.end_lineno))
+        return out
+
+    def pick(self, relative, source, span):
+        """None to run every test, else the node ids to run (possibly none)."""
+        if not self.order or span is None:
+            return None
+        rel = relative.replace("\\", "/")
+        first, last = span
+        inner = None
+        for scope in self.scopes(source):
+            if scope[1] <= first and last <= scope[2]:
+                if inner is None or scope[1] >= inner[1]:
+                    inner = scope
+        if inner is None:
+            return None
+        # The watching run had the marker's lines added near the top of each file.
+        at = _marker_line(source)
+        recorded = inner[0] if inner[0] <= at else inner[0] + len(MARKER.splitlines())
+        key = (rel, recorded)
+        if key in self.shared:
+            return None
+        chosen = self.called.get(key, set()) | self.opaque
+        return [t for t in self.order if t in chosen]
+
+
+def _selected_verdict(workspace, target, env, fault_timeout, picked):
+    """The suite's verdict with only the `picked` tests, or the whole suite when that goes wrong."""
+    import json
+    import tempfile
+
+    if not picked:
+        # No test calls the function and none can hide a call to it.
+        return "pass"
+    fd, listing = tempfile.mkstemp(suffix=".json", dir=env.get("QIKLY_SELECT_DIR"))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(picked, handle)
+        chosen = dict(env)
+        chosen["QIKLY_SELECT"] = listing
+        verdict = _suite_verdict(
+            workspace,
+            target,
+            chosen,
+            plugin="_qikly_select",
+            timeout=fault_timeout,
+            only_files=sorted({t.split("::")[0] for t in picked}),
+        )
+    finally:
+        try:
+            os.remove(listing)
+        except OSError:
+            pass
+    if verdict == "error":
+        # Nothing was collected, or the plugin did not load: say nothing
+        # that the whole suite would not.
+        return _suite_verdict(workspace, target, env, timeout=fault_timeout)
+    return verdict
+
+
 def _plant_one(workspace, target, env, candidate, fault_timeout):
     """
     Plant one fault in this workspace, run the suite, put the original back.
@@ -1240,7 +1513,7 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     run goes through _suite_verdict, which deletes every __pycache__ in this
     workspace first, so the bytecode rule holds in each copy on its own.
     """
-    path, relative, source, family, index, described = candidate
+    path, relative, source, family, index, described, picked = candidate
     mutant, _ = make_mutant(source, index, family)
     if mutant is None:
         return None
@@ -1248,6 +1521,8 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     try:
         with open(planted, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(mutant)
+        if picked is not None:
+            return _selected_verdict(workspace, target, env, fault_timeout, picked)
         return _suite_verdict(workspace, target, env, timeout=fault_timeout)
     finally:
         shutil.copy2(path, planted)
@@ -1328,7 +1603,7 @@ def _make_copies(workspace, tmp, env, workers):
     return copies, envs
 
 
-def _check_together(workspace, tmp, target, env, workers):
+def _check_together(workspace, tmp, target, env, workers, trace=None):
     """
     The suite's control runs and the watching run, all at once.
 
@@ -1352,7 +1627,7 @@ def _check_together(workspace, tmp, target, env, workers):
     watch_env = _moved_env(env, workspace, watch)
     began = time.monotonic()
     with ThreadPoolExecutor(max_workers=workers + 1) as pool:
-        watching = pool.submit(_unreached, watch, target, watch_env)
+        watching = pool.submit(_unreached, watch, target, watch_env, trace)
         together = list(
             pool.map(
                 lambda i: _suite_verdict(
@@ -2055,6 +2330,7 @@ def run(
     changed=None,
     since=None,
     record=None,
+    select=False,
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -2066,7 +2342,9 @@ def run(
         target = from_task(target)
     task_id = target.label
 
-    result = score(target, mutants=mutants, seed=seed, workers=workers, changed=changed)
+    result = score(
+        target, mutants=mutants, seed=seed, workers=workers, changed=changed, select=select
+    )
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
