@@ -464,7 +464,7 @@ def auto_tests(code, cwd=None):
 QUICK_ENOUGH = 300  # seconds of scoring before the user is asked first
 
 
-def how_many(console, target, tests, cwd, many, workers=1):
+def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False):
     """
     (faults it could plant, faults to plant): every one up to the cap, fewer
     when the suite is slow. With a fixed 12, `--score` said 9 of 12 missed
@@ -473,13 +473,13 @@ def how_many(console, target, tests, cwd, many, workers=1):
     from qikly import mutation_score as ms
 
     sites = sum(len(ms.sites(_read(path))) for path, _ in target.files)
-    planted = min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
+    planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
-        planted = _fit_to_time(console, tests, cwd, planted, workers)
+        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive)
     return sites, planted
 
 
-def _fit_to_time(console, tests, cwd, planted, workers=1):
+def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
     """
     How many faults to plant, given how long the suite takes. Every fault
     runs the whole suite once, and tabulate's folder ran for over an hour
@@ -533,6 +533,15 @@ def _fit_to_time(console, tests, cwd, planted, workers=1):
         )
 
     if total <= QUICK_ENOUGH:
+        return planted
+    if exhaustive:
+        # Asked for every fault: say what it costs, never shrink it.
+        console.say(
+            f"Your tests take about {alone:.0f} seconds to run, and each "
+            f"planted fault runs them once"
+            + (f", {workers} at a time" if workers > 1 else "")
+            + f", so all {planted} will take about {minutes(total)}."
+        )
         return planted
     sample = min(planted, max(12, int(QUICK_ENOUGH / each)))
     console.say(
