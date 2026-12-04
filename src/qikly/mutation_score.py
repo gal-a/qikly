@@ -832,7 +832,7 @@ def _marker_line(source):
     return at
 
 
-def _unreached(workspace, target, env=None):
+def _unreached(workspace, target, env=None, timeout=None):
     """
     The scored files the suite never executed, found by watching it once.
 
@@ -883,7 +883,10 @@ def _unreached(workspace, target, env=None):
         existing = watching.get("PYTHONPATH", "")
         watching["PYTHONPATH"] = os.pathsep.join([marks] + ([existing] if existing else []))
         watching["QIKLY_LOADED"] = loaded_list
-        if _suite_verdict(workspace, target, watching, plugin="_qikly_watch") != "pass":
+        if (
+            _suite_verdict(workspace, target, watching, plugin="_qikly_watch", timeout=timeout)
+            != "pass"
+        ):
             return None
         try:
             with open(loaded_list, encoding="utf-8") as handle:
@@ -1073,17 +1076,23 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         env = _suite_env(workspace, target)
         import time
 
-        baseline_began = time.monotonic()
-        try:
-            baseline_passed = _suite_passes(
-                workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
-            )
-            stuck = False
-        except _Stuck:
-            baseline_passed, stuck = False, True
-        # Each fault gets ten times the untouched suite's time, and at least
-        # a minute: slower than that, it is stuck rather than slow.
-        fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * (time.monotonic() - baseline_began))
+        workers = max(1, min(int(workers or 1), len(candidates)))
+        early = _check_together(workspace, tmp, target, env, workers) if workers > 1 else None
+        if early is not None:
+            baseline_passed, stuck = True, False
+            fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * early[2])
+        else:
+            baseline_began = time.monotonic()
+            try:
+                baseline_passed = _suite_passes(
+                    workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
+                )
+                stuck = False
+            except _Stuck:
+                baseline_passed, stuck = False, True
+            # Each fault gets ten times the untouched suite's time, and at least
+            # a minute: slower than that, it is stuck rather than slow.
+            fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * (time.monotonic() - baseline_began))
         timed_out = 0
         if not baseline_passed:
             return {
@@ -1099,7 +1108,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
 
         # A green baseline is not enough on its own: a suite that imports an
         # installed copy also passes, and then reports every mutant missed.
-        unreached = _unreached(workspace, target, env)
+        unreached = early[3] if early is not None else _unreached(workspace, target, env)
         unverified = unreached is None
         unreached = unreached or []
         if unreached and len(unreached) == len(files):
@@ -1130,12 +1139,11 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         # really is untested. Named, so its misses are not read as weak tests.
         never_ran = sorted(unreached)
 
-        workers = max(1, min(int(workers or 1), len(candidates)))
         fell_back = False
         verdicts = None
         if workers > 1:
             verdicts, fault_timeout = _plant_in_parallel(
-                workspace, tmp, target, env, candidates, fault_timeout, workers
+                workspace, tmp, target, env, candidates, fault_timeout, workers, ready=early
             )
             if verdicts is None:
                 fell_back = True
@@ -1312,7 +1320,76 @@ def _moved_env(env, old, new):
     return env
 
 
-def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers):
+def _make_copies(workspace, tmp, env, workers):
+    """The workspace and `workers - 1` more copies of it, with an environment for each."""
+    copies, envs = [workspace], [env]
+    for number in range(1, workers):
+        other = os.path.join(tmp, f"ws{number}")
+        # A fresh name if an earlier set left a folder behind: a delete that
+        # half failed (a test's server still holding a file open on Windows)
+        # must not turn into a crash here.
+        extra = 0
+        while os.path.exists(other):
+            extra += 1
+            other = os.path.join(tmp, f"ws{number}_{extra}")
+        shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
+        copies.append(other)
+        envs.append(_moved_env(env, workspace, other))
+    return copies, envs
+
+
+def _check_together(workspace, tmp, target, env, workers):
+    """
+    The suite's control runs and the watching run, all at once.
+
+    They used to go one after another: the suite alone, the suite again with
+    the files watched, then every copy at once. On a suite that takes five
+    minutes that was a quarter of an hour before the first fault. Here the
+    watching run goes in a copy of its own beside the copies that each run
+    the suite untouched, so the wait is about one run of the suite.
+
+    Returns (copies, environments, seconds, files never run), or None when
+    any copy did not pass cleanly. The caller then takes the old order, which
+    runs the suite alone and so can tell "the suite fails" from "the suite
+    fails when run side by side".
+    """
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+
+    copies, envs = _make_copies(workspace, tmp, env, workers)
+    watch = os.path.join(tmp, "ws_watch")
+    shutil.copytree(workspace, watch, ignore=shutil.ignore_patterns("__pycache__"))
+    watch_env = _moved_env(env, workspace, watch)
+    began = time.monotonic()
+    with ThreadPoolExecutor(max_workers=workers + 1) as pool:
+        # With the same limit as the copies: a suite that hangs on untouched
+        # code must be reported as stuck, not waited on for ever.
+        watching = pool.submit(_unreached, watch, target, watch_env, suite_limit(BASELINE_TIMEOUT))
+        together = list(
+            pool.map(
+                lambda i: _suite_verdict(
+                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                ),
+                range(workers),
+            )
+        )
+        unreached = watching.result()
+    if any(v != "pass" for v in together):
+        # The old order makes its own copies, in the same places.
+        for folder in copies[1:] + [watch]:
+            shutil.rmtree(folder, ignore_errors=True)
+        return None
+    shutil.rmtree(watch, ignore_errors=True)
+    seconds = time.monotonic() - began
+    if unreached is None:
+        # The watching run did not pass beside the copies. That may be the
+        # extra copy running at once, not the marker, so ask again alone, as
+        # the old order did, before reading None as "unknown".
+        unreached = _unreached(workspace, target, env)
+    return copies, envs, seconds, unreached
+
+
+def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None):
     """
     Several faults at once, each in its own copy of the workspace.
 
@@ -1327,39 +1404,36 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, w
     Each copy keeps the rules a single workspace has: one fault planted at a
     time in it, the original restored after, and every __pycache__ in it
     deleted before each run (PYTHONDONTWRITEBYTECODE stays set as well). The
-    copies are taken after the watching run has restored the originals, and
-    without any __pycache__, so no copy starts from a cache another wrote.
+    copies are taken from the untouched workspace, and without any
+    __pycache__, so no copy starts from a cache another wrote.
     """
     import queue
     import time
     from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-    copies, envs = [workspace], [env]
-    for number in range(1, workers):
-        other = os.path.join(tmp, f"ws{number}")
-        shutil.copytree(workspace, other, ignore=shutil.ignore_patterns("__pycache__"))
-        copies.append(other)
-        envs.append(_moved_env(env, workspace, other))
+    copies, envs = (ready[0], ready[1]) if ready else _make_copies(workspace, tmp, env, workers)
 
     with ThreadPoolExecutor(max_workers=workers) as pool:
         # The control again, every copy at once. A suite that binds a fixed
         # port or writes a fixed file outside its folder fails here, on
         # untouched code, before any fault is credited to it.
-        began = time.monotonic()
-        together = list(
-            pool.map(
-                lambda i: _suite_verdict(
-                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
-                ),
-                range(workers),
+        # Not again when `_check_together` has just done it.
+        if not ready:
+            began = time.monotonic()
+            together = list(
+                pool.map(
+                    lambda i: _suite_verdict(
+                        copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                    ),
+                    range(workers),
+                )
             )
-        )
-        if any(v != "pass" for v in together):
-            return None, fault_timeout
-        # Runs side by side are slower than one alone, so the limit is ten
-        # times the slower of the two baselines: a fault is not called stuck
-        # because the machine was busy.
-        fault_timeout = max(fault_timeout, 10 * (time.monotonic() - began))
+            if any(v != "pass" for v in together):
+                return None, fault_timeout
+            # Runs side by side are slower than one alone, so the limit is ten
+            # times the slower of the two baselines: a fault is not called stuck
+            # because the machine was busy.
+            fault_timeout = max(fault_timeout, 10 * (time.monotonic() - began))
 
         free = queue.Queue()
         for i in range(workers):
