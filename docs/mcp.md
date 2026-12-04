@@ -39,7 +39,7 @@ how it finds your tasks, and it is the same rule the CLI follows.
 
 ## One-click install, and which editors have it
 
-The README badge installs into **VS Code**. It writes the `uvx` command above,
+The README link installs into **VS Code**. It writes the `uvx` command above,
 so it needs uv and installs nothing itself. The same redirect serves Insiders
 from its own host:
 

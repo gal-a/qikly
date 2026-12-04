@@ -242,7 +242,7 @@ rather than the paid one.
 
 ## What `--demo` looks like
 
-The last row of [Other ways in](https://github.com/gal-a/qikly#other-ways-in), in full. It needs a
+The first row of [Other ways in](https://github.com/gal-a/qikly#other-ways-in), in full. It needs a
 provider key:
 
 ```bash
@@ -523,3 +523,128 @@ left holding afterwards.
 | **PR comments** | `--pr-comment` renders the latest run as markdown; the template workflow updates one comment in place rather than adding many |
 | **Pre-commit hook** | `qikly-validate`, the free check, so a hook never bills you for typing `git commit` |
 | **GitHub Action** | `gal-a/qikly@v0.6.8`, uploading the suite, the code and the JUnit XML |
+
+## The task file, step by step
+
+1. **`--score` scores the tests you have.** It plants faults in a copy of your
+   code, one at a time, and names the ones your tests did not notice, each as
+   a question about behaviour nothing checks. It finds your tests itself: the
+   `test_*.py` and `*_test.py` files that import your code, searched from the
+   project root. To name them instead, add `--with-tests tests/`. No model is
+   called and nothing of yours is changed.
+2. **`--scaffold` drafts the spec**, `inputs_private/config/tasks/MY_MODULE_VERIFY.yaml`,
+   with everything it can read from your code filled in, and a data file of
+   the values your tests already call it with. With a key set (Google
+   Gemini, Anthropic or OpenAI), a spec agent then drafts the parts only an
+   owner could write: a line on what the module is for, and an answer to
+   each of step 1's questions as an acceptance criterion. **It reads your
+   README, docs and docstrings, never your code**, so it says what the code should
+   do rather than what it does, and a test written from it can disagree
+   with the code:
+
+   ```yaml
+   #? What should apply_discount(100, 100) do?
+   #? Answer below drafted by qikly from your README, docs or docstrings: "...so a rate
+   #? of 100 or more is rejected with ValueError". Keep it, or change it.
+   - "apply_discount(100, 100) raises ValueError"
+   ```
+
+   Each answer says where it came from: a quote from your documentation,
+   checked word for word, or `CHECK` where the agent judged it from the
+   module's purpose because nothing written decides it. Run the draft as it
+   is, or change any answer you disagree with, with or without quotes. What
+   the documentation cannot decide is left as a TODO: answer it with an
+   option's number where qikly found values by running your code
+   (`1: <value>` for one that asks for a value; "doesn't matter" drops the
+   question; `N: <sentence>` is your own answer), or a sentence that names a
+   value. No option says which one the code does now. A TODO you leave is skipped.
+   Without a key, every answer is yours to write, and the `requirements`
+   line is marked `TODO: MODIFY THIS:`. On a folder it writes one task file
+   for each module step 1 asked about. Lines starting `#?` are notes for you,
+   and no agent reads them. This file is the one source of truth: change
+   it and run step 3 again. `qikly --validate my_module.py` checks it, free,
+   and shows each short answer as the criterion it becomes.
+3. **`--tasks` runs it**, which needs an API key (Google Gemini, Anthropic or
+   OpenAI). A test agent writes tests from your criteria before any code is
+   shown to it, and a separate coding agent, which never sees your criteria, repairs a
+   copy of your code until the tests pass. Your files are never edited. It ends by
+   pointing at **`qikly --take-tests my_module.py`**, which copies the new
+   tests into your own tests folder, under `qikly_generated/`, rewritten to
+   import your module rather than qikly's copy, and runs them on your code. A
+   test that fails there is one to compare with its criterion: either your
+   code or the test is wrong, and the report says which failures were written
+   from a criterion and which are the test writer's own reading, to check.
+
+The task is named after the module, `MY_MODULE_VERIFY`, where `_VERIFY` marks
+a task that tests code you already have. You never need to type it: every
+step takes the path you gave `--score`, and a task written with `--task-id`
+is found by its path too. `qikly --scaffold my_module.py
+--fresh` writes `MY_MODULE.yaml` instead, a task in which qikly writes a new
+implementation of the same interface.
+
+## Bad inputs, in full
+
+**Which broken inputs your code still accepts.** `qikly --bad-inputs` takes valid
+inputs (the seeds), makes small mechanical edits to them (a control character, a
+deleted or doubled bracket, a leading zero) and lists the edited inputs your code
+still accepts, grouped by the kind of edit. Free, no model call, nothing of yours
+modified.
+
+```bash
+qikly --bad-inputs target=parser:parse seeds=samples/
+qikly --bad-inputs target=parser:parse seeds=samples/ reference=ref:check timeout=10
+qikly --bad-inputs my_check.yaml
+```
+
+Accepting an edited input is not a bug by itself, so with no reference the report
+calls nothing a bug. Give a `reference`, a trusted implementation of the same rules,
+and the inputs it rejects and your code accepts are listed as candidates to check by
+hand. A target that accepts almost everything gets a notice instead of a long list.
+Four parser pairs are ready to run from a clone, in
+[docs/bad_input_pairs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_pairs).
+
+| Key | Meaning |
+|---|---|
+| `target` | the code to test, `MODULE:FUNCTION` or `FILE.py:FUNCTION`, called with one string; rejecting means raising one of the `reject` exceptions, returning normally means accepting |
+| `seeds` | valid inputs to break: one UTF-8 file, or a folder with one input per file (at most 200, each at most 64 KB) |
+| `reject` | comma-separated exception class names that mean "rejected" (default `ValueError`; subclasses count); any other exception is reported as an other error, never as accepted |
+| `after` | something to do with the result inside the timed call, to force lazy parsing: `MODULE:FUNCTION`, or `.method` to call a method of the result |
+| `reference` | a trusted implementation of the same rules, `MODULE:FUNCTION`, called the same way (the `after` hook is not applied to it) |
+| `catalog` | a YAML or JSON file of extra edit families, added to the 121 built-in ones; see [docs/bad_input_catalogs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_catalogs) |
+| `timeout` | the time limit for one input, in whole seconds (default 5); a hang is reported as a timeout and the run goes on |
+
+A config file holds the same keys. To run several pairs in one command, list them
+under `runs:` and put the keys they share at the top:
+
+```yaml
+timeout: 10
+runs:
+  - name: json
+    target: mymodule:parse_json
+    seeds: samples/json
+    reference: refs:strict_json
+  - name: dates
+    target: mymodule:parse_date
+    seeds: samples/dates
+```
+
+The code runs on the same Python as qikly, in a temporary folder, with the folder you
+ran the command from and your `PYTHONPATH` on its import path, so what it imports
+must be installed for that Python; packages installed with `pip install --user` are
+not visible to it. Relative paths in a config file are relative to the file.
+
+## The Skill, where it has been seen to load
+
+It loads, and is then used correctly, in **Claude Code, Gemini CLI, Codex and
+Cursor**: first time in each, in a project with a rival testing skill installed
+beside it and a request that never mentioned qikly. The agent had a competing
+option and no hint, which is what makes that worth reporting.
+`--install-skill agents`,
+`cursor` or `gemini` write where those tools document their own folders, and
+`copilot` writes the instruction file GitHub Copilot reads instead, which is
+the one path here nobody has watched load yet.
+
+**The two are not alternatives.** The MCP server is code, so it can enforce:
+no tool returns your criteria, and a test fails the build if that ever changes.
+A Skill is instructions, so it can only inform, and it says so itself. The
+withholding is enforced by the tool whether or not the Skill is installed.
