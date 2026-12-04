@@ -1453,9 +1453,12 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+BY_FILE_ROWS = 30
+
+
 def per_file(result):
     """
-    [(file, planted, caught, missed)] for every file a fault was planted in,
+    [(label, planted, caught, missed, path)] for every file a fault was planted in,
     most missed first, or [] when there was only one file. A folder score is
     one number over many files, and an improvement in the few that matter is
     easy to lose in it. Counts, not percentages: a file with three faults has
@@ -1476,7 +1479,9 @@ def per_file(result):
     out = []
     for path, n in rows.items():
         shown = os.path.relpath(path, root) if root and os.path.isabs(path) else path
-        out.append((shown.replace("\\", "/"), n["caught"] + n["missed"], n["caught"], n["missed"]))
+        out.append(
+            (shown.replace("\\", "/"), n["caught"] + n["missed"], n["caught"], n["missed"], path)
+        )
     return sorted(out, key=lambda r: (-r[3], r[0]))
 
 
@@ -1641,7 +1646,15 @@ def render(result, gaps):
             "| File | Faults planted | Caught | Missed |",
             "|---|---|---|---|",
         ]
-        lines += [f"| `{name}` | {n} | {c} | {m} |" for name, n, c, m in rows]
+        for name, n, c, m, _ in rows[:BY_FILE_ROWS]:
+            label = name.replace("|", "\\|").replace("`", "'")
+            lines.append(f"| `{label}` | {n} | {c} | {m} |")
+        if len(rows) > BY_FILE_ROWS:
+            lines.append("")
+            lines.append(
+                f"{len(rows) - BY_FILE_ROWS} more files, with the fewest missed, are left out "
+                f"of this table. `--json` lists every file."
+            )
         lines += [
             "",
             "Each file gets only a share of the faults, so read the counts, not percentages.",

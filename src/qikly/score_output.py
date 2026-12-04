@@ -78,8 +78,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
 
     files = (
         [
-            {"file": name, "planted": n, "caught": c, "missed": m}
-            for name, n, c, m in per_file(result)
+            {"file": _shown_path(path, here), "planted": n, "caught": c, "missed": m}
+            for _, n, c, m, path in per_file(result)
         ]
         if scored
         else []

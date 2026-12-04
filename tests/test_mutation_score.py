@@ -727,7 +727,7 @@ def test_a_folder_report_counts_each_file_separately():
         total=6,
     )
     rows = ms.per_file(result)
-    assert rows[0][3] >= rows[-1][3], "most missed first"
+    assert [r[0] for r in rows] == ["b.py", "sub/c.py", "a.py"], "most missed first, then by name"
     assert sum(r[1] for r in rows) == 6 and sum(r[3] for r in rows) == 2
     assert {r[0] for r in rows} == {"a.py", "b.py", "sub/c.py"}
     text = ms.render(result, [])
@@ -739,3 +739,23 @@ def test_a_single_file_report_has_no_per_file_table():
     result = _two_fault_result(caught=[_in(path)], missed=[_in(path)], total=2)
     assert ms.per_file(result) == []
     assert "By file" not in ms.render(result, [])
+
+
+def test_two_files_with_one_name_get_two_rows():
+    a, b = os.path.join(os.sep, "p", "a", "util.py"), os.path.join(os.sep, "p", "b", "util.py")
+    rows = ms.per_file(_two_fault_result(caught=[_in(a)], missed=[_in(b)]))
+    assert sorted(r[0] for r in rows) == ["a/util.py", "b/util.py"]
+
+
+def test_a_pipe_in_a_file_name_cannot_break_the_table():
+    a, b = os.path.join(os.sep, "p", "a|b.py"), os.path.join(os.sep, "p", "c.py")
+    text = ms.render(_two_fault_result(caught=[_in(a)], missed=[_in(b)]), [])
+    assert r"`a\|b.py`" in text
+
+
+def test_a_long_per_file_table_is_cut_and_says_so():
+    base = os.path.join(os.sep, "p")
+    missed = [_in(os.path.join(base, f"f{n:03d}.py")) for n in range(40)]
+    text = ms.render(_two_fault_result(caught=[], missed=missed, total=40), [])
+    assert text.count("| `f") == ms.BY_FILE_ROWS
+    assert "10 more files" in text

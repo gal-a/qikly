@@ -550,6 +550,12 @@ def test_the_json_lists_the_counts_per_file():
     result = {"task": "pkg", "baseline": True, "caught": caught, "missed": missed, "total": 2}
     document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
     assert {f["file"]: (f["planted"], f["missed"]) for f in document["files"]} == {
-        "a.py": (1, 0),
-        "b.py": (1, 1),
+        "/proj/pkg/a.py": (1, 0),
+        "/proj/pkg/b.py": (1, 1),
     }
+    assert document["files"][0]["file"] == document["misses"][0]["file"], "same labels in both"
+
+
+def test_the_json_has_no_files_when_nothing_was_scored():
+    document = so.build({"result": {}, "command": None, "report": None}, 1, None, None, ".")
+    assert document["files"] == []
