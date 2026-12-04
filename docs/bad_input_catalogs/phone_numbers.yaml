@@ -1,7 +1,11 @@
 # Families for phone numbers in international form, such as +14155550132 or
 # +1 415 555 0132. They target E.164-style input (a leading +, a country code,
-# then the national number): a trunk 0 after the country code, a 00 prefix
-# and a dropped digit are all plausible in some national formats.
+# then the national number, at most 15 digits): a trunk 0 after the country code,
+# a 00 prefix and a dropped digit are all plausible in some national formats.
+# Built-in starter edits already delete or double a dash, dot or other
+# punctuation character and insert control characters, so those are not repeated here.
+# An edit at the end of an input goes before a final newline, not after it, so a
+# seed read from a file with a trailing newline is still one number.
 # Loaded with:
 #   qikly --bad-inputs target=... seeds=... catalog=docs/bad_input_catalogs/phone_numbers.yaml
 # Format of an entry: see example.yaml in this folder.
@@ -28,10 +32,12 @@
   example:
     seed: "+14155550132"
     result: "0014155550132"
+# Only where a space or dash follows the country code: in an unspaced number the
+# code cannot be told from the rest, and the edit would only add a final digit.
 - name: trunk zero after the country code
   op: insert
   where: after
-  regex: '^\+\d+'
+  regex: '^\+\d{1,3}(?=[ -])'
   text: "0"
   expected: report_only
   example:
@@ -46,12 +52,23 @@
     result: "+1415555013"
 - name: extra digit appended
   op: insert
-  where: end
+  where: before
+  regex: '(?=\n?\Z)(?<!\n)'
   text: "0"
   expected: report_only
   example:
     seed: "+14155550132"
     result: "+141555501320"
+# E.164 allows at most 15 digits, so seven more is over the limit for any seed here.
+- name: more digits than E.164 allows
+  op: insert
+  where: before
+  regex: '(?=\n?\Z)(?<!\n)'
+  text: "0000000"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+141555501320000000"
 - name: letter O for a zero
   op: replace
   regex: '0'
@@ -60,6 +77,15 @@
   example:
     seed: "+14155550132"
     result: "+1415555O132"
+# U+0664 is the Arabic-Indic digit four.
+- name: Arabic-Indic digit for an ASCII digit
+  op: replace
+  regex: '\d'
+  text: "\u0664"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+\u06644155550132"
 - name: dot as a separator
   op: replace
   regex: ' '
@@ -68,15 +94,14 @@
   example:
     seed: "+1 415 555 0132"
     result: "+1.415 555 0132"
-- name: doubled dash separator
-  op: insert
-  where: after
-  regex: '-'
-  text: "-"
+- name: plus sign as a separator
+  op: replace
+  regex: ' '
+  text: "+"
   expected: report_only
   example:
-    seed: "+1-415-555-0132"
-    result: "+1--415-555-0132"
+    seed: "+1 415 555 0132"
+    result: "+1+415 555 0132"
 - name: unbalanced opening parenthesis
   op: insert
   where: before
@@ -86,9 +111,19 @@
   example:
     seed: "+1 415 555 0132"
     result: "+1 (415 555 0132"
+- name: closing parenthesis without an opening one
+  op: insert
+  where: after
+  regex: '\d{3}(?= \d{3})'
+  text: ")"
+  expected: report_only
+  example:
+    seed: "+1 415 555 0132"
+    result: "+1 415) 555 0132"
 - name: extension marker without a number
   op: insert
-  where: end
+  where: before
+  regex: '(?=\n?\Z)(?<!\n)'
   text: " x"
   expected: report_only
   example:
@@ -96,7 +131,8 @@
     result: "+14155550132 x"
 - name: trailing space
   op: insert
-  where: end
+  where: before
+  regex: '(?=\n?\Z)(?<!\n)'
   text: " "
   expected: report_only
   example:
