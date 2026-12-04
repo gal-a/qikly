@@ -99,3 +99,17 @@ def test_the_repeat_command_keeps_score_exhaustive(tmp_path):
     where = _project(tmp_path)
     done = _run(where, "--score-workers", "1", "--score-exhaustive", "--json")
     assert "--score-exhaustive" in json.loads(done.stdout)["command"]
+
+
+def test_scoring_in_place_leaves_no_pycache_behind(tmp_path):
+    """The report says nothing of yours was modified: the timing run must not write bytecode."""
+    where = _project(tmp_path)
+    done = _run(where, "--score-workers", "1")
+    assert done.returncode in (0, 1), done.stderr
+    left = [
+        os.path.join(root, d)
+        for root, dirs, _ in os.walk(where)
+        for d in dirs
+        if d == "__pycache__"
+    ]
+    assert left == []

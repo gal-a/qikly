@@ -479,6 +479,16 @@ def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kin
     return sites, planted
 
 
+def _no_bytecode(env=None):
+    """The environment for a pytest run in the user's own folders: it writes no __pycache__.
+
+    The report says nothing of yours was modified, and a suite run in place leaves
+    bytecode in the code and test folders unless Python is told not to."""
+    env = dict(env if env is not None else os.environ)
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    return env
+
+
 def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
     """
     How many faults to plant, given how long the suite takes. Every fault
@@ -507,6 +517,7 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
             capture_output=True,
             text=True,
             timeout=_suite_limit(),
+            env=_no_bytecode(),
         )
     except subprocess.TimeoutExpired:
         # It went on to the scoring run, which then hung for good on the same
@@ -605,7 +616,7 @@ def _pytest_tail(tests, cwd, lines=12, env=None):
             capture_output=True,
             text=True,
             timeout=300,
-            env=env,
+            env=_no_bytecode(env),
         )
     except (subprocess.TimeoutExpired, OSError):
         return ["(pytest could not be run)"]
