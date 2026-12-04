@@ -541,3 +541,15 @@ def test_the_json_carries_the_counts_the_sample_line_uses():
 def test_the_comment_and_json_say_when_faults_were_left_out():
     assert "2 faults were left out" in so.comment(_document(skipped=2))
     assert "left out" not in so.comment(_document(skipped=0))
+
+
+def test_the_json_lists_the_counts_per_file():
+    base = "/proj/pkg"
+    caught = [{"file": "a.py", "path": f"{base}/a.py", "change": "x"}]
+    missed = [{"file": "b.py", "path": f"{base}/b.py", "change": "y, line 3"}]
+    result = {"task": "pkg", "baseline": True, "caught": caught, "missed": missed, "total": 2}
+    document = so.build({"result": result, "command": None, "report": None}, 0, None, None, ".")
+    assert {f["file"]: (f["planted"], f["missed"]) for f in document["files"]} == {
+        "a.py": (1, 0),
+        "b.py": (1, 1),
+    }

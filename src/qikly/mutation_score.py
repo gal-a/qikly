@@ -1453,6 +1453,33 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+def per_file(result):
+    """
+    [(file, planted, caught, missed)] for every file a fault was planted in,
+    most missed first, or [] when there was only one file. A folder score is
+    one number over many files, and an improvement in the few that matter is
+    easy to lose in it. Counts, not percentages: a file with three faults has
+    no meaningful percentage.
+    """
+    rows = {}
+    for key in ("caught", "missed"):
+        for item in result.get(key) or []:
+            path = item.get("path") or item.get("file") or "?"
+            rows.setdefault(path, {"caught": 0, "missed": 0})[key] += 1
+    if len(rows) < 2:
+        return []
+    folders = [os.path.dirname(p) for p in rows if os.path.isabs(p)]
+    try:
+        root = os.path.commonpath(folders) if folders else ""
+    except ValueError:
+        root = ""
+    out = []
+    for path, n in rows.items():
+        shown = os.path.relpath(path, root) if root and os.path.isabs(path) else path
+        out.append((shown.replace("\\", "/"), n["caught"] + n["missed"], n["caught"], n["missed"]))
+    return sorted(out, key=lambda r: (-r[3], r[0]))
+
+
 def _skipped_everywhere(target):
     """How many faults the skip markers left out, for a run with nothing else to plant."""
     left_out = []
@@ -1605,6 +1632,21 @@ def render(result, gaps):
                 f"for {' or '.join(fields[:2])}: {criterion[:70]}"
             )
         lines.append("")
+
+    rows = per_file(result)
+    if rows:
+        lines += [
+            "## By file",
+            "",
+            "| File | Faults planted | Caught | Missed |",
+            "|---|---|---|---|",
+        ]
+        lines += [f"| `{name}` | {n} | {c} | {m} |" for name, n, c, m in rows]
+        lines += [
+            "",
+            "Each file gets only a share of the faults, so read the counts, not percentages.",
+            "",
+        ]
 
     if result.get("unreached"):
         # A miss in a file the suite never ran says nothing about the tests'

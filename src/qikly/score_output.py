@@ -74,6 +74,16 @@ def build(record, exit_code, since, limit, here, provenance=None):
                 "family": item.get("family"),
             }
         )
+    from qikly.mutation_score import per_file
+
+    files = (
+        [
+            {"file": name, "planted": n, "caught": c, "missed": m}
+            for name, n, c, m in per_file(result)
+        ]
+        if scored
+        else []
+    )
     questions = [
         {
             "file": _shown_path(q["path"], here) if q.get("path") else q.get("file"),
@@ -106,6 +116,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
         "skipped": result.get("skipped", 0) if scored else 0,
+        "files": files,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
         "misses": misses,

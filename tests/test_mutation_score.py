@@ -710,3 +710,32 @@ def test_a_run_where_every_fault_is_marked_says_so(tmp_path, monkeypatch, capsys
     ms.run(target, invoked_from=str(tmp_path))
     out = capsys.readouterr().out
     assert "nothing to score" in out and "left out" in out and "no Python files" not in out
+
+
+# ------------------------------------------------------- the per-file counts --
+
+
+def _in(path, family="arithmetic"):
+    return {"file": os.path.basename(path), "path": path, "family": family, "change": "x"}
+
+
+def test_a_folder_report_counts_each_file_separately():
+    base = os.path.join(os.sep, "proj", "pkg")
+    result = _two_fault_result(
+        caught=[_in(os.path.join(base, "a.py")), _in(os.path.join(base, "b.py"))] * 2,
+        missed=[_in(os.path.join(base, "b.py")), _in(os.path.join(base, "sub", "c.py"))],
+        total=6,
+    )
+    rows = ms.per_file(result)
+    assert rows[0][3] >= rows[-1][3], "most missed first"
+    assert sum(r[1] for r in rows) == 6 and sum(r[3] for r in rows) == 2
+    assert {r[0] for r in rows} == {"a.py", "b.py", "sub/c.py"}
+    text = ms.render(result, [])
+    assert "## By file" in text and "| `b.py` | 3 | 2 | 1 |" in text
+
+
+def test_a_single_file_report_has_no_per_file_table():
+    path = os.path.join(os.sep, "proj", "a.py")
+    result = _two_fault_result(caught=[_in(path)], missed=[_in(path)], total=2)
+    assert ms.per_file(result) == []
+    assert "By file" not in ms.render(result, [])
