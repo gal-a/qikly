@@ -58,8 +58,10 @@ def _line_of(text):
 
 
 def _pick(trace, text):
+    """The node ids picked, or None when every test would run."""
     line = _line_of(text)
-    return _selector(trace).pick("m.py", SOURCE, (line, line))
+    picked = _selector(trace).pick("m.py", SOURCE, (line, line))
+    return None if picked is None else picked[0]
 
 
 def _recorded(line):
@@ -76,6 +78,7 @@ TRACE = {
     },
     "shared": [["m.py", _recorded(_line_of("def shared_helper"))]],
     "opaque": [],
+    "where": {"t::a": "t.py", "t::b": "t.py", "t::c": "t.py"},
 }
 
 
@@ -83,8 +86,9 @@ def test_a_fault_is_tried_against_the_tests_that_called_its_function():
     assert _pick(TRACE, "return 1") == ["t::a", "t::b"]
 
 
-def test_a_function_no_test_called_is_missed_without_a_run():
-    assert _pick(TRACE, "return x * 3") == []
+def test_a_function_no_test_called_is_still_tried_against_every_test():
+    """No false 'missed': a miss always comes from a real run."""
+    assert _pick(TRACE, "return x * 3") is None
 
 
 def test_a_test_that_cannot_be_seen_is_always_run():
@@ -101,9 +105,41 @@ def test_module_level_code_is_tried_against_every_test():
     assert _pick(TRACE, "LIMIT = 10") is None
 
 
-def test_a_decorated_function_is_found_by_its_first_decorator_line():
+def test_a_cached_function_is_tried_against_every_test():
+    """An earlier test's call may have filled the cache a later test reads."""
     trace = dict(TRACE, per_test={"t::b": [["m.py", _recorded(_line_of("@functools.lru_cache"))]]})
-    assert _pick(trace, "return x + 1") == ["t::b"]
+    assert _pick(trace, "return x + 1") is None
+
+
+DECORATED = """def traced(f):
+    return f
+
+
+@traced
+@traced
+def used(x):
+    return x + 1
+"""
+
+
+def test_a_decorated_function_is_found_by_its_first_decorator_line():
+    at = ms._marker_line(DECORATED)
+    first = 5 if 5 <= at else 5 + len(ms.MARKER.splitlines())
+    trace = dict(TRACE, per_test={"t::b": [["m.py", first]]})
+    line = 8
+    picked = ms.Selector(trace, [("m.py", "m.py")]).pick("m.py", DECORATED, (line, line))
+    assert picked is not None and picked[0] == ["t::b"]
+
+
+def test_a_lambda_sharing_the_line_is_not_decided_here():
+    source = (
+        "def f(x, cb=None):"
+        + chr(10)
+        + "    return (x * 2) if cb is None else cb(lambda y: y)"
+        + chr(10)
+    )
+    trace = dict(TRACE, per_test={"t::a": [["m.py", 1]]})
+    assert ms.Selector(trace, [("m.py", "m.py")]).pick("m.py", source, (2, 2)) is None
 
 
 def test_nothing_is_picked_without_a_trace():
@@ -134,7 +170,7 @@ def test_the_verdicts_match_a_normal_score(tmp_path, name, code, workers):
     picked = ms.score(target, mutants=12, seed=1, workers=workers, select=True)
     assert normal["total"] >= 5
     assert _verdicts(picked) == _verdicts(normal)
-    assert picked["selected"] is True and picked["ran_fewer_tests"] > 0
+    assert picked["selected"] is True
 
 
 def test_a_normal_score_says_it_did_not_select(tmp_path):

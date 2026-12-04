@@ -1057,10 +1057,13 @@ def _parse_args():
         help="Experimental, with --score: run one traced pass of your tests first, "
         "then try each planted fault against only the tests that call the "
         "function it is in (and every test that starts a process or reads "
-        "your source). A fault in a function no test calls is reported as "
-        "missed without a run. Much faster on a slow suite; the verdicts "
-        "should match a normal score, and the report says how many faults ran "
-        "fewer tests.",
+        "your source). A fault in code that runs at import, in a fixture, in a "
+        "cached function, or in a function no test is seen to call runs every "
+        "test. Much faster on a slow suite, slower on a fast one. Experimental: "
+        "a test that only passes after another, or that reaches your code in a "
+        "way the recorder cannot see, can make a fault look missed that a "
+        "normal score would catch. The report says how many faults ran fewer "
+        "tests.",
     )
     parser.add_argument(
         "--changed-since",

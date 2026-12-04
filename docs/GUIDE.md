@@ -22,7 +22,7 @@ detail, the data, running, output, configuration, CI and the feature list. The
   recorder, then tries each fault against only the tests that call the function it is
   in, always including any test that starts a process or reads your source, and every
   test for a fault outside a function or in code that runs when the module loads. A
-  function no test calls is reported as missed without a run. The verdicts should match
+  function no test is seen to call, or one whose results are cached, runs every test. The verdicts should match
   a normal score, and on the libraries it was compared on they did. It is experimental:
   a test that only passes after another, or that reaches your code in a way the recorder
   cannot see, can make a fault look missed that a normal score would catch. On a fast

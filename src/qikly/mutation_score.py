@@ -666,6 +666,8 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, only_
         where = [os.path.join(workspace, d) for d in group]
         where = [w for w in where if os.path.exists(w)]
         if not where:
+            if only_files:
+                return "error"
             continue
         try:
             result = subprocess.run(
@@ -810,10 +812,11 @@ import pytest
 
 OUT = os.environ.get("QIKLY_TRACE_OUT")
 ROOT = os.path.normcase(os.path.realpath(os.environ.get("QIKLY_TRACE_ROOT", "."))) + os.sep
-SCORED = set(json.loads(os.environ.get("QIKLY_TRACE_FILES", "[]")))
-SOURCES = {os.path.normcase(os.path.realpath(os.path.join(ROOT, *r.split("/")))) for r in SCORED}
+SCORED = {os.path.normcase(r): r for r in json.loads(os.environ.get("QIKLY_TRACE_FILES", "[]"))}
+SOURCES = {os.path.normcase(os.path.realpath(os.path.join(ROOT, *r.split("/")))) for r in SCORED.values()}
+RUNS = ("multiprocessing" + os.sep + "process.py", "multiprocessing/process.py")
 state = {"phase": None, "test": None}
-per_test, shared, opaque, order, seen = {}, set(), set(), [], {}
+per_test, shared, opaque, order, seen, where = {}, set(), set(), [], {}, {}
 
 
 def _relative(filename):
@@ -821,8 +824,7 @@ def _relative(filename):
     if hit == 0:
         real = os.path.normcase(os.path.realpath(filename))
         hit = real[len(ROOT):].replace(os.sep, "/") if real.startswith(ROOT) else None
-        if hit not in SCORED:
-            hit = None
+        hit = SCORED.get(hit)
         seen[filename] = hit
     return hit
 
@@ -831,6 +833,8 @@ def prof(frame, event, arg):
     if event != "call":
         return
     code = frame.f_code
+    if code.co_name == "start" and code.co_filename.endswith(RUNS) and state["test"]:
+        opaque.add(state["test"])
     rel = _relative(code.co_filename)
     if rel is None:
         return
@@ -841,7 +845,7 @@ def prof(frame, event, arg):
         shared.add(key)
 
 
-_SPAWN = ("subprocess.Popen", "os.system", "os.fork", "os.forkpty", "winapi.CreateProcess")
+_SPAWN = ("subprocess.Popen", "os.system", "os.fork", "os.forkpty", "_winapi.CreateProcess")
 
 
 def audit(event, args):
@@ -868,7 +872,17 @@ threading.setprofile(prof)
 def pytest_runtest_protocol(item, nextitem):
     state["test"] = item.nodeid
     order.append(item.nodeid)
+    try:
+        where[item.nodeid] = os.path.relpath(str(item.path), ROOT).replace(os.sep, "/")
+    except Exception:
+        pass
     yield
+    if sys.getprofile() is not prof:
+        # Something in the test took over the profiler (cProfile, a debugger),
+        # so what it called was not recorded: it must always be run.
+        opaque.add(item.nodeid)
+        sys.setprofile(prof)
+        threading.setprofile(prof)
     state["test"] = None
     state["phase"] = None
 
@@ -885,16 +899,27 @@ def pytest_sessionfinish(session, exitstatus):
     threading.setprofile(None)
     if not OUT:
         return
+    mine = {
+        "order": order,
+        "per_test": {k: sorted(v) for k, v in per_test.items()},
+        "shared": sorted(shared),
+        "opaque": sorted(opaque),
+        "where": where,
+    }
+    # One pytest process per suite folder writes here in turn: keep them all.
+    if os.path.exists(OUT):
+        try:
+            with open(OUT, encoding="utf-8") as handle:
+                before = json.load(handle)
+            mine["order"] = before["order"] + mine["order"]
+            mine["per_test"] = dict(before["per_test"], **mine["per_test"])
+            mine["shared"] = sorted({tuple(k) for k in before["shared"] + mine["shared"]})
+            mine["opaque"] = sorted(set(before["opaque"]) | set(mine["opaque"]))
+            mine["where"] = dict(before["where"], **mine["where"])
+        except (OSError, ValueError, KeyError):
+            pass
     with open(OUT, "w", encoding="utf-8") as handle:
-        json.dump(
-            {
-                "order": order,
-                "per_test": {k: sorted(v) for k, v in per_test.items()},
-                "shared": sorted(shared),
-                "opaque": sorted(opaque),
-            },
-            handle,
-        )
+        json.dump(mine, handle)
 """
 
 # Keeps only the tests a fault is to be tried against.
@@ -1416,6 +1441,15 @@ def default_workers():
     return max(1, min(4, os.cpu_count() or 1))
 
 
+def _names_a_cache(decorator):
+    """Whether this decorator is functools' cache, lru_cache or cached_property."""
+    import ast
+
+    node = decorator.func if isinstance(decorator, ast.Call) else decorator
+    name = node.id if isinstance(node, ast.Name) else getattr(node, "attr", "")
+    return name in ("cache", "lru_cache", "cached_property", "cached")
+
+
 class Selector(object):
     """
     Which tests to try a fault against, from one traced run of the suite.
@@ -1429,6 +1463,7 @@ class Selector(object):
 
     def __init__(self, trace, files):
         self.order = trace.get("order") or []
+        self.where = trace.get("where") or {}
         self.shared = {tuple(k) for k in trace.get("shared") or []}
         self.opaque = set(trace.get("opaque") or [])
         self.called = {}
@@ -1446,19 +1481,30 @@ class Selector(object):
         for node in ast.walk(ast.parse(source)):
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
                 first = min([node.lineno] + [d.lineno for d in node.decorator_list])
-                out.append((first, node.body[0].lineno, node.end_lineno))
+                # A function whose results are cached may be answered from an
+                # earlier test's call: no test can be said to be the only one
+                # that exercises it.
+                cached = any(_names_a_cache(d) for d in node.decorator_list)
+                out.append((first, node.body[0].lineno, node.end_lineno, cached))
             elif isinstance(node, ast.Lambda):
-                out.append((node.lineno, node.lineno, node.end_lineno))
+                out.append((node.lineno, node.lineno, node.end_lineno, True))
         return out
 
     def pick(self, relative, source, span):
-        """None to run every test, else the node ids to run (possibly none)."""
+        """
+        None to run every test, else (node ids, files) to run. Never an empty
+        choice: a fault that no recorded test is known to reach is run against
+        every test, so "missed" always comes from a real run.
+        """
         if not self.order or span is None:
             return None
         rel = relative.replace("\\", "/")
         first, last = span
         inner = None
         for scope in self.scopes(source):
+            if scope[3] and first <= scope[2] and scope[0] <= last:
+                # A lambda sharing the line, or a cached function: not decided here.
+                return None
             if scope[1] <= first and last <= scope[2]:
                 if inner is None or scope[1] >= inner[1]:
                     inner = scope
@@ -1471,7 +1517,11 @@ class Selector(object):
         if key in self.shared:
             return None
         chosen = self.called.get(key, set()) | self.opaque
-        return [t for t in self.order if t in chosen]
+        ids = [t for t in self.order if t in chosen]
+        files = sorted({self.where[t] for t in ids if t in self.where})
+        if not ids or any(t not in self.where for t in ids):
+            return None
+        return ids, files
 
 
 def _selected_verdict(workspace, target, env, fault_timeout, picked):
@@ -1479,13 +1529,11 @@ def _selected_verdict(workspace, target, env, fault_timeout, picked):
     import json
     import tempfile
 
-    if not picked:
-        # No test calls the function and none can hide a call to it.
-        return "pass"
+    ids, files = picked
     fd, listing = tempfile.mkstemp(suffix=".json", dir=env.get("QIKLY_SELECT_DIR"))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(picked, handle)
+            json.dump(ids, handle)
         chosen = dict(env)
         chosen["QIKLY_SELECT"] = listing
         verdict = _suite_verdict(
@@ -1494,7 +1542,7 @@ def _selected_verdict(workspace, target, env, fault_timeout, picked):
             chosen,
             plugin="_qikly_select",
             timeout=fault_timeout,
-            only_files=sorted({t.split("::")[0] for t in picked}),
+            only_files=files,
         )
     finally:
         try:
