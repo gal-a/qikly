@@ -464,7 +464,7 @@ def auto_tests(code, cwd=None):
 QUICK_ENOUGH = 300  # seconds of scoring before the user is asked first
 
 
-def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False):
+def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kinds=()):
     """
     (faults it could plant, faults to plant): every one up to the cap, fewer
     when the suite is slow. With a fixed 12, `--score` said 9 of 12 missed
@@ -472,7 +472,7 @@ def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False):
     """
     from qikly import mutation_score as ms
 
-    sites = sum(len(ms.sites(_read(path))) for path, _ in target.files)
+    sites = sum(len(ms.sites(_read(path), None, kinds)) for path, _ in target.files)
     planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
         planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive)

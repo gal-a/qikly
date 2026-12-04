@@ -43,7 +43,7 @@ def test_a_sample_and_every_fault_never_both_apply():
 def test_exhaustive_lifts_the_cap(monkeypatch):
     sites = [("m.py", 1, "x")] * (start.SCORE_CAP_ONE + 25)
     monkeypatch.setattr(start, "_read", lambda path: "")
-    monkeypatch.setattr(ms, "sites", lambda source, dropped=None: sites)
+    monkeypatch.setattr(ms, "sites", lambda source, dropped=None, kinds=(): sites)
     seen = {}
 
     def fit(console, tests, cwd, planted, workers=1, exhaustive=False):

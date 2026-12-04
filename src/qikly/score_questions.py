@@ -132,6 +132,29 @@ def ask(kind, source=None, line=None):
             "Your tests pass if this line returns nothing instead of its value. "
             "What should it return, and which input would show the difference?"
         )
+    if (
+        kind.startswith("argument ")
+        and kind.endswith("removed from a call")
+        or kind.startswith("last argument removed")
+    ):
+        return (
+            "Your tests pass when this call is made without that argument, so its "
+            "effect is not checked. What should it change, and which input would "
+            "show the difference?"
+        )
+    if kind.endswith("replaced by None") and (
+        kind.startswith("argument") or kind.startswith("assigned value")
+    ):
+        return (
+            "Your tests pass when this value is None instead. What should "
+            "depend on it, and which input would show the difference?"
+        )
+    if kind == "string text changed":
+        return (
+            "Your tests pass when this text is different. Is it behaviour a "
+            "caller relies on, such as a key or a value that is compared, and "
+            "which input would show the difference?"
+        )
     swap = _SWAP.match(kind)
     if swap:
         old, new = swap.group(1).strip(), swap.group(2).strip()

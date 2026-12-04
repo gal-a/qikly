@@ -41,7 +41,7 @@ import sys
 import tempfile
 from datetime import datetime
 
-from qikly.mutation import FAMILIES, PR_FAMILIES, count_sites, make_mutant
+from qikly.mutation import EXTRA_FAMILIES, FAMILIES, PR_FAMILIES, count_sites, make_mutant
 
 CODE_ROOT = os.path.join("outputs", "agent_src", "code")
 TEST_ROOT = os.path.join("outputs", "tests")
@@ -415,7 +415,7 @@ def _on_skipped(span, skipped):
     )
 
 
-def sites(source, dropped=None):
+def sites(source, dropped=None, kinds=()):
     """
     [(family, index, description)] for every fault this can plant. Faults on
     lines marked to skip are left out and appended to `dropped` when given.
@@ -424,7 +424,7 @@ def sites(source, dropped=None):
 
     skipped = skipped_lines(source)
     out = []
-    for family in FAMILIES:
+    for family in FAMILIES + tuple(k for k in EXTRA_FAMILIES if k in kinds):
         spans = site_spans(source, family) if skipped else []
         for index in range(count_sites(source, family)):
             mutant, described = make_mutant(source, index, family)
@@ -437,7 +437,7 @@ def sites(source, dropped=None):
     return out
 
 
-def sites_on(source, lines, dropped=None):
+def sites_on(source, lines, dropped=None, kinds=()):
     """
     The faults that sit on these line numbers, from the two families `sites` has and
     from the behaviour family, which is planted only here. Every one of them when
@@ -448,7 +448,7 @@ def sites_on(source, lines, dropped=None):
 
     skipped = skipped_lines(source)
     out = []
-    for family in PR_FAMILIES:
+    for family in PR_FAMILIES + tuple(k for k in EXTRA_FAMILIES if k in kinds):
         # Filtered before any mutant is built: building every one first took
         # minutes on a large module when a single line had changed.
         for index, span in enumerate(site_spans(source, family)):
@@ -960,7 +960,15 @@ class NeverRan(ValueError):
     """The suite passed without running the code being scored."""
 
 
-def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT, workers=1, changed=None):
+def score(
+    target,
+    mutants=DEFAULT_MUTANTS,
+    seed=None,
+    code_root=CODE_ROOT,
+    workers=1,
+    changed=None,
+    kinds=(),
+):
     """
     Plant faults one at a time and report which the suite caught.
 
@@ -987,16 +995,16 @@ def score(target, mutants=DEFAULT_MUTANTS, seed=None, code_root=CODE_ROOT, worke
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     try:
-        result = _score_once(target, mutants, seed, code_root, workers, changed)
+        result = _score_once(target, mutants, seed, code_root, workers, changed, kinds)
     except ValueError:
         # NeverRan, or the wider copy tripping the file-count limit. Either
         # way the plain root is still worth trying, and if it fails too its
         # own error is the one the reader needs.
         if fallback is None:
             raise
-        return _score_once(fallback, mutants, seed, code_root, workers, changed)
+        return _score_once(fallback, mutants, seed, code_root, workers, changed, kinds)
     if result is not None and not result["baseline"] and fallback is not None:
-        wider = _score_once(fallback, mutants, seed, code_root, workers, changed)
+        wider = _score_once(fallback, mutants, seed, code_root, workers, changed, kinds)
         if wider is not None and wider["baseline"]:
             return wider
     return result
@@ -1029,7 +1037,7 @@ def _generated_suite_task(target):
     return None
 
 
-def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
+def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds=()):
     files = target.files
     if not target:
         return None
@@ -1046,12 +1054,12 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             source = handle.read()
         if changed is None:
-            found = sites(source, dropped)
+            found = sites(source, dropped, kinds)
         else:
             from qikly.changed_lines import key
 
             where = key(path)
-            found = sites_on(source, changed[where], dropped) if where in changed else []
+            found = sites_on(source, changed[where], dropped, kinds) if where in changed else []
         for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
     if not candidates:
@@ -1594,6 +1602,16 @@ def sampled(planted, possible):
     )
 
 
+def kinds_note(kinds):
+    """One sentence saying extra kinds of fault were planted, so the score is not the default one."""
+    if not kinds:
+        return ""
+    return (
+        f"Extra kinds of fault were planted ({', '.join(kinds)}), so this score is not "
+        f"comparable with one taken without `--score-kinds`."
+    )
+
+
 def planted_all(planted, possible, since=None):
     """
     One sentence saying the run planted every fault it could, or "" when it
@@ -1682,6 +1700,8 @@ def render(result, gaps):
         )
         if note:
             lines += [note, ""]
+        if result.get("kinds"):
+            lines += [kinds_note(result["kinds"]), ""]
         if result.get("skipped"):
             lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
@@ -2090,6 +2110,7 @@ def run(
     changed=None,
     since=None,
     record=None,
+    kinds=(),
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -2101,7 +2122,11 @@ def run(
         target = from_task(target)
     task_id = target.label
 
-    result = score(target, mutants=mutants, seed=seed, workers=workers, changed=changed)
+    result = score(
+        target, mutants=mutants, seed=seed, workers=workers, changed=changed, kinds=kinds
+    )
+    if result is not None and kinds:
+        result["kinds"] = list(kinds)
     if result is not None and since:
         result["changed_since"] = since
     if result is None:
@@ -2206,6 +2231,8 @@ def run(
     site_files = result.get("site_files") or 0
     if total and result.get("skipped"):
         print(f"[{task_id}] {skip_note(result['skipped'])}")
+    if total and result.get("kinds"):
+        print(f"[{task_id}] {kinds_note(result['kinds'])}")
     # Not with --changed-since: the command already said how many of the
     # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))
