@@ -93,7 +93,6 @@ def test_a_function_no_test_called_is_still_tried_against_every_test():
 
 def test_a_test_that_cannot_be_seen_is_always_run():
     trace = dict(TRACE, opaque=["t::c"])
-    assert _pick(trace, "return x * 3") == ["t::c"]
     assert _pick(trace, "return 1") == ["t::a", "t::b", "t::c"]
 
 
@@ -220,3 +219,28 @@ def test_the_flag_needs_score(tmp_path):
     )
     assert done.returncode == 2
     assert "--score-select" in done.stderr and "--score" in done.stderr
+
+
+def test_a_function_with_no_recorded_caller_runs_every_test_not_just_the_opaque_ones():
+    trace = dict(TRACE, opaque=["t::c"])
+    assert _pick(trace, "return x * 3") is None
+
+
+def test_the_recorder_sees_a_file_in_a_sub_folder(tmp_path):
+    """Windows turns / into a backslash when it normalises a path: the key must still match."""
+
+    root = str(tmp_path)
+    os.makedirs(os.path.join(root, "pkg"))
+    os.makedirs(os.path.join(root, "tests"))
+    with open(os.path.join(root, "pkg", "calc.py"), "w", encoding="utf-8") as handle:
+        handle.write("def double(x):\n    return x * 2\n")
+    with open(os.path.join(root, "pkg", "__init__.py"), "w", encoding="utf-8") as handle:
+        handle.write("")
+    with open(os.path.join(root, "tests", "test_calc.py"), "w", encoding="utf-8") as handle:
+        handle.write("from pkg.calc import double\n\n\ndef test_it():\n    assert double(4) == 8\n")
+    target = ms.from_paths(os.path.join(root, "pkg", "calc.py"), os.path.join(root, "tests"))
+    work = os.path.join(root, "_ws")
+    shutil.copytree(root, work, ignore=shutil.ignore_patterns("_ws"))
+    trace = {}
+    assert ms._unreached(work, target, ms._suite_env(work, target), trace) == []
+    assert trace["per_test"], "nothing was recorded for a file in a sub-folder"

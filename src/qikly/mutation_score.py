@@ -812,7 +812,10 @@ import pytest
 
 OUT = os.environ.get("QIKLY_TRACE_OUT")
 ROOT = os.path.normcase(os.path.realpath(os.environ.get("QIKLY_TRACE_ROOT", "."))) + os.sep
-SCORED = {os.path.normcase(r): r for r in json.loads(os.environ.get("QIKLY_TRACE_FILES", "[]"))}
+SCORED = {
+    os.path.normcase(r).replace(os.sep, "/"): r
+    for r in json.loads(os.environ.get("QIKLY_TRACE_FILES", "[]"))
+}
 SOURCES = {os.path.normcase(os.path.realpath(os.path.join(ROOT, *r.split("/")))) for r in SCORED.values()}
 RUNS = ("multiprocessing" + os.sep + "process.py", "multiprocessing/process.py")
 state = {"phase": None, "test": None}
@@ -1516,7 +1519,10 @@ class Selector(object):
         key = (rel, recorded)
         if key in self.shared:
             return None
-        chosen = self.called.get(key, set()) | self.opaque
+        if key not in self.called:
+            # No test was seen to call it: say nothing a whole run would not.
+            return None
+        chosen = self.called[key] | self.opaque
         ids = [t for t in self.order if t in chosen]
         files = sorted({self.where[t] for t in ids if t in self.where})
         if not ids or any(t not in self.where for t in ids):
