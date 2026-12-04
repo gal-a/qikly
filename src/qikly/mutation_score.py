@@ -31,6 +31,7 @@ Mutants are written into a temporary workspace that is deleted afterwards.
 Your implementation, your suite and your fixtures are read and never written.
 """
 
+import ast
 import os
 import random
 import re
@@ -357,18 +358,76 @@ def _inside(path, directory):
         return False
 
 
-def sites(source):
-    """[(family, index, description)] for every fault this can plant."""
+SKIP_MARKERS = ("qikly: skip", "pragma: no mutate")
+
+
+def skipped_lines(source):
+    """
+    The line numbers no fault is planted on: lines whose comment says
+    `# qikly: skip` (or `# pragma: no mutate`, which mutmut users already
+    write), the whole of a function or class when the comment is on its `def`
+    or `class` line, and the signatures of `@overload` functions, which are
+    type annotations that never run.
+    """
+    import io
+    import tokenize
+
+    marked = set()
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(source).readline):
+            if token.type == tokenize.COMMENT and any(m in token.string for m in SKIP_MARKERS):
+                marked.add(token.start[0])
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        pass
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return marked
+    out = set(marked)
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        first = min([node.lineno] + [d.lineno for d in node.decorator_list])
+        overload = any(
+            (d.id if isinstance(d, ast.Name) else getattr(d, "attr", None)) == "overload"
+            for d in node.decorator_list
+        )
+        if overload or marked & set(range(first, node.lineno + 1)):
+            out.update(range(first, (node.end_lineno or node.lineno) + 1))
+    return out
+
+
+def _on_skipped(span, skipped):
+    return (
+        bool(skipped)
+        and span is not None
+        and any(n in skipped for n in range(span[0], span[1] + 1))
+    )
+
+
+def sites(source, dropped=None):
+    """
+    [(family, index, description)] for every fault this can plant. Faults on
+    lines marked to skip are left out and appended to `dropped` when given.
+    """
+    from qikly.mutation import site_spans
+
+    skipped = skipped_lines(source)
     out = []
     for family in FAMILIES:
+        spans = site_spans(source, family) if skipped else []
         for index in range(count_sites(source, family)):
             mutant, described = make_mutant(source, index, family)
             if mutant is not None and mutant != source:
+                if skipped and index < len(spans) and _on_skipped(spans[index], skipped):
+                    if dropped is not None:
+                        dropped.append((family, index, described))
+                    continue
                 out.append((family, index, described))
     return out
 
 
-def sites_on(source, lines):
+def sites_on(source, lines, dropped=None):
     """
     The faults that sit on these line numbers, from the two families `sites` has and
     from the behaviour family, which is planted only here. Every one of them when
@@ -377,6 +436,7 @@ def sites_on(source, lines):
     from qikly.changed_lines import touches
     from qikly.mutation import site_spans
 
+    skipped = skipped_lines(source)
     out = []
     for family in PR_FAMILIES:
         # Filtered before any mutant is built: building every one first took
@@ -385,6 +445,10 @@ def sites_on(source, lines):
             if lines is None or span is None or touches(lines, span):
                 mutant, described = make_mutant(source, index, family)
                 if mutant is not None and mutant != source:
+                    if _on_skipped(span, skipped):
+                        if dropped is not None:
+                            dropped.append((family, index, described))
+                        continue
                     out.append((family, index, described))
     return out
 
@@ -958,6 +1022,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         return None
 
     candidates = []
+    dropped = []
     for path, relative in files:
         # utf-8-sig, matching scaffold.py, which carries the same comment
         # because this was learned once already. A byte-order mark is normal on
@@ -968,12 +1033,12 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             source = handle.read()
         if changed is None:
-            found = sites(source)
+            found = sites(source, dropped)
         else:
             from qikly.changed_lines import key
 
             where = key(path)
-            found = sites_on(source, changed[where]) if where in changed else []
+            found = sites_on(source, changed[where], dropped) if where in changed else []
         for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
     if not candidates:
@@ -1136,6 +1201,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None):
         "site_files": site_files,
         "sites": site_count,
         "attempted": len(candidates),
+        "skipped": len(dropped),
         "workers": workers,
         "parallel_fallback": fell_back,
     }
@@ -1377,6 +1443,15 @@ def headline(caught, total):
     return f"{missed} of {total} planted faults missed ({percent(missed, total)}%), {caught} caught"
 
 
+def skip_note(count):
+    """One sentence for the faults left out because the code said to skip them."""
+    return (
+        f"{count} possible {'fault was' if count == 1 else 'faults were'} not planted: "
+        f"the line is marked `# qikly: skip` or `# pragma: no mutate`, or sits in an "
+        f"`@overload` signature."
+    )
+
+
 def sampled(planted, possible):
     """
     One sentence saying the run planted a sample, or "" when it planted every
@@ -1462,6 +1537,8 @@ def render(result, gaps):
         note = sampled(result.get("attempted"), result.get("sites"))
         if note:
             lines += [note, ""]
+        if result.get("skipped"):
+            lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
             n = result["timed_out"]
             lines += [
@@ -1956,6 +2033,8 @@ def run(
         else f"[{task_id}] no faults planted."
     )
     site_files = result.get("site_files") or 0
+    if total and result.get("skipped"):
+        print(f"[{task_id}] {skip_note(result['skipped'])}")
     # Not with --changed-since: the command already said how many of the
     # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))

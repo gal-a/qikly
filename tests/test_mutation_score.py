@@ -593,3 +593,83 @@ def test_the_console_says_nothing_about_a_sample_when_all_were_planted(
     monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
     ms.run(target, invoked_from=str(tmp_path))
     assert "sample" not in capsys.readouterr().out
+
+
+# ------------------------------------------------ marked lines are not planted --
+
+SKIPPABLE = """\
+from typing import overload
+
+
+def limit(x):
+    if x > 10:  # qikly: skip
+        return 1
+    return x + 1
+
+
+def other(x):  # pragma: no mutate
+    if x > 5 and x < 9:
+        return 2
+    return 3
+
+
+@overload
+def pick(flag: bool = False) -> int: ...
+
+
+def pick(flag=False):
+    return 7 if flag else 8
+"""
+
+
+def _planted_lines(source):
+    dropped = []
+    found = ms.sites(source, dropped)
+    return {int(d.rsplit("line ", 1)[1]) for _, _, d in found if "line " in d}, dropped
+
+
+def test_a_marked_line_is_left_alone():
+    lines, dropped = _planted_lines(SKIPPABLE)
+    assert dropped, "something was skipped"
+    assert 5 not in lines, "the `if x > 10` line is marked"
+    assert {6, 7} <= lines, "the lines around it still get faults"
+
+
+def test_a_marked_def_line_skips_the_whole_function():
+    lines, _ = _planted_lines(SKIPPABLE)
+    assert not lines & {10, 11, 12, 13}
+
+
+def test_an_overload_signature_is_not_planted_in():
+    lines, _ = _planted_lines(SKIPPABLE)
+    assert 17 not in lines, "the overload line"
+    assert 21 in lines, "the real function still gets faults"
+
+
+def test_the_pragma_mutmut_users_write_works_too():
+    lines, dropped = _planted_lines("def f(x):\n    return x + 1  # pragma: no mutate\n")
+    assert not lines and dropped
+
+
+def test_a_file_without_marks_is_unchanged():
+    source = "def f(x):\n    return x + 1\n"
+    lines, dropped = _planted_lines(source)
+    assert lines and not dropped
+    assert ms.skipped_lines(source) == set()
+
+
+def test_a_skip_comment_inside_a_string_does_nothing():
+    source = 'def f(x):\n    s = "qikly: skip"\n    return x + 1\n'
+    assert ms.skipped_lines(source) == set()
+
+
+def test_the_changed_lines_path_skips_marked_lines_too():
+    dropped = []
+    found = ms.sites_on("def f(x):\n    return x + 1  # qikly: skip\n", None, dropped)
+    assert not found and dropped
+
+
+def test_the_report_counts_the_faults_it_skipped():
+    result = _two_fault_result(skipped=3)
+    assert "3 possible faults were not planted" in ms.render(result, [])
+    assert "not planted" not in ms.render(_two_fault_result(skipped=0), [])

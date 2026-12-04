@@ -18,6 +18,11 @@ detail, the data, running, output, configuration, CI and the feature list. The
 - It plants every fault it can, up to 60 in one module or 150 in a folder,
   and a sample when your tests are slow. `--score-mutants 48` sets the
   number, and `--score-seed 1` draws a different sample.
+- A change no test could notice can be marked so it is not planted again: put
+  `# qikly: skip` (or mutmut's `# pragma: no mutate`) on the line, or on a
+  `def` or `class` line to skip the whole definition. Signatures marked
+  `@overload` are skipped on their own. The report says how many faults were
+  left out.
 - It runs up to four faults at once, each in its own copy of your code, so
   a slow suite takes a fraction of the time. `--score-workers 1` runs them
   one at a time. For a given number of faults the same seed gives the same
