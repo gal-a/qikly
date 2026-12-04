@@ -290,3 +290,56 @@ def test_a_failing_worker_is_reported_not_swallowed(tmp_path, monkeypatch):
         ms.score(target, mutants=8, seed=0, workers=2)
     # Original source is restored whatever happened.
     assert "return 7" in open(os.path.join(str(tmp_path), "calc.py")).read()
+
+
+def test_several_workers_do_not_run_the_suite_alone_first(tmp_path, monkeypatch):
+    """
+    The control runs and the watching run go together, so the suite is not run
+    once alone before them: on a slow suite that was two extra runs.
+    """
+    calls = []
+    real = ms._suite_passes
+
+    def spy(*a, **k):
+        calls.append(1)
+        return real(*a, **k)
+
+    monkeypatch.setattr(ms, "_suite_passes", spy)
+    result = ms.score(_two_functions(str(tmp_path)), mutants=4, seed=0, workers=2)
+    assert result["baseline"] is True and result["total"]
+    assert calls == [], "the alone baseline ran"
+    assert result["unreached"] == []
+
+
+def test_a_suite_that_fails_is_still_told_apart_with_several_workers(tmp_path):
+    """The old order is kept for a failing suite, so the answer is still 'not scored'."""
+    target = _two_functions(str(tmp_path))
+    with open(os.path.join(target.root, "tests", "test_always_fails.py"), "w") as handle:
+        handle.write("def test_fails():\n    assert False\n")
+    result = ms.score(target, mutants=4, seed=0, workers=2)
+    assert result["baseline"] is False and result["total"] == 0
+
+
+def test_the_together_check_gives_up_when_any_copy_fails(tmp_path, monkeypatch):
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("x = 1\n", encoding="utf-8")
+    target = ms.Target("a.py", [(str(workspace / "a.py"), "a.py")], ["tests"], str(workspace))
+    verdicts = iter(["pass", "fail"])
+    monkeypatch.setattr(ms, "_suite_verdict", lambda *a, **k: next(verdicts))
+    monkeypatch.setattr(ms, "_unreached", lambda *a, **k: [])
+    assert ms._check_together(str(workspace), str(tmp_path), target, {}, 2) is None
+
+
+def test_the_together_check_keeps_the_watching_runs_answer(tmp_path, monkeypatch):
+    workspace = tmp_path / "ws"
+    workspace.mkdir()
+    (workspace / "a.py").write_text("x = 1\n", encoding="utf-8")
+    target = ms.Target("a.py", [(str(workspace / "a.py"), "a.py")], ["tests"], str(workspace))
+    monkeypatch.setattr(ms, "_suite_verdict", lambda *a, **k: "pass")
+    for answer in (None, [], ["a.py"]):
+        monkeypatch.setattr(ms, "_unreached", lambda *a, _answer=answer, **k: _answer)
+        copies, envs, seconds, unreached = ms._check_together(
+            str(workspace), str(tmp_path / str(len(str(answer)))), target, {}, 2
+        )
+        assert len(copies) == len(envs) == 2 and unreached == answer and seconds >= 0
