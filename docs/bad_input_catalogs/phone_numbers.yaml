@@ -2,8 +2,8 @@
 # +1 415 555 0132. They target E.164-style input (a leading +, a country code,
 # then the national number, at most 15 digits): a trunk 0 after the country code,
 # a 00 prefix and a dropped digit are all plausible in some national formats.
-# Built-in starter edits already delete or double a dash, dot or other
-# punctuation character and insert control characters, so those are not repeated here.
+# Built-in starter edits already delete or double a dash, dot, comma, colon or slash
+# and insert control characters, so those are not repeated here.
 # An edit at the end of an input goes before a final newline, not after it, so a
 # seed read from a file with a trailing newline is still one number.
 # Loaded with:
@@ -45,7 +45,7 @@
     result: "+440 20 7946 0958"
 - name: last digit dropped
   op: delete
-  regex: '\d$'
+  regex: '\d(?=\r?$)'
   expected: report_only
   example:
     seed: "+14155550132"
@@ -53,22 +53,22 @@
 - name: extra digit appended
   op: insert
   where: before
-  regex: '(?=\n?\Z)(?<!\n)'
-  text: "0"
+  regex: '(?=\r?\n?\Z)(?<![\r\n])'
+  text: "5"
   expected: report_only
   example:
     seed: "+14155550132"
-    result: "+141555501320"
-# E.164 allows at most 15 digits, so seven more is over the limit for any seed here.
+    result: "+141555501325"
+# E.164 allows at most 15 digits, so fifteen more is over the limit for any seed.
 - name: more digits than E.164 allows
   op: insert
   where: before
-  regex: '(?=\n?\Z)(?<!\n)'
-  text: "0000000"
+  regex: '(?=\r?\n?\Z)(?<![\r\n])'
+  text: "000000000000000"
   expected: report_only
   example:
     seed: "+14155550132"
-    result: "+141555501320000000"
+    result: "+14155550132000000000000000"
 - name: letter O for a zero
   op: replace
   regex: '0'
@@ -88,7 +88,7 @@
     result: "+\u06644155550132"
 - name: dot as a separator
   op: replace
-  regex: ' '
+  regex: '[ -]'
   text: "."
   expected: report_only
   example:
@@ -96,7 +96,7 @@
     result: "+1.415 555 0132"
 - name: plus sign as a separator
   op: replace
-  regex: ' '
+  regex: '[ -]'
   text: "+"
   expected: report_only
   example:
@@ -105,7 +105,7 @@
 - name: unbalanced opening parenthesis
   op: insert
   where: before
-  regex: '\d{3}(?= \d{3})'
+  regex: '(?<!\d)\d{3}(?= \d{3})'
   text: "("
   expected: report_only
   example:
@@ -114,7 +114,7 @@
 - name: closing parenthesis without an opening one
   op: insert
   where: after
-  regex: '\d{3}(?= \d{3})'
+  regex: '(?<!\d)\d{3}(?= \d{3})'
   text: ")"
   expected: report_only
   example:
@@ -123,7 +123,7 @@
 - name: extension marker without a number
   op: insert
   where: before
-  regex: '(?=\n?\Z)(?<!\n)'
+  regex: '(?=\r?\n?\Z)(?<![\r\n])'
   text: " x"
   expected: report_only
   example:
@@ -132,9 +132,60 @@
 - name: trailing space
   op: insert
   where: before
-  regex: '(?=\n?\Z)(?<!\n)'
+  regex: '(?=\r?\n?\Z)(?<![\r\n])'
   text: " "
   expected: report_only
   example:
     seed: "+14155550132"
     result: "+14155550132 "
+# Copy and paste from a web page or a document brings these in.
+- name: no-break space as a separator
+  op: replace
+  regex: ' '
+  text: "\u00a0"
+  expected: report_only
+  example:
+    seed: "+1 415 555 0132"
+    result: "+1\u00a0415 555 0132"
+- name: fullwidth plus prefix
+  op: replace
+  regex: '^\+'
+  text: "\uff0b"
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "\uff0b14155550132"
+- name: minus sign as a separator
+  op: replace
+  regex: '-'
+  text: "\u2212"
+  expected: report_only
+  example:
+    seed: "+1-415-555-0132"
+    result: "+1\u2212415-555-0132"
+- name: space after the plus
+  op: insert
+  where: after
+  regex: '^\+'
+  text: " "
+  expected: report_only
+  example:
+    seed: "+14155550132"
+    result: "+ 14155550132"
+# UK style writes the trunk zero in brackets: +44 (0)20 7946 0958 is two numbers in one.
+- name: bracketed trunk zero after the country code
+  op: insert
+  where: after
+  regex: '^\+\d{1,3}(?=[ -])'
+  text: " (0)"
+  expected: report_only
+  example:
+    seed: "+44 20 7946 0958"
+    result: "+44 (0) 20 7946 0958"
+- name: one parenthesis deleted
+  op: delete
+  regex: '[()]'
+  expected: report_only
+  example:
+    seed: "+1 (415) 555-0132"
+    result: "+1 415) 555-0132"
