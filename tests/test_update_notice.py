@@ -116,7 +116,8 @@ def test_the_notice_is_repeated_at_the_end(monkeypatch, capsys):
     from qikly import version_check as vc
 
     monkeypatch.setattr(vc, "_ANNOUNCED", "qikly 9.9.9 is available (you have 0.0.1)")
-    assert vc.repeat_notice() == "qikly 9.9.9 is available (you have 0.0.1)"
+    notice = vc.repeat_notice(elapsed=vc.REPEAT_AFTER_SECONDS)
+    assert notice == "qikly 9.9.9 is available (you have 0.0.1)"
     captured = capsys.readouterr()
     assert "9.9.9" in captured.err
     assert captured.out == "", "stdout stays parseable, see --json"
@@ -143,4 +144,4 @@ def test_the_repeat_makes_no_second_request(monkeypatch):
 
     monkeypatch.setattr(vc, "_get_json", boom)
     monkeypatch.setattr(vc, "_ANNOUNCED", "qikly 9.9.9 is available (you have 0.0.1)")
-    assert vc.repeat_notice() is not None
+    assert vc.repeat_notice(elapsed=vc.REPEAT_AFTER_SECONDS) is not None
