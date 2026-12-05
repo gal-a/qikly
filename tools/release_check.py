@@ -713,7 +713,7 @@ def check_remote_ready(version):
         run(["git", "rev-parse", "-q", "--verify", "refs/tags/%s" % tag]).returncode == 0
     )
     if exists_locally:
-        at = run(["git", "rev-parse", tag]).stdout.strip()
+        at = run(["git", "rev-parse", "refs/tags/%s^{commit}" % tag]).stdout.strip()
         check(
             "the tag %s points at HEAD" % tag,
             at == head,
