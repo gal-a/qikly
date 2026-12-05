@@ -638,7 +638,7 @@ def report(say, cwd, written, result, task_id):
     say("Some read the example data by a path relative to this folder, so run pytest from here.")
 
 
-def main(task_ids, cwd, test_dir=None):
+def main(task_ids: str, cwd: str, test_dir: str | None = None) -> int:
     """`qikly --take-tests TASK[,TASK...]`."""
     status = 0
     for task_id in [t.strip() for t in task_ids.split(",") if t.strip()]:
