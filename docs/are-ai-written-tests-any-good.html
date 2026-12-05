@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Are AI-written tests any good? | qikly</title>
+<meta name="description" content="Why tests written by an AI agent from the code can pass without checking anything, and two ways to check: plant faults, and write tests from the specification.">
+<link rel="canonical" href="https://qikly.com/are-ai-written-tests-any-good">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { --bg: #ffffff; --ink: #14201f; --soft: #4d5c5a; --rule: #dde5e4; --accent: #1f7a80; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1011; --ink: #e3eae8; --soft: #a9b6b4; --rule: #26302f; --accent: #57b8bd; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 16px 56px; }
+a { color: var(--accent); }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 30px 0 8px; }
+.updated { color: var(--soft); font-size: 14.5px; margin: 0 0 22px; }
+.short { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 0 0 8px; }
+ul { padding-left: 22px; } li { margin: 5px 0; }
+footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">qikly.com</a></p>
+  <h1>Are AI-written tests any good?</h1>
+  <p class="short"><b>Short version:</b> when an AI agent writes both the code and its tests, the tests tend to
+  agree with the code, so a green run proves little. Two checks help: change the code on purpose and see
+  whether the tests fail, and keep the person who writes the tests away from the code.</p>
+
+  <h2>Why AI-written tests can mislead</h2>
+  <p>An agent that reads the code before writing tests will often assert what the code does now. If the code has a
+  mistake, the test records the mistake as correct. The suite is green and it was never able to fail.</p>
+
+  <h2>Check 1: plant faults and see what the tests miss</h2>
+<pre><code>pip install qikly
+qikly --score your_module.py</code></pre>
+  <p>This is free, needs no API key and no model call, and changes nothing of yours. The faults no test noticed are
+  listed as questions about behaviour. <a href="/tests-pass-but-do-they-test-anything">How to read the list</a>.</p>
+
+  <h2>Check 2: write tests from the specification, not from the code</h2>
+  <p>qikly can write tests with an agent that is shown the acceptance criteria and never the code, while a separate
+  agent that never sees the criteria repairs the code. The tests can then disagree with the code. This step needs a
+  model key from Google, Anthropic or OpenAI, which you set yourself.</p>
+
+  <h2>Check on every pull request</h2>
+  <p>A copy-paste GitHub workflow scores only the lines a pull request changed and comments the questions on it,
+  with no secret and no model call: <a href="https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md">how to set it up</a>.</p>
+
+  <h2>What this does not show</h2>
+  <p>It does not show that the code is correct or safe. It shows where the tests would not notice a change, which is
+  a higher bar than a green run. A rule nobody implemented has nothing to break, so qikly cannot ask about it.</p>
+
+  <footer>qikly is open source (Apache 2.0): <a href="https://github.com/gal-a/qikly">github.com/gal-a/qikly</a>.
+  <a href="/privacy-policy">Privacy policy</a>.</footer>
+</main>
+</body>
+</html>

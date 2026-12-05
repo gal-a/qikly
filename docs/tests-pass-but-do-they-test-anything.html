@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My tests pass, but would they notice a bug? | qikly</title>
+<meta name="description" content="How to find out whether a Python test suite would notice a mistake: plant small faults and list the ones no test catches, in one command.">
+<link rel="canonical" href="https://qikly.com/tests-pass-but-do-they-test-anything">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { --bg: #ffffff; --ink: #14201f; --soft: #4d5c5a; --rule: #dde5e4; --accent: #1f7a80; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1011; --ink: #e3eae8; --soft: #a9b6b4; --rule: #26302f; --accent: #57b8bd; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 16px 56px; }
+a { color: var(--accent); }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 30px 0 8px; }
+.updated { color: var(--soft); font-size: 14.5px; margin: 0 0 22px; }
+.short { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 0 0 8px; }
+ul { padding-left: 22px; } li { margin: 5px 0; }
+footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">qikly.com</a></p>
+  <h1>My tests pass. Would they notice a bug?</h1>
+  <p class="short"><b>Short version:</b> a passing test suite shows that the tests agree with the code, not that
+  they would notice a mistake. To find out, change the code on purpose and see whether any test fails. That is
+  mutation testing, and for Python it takes one command.</p>
+
+  <h2>Try it in about 30 seconds</h2>
+<pre><code>pip install qikly
+qikly --score your_module.py</code></pre>
+  <p>qikly finds the test files that import the module, plants one small fault at a time in a copy of your code
+  (a <code>&gt;</code> that becomes <code>&gt;=</code>, a removed check, a changed constant), and runs your tests
+  against each. It lists the faults that no test noticed, and gives each one as a question about behaviour, such as
+  "what should happen at exactly 100?". It needs no API key and no model call, and it changes nothing of yours.</p>
+
+  <h2>How to read the result</h2>
+  <ul>
+    <li><b>A missed fault is a question, not a verdict.</b> Some faults cannot be caught by any test, because the
+      changed code behaves the same. Read the list before you trust the percentage.</li>
+    <li><b>A high score is not proof.</b> It says nothing about behaviour nobody wrote.</li>
+    <li><b>Coverage tools answer a different question.</b> They show which lines ran, not whether a test would
+      notice if the line were wrong.</li>
+  </ul>
+
+  <h2>What to do with the questions</h2>
+  <p>Decide what should happen, then write a test for it. If the code is wrong, fix the code. If the code is
+  right and the behaviour is not worth a test, a <code>&#35; qikly: skip</code> comment leaves that line out of later scores.</p>
+
+  <h2>Limits</h2>
+  <p>qikly works on Python code with pytest tests. It scores a module or folder, and it runs your suite once per
+  fault, so a slow suite makes a slow score. Other tools, such as mutmut, plant faults too; they list far more
+  faults and leave you to sort them.</p>
+
+  <footer>qikly is open source (Apache 2.0): <a href="https://github.com/gal-a/qikly">github.com/gal-a/qikly</a>.
+  <a href="/privacy-policy">Privacy policy</a>.</footer>
+</main>
+</body>
+</html>

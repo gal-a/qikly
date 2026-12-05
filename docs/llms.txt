@@ -1,0 +1,34 @@
+# qikly
+
+> qikly is an open-source Python tool that finds what a test suite would not notice, and writes tests from a specification instead of from the code. `pip install qikly`, then `qikly --score your_module.py`.
+
+qikly plants one small deliberate fault at a time in a copy of your Python code, runs your own pytest tests against each, and lists the faults no test caught, each as a plain question about behaviour. The scoring is free, needs no API key and no model call, and changes nothing in your project. Other steps use a model key you set yourself (Google Gemini, Anthropic or OpenAI): an agent that never sees your code writes tests from your answers, and a separate agent repairs the code.
+
+## Use it from an agent
+
+- [Rule block for AGENTS.md, CLAUDE.md or Cursor rules](https://qikly.com/agent-rules): paste it so your agent checks the tests it writes.
+- [MCP server](https://github.com/gal-a/qikly/blob/main/docs/mcp.md): tools for hosts that support MCP.
+- Skill: `qikly --install-skill` copies a Skill that tells an agent when qikly is the right move.
+
+## Commands
+
+- `qikly --score MODULE.py`: plant faults, list what the tests missed (free, no model).
+- `qikly --score SRC --with-tests TESTS --changed-since origin/main`: only the lines a branch changed (free, no model).
+- `qikly --bad-inputs ...`: edit valid inputs in small ways and list the broken ones the code still accepts (free, no model).
+- `qikly --scaffold MODULE.py`, then `qikly --tasks NAME`: tests written from your answers by an agent that never sees the code (needs a model key).
+
+## Docs
+
+- [README](https://github.com/gal-a/qikly/blob/main/README.md)
+- [Guide](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md)
+- [Pull request scoring workflow](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md)
+- [Where it fits today, and the limits](https://github.com/gal-a/qikly/blob/main/docs/WHERE_IT_FITS.md)
+- [Findings and measurements](https://github.com/gal-a/qikly/blob/main/docs/FINDINGS.md)
+- [My tests pass, would they notice a bug?](https://qikly.com/tests-pass-but-do-they-test-anything)
+- [Are AI-written tests any good?](https://qikly.com/are-ai-written-tests-any-good)
+
+## Optional
+
+- [Privacy](https://github.com/gal-a/qikly/blob/main/PRIVACY.md): there is no qikly server and no telemetry.
+- [Changelog](https://github.com/gal-a/qikly/blob/main/CHANGELOG.md)
+- [Source](https://github.com/gal-a/qikly)

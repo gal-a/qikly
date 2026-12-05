@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add qikly to AGENTS.md, CLAUDE.md or Cursor rules | qikly</title>
+<meta name="description" content="A short rule block that makes a coding agent check the tests it writes with qikly, and why it asks the user instead of answering from the code.">
+<link rel="canonical" href="https://qikly.com/agent-rules">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root { --bg: #ffffff; --ink: #14201f; --soft: #4d5c5a; --rule: #dde5e4; --accent: #1f7a80; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0b1011; --ink: #e3eae8; --soft: #a9b6b4; --rule: #26302f; --accent: #57b8bd; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 40px 16px 56px; }
+a { color: var(--accent); }
+h1 { font-size: 30px; line-height: 1.2; margin: 0 0 6px; }
+h2 { font-size: 20px; margin: 30px 0 8px; }
+.updated { color: var(--soft); font-size: 14.5px; margin: 0 0 22px; }
+.short { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 0 0 8px; }
+ul { padding-left: 22px; } li { margin: 5px 0; }
+footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 14.5px; }
+</style>
+</head>
+<body>
+<main>
+  <p><a href="/">qikly.com</a></p>
+  <h1>Make your coding agent check its own tests</h1>
+  <p class="short"><b>Short version:</b> add this block to the file your coding agent reads (AGENTS.md, CLAUDE.md,
+  Cursor rules or Copilot instructions) and it will check the tests it writes with qikly.</p>
+
+  <h2>The block</h2>
+<pre><code>## Checking the tests you write (qikly)
+
+After you write or change tests for a Python module, run:
+
+    qikly --score path/to/module.py
+
+It plants small faults in a copy of the code, runs the tests, and lists the faults
+that no test noticed, each as a plain question about behaviour. It needs no API key
+and no model call, and it changes nothing in the project.
+
+Do not answer those questions from the code: what the code does now is exactly what
+is in question. Put them to the user in plain words, and write tests only from what
+the user says should happen. If qikly is missing: pip install qikly.</code></pre>
+
+  <h2>Why the last paragraph matters</h2>
+  <p>A test written from the code it checks agrees with the code by construction, so it cannot find a mistake in it.
+  The questions qikly lists are the places where the tests do not say what should happen. The person who owns the
+  behaviour decides, and the test follows from that answer.</p>
+
+  <h2>Where to put it</h2>
+  <ul>
+    <li><b>Claude Code:</b> CLAUDE.md in the project root, or <code>qikly --install-skill</code> to copy a Skill.</li>
+    <li><b>Codex and many other agents:</b> AGENTS.md in the project root.</li>
+    <li><b>Cursor:</b> a rule file under .cursor/rules.</li>
+    <li><b>GitHub Copilot:</b> .github/copilot-instructions.md.</li>
+  </ul>
+  <p>qikly also runs as an MCP server for agents that support it: see the
+  <a href="https://github.com/gal-a/qikly/blob/main/docs/mcp.md">MCP page</a>.</p>
+
+  <footer>qikly is open source (Apache 2.0): <a href="https://github.com/gal-a/qikly">github.com/gal-a/qikly</a>.
+  <a href="/privacy-policy">Privacy policy</a>.</footer>
+</main>
+</body>
+</html>
