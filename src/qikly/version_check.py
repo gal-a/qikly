@@ -93,7 +93,8 @@ def check_for_update():
     except Exception:
         return None  # offline, blocked, unpublished, rate limited: say nothing
 
-    if not latest or _parse(latest) <= _parse(__version__):
+    newer = bool(latest) and _parse(latest) > _parse(__version__)
+    if not newer:
         return None
 
     # Only now is there something to announce, so only now is the second
