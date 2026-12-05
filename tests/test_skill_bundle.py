@@ -297,6 +297,8 @@ SKILL_BODY_HASHES = {
     "0.3.15": "e3ba7be6c5f57088cc4fe62861289024eb0a8f9279029d521f24a4d9dd3d7429",
     # 0.3.16 adds the --changed-since row, for scoring a branch or pull request.
     "0.3.16": "004aedb08a7597cc7ef3c98c5a9cb92c1ac407f9664fdb4938aca0fa637128cb",
+    # 0.3.17 adds --score-kinds, --score-exhaustive and the `# qikly: skip` comment.
+    "0.3.17": "bd30555af94ba9d11eacda1b138c8550bff2b47dd43e004fce23650ef17025b6",
 }
 
 

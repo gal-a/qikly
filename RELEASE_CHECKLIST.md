@@ -141,6 +141,8 @@ description, the GitHub repository name and topics, and the URLs in
 - `CHANGELOG.md` has an entry for this version.
 - Every outside contribution in that entry credits its author by handle, as
   `CONTRIBUTING.md` promises.
+- The Skill (both copies of `SKILL.md`) covers every option this release adds
+  or changes, in the release pull request, with its own version bumped.
 - The git tag matches.
 - PEP 440 normalises `1.01` to `1.1`, so write `1.0.1` and mean it.
 

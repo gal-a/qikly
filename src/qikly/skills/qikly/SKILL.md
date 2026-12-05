@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.3.16
+  version: 0.3.17
   requires: qikly >= 0.6.8
 ---
 
@@ -386,6 +386,8 @@ yet.
 | `qikly --score-suite --tasks X` | free, and slow | after a run converges, to find what the suite would not have noticed. It plants one fault at a time in the code and reports which ones the tests missed. Free because every fault is an edit to the code's syntax tree and no model is asked anything; slow because each fault means running your whole suite again |
 | `qikly --score PATH --with-tests PATH` | free, and slow | **for a suite qikly did not write**, which is what somebody already has before they have anything else. Point it at a module or package and the tests for it, and it reports which planted faults the tests did not notice, with a question for the user about each, which `--scaffold` then writes into the task file. No task file, no run, no model call. The report lands in `qikly-suite-score/` in the directory they ran it from |
 | `qikly --score PATH --with-tests PATH --changed-since origin/main` | free | on a branch or pull request: plants faults only on the changed lines. Needs qikly 0.6.8 or later. `--json` gives the result as data and `--max-missed N` exits 3 above N misses |
+| `qikly --score PATH --with-tests PATH --score-kinds all` | free, and slower | when the user wants more kinds of fault: an argument removed, a value replaced by `None`, a string's text changed (or name some of `arguments,none,strings`). Needs qikly 0.6.9 or later. The score is not comparable with a default one, and string changes are the noisiest kind |
+| `qikly --score PATH --with-tests PATH --score-exhaustive` | free, and slowest | to plant every possible fault instead of a sample. Needs qikly 0.6.9 or later. Not combined with `--score-mutants` |
 | `qikly --bad-inputs target=M:F seeds=PATH` | free | to see which small edits to a valid input (a control character, a deleted bracket, a leading zero) the code still accepts, or give a YAML config file with the same keys. Accepting an edited input is not a bug by itself: add `reference=M:F`, a trusted implementation of the same rules, and only what it rejects and the code accepts is listed, as candidates to check by hand. No task file, no model call |
 | `qikly --check-criteria --tasks X` | one model call | when a spec may contradict itself, before spending a run on it |
 | `qikly --propose-fixtures --tasks X` | one model call | when `--validate` says a criterion's values are missing from the data, to get the rows it would take |
@@ -423,6 +425,12 @@ that agrees with the code by construction. `qikly --validate` says how many
 answers are still `TODO`. Leave the `#?` question lines where they are or
 delete them: qikly removes them from what either agent receives, so moving
 them elsewhere in the file exposes nothing.
+
+**`# qikly: skip` leaves code out of `--score`** (qikly 0.6.9 or later). On a
+line it skips the faults on that line; on a `def` or `class` line it skips the
+whole definition; mutmut's `# pragma: no mutate` works too. Add one only when
+the user has decided that the miss does not matter. Never add one to raise a
+score, and say in your report how many faults were skipped.
 
 ## When a run does not converge
 
