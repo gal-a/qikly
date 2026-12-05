@@ -393,6 +393,68 @@ def _redundant_anchors(tree):
     return out
 
 
+def _type_name_strings(node):
+    """The strings in an annotation that name a type, such as "int" in `list["int"]`.
+
+    Not a `Literal` choice or an `Annotated` note: code can read those at run time."""
+    if isinstance(node, ast.Constant):
+        return [node] if isinstance(node.value, str) else []
+    if isinstance(node, ast.Subscript):
+        base = node.value
+        name = getattr(base, "attr", getattr(base, "id", None))
+        if name == "Literal":
+            return []
+        inner = node.slice
+        if name == "Annotated" and isinstance(inner, ast.Tuple) and inner.elts:
+            inner = inner.elts[0]
+        return _type_name_strings(inner)
+    return [s for child in ast.iter_child_nodes(node) for s in _type_name_strings(child)]
+
+
+def _is_dunder_all(node):
+    return isinstance(node, ast.Name) and node.id == "__all__"
+
+
+def _listed_strings(node):
+    """The entries written out in a list or tuple, or in several joined with `+`."""
+    if isinstance(node, (ast.List, ast.Tuple)):
+        return [e for e in node.elts if isinstance(e, ast.Constant)]
+    if isinstance(node, ast.BinOp):
+        return _listed_strings(node.left) + _listed_strings(node.right)
+    return []
+
+
+def _unscorable_strings(tree):
+    """
+    The strings, by id, whose change no test can be expected to catch: a type
+    written as a string, the "__main__" that `__name__` is compared with, and
+    the entries of `__all__`.
+    """
+    found = []
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.arg, ast.AnnAssign)) and node.annotation:
+            found += _type_name_strings(node.annotation)
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.returns:
+            found += _type_name_strings(node.returns)
+        if isinstance(node, ast.Compare) and isinstance(node.ops[0], (ast.Eq, ast.NotEq)):
+            pair = (node.left, node.comparators[0])
+            if any(isinstance(n, ast.Name) and n.id == "__name__" for n in pair):
+                found += [n for n in pair if isinstance(n, ast.Constant) and n.value == "__main__"]
+        if isinstance(node, ast.Assign) and any(_is_dunder_all(t) for t in node.targets):
+            found += _listed_strings(node.value)
+        if isinstance(node, (ast.AnnAssign, ast.AugAssign)) and _is_dunder_all(node.target):
+            found += _listed_strings(node.value)
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and _is_dunder_all(node.func.value)
+            and node.func.attr in ("append", "extend")
+        ):
+            for arg in node.args:
+                found += [arg] if node.func.attr == "append" else _listed_strings(arg)
+    return {id(n) for n in found}
+
+
 class _Mutator(ast.NodeTransformer):
     """Applies exactly the nth candidate mutation of one family, nothing else."""
 
@@ -403,10 +465,12 @@ class _Mutator(ast.NodeTransformer):
         self.applied = None
         self.spans = []
         self.redundant = {}
+        self.unscorable = set()
         self.local = None
 
     def visit_Module(self, node):
         self.redundant = _redundant_anchors(node)
+        self.unscorable = _unscorable_strings(node) if self.family == "strings" else set()
         self.local = _local_functions(node) if self.family == "arguments" else None
         self.generic_visit(node)
         return node
@@ -507,7 +571,12 @@ class _Mutator(ast.NodeTransformer):
     # ------------------------------------------------------- both ----------
     def visit_Constant(self, node):
         if self.family == "strings":
-            if isinstance(node.value, str) and node.value.strip() and not _is_prose(node.value):
+            if (
+                isinstance(node.value, str)
+                and node.value.strip()
+                and not _is_prose(node.value)
+                and id(node) not in self.unscorable
+            ):
                 if self._hit("string text changed", node):
                     return ast.copy_location(ast.Constant(value="XX" + node.value + "XX"), node)
             return node

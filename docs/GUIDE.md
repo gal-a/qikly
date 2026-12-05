@@ -28,8 +28,9 @@ detail, the data, running, output, configuration, CI and the feature list. The
   changes which faults a seed picks and so every score taken before. Each leaves
   out the changes that proved to be noise: an argument equal to its default,
   logging and `print` calls, `super().__init__`, messages in `raise`, f-strings,
-  docstrings and `__repr__`. The report says when they were planted, and a score
-  with them is not comparable with one without.
+  docstrings, `__repr__`, string type annotations, the `"__main__"` that
+  `__name__` is compared with and the entries of `__all__`. The report says when
+  they were planted, and a score with them is not comparable with one without.
 - A change no test could notice can be marked so it is not planted again. Put
   `# qikly: skip` (or mutmut's `# pragma: no mutate`, written exactly so) on any
   line of a statement to skip that statement, on an `if` or `for` header to skip
