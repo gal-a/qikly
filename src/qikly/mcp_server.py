@@ -24,6 +24,7 @@ the whole reason this needed designing rather than wrapping.
 import base64
 import json
 import os
+from typing import Any
 
 from qikly import __version__, mcp_tools
 
@@ -91,7 +92,7 @@ def server_icons():
 # The descriptions a host's agent reads to decide whether to call something.
 # They say what comes back as well as what it does, because an agent that
 # expects a result and receives an id will sit and wait for the wrong thing.
-TOOL_SPECS = [
+TOOL_SPECS: list[dict[str, Any]] = [
     {
         "name": "qikly_run",
         # Writes: it clears and regenerates this task's implementation and
@@ -405,7 +406,8 @@ def build_server():
         from mcp.server.mcpserver import MCPServer as server_class
     except ImportError:
         try:
-            from mcp.server.fastmcp import FastMCP as server_class
+            # mcp<2 only, so absent from the SDK the type check installs.
+            from mcp.server.fastmcp import FastMCP as server_class  # ty: ignore[missing-module-member]
         except ImportError as exc:  # pragma: no cover - import guard
             raise SystemExit(
                 "the MCP server needs the protocol SDK, which is an optional "
@@ -416,7 +418,11 @@ def build_server():
     # Passed through a try, because these arguments arrived with the 2.x SDK
     # and the FastMCP fallback above predates them: an older SDK must still get
     # a working server, just a plainer looking one.
-    identity = {"title": SERVER_TITLE, "website_url": SERVER_SITE, "version": __version__}
+    identity: dict[str, Any] = {
+        "title": SERVER_TITLE,
+        "website_url": SERVER_SITE,
+        "version": __version__,
+    }
     icons = server_icons()
     if icons:
         try:

@@ -148,6 +148,16 @@ markers = ["xdist_group(name): run on one xdist worker with the others of this n
 # which is why those calls now pass "-o addopts=". Anyone who wants quiet
 # output can still type -q and get the summary with it.
 
+# Type checking starts with the public entry points: the `qikly` command-line options and
+# the MCP server's tools. Add a module here once its entry points are annotated.
+[tool.ty.src]
+include = [
+    "src/qikly/cli.py",
+    "src/qikly/mcp_server.py",
+    "src/qikly/mcp_tools.py",
+    "src/qikly/take_tests.py",
+]
+
 [tool.ruff]
 target-version = "py310"
 line-length = 100

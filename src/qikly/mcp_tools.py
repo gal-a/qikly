@@ -40,6 +40,7 @@ reach. A mechanism where one exists, and a plain warning where none can.
 
 import os
 import re
+from typing import Any
 
 from qikly import runs
 
@@ -111,7 +112,9 @@ def where_we_looked(task_id):
     )
 
 
-def qikly_run(task_id, provider=None, model=None):
+def qikly_run(
+    task_id: str, provider: str | None = None, model: str | None = None
+) -> dict[str, Any]:
     """
     Start a run and return its id immediately.
 
@@ -183,7 +186,7 @@ def qikly_run(task_id, provider=None, model=None):
     }
 
 
-def qikly_status(run_id):
+def qikly_status(run_id: str) -> dict[str, Any]:
     """
     What is happening, or what happened, to one run.
 
@@ -203,7 +206,7 @@ def qikly_status(run_id):
     return _redact(info)
 
 
-def qikly_validate(task_id):
+def qikly_validate(task_id: str) -> dict[str, Any]:
     """
     Whether a task's criteria are usable, without quoting them.
 
@@ -260,7 +263,7 @@ def qikly_validate(task_id):
     )
 
 
-def qikly_scaffold(file_path):
+def qikly_scaffold(file_path: str) -> dict[str, Any]:
     """
     Turn a Python file into a task that tests that code, returned as text.
 
@@ -449,7 +452,9 @@ def _touches_outputs(path, root):
         return True
 
 
-def qikly_score(code_path, tests_path=None, mutants=None):
+def qikly_score(
+    code_path: str, tests_path: str | None = None, mutants: int | None = None
+) -> dict[str, Any]:
     """
     Start scoring an existing test suite and return an id at once.
 
@@ -554,7 +559,7 @@ def qikly_score(code_path, tests_path=None, mutants=None):
     )
 
 
-def qikly_score_result(score_id):
+def qikly_score_result(score_id: str) -> dict[str, Any]:
     """
     What happened to one `qikly_score`: still running, scored, or why not.
 

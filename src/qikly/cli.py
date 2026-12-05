@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 from datetime import datetime
+from typing import Any
 
 from qikly.paths import ENV_VAR, chdir_to_project_root
 
@@ -271,7 +272,8 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
             return real_print(*args, **kwargs)
         return real_print(prefix, *args, **kwargs)
 
-    builtins.print = prefixed
+    # Deliberate: the wrapper stands in for print for the life of this process.
+    builtins.print = prefixed  # ty: ignore[invalid-assignment]
 
     heartbeat = _heartbeat(task_id)
 
@@ -694,7 +696,7 @@ def _print_demo_facts(demo_root, task_id, elapsed):
     print("      qikly --example      # a finished task, data and all")
 
 
-def _run_demo(task_ids, where=None):
+def _run_demo(task_ids: list[str], where: str | None = None) -> int:
     """
     Run the demo in its own throwaway project directory, so a first run
     writes nothing into the tree the reader just cloned or installed into.
@@ -816,6 +818,7 @@ def _demo_body(task_ids, demo_root, env, console_log):
         encoding="utf-8",
         errors="replace",
     )
+    assert proc.stdout is not None  # stdout=PIPE above
     for line in proc.stdout:
         print(line, end="")
     returncode = proc.wait()
@@ -914,11 +917,11 @@ def _parse_args():
         def __init__(self, option_strings, dest, **kwargs):
             super().__init__(option_strings, dest, nargs=0, **kwargs)
 
-        def __call__(self, parser_, namespace, values, option_string=None):
+        def __call__(self, parser, namespace, values, option_string=None):
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
-            parser_.exit()
+            parser.exit()
 
     parser.add_argument(
         "--version",
@@ -1430,7 +1433,7 @@ def _parse_args():
     return args
 
 
-def _print_run(info, brief=False):
+def _print_run(info: dict[str, Any], brief: bool = False) -> int:
     """
     One run, for a human. Returns a shell exit code: 0 for a run that passed or
     is still going, 1 for one that failed or stalled, so this composes with &&.
@@ -1507,7 +1510,7 @@ def _kill_process_tree(pid, name):
             return False
 
 
-def _do_init(with_example=False):
+def _do_init(with_example: bool = False) -> int:
     """Create the project layout. Prints what it made and what to do next."""
     from qikly.scaffold import init_project, install_example
 
@@ -1591,7 +1594,7 @@ def _seed():
     return int(env) if env else HARDCODED_SEED
 
 
-def _do_mcp_config(host):
+def _do_mcp_config(host: str) -> int:
     """
     Print an MCP server config that works on this machine.
 
@@ -1658,7 +1661,7 @@ def _do_mcp_config(host):
     return 0
 
 
-def _do_install_mcp(host, dry_run, force, lock_task_files=False):
+def _do_install_mcp(host: str, dry_run: bool, force: bool, lock_task_files: bool = False) -> int:
     """
     Write the server into the host config files this project actually has.
 
@@ -1805,7 +1808,7 @@ def _do_install_mcp(host, dry_run, force, lock_task_files=False):
     return 0
 
 
-def _do_install_skill(agent, force, dry_run):
+def _do_install_skill(agent: str, force: bool, dry_run: bool) -> int:
     """
     `--install-skill`: put the bundled Skill where an agent will find it.
 
@@ -2036,7 +2039,7 @@ def _long_path_hint(exc):
     return ""
 
 
-def _do_bad_inputs(args):
+def _do_bad_inputs(args: argparse.Namespace) -> int:
     """
     `--bad-inputs`: see bad_inputs.py. Free, no model call, nothing of the
     user's is modified. The words are checked before any work, so a missing or
@@ -2085,7 +2088,7 @@ def _do_bad_inputs(args):
     return status
 
 
-def _do_score(args):
+def _do_score(args: argparse.Namespace) -> int:
     """
     `--score` and `--score-suite`, with the two things a CI job needs: --json,
     one JSON document on stdout with everything else on stderr, and
@@ -2143,7 +2146,7 @@ def _do_score(args):
         again += ["--score-kinds", ",".join(kinds)]
     if args.score_exhaustive:
         again += ["--score-exhaustive"]
-    record = {"command": " ".join(again)}
+    record: dict[str, Any] = {"command": " ".join(again)}
     quiet = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
     with quiet:
         status = _do_score_suite(
@@ -2189,17 +2192,17 @@ def _do_score(args):
 
 
 def _do_score_suite(
-    tasks,
-    mutants,
-    seed,
-    code=None,
-    tests=None,
-    workers=None,
-    since=None,
-    record=None,
-    exhaustive=False,
-    kinds=(),
-):
+    tasks: str | None,
+    mutants: int | None,
+    seed: int | None,
+    code: str | None = None,
+    tests: str | None = None,
+    workers: int | None = None,
+    since: str | None = None,
+    record: dict[str, Any] | None = None,
+    exhaustive: bool = False,
+    kinds: tuple[str, ...] = (),
+) -> int:
     """
     `--score-suite`: how much of your own code can be broken without the suite
     noticing.
@@ -2446,7 +2449,7 @@ def _do_score_suite(
     return 0
 
 
-def _do_propose_fixtures(tasks):
+def _do_propose_fixtures(tasks: str | None) -> int:
     """
     Which criteria no row of your data reaches, and what row would reach one.
 
@@ -2482,7 +2485,7 @@ def _do_propose_fixtures(tasks):
     return 0
 
 
-def _do_criteria_from_docs(paths, seed=None):
+def _do_criteria_from_docs(paths: list[str], seed: int | None = None) -> int:
     """
     Criteria out of prose, with the quote that justifies each one.
 
@@ -2583,7 +2586,7 @@ def _do_criteria_from_docs(paths, seed=None):
     return 0
 
 
-def _do_check_criteria(tasks):
+def _do_check_criteria(tasks: str | None) -> int:
     """Look for specification contradictions before spending a stage budget."""
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.orchestrator.tuning.check_criteria import check, report
@@ -2628,7 +2631,7 @@ def _effective_model(provider):
         return ""
 
 
-def _do_pr_comment(tasks, artifacts_url):
+def _do_pr_comment(tasks: str | None, artifacts_url: str | None) -> int:
     """Markdown for a PR comment, from summaries already on disk."""
     from qikly.pr_comment import latest_runs, render
 
@@ -2637,7 +2640,7 @@ def _do_pr_comment(tasks, artifacts_url):
     return 0
 
 
-def _do_compare_criteria(task_id, as_json):
+def _do_compare_criteria(task_id: str, as_json: bool) -> int:
     """
     What --generate-criteria would have written, against what you wrote.
 
@@ -2683,7 +2686,7 @@ def _do_compare_criteria(task_id, as_json):
     return 1 if result["summary"]["missed"] else 0
 
 
-def _do_compare_prompts(task_id, repeats):
+def _do_compare_prompts(task_id: str, repeats: int) -> int:
     """
     Whether your edited prompts did anything, measured rather than felt.
 
@@ -2716,7 +2719,7 @@ def _do_compare_prompts(task_id, repeats):
     return 0
 
 
-def _do_trends(tasks, grain, as_json):
+def _do_trends(tasks: str | None, grain: str | None, as_json: bool) -> int:
     """Convergence over time, from summaries already on disk. No model call."""
     from qikly.orchestrator.reports.trend_report import collect, render, write_json
 
@@ -2740,7 +2743,7 @@ def _do_trends(tasks, grain, as_json):
     return 0
 
 
-def _do_criteria_from_jira(issue_key, task_id):
+def _do_criteria_from_jira(issue_key: str, task_id: str | None) -> int:
     """
     The same import as --criteria-from, over the network instead of from a file.
 
@@ -2786,7 +2789,7 @@ def _do_criteria_from_jira(issue_key, task_id):
     return _append_criteria_to_task(task_id, criteria)
 
 
-def _do_explain(task_id, as_json, html_path=None):
+def _do_explain(task_id: str, as_json: bool, html_path: str | None = None) -> int:
     """
     Show the withholding rather than asserting it.
 
@@ -2835,7 +2838,7 @@ def _do_explain(task_id, as_json, html_path=None):
     return 0 if facts["withheld_ok"] or not facts["criteria_count"] else 1
 
 
-def _do_validate(tasks, as_json):
+def _do_validate(tasks: str | None, as_json: bool) -> int:
     """Everything about a task file that can be known without calling anything."""
     from qikly.validate import check_all, render
 
@@ -3105,7 +3108,9 @@ def _say_take_tests(task_ids):
     print("  side looks wrong, and the choice is yours.")
 
 
-def _do_scaffold(source, task_id, doc=None, fresh=False):
+def _do_scaffold(
+    source: str, task_id: str | None, doc: str | None = None, fresh: bool = False
+) -> int:
     """
     Write the task file for existing Python code: one file, or a folder for
     one task file per module.
@@ -3346,7 +3351,9 @@ def _scaffold_one(source, task_id, doc, fresh, brief=False):
             return refuse(doc_problem)
     # build_task names the task, including the _VERIFY suffix, so this and the
     # MCP tool always agree on it.
-    tid = re.search(r'task_id:\s*"([^"]+)"', text).group(1)
+    named = re.search(r'task_id:\s*"([^"]+)"', text)
+    assert named is not None  # build_task always writes a task_id
+    tid = named.group(1)
     dest = os.path.join(dest_dir, f"{tid}.yaml")
     mine = os.path.normcase(os.path.abspath(source))
     if os.path.exists(dest) and not fresh and not task_id and _module_of(dest) not in (None, mine):
@@ -3556,7 +3563,7 @@ def _scaffold_one(source, task_id, doc, fresh, brief=False):
     return 0
 
 
-def _do_criteria_from(source, task_id):
+def _do_criteria_from(source: str, task_id: str | None) -> int:
     """
     Lift acceptance criteria out of wherever they were already written.
 
@@ -3723,7 +3730,7 @@ def _append_criteria_to_task(task_id, criteria):
     return 0
 
 
-def main():
+def main() -> int | None:
     from qikly.console import use_utf8
 
     use_utf8()
