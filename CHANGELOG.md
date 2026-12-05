@@ -6,7 +6,8 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
-Nothing yet.
+### Changed
+- **The public entry points are typed, and CI checks them.** The functions behind the `qikly` command-line options and the MCP server's tools carry type annotations, and a `types` job runs ty (pinned) on those modules. Its findings show as annotations and do not fail the run. Contributed by @jseiden12 in #62, for #12. Thank you!
 
 ## 0.6.9
 

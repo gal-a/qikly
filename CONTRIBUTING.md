@@ -195,6 +195,9 @@ ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names a
 statement-level slips. The layout is checked by `ruff format --check`. To run both before each commit, `prek install` (or `pre-commit install`) reads
 `.pre-commit-config.yaml`, which pins the same Ruff version.
 
+A `types` job runs `ty check` (ty 1.2.0) on the modules listed under `[tool.ty.src]` in
+`pyproject.toml`. For now its findings are warnings and do not fail the run.
+
 ### Where things are
 
 - `src/qikly/` is the package. `cli.py` is the entry point, `mutation.py` and
