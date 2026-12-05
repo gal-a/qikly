@@ -6,7 +6,8 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
-Nothing yet.
+### Added
+- **The command-line entry points and the MCP tools are typed, and CI checks them with ty.** The functions behind the `qikly` options and the six MCP tools have annotations, and a `types` job runs ty 1.2.0 over the modules listed under `[tool.ty.src]` in `pyproject.toml`. Findings show as annotations on the run and do not fail it. The MCP tools' published schemas are unchanged. Contributed by @jseiden12 in #62, closing #12. Thank you!
 
 ## 0.6.9
 
