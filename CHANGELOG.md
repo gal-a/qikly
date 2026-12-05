@@ -6,6 +6,10 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+### Changed
+- **`--score-kinds strings` plants fewer faults, so a strings score taken before this is not comparable with one taken after.** It now leaves out three kinds of string no test can catch: string type annotations (a `Literal[...]` choice and the notes of `Annotated[...]` are still changed), the `"__main__"` compared with `__name__`, and the entries of `__all__`. The default kinds of fault are unchanged. Contributed by @jseiden12 in #75, closing #72. Thank you!
+- **`tools/release_check.py` accepts an annotated tag.** It compared the tag object, not the commit it points at, so `--after` failed on a correct annotated tag; it now resolves the tag to its commit. Contributed by @Aadithya-kl in #76, closing #74. Thank you!
+
 ### Added
 - `docs/bad_input_catalogs/toml.yaml`: 44 `--bad-inputs` families for TOML documents (duplicate keys and tables, broken headers, bad escapes, misplaced underscores, out-of-range dates and more), contributed by @jseiden12 in #64 and tightened in a follow-up so more of the edits are invalid TOML. Thank you!
 - **The command-line entry points and the MCP tools are typed, and CI checks them with ty.** The functions behind the `qikly` options and the six MCP tools have annotations, and a `types` job runs ty 1.2.0 over the modules listed under `[tool.ty.src]` in `pyproject.toml`. Findings show as annotations on the run and do not fail it. The MCP tools' published schemas are unchanged. Contributed by @jseiden12 in #62, closing #12. Thank you!
