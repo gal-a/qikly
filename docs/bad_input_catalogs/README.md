@@ -24,6 +24,7 @@ be rejected, and only a maintainer upgrades an entry.
 | [ip_addresses.yaml](ip_addresses.yaml) | IPv4 and IPv6 addresses | RFC 3986 and RFC 4291 | @Tejas3545, #44 |
 | [json_numbers.yaml](json_numbers.yaml) | numbers inside JSON | RFC 8259 | maintainer |
 | [phone_numbers.yaml](phone_numbers.yaml) | phone numbers in international form | E.164 | @yogeshchoudhary555, #38 |
+| [toml.yaml](toml.yaml) | TOML documents | TOML 1.0.0 | @jseiden12, #64 |
 
 ## Adding a catalog
 

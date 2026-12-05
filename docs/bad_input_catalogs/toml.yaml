@@ -1,0 +1,400 @@
+# Families for TOML documents (toml.io), such as key = "value" lines, [table] and
+# [[array of tables]] headers. Comments that say "valid" or "invalid" refer to
+# TOML 1.0.0 (Python's tomllib on 3.11 to 3.14) unless they name another version.
+# TOML 1.1.0 allows some of these. Built-in starter edits already delete or double a
+# quote, bracket, brace, equals sign, dot, comma, hyphen, colon or slash (so an
+# unterminated string is covered), insert control characters except a newline, and
+# insert a leading zero before a digit, so those are not repeated here.
+# The regexes expect "key = value" with one space around the equals sign, as in the
+# seeds, and allow CRLF line endings. They do not parse TOML, so on other seeds an
+# edit can also land inside a multi-line string and stay valid.
+# Loaded with:
+#   qikly --bad-inputs target=... seeds=docs/bad_input_seeds/toml catalog=docs/bad_input_catalogs/toml.yaml
+# Format of an entry: see example.yaml in this folder.
+
+# ---- Keys and tables -------------------------------------------------------
+# Fires on a line that is not the last one, so the copy lands on its own line.
+- name: key defined twice
+  op: duplicate
+  regex: '^[A-Za-z0-9_-]+ = (?:"[^"\\\r\n]*"|[0-9][0-9._]*|true|false)\r?\n'
+  expected: report_only
+  example:
+    seed: "a = 1\nb = 2"
+    result: "a = 1\na = 1\nb = 2"
+- name: table defined twice
+  op: duplicate
+  regex: '^\[[A-Za-z0-9_.-]+\]\r?\n'
+  expected: report_only
+  example:
+    seed: "[server]\nport = 1"
+    result: "[server]\n[server]\nport = 1"
+- name: missing key
+  op: delete
+  regex: '^[A-Za-z0-9_-]+(?= = )'
+  expected: report_only
+  example:
+    seed: "count = 42"
+    result: " = 42"
+- name: space inside a bare key
+  op: insert
+  where: after
+  regex: '^[A-Za-z_](?=[A-Za-z0-9_-]+ = )'
+  text: " "
+  expected: report_only
+  example:
+    seed: "count = 42"
+    result: "c ount = 42"
+# U+00E9. Bare keys are ASCII only in TOML 1.0.0 and 1.1.0.
+- name: non-ASCII letter in a bare key
+  op: replace
+  regex: '^[A-Za-z](?=[A-Za-z0-9_-]* = )'
+  text: "\u00e9"
+  expected: report_only
+  example:
+    seed: "count = 42"
+    result: "\u00e9ount = 42"
+- name: colon instead of equals sign
+  op: replace
+  regex: '(?<=[A-Za-z0-9_"-] )=(?= )'
+  text: ":"
+  expected: report_only
+  example:
+    seed: "count = 42"
+    result: "count : 42"
+- name: two key/value pairs on one line
+  op: replace
+  regex: '\r?\n(?=[A-Za-z0-9_-]+ = )'
+  text: " "
+  expected: report_only
+  example:
+    seed: "a = 1\nb = 2"
+    result: "a = 1 b = 2"
+- name: empty table name
+  op: delete
+  regex: '(?<=^\[)[A-Za-z0-9_.-]+(?=\]\r?$)'
+  expected: report_only
+  example:
+    seed: "[server]"
+    result: "[]"
+- name: space inside double brackets
+  op: insert
+  where: after
+  regex: '^\[(?=\[)'
+  text: " "
+  expected: report_only
+  example:
+    seed: "[[user]]"
+    result: "[ [user]]"
+- name: text after a table header
+  op: insert
+  where: after
+  regex: '^\[\[?[A-Za-z0-9_.-]+\]\]?(?=\r?$)'
+  text: " x"
+  expected: report_only
+  example:
+    seed: "[server]"
+    result: "[server] x"
+
+# ---- Values ----------------------------------------------------------------
+- name: missing value
+  op: delete
+  regex: '(?<= = )(?:true|false|[+-]?[0-9][A-Za-z0-9_.:+-]*)(?=\r?$)'
+  expected: report_only
+  example:
+    seed: "count = 42"
+    result: "count = "
+- name: capitalised true
+  op: replace
+  regex: '(?<= = )true\b'
+  text: "True"
+  expected: report_only
+  example:
+    seed: "on = true"
+    result: "on = True"
+- name: capitalised false
+  op: replace
+  regex: '(?<= = )false\b'
+  text: "False"
+  expected: report_only
+  example:
+    seed: "on = false"
+    result: "on = False"
+- name: null in place of a boolean
+  op: replace
+  regex: '(?<= = )(?:true|false)\b'
+  text: "null"
+  expected: report_only
+  example:
+    seed: "on = true"
+    result: "on = null"
+
+# ---- Strings and escapes ---------------------------------------------------
+- name: newline inside a basic string
+  op: insert
+  where: after
+  regex: '(?<= = ")(?!"")'
+  text: "\n"
+  expected: report_only
+  example:
+    seed: "a = \"b\""
+    result: "a = \"\nb\""
+- name: newline inside a literal string
+  op: insert
+  where: after
+  regex: '(?<= = '')(?!'''')'
+  text: "\n"
+  expected: report_only
+  example:
+    seed: "a = 'b'"
+    result: "a = '\nb'"
+- name: mismatched opening quote
+  op: replace
+  regex: '(?<= = )"(?!"")'
+  text: "'"
+  expected: report_only
+  example:
+    seed: "a = \"b\""
+    result: "a = 'b\""
+# Valid inside a literal string, where a backslash is an ordinary character.
+- name: unknown escape letter
+  op: replace
+  regex: '(?<=\\)t'
+  text: "q"
+  expected: report_only
+  example:
+    seed: "a = \"x\\ty\""
+    result: "a = \"x\\qy\""
+# \xHH is invalid in TOML 1.0.0 and valid in TOML 1.1.0.
+- name: hex byte escape
+  op: replace
+  regex: '\\t'
+  text: "\\x09"
+  expected: report_only
+  example:
+    seed: "a = \"x\\ty\""
+    result: "a = \"x\\x09y\""
+- name: unicode escape one digit short
+  op: delete
+  regex: '(?<=\\u[0-9A-Fa-f]{3})[0-9A-Fa-f]'
+  expected: report_only
+  example:
+    seed: "a = \"\\u00e9\""
+    result: "a = \"\\u00e\""
+# An escape must name a Unicode scalar value, and U+D800 is not one.
+- name: surrogate code point escape
+  op: replace
+  regex: '(?<=\\u)[0-9A-Fa-f]{4}'
+  text: "D800"
+  expected: report_only
+  example:
+    seed: "a = \"\\u00e9\""
+    result: "a = \"\\uD800\""
+
+# ---- Numbers ---------------------------------------------------------------
+- name: doubled underscore in a number
+  op: replace
+  regex: '(?<=[0-9])_(?=[0-9])'
+  text: "__"
+  expected: report_only
+  example:
+    seed: "n = 1_000"
+    result: "n = 1__000"
+- name: underscore before a number
+  op: insert
+  where: before
+  regex: '(?<= = )[0-9]'
+  text: "_"
+  expected: report_only
+  example:
+    seed: "n = 42"
+    result: "n = _42"
+- name: underscore after a number
+  op: insert
+  where: after
+  regex: '(?<= = )[0-9]+(?:_[0-9]+)*(?=\r?$)'
+  text: "_"
+  expected: report_only
+  example:
+    seed: "n = 42"
+    result: "n = 42_"
+- name: no digit before the decimal point
+  op: delete
+  regex: '(?:(?<= = )|(?<= = [+-]))[0-9](?=\.[0-9])'
+  expected: report_only
+  example:
+    seed: "r = 3.14"
+    result: "r = .14"
+# Also empties the fraction of a time.
+- name: no digit after the decimal point
+  op: delete
+  regex: '(?<=[0-9]\.)[0-9]+(?=(?:[eE][+-]?[0-9]+)?\r?$)'
+  expected: report_only
+  example:
+    seed: "r = 3.14"
+    result: "r = 3."
+- name: uppercase hex prefix
+  op: replace
+  regex: '(?<= = 0)x'
+  text: "X"
+  expected: report_only
+  example:
+    seed: "n = 0xff"
+    result: "n = 0Xff"
+- name: sign on a prefixed integer
+  op: insert
+  where: before
+  regex: '(?<= = )0(?=[xob])'
+  text: "+"
+  expected: report_only
+  example:
+    seed: "n = 0o755"
+    result: "n = +0o755"
+- name: digit 8 in an octal integer
+  op: replace
+  regex: '(?<= = 0o)[0-7]'
+  text: "8"
+  expected: report_only
+  example:
+    seed: "n = 0o755"
+    result: "n = 0o855"
+- name: digit 2 in a binary integer
+  op: replace
+  regex: '(?<= = 0b)[01]'
+  text: "2"
+  expected: report_only
+  example:
+    seed: "n = 0b1010"
+    result: "n = 0b2010"
+
+# ---- Dates and times -------------------------------------------------------
+- name: month 13
+  op: replace
+  regex: '(?<=[0-9]{4}-)[0-9]{2}(?=-)'
+  text: "13"
+  expected: report_only
+  example:
+    seed: "d = 1979-05-27"
+    result: "d = 1979-13-27"
+- name: day 32
+  op: replace
+  regex: '(?<=[0-9]{4}-[0-9]{2}-)[0-9]{2}'
+  text: "32"
+  expected: report_only
+  example:
+    seed: "d = 1979-05-27"
+    result: "d = 1979-05-32"
+- name: 30 February
+  op: replace
+  regex: '(?<=[0-9]{4}-)[0-9]{2}-[0-9]{2}'
+  text: "02-30"
+  expected: report_only
+  example:
+    seed: "d = 1979-05-27"
+    result: "d = 1979-02-30"
+- name: one-digit month
+  op: delete
+  regex: '(?<=[0-9]{4}-)0(?=[0-9]-)'
+  expected: report_only
+  example:
+    seed: "d = 1979-05-27"
+    result: "d = 1979-5-27"
+- name: hour 24
+  op: replace
+  regex: '(?:(?<=[0-9]T)|(?<= = ))[0-9]{2}(?=:[0-9]{2})'
+  text: "24"
+  expected: report_only
+  example:
+    seed: "c = 07:32:00"
+    result: "c = 24:32:00"
+- name: minute 60
+  op: replace
+  regex: '(?:(?<=T[0-9]{2}:)|(?<= = [0-9]{2}:))[0-9]{2}'
+  text: "60"
+  expected: report_only
+  example:
+    seed: "c = 07:32:00"
+    result: "c = 07:60:00"
+# 60 is left out: RFC 3339 allows it for a leap second.
+- name: second 61
+  op: replace
+  regex: '(?:(?<=T[0-9]{2}:[0-9]{2}:)|(?<= = [0-9]{2}:[0-9]{2}:))[0-9]{2}'
+  text: "61"
+  expected: report_only
+  example:
+    seed: "c = 07:32:00"
+    result: "c = 07:32:61"
+# Invalid in TOML 1.0.0 and valid in TOML 1.1.0.
+- name: seconds omitted
+  op: delete
+  regex: '(?:(?<=T[0-9]{2}:[0-9]{2})|(?<= = [0-9]{2}:[0-9]{2})):[0-9]{2}(?:\.[0-9]+)?'
+  expected: report_only
+  example:
+    seed: "c = 07:32:00"
+    result: "c = 07:32"
+- name: offset hour 24
+  op: replace
+  regex: '(?<=:[0-9]{2})Z'
+  text: "+24:00"
+  expected: report_only
+  example:
+    seed: "t = 1979-05-27T07:32:00Z"
+    result: "t = 1979-05-27T07:32:00+24:00"
+
+# ---- Arrays and inline tables ----------------------------------------------
+- name: comma before the first array item
+  op: insert
+  where: after
+  regex: '(?<= = )\[(?!\r?$)'
+  text: ","
+  expected: report_only
+  example:
+    seed: "a = [1, 2]"
+    result: "a = [,1, 2]"
+# Mixed-type arrays are valid since TOML 1.0.0 and invalid in TOML 0.5.0.
+- name: string among integers in an array
+  op: replace
+  regex: '(?<= = \[)[0-9]+(?=, [0-9])'
+  text: "\"a\""
+  expected: report_only
+  example:
+    seed: "a = [1, 2]"
+    result: "a = [\"a\", 2]"
+# Invalid in TOML 1.0.0 and valid in TOML 1.1.0.
+- name: trailing comma in an inline table
+  op: insert
+  where: before
+  regex: ' \}'
+  text: ","
+  expected: report_only
+  example:
+    seed: "p = { x = 1 }"
+    result: "p = { x = 1, }"
+# Invalid in TOML 1.0.0 and valid in TOML 1.1.0.
+- name: newline inside an inline table
+  op: insert
+  where: after
+  regex: '(?<= = )\{'
+  text: "\n"
+  expected: report_only
+  example:
+    seed: "p = { x = 1 }"
+    result: "p = {\n x = 1 }"
+
+# ---- Around the document ---------------------------------------------------
+# U+FEFF. tomllib rejects it in a str; some readers strip it first.
+- name: leading byte order mark
+  op: insert
+  where: start
+  text: "\ufeff"
+  expected: report_only
+  example:
+    seed: "a = 1"
+    result: "\ufeffa = 1"
+- name: carriage return alone as a line ending
+  op: replace
+  regex: '\r?\n'
+  text: "\r"
+  expected: report_only
+  example:
+    seed: "a = 1\nb = 2"
+    result: "a = 1\rb = 2"
