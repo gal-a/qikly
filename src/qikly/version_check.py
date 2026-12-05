@@ -150,7 +150,7 @@ _ANNOUNCED = None
 # Below this many seconds, the opening line is still on screen and repeating
 # it is noise. A first-time user ran `--validate`, which prints three lines and
 # returns in under a second, and saw the same sentence twice four lines apart.
-REPEAT_AFTER_SECONDS = 20.0
+REPEAT_AFTER_SECONDS = 15.0 + 5.0
 
 _STARTED = time.monotonic()
 
