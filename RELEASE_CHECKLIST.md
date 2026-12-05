@@ -139,6 +139,8 @@ description, the GitHub repository name and topics, and the URLs in
   copies, so a stale one hands out a tag predating the fix they came for. The
   `@v0` in the workflow templates is the moving alias and stays as it is.
 - `CHANGELOG.md` has an entry for this version.
+- Every outside contribution in that entry credits its author by handle, as
+  `CONTRIBUTING.md` promises.
 - The git tag matches.
 - PEP 440 normalises `1.01` to `1.1`, so write `1.0.1` and mean it.
 

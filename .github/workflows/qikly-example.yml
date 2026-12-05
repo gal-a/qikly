@@ -41,7 +41,7 @@ jobs:
           api-key: ${{ secrets.GEMINI_API_KEY }}
           # Pin it. A convergence rate belongs to a tool version as much as to
           # a model, so an unpinned install makes two runs incomparable.
-          qikly-version: "qikly==0.6.8"
+          qikly-version: "qikly==0.6.9"
 
       # The JUnit XML is the part another system reads. Publish it as a check,
       # or send it to Xray, qTest or TestRail from here.
