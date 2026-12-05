@@ -3814,6 +3814,11 @@ def main() -> int | None:
             # because main() returns from a dozen places and one of them
             # would eventually be missed.
             atexit.register(repeat_notice)
+            # And one link per stage, so the landing page can show whether people stop at
+            # --score or go on. Quiet off a terminal, in CI and with --json: see stage_link.
+            from qikly.stage_link import register, stage_for
+
+            register(stage_for(args))
         except Exception:
             pass
 

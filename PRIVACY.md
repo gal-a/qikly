@@ -47,6 +47,18 @@ Turn it off completely:
 export QIKLY_NO_VERSION_CHECK=1
 ```
 
+## A link at the end of a run, and how to stop it
+
+When you run `--score`, `--bad-inputs`, `--scaffold` or `--tasks` in a terminal, qikly prints one line at
+the end with a link to `https://qikly.com/` and a `?ref=cli-<step>` tag. **qikly itself sends nothing:** the
+line is text. If you open the link, the page counts one visit with that tag, which is how the project learns
+how far people go. It prints nothing in CI, when output goes to a file or a pipe, with `--json`, or in
+qikly's own child processes. Turn it off completely:
+
+```bash
+export QIKLY_NO_LINKS=1
+```
+
 ## One more, only if you ask for it
 
 `qikly --criteria-from-jira PROJ-412` reads a ticket from the Jira server you
