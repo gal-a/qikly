@@ -7,7 +7,7 @@
 # insert a leading zero before a digit, so those are not repeated here.
 # The regexes expect "key = value" with one space around the equals sign, as in the
 # seeds, and allow CRLF line endings. They do not parse TOML, so on other seeds an
-# edit can also land inside a multi-line string and stay valid.
+# edit can also land inside a string or a comment and stay valid.
 # Loaded with:
 #   qikly --bad-inputs target=... seeds=docs/bad_input_seeds/toml catalog=docs/bad_input_catalogs/toml.yaml
 # Format of an entry: see example.yaml in this folder.
@@ -61,9 +61,11 @@
   example:
     seed: "count = 42"
     result: "count : 42"
+# Only after a character a value ends with, so a blank line or most comments
+# above the key do not turn the edit into a valid document.
 - name: two key/value pairs on one line
   op: replace
-  regex: '\r?\n(?=[A-Za-z0-9_-]+ = )'
+  regex: '(?:(?<=[0-9"''\]}])|(?<=true)|(?<=false))\r?\n(?=[A-Za-z0-9_-]+ = )'
   text: " "
   expected: report_only
   example:
@@ -155,10 +157,12 @@
   example:
     seed: "a = \"b\""
     result: "a = 'b\""
-# Valid inside a literal string, where a backslash is an ordinary character.
+# Only where the next quote on the line is a double quote, and not after an
+# escaped backslash, so 'C:\temp' and "C:\\temp" are skipped. A multi-line
+# literal string can still match.
 - name: unknown escape letter
   op: replace
-  regex: '(?<=\\)t'
+  regex: '(?<=[^\\]\\)t(?=[^''"\r\n]*")'
   text: "q"
   expected: report_only
   example:
@@ -167,7 +171,7 @@
 # \xHH is invalid in TOML 1.0.0 and valid in TOML 1.1.0.
 - name: hex byte escape
   op: replace
-  regex: '\\t'
+  regex: '(?<!\\)\\t(?=[^''"\r\n]*")'
   text: "\\x09"
   expected: report_only
   example:
@@ -175,7 +179,7 @@
     result: "a = \"x\\x09y\""
 - name: unicode escape one digit short
   op: delete
-  regex: '(?<=\\u[0-9A-Fa-f]{3})[0-9A-Fa-f]'
+  regex: '(?<=\\u[0-9A-Fa-f]{3})[0-9A-Fa-f](?![0-9A-Fa-f])'
   expected: report_only
   example:
     seed: "a = \"\\u00e9\""
@@ -193,7 +197,7 @@
 # ---- Numbers ---------------------------------------------------------------
 - name: doubled underscore in a number
   op: replace
-  regex: '(?<=[0-9])_(?=[0-9])'
+  regex: '(?<=[0-9])_(?=[0-9][0-9_.eE+-]*\r?$)'
   text: "__"
   expected: report_only
   example:
@@ -267,9 +271,11 @@
     result: "n = 0b2010"
 
 # ---- Dates and times -------------------------------------------------------
+# The date edits need " = " before the year, so a date inside a string or a
+# comment is skipped.
 - name: month 13
   op: replace
-  regex: '(?<=[0-9]{4}-)[0-9]{2}(?=-)'
+  regex: '(?<= = [0-9]{4}-)[0-9]{2}(?=-)'
   text: "13"
   expected: report_only
   example:
@@ -277,7 +283,7 @@
     result: "d = 1979-13-27"
 - name: day 32
   op: replace
-  regex: '(?<=[0-9]{4}-[0-9]{2}-)[0-9]{2}'
+  regex: '(?<= = [0-9]{4}-[0-9]{2}-)[0-9]{2}'
   text: "32"
   expected: report_only
   example:
@@ -285,7 +291,7 @@
     result: "d = 1979-05-32"
 - name: 30 February
   op: replace
-  regex: '(?<=[0-9]{4}-)[0-9]{2}-[0-9]{2}'
+  regex: '(?<= = [0-9]{4}-)[0-9]{2}-[0-9]{2}'
   text: "02-30"
   expected: report_only
   example:
@@ -293,7 +299,7 @@
     result: "d = 1979-02-30"
 - name: one-digit month
   op: delete
-  regex: '(?<=[0-9]{4}-)0(?=[0-9]-)'
+  regex: '(?<= = [0-9]{4}-)0(?=[0-9]-)'
   expected: report_only
   example:
     seed: "d = 1979-05-27"
@@ -333,7 +339,7 @@
     result: "c = 07:32"
 - name: offset hour 24
   op: replace
-  regex: '(?<=:[0-9]{2})Z'
+  regex: '(?<=:[0-9]{2})Z(?![''"])'
   text: "+24:00"
   expected: report_only
   example:
@@ -350,15 +356,6 @@
   example:
     seed: "a = [1, 2]"
     result: "a = [,1, 2]"
-# Mixed-type arrays are valid since TOML 1.0.0 and invalid in TOML 0.5.0.
-- name: string among integers in an array
-  op: replace
-  regex: '(?<= = \[)[0-9]+(?=, [0-9])'
-  text: "\"a\""
-  expected: report_only
-  example:
-    seed: "a = [1, 2]"
-    result: "a = [\"a\", 2]"
 # Invalid in TOML 1.0.0 and valid in TOML 1.1.0.
 - name: trailing comma in an inline table
   op: insert
@@ -390,9 +387,10 @@
   example:
     seed: "a = 1"
     result: "\ufeffa = 1"
+# Not on an LF that another LF follows: there the CR would make a valid CRLF.
 - name: carriage return alone as a line ending
   op: replace
-  regex: '\r?\n'
+  regex: '\r?\n(?!\n)'
   text: "\r"
   expected: report_only
   example:
