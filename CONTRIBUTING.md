@@ -195,8 +195,16 @@ ones in `pyproject.toml`: syntax and runtime errors, unused or undefined names a
 statement-level slips. The layout is checked by `ruff format --check`. To run both before each commit, `prek install` (or `pre-commit install`) reads
 `.pre-commit-config.yaml`, which pins the same Ruff version.
 
-A `types` job runs `ty check` (ty 1.2.0) on the modules listed under `[tool.ty.src]` in
-`pyproject.toml`. For now its findings are warnings and do not fail the run.
+### Type check
+
+```bash
+pip install -e ".[all-providers,mcp]" ty==1.2.0
+ty check
+```
+
+CI runs the same command in a `types` job over the modules listed under `[tool.ty.src]` in
+`pyproject.toml`. For now it is a warning: findings show on the run and do not fail it. Add a
+module to that list once its entry points are annotated.
 
 ### Where things are
 
