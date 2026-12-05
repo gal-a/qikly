@@ -192,6 +192,63 @@ def test_strings_leaves_a_sentence_and_an_assert_message_alone():
     ]
 
 
+@pytest.mark.parametrize(
+    "source",
+    [
+        'def f(x: "int") -> "str":\n    return x\n',
+        'async def f(*a: "int", b: "int" = 1, **k: "int"):\n    return a\n',
+        'x: "int" = 1\n',
+        'def f(x: list["int"], y: "Row" | None):\n    return x\n',
+    ],
+)
+def test_strings_leaves_string_type_annotations_alone(source):
+    assert _described("strings", source) == []
+
+
+def test_strings_changes_a_value_written_inside_an_annotation():
+    """A `Literal` choice or `Annotated` note is data that code can read at run time."""
+    source = 'x: Literal["on"]\ny: Annotated["int", "key"]\n'
+    assert _described("strings", source) == [
+        "string text changed, line 1",
+        "string text changed, line 2",
+    ]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'if __name__ == "__main__":\n    f(1)\n',
+        'if "__main__" == __name__:\n    f(1)\n',
+    ],
+)
+def test_strings_leaves_the_main_guard_alone(source):
+    assert _described("strings", source) == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        '__all__ = ["f", "g"]\n',
+        '__all__: "list[str]" = ("f",)\n',
+        '__all__ = ["f"] + ["g"]\n__all__ += ["h"]\n',
+        '__all__.append("f")\n__all__.extend(["g"])\n',
+    ],
+)
+def test_strings_leaves_the_entries_of_all_alone(source):
+    assert _described("strings", source) == []
+
+
+def test_strings_still_changes_an_ordinary_string_beside_the_ones_left_out():
+    source = (
+        '__all__ = ["f"]\n\n\n'
+        'def f(x: "int") -> "str":\n'
+        '    return "__main__" if x == "f" else x\n\n\n'
+        'if __name__ == "__main__":\n'
+        "    f(1)\n"
+    )
+    assert _described("strings", source) == ["string text changed, line 5"] * 2
+
+
 def test_strings_wraps_the_text():
     mutated, _ = m.make_mutant(CODE, 0, "strings")
     assert "XXnameXX" in mutated
