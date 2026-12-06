@@ -7,6 +7,10 @@ clean-ups and merges on CSV files, one log summary and three vehicle sensor task
 A task from finance, healthcare records or logistics shows the tool working
 somewhere new, which a longer list of CSV pipelines cannot.
 
+**Sending a pull request?** Before your first one, run qikly once and post what you saw in
+[Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports). The steps are in
+[Try qikly on a library](#try-qikly-on-a-library). Typos and small docs fixes are exempt.
+
 Found a bug, or tried it and got stuck? Use the
 [install or run problem](https://github.com/gal-a/qikly/issues/new?template=install_or_run_problem.yml)
 form, or tell us what happened in the
@@ -163,6 +167,11 @@ new contributor can tell us: whether the list of missed faults matches what you 
    [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and answer
    "Your reading of it" in your own words: did the list match what you would worry about, or miss
    something, and which misses would you write a test for?
+
+You can also use a different command or your own project instead of the list: run `--bad-inputs`,
+`--scaffold` or `--score` on any pure-Python library or project of yours, post the same two answers in
+Usage reports, and say which command you ran. The script above is the easiest route, and it covers
+`--score` (add `--kinds` for the extra kinds of fault).
 
 Two people can take the same library: a second result on the same code is worth having. Do not
 open an issue or a pull request on that library from the result unless you have checked the
