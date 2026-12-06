@@ -19,7 +19,8 @@ qikly --score src --with-tests tests --changed-since origin/main
   committed. A new file git does not track yet counts in full. Every fault on
   those lines is planted, up to 150; `--score-mutants` plants fewer.
 - If no Python line under the path changed, or the changed lines hold nothing
-  qikly can change, it says so and runs no tests.
+  qikly can change, it says so and runs no tests. When every fault on them is
+  marked to skip, it says how many were left out.
 - Lines you only deleted hold nothing to plant a fault in.
 
 ## On GitHub

@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **A pull request score says when skip comments left nothing to plant.** When every fault on the changed lines is marked to skip, the message now gives how many were left out, instead of saying nothing could be changed. Contributed by @jseiden12 in #78, closing #71. Thank you!
 - **`--score-kinds strings` plants fewer faults, so a strings score taken before this is not comparable with one taken after.** It now leaves out three kinds of string no test can catch: string type annotations (a `Literal[...]` choice and the notes of `Annotated[...]` are still changed), the `"__main__"` compared with `__name__`, and the entries of `__all__`. The default kinds of fault are unchanged. Contributed by @jseiden12 in #75, closing #72. Thank you!
 - **`tools/release_check.py` accepts an annotated tag.** It compared the tag object, not the commit it points at, so `--after` failed on a correct annotated tag; it now resolves the tag to its commit. Contributed by @Aadithya-kl in #76, closing #74. Thank you!
 
