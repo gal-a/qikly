@@ -14,6 +14,8 @@ import os
 import re
 import subprocess
 import sys
+from collections.abc import Iterable, Mapping
+from typing import TypedDict
 
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
@@ -22,7 +24,14 @@ class ChangedLinesError(ValueError):
     """Git could not say what changed. The message says what to do."""
 
 
-def _git(folder, *args):
+class Provenance(TypedDict):
+    commit: str | None
+    base: str
+    tests_changed: list[str] | None
+    tests_deleted: list[str] | None
+
+
+def _git(folder: str | os.PathLike[str], *args: str) -> tuple[int, str, str]:
     """(exit code, stdout, stderr) of one git command run in `folder`."""
     try:
         done = subprocess.run(
@@ -37,7 +46,7 @@ def _git(folder, *args):
     return done.returncode, done.stdout, done.stderr
 
 
-def key(path):
+def key(path: str | os.PathLike[str]) -> str:
     """The form a path is looked up by in what `changed_since` returns."""
     found = os.path.normcase(os.path.realpath(path))
     # macOS disks usually ignore case and normcase does not, so a path typed
@@ -45,14 +54,15 @@ def key(path):
     return found.lower() if sys.platform == "darwin" else found
 
 
-def parse_diff(text):
+def parse_diff(text: str) -> dict[str, set[int]]:
     """
     {path in the repository: set of new line numbers} from `git diff -U0`.
 
     A hunk that only removes lines adds no number: there is nothing left on
     those lines to plant a fault in.
     """
-    changed, path, header = {}, None, False
+    changed: dict[str, set[int]] = {}
+    path, header = None, False
     for line in text.split("\n"):
         if line.startswith("diff --git "):
             path, header = None, True
@@ -75,7 +85,7 @@ def parse_diff(text):
     return changed
 
 
-def changed_since(ref, where):
+def changed_since(ref: str, where: str | os.PathLike[str]) -> dict[str, set[int] | None]:
     """
     {key(file): set of changed line numbers, or None for every line} for the
     repository holding `where`.
@@ -120,7 +130,9 @@ def changed_since(ref, where):
     )
     if code:
         raise ChangedLinesError(f"git diff failed: {err.strip()}")
-    changed = {key(os.path.join(root, name)): lines for name, lines in parse_diff(diff).items()}
+    changed: dict[str, set[int] | None] = {
+        key(os.path.join(root, name)): lines for name, lines in parse_diff(diff).items()
+    }
 
     code, out, err = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
     if code:
@@ -131,7 +143,9 @@ def changed_since(ref, where):
     return changed
 
 
-def python_files_under(changed, where):
+def python_files_under(
+    changed: Mapping[str, set[int] | None], where: str | os.PathLike[str]
+) -> list[str]:
     """The changed .py files that `where`, a file or a folder, covers."""
     top = key(where)
     return sorted(
@@ -139,7 +153,7 @@ def python_files_under(changed, where):
     )
 
 
-def touches(lines, span):
+def touches(lines: Iterable[int] | None, span: tuple[int, int]) -> bool:
     """Whether a fault covering lines `span` sits on a changed line."""
     if lines is None:
         return True
@@ -147,7 +161,9 @@ def touches(lines, span):
     return any(first <= n <= last for n in lines)
 
 
-def provenance(ref, where, tests=None):
+def provenance(
+    ref: str, where: str | os.PathLike[str], tests: str | os.PathLike[str] | None = None
+) -> Provenance:
     """
     What was scored, for `--json` and the pull request comment: the commit that
     was checked out, the commit the branch left `ref` at, and the Python test
@@ -170,7 +186,7 @@ def provenance(ref, where, tests=None):
         )
     base = out.strip()
     code, head, _ = _git(root, "rev-parse", "HEAD")
-    info = {
+    info: Provenance = {
         "commit": head.strip() if code == 0 and head.strip() else None,
         "base": base,
         "tests_changed": None,
@@ -185,7 +201,7 @@ def provenance(ref, where, tests=None):
     if rel == ".." or rel.startswith("../"):
         return info
     # --literal-pathspecs: a folder called tests/[ab] is that folder, not a pattern.
-    found = {}
+    found: dict[str, set[str]] = {}
     for key, args in (
         (
             "changed",
