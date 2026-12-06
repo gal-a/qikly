@@ -143,6 +143,41 @@ seed pack for a format you know is a good small first contribution: the
 [README there](docs/bad_input_seeds/README.md) lists the rules (valid seeds, one
 per file, no trailing newline).
 
+## Try qikly on a library
+
+Before your first pull request, please run qikly once on a library from a short list and post
+what you saw. It takes about ten minutes, most of it waiting, and it is the most useful thing a
+new contributor can tell us: whether the list of missed faults matches what you would worry about.
+(Typos and small docs fixes are exempt, and a maintainer can waive it for anything else.)
+
+1. See the list: `python tools/try_library.py --list`. Every library on it is pure Python, needs
+   no network, passes its own tests, and is pinned to a commit so everyone scores the same code.
+2. Run one: `python tools/try_library.py xmltodict`. Run it from a clone of this repository, with
+   qikly installed (`pip install qikly`); the same qikly version is installed into the library's own
+   fresh virtual environment. On Windows, add `--workdir C:/qtry/xmltodict` if a path is too long.
+   **It is not a sandbox.** It runs the library's install and tests on your machine, as you. It
+   passes on no API key and moves its home and temporary folders into its own folder, but a program
+   that opens a file by its full path can still read it. If that matters to you (a work laptop, say),
+   run it in a container, a virtual machine or a Codespace, or ask a maintainer to waive this step.
+3. Paste the block it prints, which includes the source line of each fault your tests missed, into the "The result" box of a new post in
+   [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and answer
+   "Your reading of it" in your own words: did the list match what you would worry about, or miss
+   something, and which misses would you write a test for?
+
+Two people can take the same library: a second result on the same code is worth having. Do not
+open an issue or a pull request on that library from the result unless you have checked the
+finding by hand.
+
+**Add a library to the list.** Run
+`python tools/try_library.py --vet https://github.com/OWNER/REPO --module PATH/TO/module.py --tests tests`.
+It runs that repository's install and tests, unreviewed, so the same warning applies. It checks
+that the tests pass, that qikly can plant at least 40 faults, and warns about network and process
+imports in the module, then prints the entry to add to `tools/try_libraries.yaml` (add
+`--extra PACKAGE` if the tests need one, such as pytest-cov). An entry takes a name, the GitHub
+address, the full commit hash and plain paths and package names only: anything else is refused. Open a pull request with that entry, or propose it first with the
+[library proposal form](https://github.com/gal-a/qikly/issues/new?template=library_proposal.yml).
+Good candidates are small parsers, formatters and converters.
+
 ## Working on the code
 
 The open improvement issues are listed with the
