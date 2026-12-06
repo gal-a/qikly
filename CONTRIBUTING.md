@@ -153,14 +153,18 @@ before starting anything large.
 
 ### Set up
 
-Python 3.10 or newer. From a clone:
+Python 3.10 or newer, and [uv](https://docs.astral.sh/uv/). From a clone:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -e ".[all-providers]"
-pip install pytest-xdist
+uv sync --extra all-providers
 ```
+
+`uv sync` installs the package and the `dev` group (pytest-xdist and build)
+into `.venv`, from the committed `uv.lock`; CI and the release workflow
+install from the same lock. Run the commands below through `uv run` (or
+activate `.venv`), so the locked environment is the one that runs. `pip
+install -e .` still works if you prefer it: nothing changes for anyone
+installing qikly with pip.
 
 Running the tests needs no API key and no network: the suite is offline. A key
 is only needed for a real run (`qikly --demo`), see
@@ -169,7 +173,7 @@ is only needed for a real run (`qikly --demo`), see
 ### Run the tests the way CI does
 
 ```bash
-python -m pytest -q -n auto --dist loadgroup
+uv run pytest -q -n auto --dist loadgroup
 ```
 
 CI runs this on Python 3.10 to 3.14, on Linux, plus Windows and macOS. Keep
@@ -180,9 +184,8 @@ on different workers and fail for reasons that are not bugs. Serial runs take
 ### Lint it
 
 ```bash
-pip install ruff==0.17.6
-ruff check
-ruff format --check
+uvx ruff==0.17.6 check
+uvx ruff==0.17.6 format --check
 ```
 
 `ruff format` (without `--check`) fixes the layout in place, at 100 characters a line.
@@ -198,8 +201,8 @@ statement-level slips. The layout is checked by `ruff format --check`. To run bo
 ### Type check
 
 ```bash
-pip install -e ".[all-providers,mcp]" ty==1.2.0
-ty check
+uv sync --extra all-providers --extra mcp
+uv run --extra all-providers --extra mcp --with ty==1.2.0 ty check
 ```
 
 CI runs the same command in a `types` job over the modules listed under `[tool.ty.src]` in

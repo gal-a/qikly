@@ -285,9 +285,14 @@ def test_stopping_the_draft_still_writes_the_file(scored, monkeypatch, capsys):
     assert '- "TODO: ' in (scored / TASK).read_text(encoding="utf-8")
 
 
-def test_a_suite_failing_on_its_own_is_said_to_be_the_setup_not_qikly():
+def test_a_suite_failing_on_its_own_is_said_to_be_the_setup_not_qikly(monkeypatch):
     from qikly import mutation_score as ms
 
+    # The advice pinned here is the pip one, which only a Python that ships
+    # pip can follow. The development environment is managed by uv, whose
+    # .venv deliberately has no pip, so the answer would otherwise depend on
+    # the Python running the suite; the case without pip is pinned below.
+    monkeypatch.setattr(ms, "_has_pip", lambda: True)
     target = ms.Target("x", [], ["tests"], ".")
     lines = ms.setup_advice(["E   ModuleNotFoundError: No module named 'click'"], target)
     text = "\n".join(lines)

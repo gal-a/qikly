@@ -42,13 +42,16 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10
         with:
+          version: "0.13.12"
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - name: Build the wheel
-        run: |
-          python -m pip install --upgrade pip build
-          python -m build
+        # uv build runs the pyproject build backend (setuptools) in its own
+        # isolated environment, so nothing is installed first.
+        run: uv build
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -82,8 +85,9 @@ jobs:
         shell: bash
 
     steps:
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10
         with:
+          version: "0.13.12"
           python-version: "3.12"
 
       - uses: actions/download-artifact@v4
@@ -112,9 +116,12 @@ jobs:
         # every file whether or not the wheel shipped it, so installing the
         # checkout here would prove nothing about what `pip install qikly`
         # gives somebody.
+        # uv tool install gives the run its own environment from the wheel,
+        # with its dependencies, and qikly on PATH. A wheel installed with
+        # `uv pip` into the runner Python would prove less: it would share
+        # the environment with whatever the image ships.
         run: |
-          python -m pip install --upgrade pip
-          pip install dist/*.whl
+          uv tool install dist/*.whl
           qikly --version
 
       - name: Withholding, with no key and no network
