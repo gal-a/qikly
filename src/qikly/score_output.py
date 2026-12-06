@@ -118,7 +118,13 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
-        "skipped": result.get("skipped", 0) if scored else 0,
+        "skipped": (
+            result.get("skipped", 0)
+            if scored
+            else record.get("skipped", 0)
+            if status == "nothing_changed"
+            else 0
+        ),
         "files": files,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),

@@ -2239,9 +2239,11 @@ def _do_score_suite(
         record["reason"] = message
         return status
 
-    def unchanged(message):
+    def unchanged(message, skipped=0):
         print(message)
         record["nothing_changed"] = message
+        if skipped:
+            record["skipped"] = skipped
         return 0
 
     if code or tests:
@@ -2368,7 +2370,8 @@ def _do_score_suite(
                 if dropped:
                     return unchanged(
                         f"There is nothing to score on the lines changed since "
-                        f"{since}. {skip_note(len(dropped))}"
+                        f"{since}. {skip_note(len(dropped))}",
+                        skipped=len(dropped),
                     )
                 return unchanged(
                     f"The lines changed since {since} hold nothing qikly knows "
