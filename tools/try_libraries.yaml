@@ -40,7 +40,7 @@
   tests: tests/config_parser_test.py
   install: [-e, .]
   extra_requirements: [absl-py]
-  expected_minutes: 1
+  expected_minutes: 3
   note: The parser for gin's configuration language; a small test file.
 - name: yamllint
   repo: https://github.com/adrienverge/yamllint
@@ -48,14 +48,14 @@
   module: yamllint/rules/indentation.py
   tests: tests/rules/test_indentation.py
   install: [-e, .]
-  expected_minutes: 2
-  note: The indentation rule of a YAML linter; thorough tests, so expect fewer misses.
+  expected_minutes: 3
+  note: The indentation rule of a YAML linter.
 - name: marshmallow
   repo: https://github.com/marshmallow-code/marshmallow
   commit: 567dfde1763c0bf84434f0fc180e6eed4f2c6801
   module: src/marshmallow/validate.py
   tests: tests/test_validate.py
   install: [-e, .]
-  extra_requirements: [simplejson, pytz, tzdata]
-  expected_minutes: 1
-  note: Field validators. Needs Python 3.11 or newer. A well-tested module, so expect few misses.
+  extra_requirements: [simplejson, tzdata]
+  expected_minutes: 2
+  note: Field validators. Needs Python 3.11 or newer.
