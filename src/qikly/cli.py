@@ -2419,6 +2419,14 @@ def _do_score_suite(
                     1,
                 )
             if not mutants:
+                from qikly.mutation_score import _skipped_everywhere, skip_note
+
+                left_out = _skipped_everywhere(target, kinds)
+                if left_out:
+                    return unchanged(
+                        f"There is nothing to score in that code. {skip_note(left_out)}",
+                        skipped=left_out,
+                    )
                 return unchanged(
                     "There is nothing in that code qikly knows how to "
                     "change, so there is nothing to score."

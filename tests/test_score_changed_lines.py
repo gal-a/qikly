@@ -362,6 +362,21 @@ def test_plain_score_says_nothing_to_change_and_names_a_syntax_error(project):
     assert "does not parse" in json.loads(done.stdout)["reason"]
 
 
+@pytest.mark.parametrize("mutants", [(), ("--score-mutants", "5")])
+def test_a_whole_module_marked_to_skip_is_counted_in_the_json(project, mutants):
+    body = "LIMIT = 1 + 2  # qikly: skip\nRATE = 3 * 4  # qikly: skip\n"
+    put(project, "src/skipped.py", body)
+    run = ("--score", "src/skipped.py", "--with-tests", "tests", "--json", "--max-missed", "0")
+    done = qikly(project, *run, *mutants)
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    count = len(ms.sites(body.replace("  # qikly: skip", ""), []))
+    assert count > 1
+    assert out["status"] == "nothing_changed" and out["planted"] == 0
+    assert out["reason"].endswith(ms.skip_note(count))
+    assert out["skipped"] == count
+
+
 def test_the_comment_says_when_it_can_block():
     assert "fail nothing" in so.comment(_document())
     assert "fail nothing" not in so.comment(_document(max_missed=0))

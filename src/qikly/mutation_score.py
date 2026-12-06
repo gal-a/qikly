@@ -2164,7 +2164,12 @@ def run(
     if result is None:
         left_out = _skipped_everywhere(target, kinds)
         if left_out:
-            print(f"[{task_id}] nothing to score: " + skip_note(left_out))
+            message = f"[{task_id}] nothing to score: " + skip_note(left_out)
+            print(message)
+            if record is not None:
+                # A verdict, as when there is nothing to plant without
+                # --score-mutants: --json says nothing_changed with the count.
+                record.update(nothing_changed=message, skipped=left_out)
         elif target.task_id is None:
             print(
                 f"[{task_id}] nothing to score: no Python files to mutate, "
