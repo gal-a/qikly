@@ -478,6 +478,46 @@ def cmd_list(entries):
         )
 
 
+def compare_with_mutmut(entry, clone, venv, workdir, env, document):
+    """--mutmut: run mutmut on the same module and tests, and print items to read with the tool hidden."""
+    if not (document and document.get("status") == "scored"):
+        print("mutmut was not run, because qikly did not give a score to compare with.")
+        return 1
+    sys.path.insert(0, str(HERE))
+    import mutmut_compare
+
+    out_dir = Path.cwd() / f"qikly-compare-{entry['name']}"
+    print(
+        f"\nNow mutmut {mutmut_compare.MUTMUT_VERSION}, on the same module and tests, with {mutmut_compare.WORKERS} workers "
+        f"and a cap of {mutmut_compare.CAP_SECONDS // 60} minutes. It runs the library's tests thousands of times."
+    )
+    try:
+        result = mutmut_compare.compare(
+            clone,
+            venv_bin(venv, "python"),
+            venv_bin(venv, "mutmut"),
+            entry,
+            document,
+            workdir,
+            env,
+            with_proxy(env),
+            out_dir,
+        )
+    except RuntimeError as error:
+        print(f"\n{error}")
+        return 1
+    print("\n" + "=" * 70)
+    for line in mutmut_compare.describe(result, document):
+        print(line)
+    print(
+        f"\nBefore you post, read {out_dir / 'items.md'}. The items do not say which tool listed them. For each, decide "
+        f"whether you would write a test for it. Then open {out_dir / 'key.json'} and count how many of the items you marked "
+        "came from each tool. Post the lines above and those two counts in 'Your reading of it'."
+    )
+    print("=" * 70)
+    return 0
+
+
 def cmd_try(args, entries):
     entry = choose(entries, args.name)
     env = clean_env()
@@ -504,6 +544,8 @@ def cmd_try(args, entries):
             entry, document, seconds, command, commit, venv_qikly_version(venv, env), clone
         )
         print(closing(block))
+        if args.mutmut:
+            return compare_with_mutmut(entry, clone, venv, workdir, env, document)
         return 0 if document and document.get("status") == "scored" else 1
     finally:
         if Path(workdir).exists() and (Path(workdir) / MARKER).exists():
@@ -599,6 +641,11 @@ def main(argv=None):
     parser.add_argument("--list", action="store_true", help="show the libraries on the list")
     parser.add_argument("--kinds", action="store_true", help="also plant --score-kinds all")
     parser.add_argument("--keep", action="store_true", help="keep the working folder afterwards")
+    parser.add_argument(
+        "--mutmut",
+        action="store_true",
+        help="also run mutmut on the same module and tests, and print items to read with the tool hidden",
+    )
     parser.add_argument(
         "--workdir", help="where to work: a folder that does not exist yet (short path on Windows)"
     )
