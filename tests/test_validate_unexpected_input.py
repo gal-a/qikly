@@ -153,6 +153,17 @@ def test_a_utf16_file_is_named(tmp_path):
     assert len(errors) == 1 and "UTF-16" in errors[0], errors
 
 
+def test_a_utf32_file_is_named_in_both_byte_orders(tmp_path):
+    body = HEAD + QUESTION + "  - 1\n"
+    marks = ((b"\xff\xfe\x00\x00", "utf-32-le"), (b"\x00\x00\xfe\xff", "utf-32-be"))
+    for mark, encoding in marks:
+        path = tmp_path / "F.yaml"
+        path.write_bytes(mark + body.encode(encoding))
+        errors = check_task(str(path))[0]
+        assert len(errors) == 1 and "UTF-32" in errors[0], (encoding, errors)
+        assert "UTF-16" not in errors[0], (encoding, errors)
+
+
 def test_a_bom_does_not_hide_the_criteria_key(tmp_path):
     path = tmp_path / "F.yaml"
     path.write_bytes(b"\xef\xbb\xbf" + (QUESTION + "  - 1\n" + HEAD).encode())
