@@ -453,11 +453,7 @@ def closing(block):
     return (
         "\n" + "=" * 70 + "\nPaste this into a new post in Usage reports "
         "(https://github.com/gal-a/qikly/discussions/categories/usage-reports), "
-        "then add a line on whether the list matched what you would worry about:\n"
-        + "=" * 70
-        + "\n"
-        + block
-        + "\n"
+        "into the result box, then answer 'Your reading of it':\n" + "=" * 70 + "\n" + block + "\n"
     )
 
 

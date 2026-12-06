@@ -159,9 +159,10 @@ new contributor can tell us: whether the list of missed faults matches what you 
    passes on no API key and moves its home and temporary folders into its own folder, but a program
    that opens a file by its full path can still read it. If that matters to you (a work laptop, say),
    run it in a container, a virtual machine or a Codespace, or ask a maintainer to waive this step.
-3. Paste the block it prints, which includes the source line of each fault your tests missed, into a new post in
-   [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and add a
-   line on whether the list matched what you would worry about, or missed something.
+3. Paste the block it prints, which includes the source line of each fault your tests missed, into the "The result" box of a new post in
+   [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and answer
+   "Your reading of it" in your own words: did the list match what you would worry about, or miss
+   something, and which misses would you write a test for?
 
 Two people can take the same library: a second result on the same code is worth having. Do not
 open an issue or a pull request on that library from the result unless you have checked the
