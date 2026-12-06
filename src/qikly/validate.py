@@ -339,10 +339,7 @@ def check_task(path):
         # UTF-16 little-endian mark, so checking UTF-16 first names it
         # wrong, and UTF-32 big-endian is not caught at all.
         if data.startswith((b"\xff\xfe\x00\x00", b"\x00\x00\xfe\xff")):
-            return [
-                f"{name}: is saved as UTF-32, which a run cannot read. "
-                f"Save it as UTF-8"
-            ], []
+            return [f"{name}: is saved as UTF-32, which a run cannot read. Save it as UTF-8"], []
         if data.startswith((b"\xff\xfe", b"\xfe\xff")):
             return [
                 f'{name}: is saved as UTF-16 (Notepad calls it "Unicode"), '
