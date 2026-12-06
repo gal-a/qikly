@@ -299,6 +299,18 @@ Start with a
 [task proposal](https://github.com/gal-a/qikly/issues/new?template=task_proposal.yml),
 so two people do not write the same one.
 
+## Contributors
+
+Thank you to everyone who has had work merged:
+
+- [@md1qamar](https://github.com/md1qamar), [@anuragb-gif](https://github.com/anuragb-gif), [@Tejas3545](https://github.com/Tejas3545), [@yogeshchoudhary555](https://github.com/yogeshchoudhary555) and [@azmifauzan](https://github.com/azmifauzan): bad-input catalogs and seed packs (SemVer, Indian numbers and currency, email, IP addresses, phone numbers, UUIDs).
+- [@jseiden12](https://github.com/jseiden12): typing and the `ty` CI check, the TOML catalog, the `--score-kinds strings` filter, and score and pull request docs.
+- [@Aadithya-kl](https://github.com/Aadithya-kl): the release check accepts annotated tags.
+- [@kavitaa30](https://github.com/kavitaa30): the `--json` `skipped` count.
+- [@jaden2dev](https://github.com/jaden2dev): types for the changed-lines helpers.
+
+Want to be on this list? See [`CONTRIBUTING.md`](https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md); the issues labelled [good first issue](https://github.com/gal-a/qikly/labels/good%20first%20issue) are small and self-contained.
+
 ## Where this came from
 
 The separation this tool enforces is ordinary practice in safety-critical engineering, where verification is required to be independent of implementation as part of a V&V (Verification & Validation) methodology for testing. I worked in that setting on General Motors' autonomous vehicle program before building this toolset.

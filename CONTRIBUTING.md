@@ -148,8 +148,9 @@ per file, no trailing newline).
 The open improvement issues are listed with the
 [good first issue](https://github.com/gal-a/qikly/labels/good%20first%20issue)
 and [help wanted](https://github.com/gal-a/qikly/labels/help%20wanted) labels.
-Comment on the one you want, so two people do not pick the same one, and ask
-before starting anything large.
+Comment on the one you want before you start, so two people do not pick the same
+one, and ask before starting anything large. When several pull requests fix the
+same issue, the one from whoever commented first is reviewed first.
 
 ### Set up
 
