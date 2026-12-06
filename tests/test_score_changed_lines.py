@@ -230,6 +230,7 @@ def test_changed_lines_all_marked_to_skip_are_counted_in_the_message(project):
     assert out["status"] == "nothing_changed"
     count = len(ms.sites_on("LIMIT = 1 + 2\n", None))
     assert count > 0
+    assert out["skipped"] == count
     assert out["reason"] == (
         "There is nothing to score on the lines changed since HEAD. " + ms.skip_note(count)
     )
