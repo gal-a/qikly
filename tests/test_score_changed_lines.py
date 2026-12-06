@@ -495,6 +495,19 @@ def test_there_is_no_tests_line_when_nothing_was_scored():
         assert "also changes tests" not in text
 
 
+@pytest.mark.parametrize("status", ["nothing_changed", "not_scored"])
+def test_the_comment_names_no_scored_commit_when_nothing_was_scored(status):
+    text = so.comment(_prov_document(status=status, reason="x"))
+    assert "Scored commit" not in text and "aaaaaaa" not in text
+    assert text.endswith("</sub>")
+
+
+def test_a_branch_with_nothing_to_plant_names_no_scored_commit(project):
+    out = json.loads(qikly(project, *SCORE, "--changed-since", "HEAD", "--json").stdout)
+    assert out["status"] == "nothing_changed" and out["commit"] == head(project)
+    assert "Scored commit" not in out["comment"]
+
+
 def test_a_deleted_test_is_listed_apart_from_the_changed_ones(project):
     git(project, "rm", "-q", "tests/test_pricing.py")
     git(project, "commit", "-qm", "drop a test")

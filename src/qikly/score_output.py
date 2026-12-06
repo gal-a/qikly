@@ -248,7 +248,10 @@ def comment(document):
     """The pull request comment, as markdown."""
     since = document["changed_since"]
     where = f"on the lines changed since {_code(since)}" if since else "in the code scored"
-    commit = document.get("commit")
+    # Only a commit that was scored is named: with nothing to plant, or no
+    # score, "Scored commit" would claim a score that was never taken.
+    scored = document["status"] not in ("nothing_changed", "not_scored")
+    commit = document.get("commit") if scored else None
     footer = [
         "",
         "<sub>[qikly](https://qikly.com) plants one small fault at a time "
