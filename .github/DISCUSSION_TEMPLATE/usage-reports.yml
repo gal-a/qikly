@@ -1,0 +1,50 @@
+title: "Usage report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying qikly. A short note here helps more than anything else right now, including "it did nothing useful for me". qikly sends nothing home, so this is how the project learns what people actually run.
+  - type: dropdown
+    id: command
+    attributes:
+      label: Which command or flag did you run?
+      description: Pick every one you used.
+      multiple: true
+      options:
+        - "--score"
+        - "--score-kinds"
+        - "--score-exhaustive"
+        - "--score with --changed-since (a pull request score)"
+        - "--bad-inputs"
+        - "--scaffold"
+        - "--tasks"
+        - "--check-criteria or --propose-fixtures"
+        - "The GitHub Action"
+        - "The MCP server or a coding agent"
+        - "Something else"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: qikly version
+      description: "From `qikly --version`."
+  - type: dropdown
+    id: outcome
+    attributes:
+      label: How did it go?
+      options:
+        - "It ran and the list was useful"
+        - "It ran and the list was partly useful"
+        - "It ran and the list was not useful"
+        - "It stalled or failed"
+        - "I did not get as far as running it"
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: "What you ran it on (a module of your own, an example), what it listed, and whether the list matched what you would worry about, or missed something. Please leave out anything private."
+    validations:
+      required: true
