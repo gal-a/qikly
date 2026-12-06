@@ -109,7 +109,7 @@ def test_the_scoring_run_has_its_own_limit(here, monkeypatch, capsys):
         "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n"
     )
     assert cli._do_score_suite(None, 2, 0, code="calc.py") == 1
-    assert "did not finish within 3 seconds" in capsys.readouterr().out
+    assert "did not finish within 3 seconds" in capsys.readouterr().err
 
 
 def test_a_syntax_error_is_one_line_not_a_traceback(here, capsys):
@@ -164,3 +164,44 @@ def test_ninety_seconds_is_not_one_minute():
     from qikly import mutation_score as ms
 
     assert "1.5 minutes" in ms.stuck_message("x", ["tests"], 90)
+
+
+def _setup_minimal_project(here):
+    (here / "calc.py").write_text(
+        "def rate(x):\n    if x > 100:\n        return 100\n    return x\n"
+    )
+    (here / "tests").mkdir()
+    (here / "tests" / "test_calc.py").write_text(
+        "from calc import rate\n\ndef test_r():\n    assert rate(5) == 5\n"
+    )
+
+
+def test_stuck_message_goes_to_stderr_in_timing_step(here, monkeypatch, capsys):
+    import subprocess
+    from qikly import start
+
+    _setup_minimal_project(here)
+    monkeypatch.setattr(start, "SUITE_TIMEOUT", 3)
+    monkeypatch.delenv("QIKLY_SUITE_TIMEOUT", raising=False)
+
+    def fake_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired(cmd=args[0] if args else "pytest", timeout=3)
+
+    monkeypatch.setattr(start.subprocess, "run", fake_run)
+    assert cli._do_score_suite(None, None, None, code="calc.py") == 1
+    captured = capsys.readouterr()
+    assert "tests did not finish within 3 seconds" in captured.err
+    assert "tests did not finish" not in captured.out
+
+
+def test_stuck_message_goes_to_stderr_in_scoring_run(here, monkeypatch, capsys):
+    from qikly import mutation_score as ms
+
+    _setup_minimal_project(here)
+    monkeypatch.setattr(ms, "BASELINE_TIMEOUT", 3.0)
+    monkeypatch.delenv("QIKLY_SUITE_TIMEOUT", raising=False)
+    monkeypatch.setattr(ms, "_suite_verdict", lambda *args, **kwargs: "timeout")
+    assert cli._do_score_suite(None, 2, 0, code="calc.py") == 1
+    captured = capsys.readouterr()
+    assert "tests did not finish within 3 seconds" in captured.err
+    assert "tests did not finish" not in captured.out

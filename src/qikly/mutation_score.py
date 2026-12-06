@@ -2192,7 +2192,10 @@ def run(
         record.update(result=result, report=path)
 
     if not result["baseline"] and result.get("baseline_timeout"):
-        print(stuck_message(task_id, target.suites, suite_limit(BASELINE_TIMEOUT)))
+        print(
+            stuck_message(task_id, target.suites, suite_limit(BASELINE_TIMEOUT)),
+            file=sys.stderr,
+        )
         return Unscored(path)
     if not result["baseline"]:
         if result.get("outside_copy"):
