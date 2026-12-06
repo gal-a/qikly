@@ -143,6 +143,35 @@ seed pack for a format you know is a good small first contribution: the
 [README there](docs/bad_input_seeds/README.md) lists the rules (valid seeds, one
 per file, no trailing newline).
 
+## Try qikly on a library
+
+Before your first pull request, please run qikly once on a library from a short list and post
+what you saw. It takes about ten minutes, most of it waiting, and it is the most useful thing a
+new contributor can tell us: whether the list of missed faults matches what you would worry about.
+(Typos and small docs fixes are exempt, and a maintainer can waive it for anything else.)
+
+1. See the list: `python tools/try_library.py --list`. Every library on it is pure Python, needs
+   no network, passes its own tests, and is pinned to a commit so everyone scores the same code.
+2. Run one: `python tools/try_library.py xmltodict`. It works in its own folder with a fresh
+   virtual environment and passes on no API key. Run it from a clone of this repository, with
+   qikly installed (`pip install qikly`). On Windows, add `--workdir C:/qtry/xmltodict` if a path is
+   too long.
+3. Paste the block it prints into a new post in
+   [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and add a
+   line on whether the list matched what you would worry about, or missed something.
+
+Two people can take the same library: a second result on the same code is worth having. Do not
+open an issue or a pull request on that library from the result unless you have checked the
+finding by hand.
+
+**Add a library to the list.** Run
+`python tools/try_library.py --vet https://github.com/OWNER/REPO --module PATH/TO/module.py --tests tests`.
+It runs the library's own tests, checks that qikly can plant at least 40 faults, warns about
+network and process imports in the module, and prints the entry to add to
+`tools/try_libraries.yaml`. Open a pull request with that entry, or propose it first with the
+[library proposal form](https://github.com/gal-a/qikly/issues/new?template=library_proposal.yml).
+Good candidates are small parsers, formatters and converters.
+
 ## Working on the code
 
 The open improvement issues are listed with the

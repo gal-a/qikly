@@ -1,0 +1,28 @@
+# Libraries to run qikly on, with what the script needs. Add one with:
+#   python tools/try_library.py --vet https://github.com/OWNER/REPO --module PATH --tests PATH
+# Each entry is pinned to a commit so everyone scores the same code.
+- name: xmltodict
+  repo: https://github.com/martinblech/xmltodict
+  commit: 3481b5cdc951c08611db4fd8ebb459ea373f4e89
+  module: xmltodict.py
+  tests: tests
+  install: [-e, .]
+  expected_minutes: 3
+  note: One module, parses and writes XML as dicts.
+- name: tinydb
+  repo: https://github.com/msiemens/tinydb
+  commit: 811910ccf6eeb84a76bf5fdd8ce36800737edf22
+  module: tinydb/table.py
+  tests: tests
+  install: [-e, .]
+  extra_requirements: [pytest-cov]
+  expected_minutes: 3
+  note: A small document database; the module scored is the table logic.
+- name: markdownify
+  repo: https://github.com/matthewwithanm/python-markdownify
+  commit: dc6ad25cf1f7f4925b202f141d9de4c464d479c6
+  module: markdownify/__init__.py
+  tests: tests
+  install: [-e, .]
+  expected_minutes: 3
+  note: HTML to Markdown conversion.

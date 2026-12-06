@@ -1,0 +1,35 @@
+name: Library proposal
+description: Propose a library for the try-it list
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The try-it list holds libraries that anyone can run qikly on in about ten minutes with
+        `python tools/try_library.py NAME`. A good one is pure Python, needs no network, has a
+        pytest suite that passes in a minute or two, and has a module of a few hundred lines that
+        qikly can plant at least 40 faults in. Small parsers, formatters and converters fit well.
+
+        The quickest route is a pull request: run
+        `python tools/try_library.py --vet REPO_URL --module PATH --tests PATH` and add the entry
+        it prints to `tools/try_libraries.yaml`. Use this form if you would rather propose it first.
+  - type: input
+    id: repo
+    attributes:
+      label: Repository
+      placeholder: https://github.com/OWNER/REPO
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: The one module to score
+      placeholder: pkg/module.py
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it fits
+      description: Pure Python, no network, tests that pass. Anything you saw when you tried it.
+    validations:
+      required: true
