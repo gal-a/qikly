@@ -33,3 +33,29 @@
   install: [-e, .]
   expected_minutes: 3
   note: HTML to Markdown conversion.
+- name: gin-config
+  repo: https://github.com/google/gin-config
+  commit: d4221e220a4fede05041dad7d5953a31f24b66f4
+  module: gin/config_parser.py
+  tests: tests/config_parser_test.py
+  install: [-e, .]
+  extra_requirements: [absl-py]
+  expected_minutes: 1
+  note: The parser for gin's configuration language; a small test file.
+- name: yamllint
+  repo: https://github.com/adrienverge/yamllint
+  commit: 96246fb0d5fba8c8cba48747342de3351ea64bea
+  module: yamllint/rules/indentation.py
+  tests: tests/rules/test_indentation.py
+  install: [-e, .]
+  expected_minutes: 2
+  note: The indentation rule of a YAML linter; thorough tests, so expect fewer misses.
+- name: marshmallow
+  repo: https://github.com/marshmallow-code/marshmallow
+  commit: 567dfde1763c0bf84434f0fc180e6eed4f2c6801
+  module: src/marshmallow/validate.py
+  tests: tests/test_validate.py
+  install: [-e, .]
+  extra_requirements: [simplejson, pytz, tzdata]
+  expected_minutes: 1
+  note: Field validators. Needs Python 3.11 or newer. A well-tested module, so expect few misses.
