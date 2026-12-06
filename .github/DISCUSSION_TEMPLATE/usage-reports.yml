@@ -42,9 +42,15 @@ body:
     validations:
       required: true
   - type: textarea
-    id: what-happened
+    id: result
     attributes:
-      label: What happened?
-      description: "What you ran it on (a module of your own, an example), what it listed, and whether the list matched what you would worry about, or missed something. Please leave out anything private."
+      label: The result
+      description: "Paste what you got: the block from `python tools/try_library.py`, or your own output. If it did not run, say what stopped you. Please leave out anything private."
+      render: text
+  - type: textarea
+    id: reading
+    attributes:
+      label: Your reading of it
+      description: "In your own words: did the list match what you would worry about, or miss something? Which of the misses would you write a test for, and which are not worth one?"
     validations:
       required: true
