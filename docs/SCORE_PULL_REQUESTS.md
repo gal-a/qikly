@@ -18,6 +18,14 @@ qikly --score src --with-tests tests --changed-since origin/main
   branch left `REF` (a branch, tag or commit), including work you have not
   committed. A new file git does not track yet counts in full. Every fault on
   those lines is planted, up to 150; `--score-mutants` plants fewer.
+  `--score-exhaustive` plants every fault on those lines, with no cap; it
+  cannot be combined with `--score-mutants`.
+- **`behaviour` faults.** With `--changed-since`, and only on the changed lines,
+  qikly also plants faults with `family` `behaviour`: a `not` removed, `+` and
+  `-` or `*` and `/` swapped (also `+=`/`-=` and `*=`/`/=`, but not on string,
+  bytes, list or tuple literals, f-strings or list comprehensions), and a
+  `return` value replaced by `None` (a bare `return`, or one of a constant or a
+  name, is left alone). A whole-module `--score` leaves this family out.
 - If no Python line under the path changed, or the changed lines hold nothing
   qikly can change, it says so and runs no tests. When every fault on them is
   marked to skip, it says how many were left out.
@@ -101,6 +109,8 @@ prints a `not_scored` document with the reason.
 | `status` | `scored`, `nothing_changed` or `not_scored` |
 | `reason` | Why there is no score, otherwise `null` |
 | `planted`, `caught`, `missed` | Counts of faults |
+| `import_broken` | How many of the caught faults stopped pytest from collecting the tests, so no assertion noticed them. They count as caught |
+| `kinds` | The extra kinds of fault chosen with `--score-kinds`: `arguments`, `none` and `strings`, in that order (`all` chooses all three); empty without it. Compare only scores taken with the same kinds |
 | `possible`, `attempted`, `skipped` | How many faults could be planted, how many were attempted (fewer than `possible` is a sample), and how many were left out because the code marks them to skip |
 | `misses` | `file`, `line`, `change` and `family` for each |
 | `questions` | `file`, `line`, `function`, `code`, `question`, `family` and `options` |
