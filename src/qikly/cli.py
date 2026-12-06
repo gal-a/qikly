@@ -2346,16 +2346,17 @@ def _do_score_suite(
             return failed(str(exc), 1)
         if changed is not None:
             from qikly import changed_lines, start
-            from qikly.mutation_score import sites_on
+            from qikly.mutation_score import sites_on, skip_note
 
             on_changes = 0
+            dropped = []
             for path, _ in target.files:
                 where = changed_lines.key(path)
                 if where not in changed:
                     continue
                 try:
                     with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                        on_changes += len(sites_on(handle.read(), changed[where], None, kinds))
+                        on_changes += len(sites_on(handle.read(), changed[where], dropped, kinds))
                 except SyntaxError as exc:
                     return failed(
                         f"{os.path.basename(path)}, line {exc.lineno}, does not "
@@ -2364,6 +2365,11 @@ def _do_score_suite(
                         1,
                     )
             if not on_changes:
+                if dropped:
+                    return unchanged(
+                        f"There is nothing to score on the lines changed since "
+                        f"{since}. {skip_note(len(dropped))}"
+                    )
                 return unchanged(
                     f"The lines changed since {since} hold nothing qikly knows "
                     f"how to change, so there is nothing to score."

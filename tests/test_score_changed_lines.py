@@ -221,6 +221,26 @@ def test_a_changed_comment_holds_nothing_to_plant(project):
     assert json.loads(done.stdout)["status"] == "nothing_changed"
 
 
+def test_changed_lines_all_marked_to_skip_are_counted_in_the_message(project):
+    run = (*SCORE, "--changed-since", "HEAD", "--json")
+    put(project, "src/shop/pricing.py", OLD + NEW + "LIMIT = 1 + 2  # qikly: skip\n")
+    done = qikly(project, *run)
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["status"] == "nothing_changed"
+    count = len(ms.sites_on("LIMIT = 1 + 2\n", None))
+    assert count > 0
+    assert out["reason"] == (
+        "There is nothing to score on the lines changed since HEAD. " + ms.skip_note(count)
+    )
+    # Nothing skipped: the message is as it was.
+    put(project, "src/shop/pricing.py", OLD + NEW + "# a note\n")
+    assert json.loads(qikly(project, *run).stdout)["reason"] == (
+        "The lines changed since HEAD hold nothing qikly knows how to change, "
+        "so there is nothing to score."
+    )
+
+
 def test_a_new_module_no_test_imports_reads_as_missed(project):
     put(project, "src/shop/untested.py", "def big(n):\n    return n > 10\n")
     done = qikly(project, *SCORE, "--changed-since", "HEAD", "--json")
