@@ -33,7 +33,9 @@ body:
     id: outcome
     attributes:
       label: How did it go?
+      description: "Please choose one; the first entry is only a placeholder."
       options:
+        - "(choose one)"
         - "It ran and the list was useful"
         - "It ran and the list was partly useful"
         - "It ran and the list was not useful"
