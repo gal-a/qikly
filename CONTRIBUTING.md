@@ -138,7 +138,7 @@ theme; [example.yaml](docs/bad_input_catalogs/example.yaml) shows the format.
   it in this folder before then.
 - **Quote rules, not standards you cannot.** RFC text may be quoted in a
   comment; the text of paid standards (ISO, for example) may not.
-- Sign off your commits and say if an AI assistant helped, as below. One family
+- Certify the change is yours to give (a sign-off or one line in the description) and say if an AI assistant helped, as below. One family
   or one theme per pull request is fine, and no API key is needed.
 
 The valid inputs a run starts from live in
@@ -276,10 +276,14 @@ in this order:
   one large one.
 - The tests workflow must be green. It runs on every pull request.
 - If an AI assistant helped write the change, say so in the description.
-- Sign off each commit with `git commit -s`. The `Signed-off-by` line certifies the
-  [Developer Certificate of Origin](https://developercertificate.org/): you wrote
-  the change, or have the right to submit it, under the project's licence. The
-  sign-off is asked for, and no automatic check enforces it yet.
+- Certify that the change is yours to give. Either sign off each commit with
+  `git commit -s`, or write this line in the pull request description: "I certify
+  the Developer Certificate of Origin for this pull request." Both mean the same
+  thing, in plain words: you wrote the change, or you have the right to share it,
+  under the project's licence (the [Developer Certificate of
+  Origin](https://developercertificate.org/)). It does not transfer your
+  copyright, and no automatic check enforces it. If you are not sure whether you
+  can say it, tell us in the pull request and we will talk about it first.
 - The maintainer reviews every pull request and merges it by hand. Nothing
   merges on its own.
 
