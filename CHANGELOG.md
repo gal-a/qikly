@@ -13,6 +13,7 @@ packaging tools would read as `1.1`.
 - **`tools/release_check.py` accepts an annotated tag.** It compared the tag object, not the commit it points at, so `--after` failed on a correct annotated tag; it now resolves the tag to its commit. Contributed by @Aadithya-kl in #76, closing #74. Thank you!
 
 ### Added
+- **`changed_lines.py` is typed, and the ty check covers it.** The seven helpers that read what a branch changed have parameter and return types, and the provenance record is a `TypedDict`. No behaviour changes. Contributed by @jaden2dev in #84, closing #68. Thank you!
 - `docs/bad_input_catalogs/toml.yaml`: 44 `--bad-inputs` families for TOML documents (duplicate keys and tables, broken headers, bad escapes, misplaced underscores, out-of-range dates and more), contributed by @jseiden12 in #64 and tightened in a follow-up so more of the edits are invalid TOML. Thank you!
 - **The command-line entry points and the MCP tools are typed, and CI checks them with ty.** The functions behind the `qikly` options and the six MCP tools have annotations, and a `types` job runs ty 1.2.0 over the modules listed under `[tool.ty.src]` in `pyproject.toml`. Findings show as annotations on the run and do not fail it. The MCP tools' published schemas are unchanged. Contributed by @jseiden12 in #62, closing #12. Thank you!
 
