@@ -108,3 +108,24 @@ def test_a_stream_that_cannot_say_is_treated_as_not_a_terminal():
             raise ValueError("closed file")
 
     assert sl.should_show(stream=Broken(), environ={}) is False
+
+
+@pytest.mark.parametrize(
+    "extra, tag",
+    [
+        ({}, "score"),
+        ({"score_kinds": "all"}, "score-kinds"),
+        ({"score_exhaustive": True}, "score-exhaustive"),
+        ({"changed_since": "origin/main"}, "score-changed"),
+        ({"score_kinds": "none", "score_exhaustive": True}, "score-kinds-exhaustive"),
+        ({"score_kinds": "all", "changed_since": "main"}, "score-kinds-changed"),
+    ],
+)
+def test_the_score_tag_says_which_options_were_used(extra, tag):
+    args = _args(score_code="pricing.py", **extra)
+    assert sl.stage_for(args) == tag
+    assert sl.link(tag) == f"https://qikly.com/?ref=cli-{tag}"
+
+
+def test_the_other_stages_take_no_score_options():
+    assert sl.stage_for(_args(bad_inputs="x.csv", score_kinds="all")) == "bad-inputs"

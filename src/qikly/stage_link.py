@@ -37,6 +37,22 @@ def message(stage):
     return f"Was this useful? {link(stage)} (just a link; qikly sends nothing)"
 
 
+def _score_modifiers(args):
+    """Which of the options that change what a score means were used, as a short tag suffix.
+
+    Only a tag on a link, never sent anywhere: it lets the page's visit counter tell a plain
+    `--score` from `--score-kinds`, `--score-exhaustive` or a pull request score.
+    """
+    out = ""
+    if getattr(args, "score_kinds", None) is not None:
+        out += "-kinds"
+    if getattr(args, "score_exhaustive", None):
+        out += "-exhaustive"
+    if getattr(args, "changed_since", None):
+        out += "-changed"
+    return out
+
+
 def stage_for(args):
     """The stage a run belongs to, or None for the commands that get no link."""
     if getattr(args, "criteria_from_docs", None) or getattr(args, "json", None):
@@ -46,7 +62,7 @@ def stage_for(args):
     if getattr(args, "scaffold", None):
         return "scaffold"
     if getattr(args, "score_code", None) or getattr(args, "score_suite", None):
-        return "score"
+        return "score" + _score_modifiers(args)
     if getattr(args, "tasks", None) and not getattr(args, "validate", None):
         return "tasks"
     return None

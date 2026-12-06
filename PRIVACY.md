@@ -52,7 +52,9 @@ export QIKLY_NO_VERSION_CHECK=1
 When you run `--score`, `--bad-inputs`, `--scaffold` or `--tasks` in a terminal, qikly prints one line at
 the end with a link to `https://qikly.com/` and a `?ref=cli-<step>` tag. **qikly itself sends nothing:** the
 line is text. If you open the link, the page counts one visit with that tag, which is how the project learns
-how far people go. It prints nothing in CI, when output goes to a file or a pipe, with `--json`, or in
+how far people go. For `--score` the tag also says which of `--score-kinds`, `--score-exhaustive` and
+`--changed-since` you used (`?ref=cli-score-kinds`, for example), and nothing else about the run: no file
+names, no counts, no paths. It prints nothing in CI, when output goes to a file or a pipe, with `--json`, or in
 qikly's own child processes. Turn it off completely:
 
 ```bash
