@@ -233,12 +233,15 @@ def test_changed_lines_all_marked_to_skip_are_counted_in_the_message(project):
     assert out["reason"] == (
         "There is nothing to score on the lines changed since HEAD. " + ms.skip_note(count)
     )
+    assert out["skipped"] == count
     # Nothing skipped: the message is as it was.
     put(project, "src/shop/pricing.py", OLD + NEW + "# a note\n")
-    assert json.loads(qikly(project, *run).stdout)["reason"] == (
+    out = json.loads(qikly(project, *run).stdout)
+    assert out["reason"] == (
         "The lines changed since HEAD hold nothing qikly knows how to change, "
         "so there is nothing to score."
     )
+    assert out["skipped"] == 0
 
 
 def test_a_new_module_no_test_imports_reads_as_missed(project):
