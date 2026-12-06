@@ -47,15 +47,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: The tag must match the version in pyproject.toml
         run: |
-          python - <<'PY'
+          uv run --no-project python - <<'PY'
           import os, re, sys
           tag = os.environ["GITHUB_REF_NAME"].lstrip("v")
           text = open("pyproject.toml", encoding="utf-8").read()
@@ -70,28 +71,26 @@ jobs:
           PY
 
       - name: The tests must pass on the exact tree being published
+        # The same parallel run CI uses, from the same lock.
         run: |
-          python -m pip install --upgrade pip
-          pip install -e .
-          # The same parallel run CI uses. Serial, this step was the slowest
-          # part of a release and ran on one core. --dist loadgroup keeps the
-          # tests that work in the project folder on one worker.
-          pip install pytest-xdist
-          pytest -q -n auto --dist loadgroup
+          uv sync --locked
+          uv run --locked pytest -q -n auto --dist loadgroup
 
       - name: Build the wheel and the sdist
+        # uv build runs the pyproject build backend (setuptools) in its own
+        # isolated environment; twine checks the metadata as before, as a
+        # pinned-in-place tool rather than an install.
         run: |
-          pip install build twine
-          python -m build
-          twine check dist/*
+          uv build
+          uvx twine check dist/*
 
       - name: The built wheel must install clean and its scripts must register
         # Catches the packaging failures that a source checkout hides: package
         # data left out of the wheel, an entry point that does not resolve,
         # a dependency that only happened to be installed here.
         run: |
-          python -m venv /tmp/fresh
-          /tmp/fresh/bin/pip install --quiet dist/*.whl
+          uv venv /tmp/fresh
+          uv pip install --python /tmp/fresh/bin/python --quiet dist/*.whl
           # --explain rather than --version, and the difference is the point:
           # --version proves the entry point resolves and nothing else, while
           # --explain has to find the bundled task, parse it, and build both

@@ -64,6 +64,19 @@ all-providers = ["openai>=1.0,<4", "anthropic>=0.30,<2"]
 # exposes works without it, and every test in this repository runs without it.
 mcp = ["mcp>=2.0,<3"]
 
+# The development environment: `uv sync` installs it into .venv from uv.lock,
+# and CI and the release workflow install from the same lock (PEP 735 group,
+# so it is never shipped to PyPI and never reaches a `pip install qikly`).
+# pytest-xdist is the parallel test runner CI uses; build is here because
+# tools/release_check.py runs `python -m build`. Ruff and ty are deliberately
+# not here: their versions are raised by hand and CI runs each as a pinned
+# `uvx` tool, which a test holds to .pre-commit-config.yaml and CONTRIBUTING.md.
+[dependency-groups]
+dev = [
+    "pytest-xdist>=3.6,<4",
+    "build>=1.2,<2",
+]
+
 [project.urls]
 Homepage = "https://qikly.com/"
 Documentation = "https://qikly.com/"

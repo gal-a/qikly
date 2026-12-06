@@ -31,20 +31,22 @@ jobs:
     # pull request from a fork has no push run here, so it still runs. Ruff is pinned, so a
     # new release of it cannot turn this red on a day nobody touched the code; the version
     # is raised by hand, together with `rev` in .pre-commit-config.yaml (a test holds the
-    # two together).
+    # two together). The pin here is the only place the version lives: Ruff
+    # runs as a `uvx` tool rather than from the lock, so a bumped lock can
+    # never drag a different Ruff into this job.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           python-version: "3.12"
       - name: Ruff
         run: |
-          python -m pip install "ruff==0.17.6"
-          ruff check
-          ruff format --check
+          uvx ruff==0.17.6 check
+          uvx ruff==0.17.6 format --check
 
   types:
     # The modules listed under [tool.ty.src] in pyproject.toml. A warning for now: the
@@ -55,14 +57,20 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
       - name: Install
-        run: python -m pip install -e ".[all-providers,mcp]" "ty==1.2.0"
+        run: uv sync --locked --extra all-providers --extra mcp
       - name: ty
         continue-on-error: true
-        run: ty check --output-format github
+        # ty is a pinned tool, like Ruff, so it too is not in the lock:
+        # `--with ty==1.2.0` layers it over the synced environment for this
+        # one command, without touching the environment or the lock.
+        run: uv run --locked --extra all-providers --extra mcp --with ty==1.2.0 ty check --output-format github
 
   test:
     # A push to a branch of this repository and the pull request opened from it
@@ -111,11 +119,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           python-version: ${{ matrix.python-version }}
-          cache: pip
-          cache-dependency-path: pyproject.toml
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: GNU patch, on the one runner that does not ship it
         # qikly applies model-written diffs with GNU patch and sends it GNU
@@ -129,22 +138,19 @@ jobs:
         run: brew install gpatch
 
       - name: Install
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e .
-          # The test runner only, not a qikly dependency: the suite runs in
-          # parallel. --dist loadgroup keeps the tests that work in the project
-          # folder on one worker (see CONTRIBUTING.md).
-          pip install pytest-xdist
+        # The locked environment: the package editable and the dev group, and
+        # nothing else. Only the Gemini SDK is a dependency, and this is the
+        # install a first-time user performs, so it is the one that has to be
+        # green. The dev group carries pytest-xdist, the test runner only, not
+        # a qikly dependency: the suite runs in parallel, and --dist loadgroup
+        # keeps the tests that work in the project folder on one worker (see
+        # CONTRIBUTING.md).
+        run: uv sync --locked
 
       - name: Run the test suite
         # No API key is provided, and none is needed. A suite that requires
         # credentials gets skipped in CI and then stops catching anything.
-        #
-        # Deliberately a bare `pip install -e .` above: only the Gemini SDK is
-        # a dependency, and this is the install a first-time user performs, so
-        # it is the one that has to be green.
-        run: pytest -q -n auto --dist loadgroup
+        run: uv run --locked pytest -q -n auto --dist loadgroup
 
       - name: Again with the optional SDKs installed
         # The provider tests skip themselves when their SDK is absent, which is
@@ -158,8 +164,8 @@ jobs:
         # time of every job. A new test that depends on an SDK being present
         # belongs in this list.
         run: |
-          pip install -e ".[all-providers]"
-          pytest -q -n auto --dist loadgroup             tests/test_aggregate_commensurability.py tests/test_key_diagnostics.py             tests/test_mcp_unexpected_input.py tests/test_provider_signatures.py             tests/test_providers_offline.py tests/test_router.py tests/test_run_all.py             tests/test_run_banner_speed_notice.py tests/test_run_summary_provenance.py
+          uv sync --locked --extra all-providers
+          uv run --locked --extra all-providers pytest -q -n auto --dist loadgroup             tests/test_aggregate_commensurability.py tests/test_key_diagnostics.py             tests/test_mcp_unexpected_input.py tests/test_provider_signatures.py             tests/test_providers_offline.py tests/test_router.py tests/test_run_all.py             tests/test_run_banner_speed_notice.py tests/test_run_summary_provenance.py
 
       - name: The MCP server tests, with the MCP extra installed
         # The server tests skip themselves when the `mcp` SDK is absent, and no
@@ -168,8 +174,8 @@ jobs:
         # check noticed. One job is enough to run them.
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.12'
         run: |
-          pip install -e ".[mcp]"
-          pytest -q -n auto --dist loadgroup tests/test_mcp_server.py tests/test_mcp_end_to_end.py tests/test_mcp_withholding.py tests/test_mcp_score.py
+          uv sync --locked --extra mcp
+          uv run --locked --extra mcp pytest -q -n auto --dist loadgroup tests/test_mcp_server.py tests/test_mcp_end_to_end.py tests/test_mcp_withholding.py tests/test_mcp_score.py
 
   package:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
@@ -177,22 +183,26 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
+          version: "0.13.12"
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
 
       - name: Build the wheel
-        run: |
-          python -m pip install --upgrade pip build
-          python -m build
+        # uv builds through the pyproject build backend (setuptools) in its
+        # own isolated environment, so the build needs no step that installs
+        # anything into the project environment first.
+        run: uv build
 
       - name: Install the built wheel into a clean environment
         # Installing the wheel rather than the source tree is what catches a
         # missing package-data entry: the source tree has every file whether
         # or not the wheel ships it.
         run: |
-          python -m venv /tmp/fresh
-          /tmp/fresh/bin/pip install dist/*.whl
+          uv venv /tmp/fresh
+          uv pip install --python /tmp/fresh/bin/python dist/*.whl
           /tmp/fresh/bin/python -c "import qikly, os; \
             p = os.path.dirname(qikly.__file__); \
             assert os.path.exists(os.path.join(p, 'inputs_public/config/settings.yaml')), 'settings.yaml missing from the wheel'; \
