@@ -491,7 +491,7 @@ def test_every_entry_point_that_prints_sets_it_up():
     from qikly.orchestrator.tuning import propose_fixtures
 
     for module in (cli, run_all, aggregate_report, propose_fixtures):
-        source = inspect.getsource(module.main)
+        source = inspect.getsource(getattr(module, "_main", module.main))
         assert "use_utf8()" in source, f"{module.__name__}.main does not set UTF-8"
 
 

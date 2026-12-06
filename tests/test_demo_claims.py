@@ -252,6 +252,6 @@ def test_the_flag_reaches_the_runner():
     """A flag the demo never reads would be worse than no flag."""
     import inspect
 
-    source = inspect.getsource(cli.main)
+    source = inspect.getsource(cli._main)
     assert "args.demo_dir" in source
     assert "where" in inspect.signature(cli._run_demo).parameters

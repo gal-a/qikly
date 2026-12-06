@@ -54,6 +54,11 @@ footer { margin-top: 40px; padding-top: 14px; border-top: 1px solid var(--rule);
       Nothing is sent to us.</li>
     <li><b>A version check</b> reads public release indexes (PyPI and GitHub) at startup, carrying no
       data about you or your project. You can turn it off.</li>
+    <li><b>A closing link.</b> After a successful run in a terminal, qikly prints one line with a link
+      to this website and a tag for the step that ran (for <code>--score</code>, also which of
+      <code>--score-kinds</code>, <code>--score-exhaustive</code> and <code>--changed-since</code> were
+      used). It is text: qikly sends nothing. If you open the link, the visit is counted as described
+      above, with that tag. <code>QIKLY_NO_LINKS=1</code> turns the line off.</li>
   </ul>
   <p>The full details, including how to turn the version check off, are in the tool's
   <a href="https://github.com/gal-a/qikly/blob/main/PRIVACY.md">privacy policy on GitHub</a>.</p>

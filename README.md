@@ -322,7 +322,9 @@ Built by [Gal Arav](https://www.linkedin.com/in/galarav/).
 qikly runs on your machine and collects nothing. Your specification and code go
 only to the model provider you configured, with your own key; the single other
 network call is a version check against two public indexes, which
-`QIKLY_NO_VERSION_CHECK=1` turns off. [PRIVACY.md](https://github.com/gal-a/qikly/blob/main/PRIVACY.md).
+`QIKLY_NO_VERSION_CHECK=1` turns off. A run that ends well in a terminal also prints one line with a
+link to qikly.com tagged with the step; it is text, qikly sends nothing, and `QIKLY_NO_LINKS=1` turns
+it off. [PRIVACY.md](https://github.com/gal-a/qikly/blob/main/PRIVACY.md).
 
 ## License
 

@@ -129,3 +129,129 @@ def test_the_score_tag_says_which_options_were_used(extra, tag):
 
 def test_the_other_stages_take_no_score_options():
     assert sl.stage_for(_args(bad_inputs="x.csv", score_kinds="all")) == "bad-inputs"
+
+
+def test_nothing_is_registered_when_an_off_variable_is_already_set(monkeypatch):
+    for name in (sl.OFF_ENV, sl.CHILD_ENV):
+        monkeypatch.setattr(sl, "_PENDING", None)
+        sl.register("score", {name: "1"})
+        assert sl._PENDING is None
+    sl.register("score", {})
+    assert sl._PENDING == "score"
+
+
+@pytest.mark.parametrize(
+    "code, shown", [(None, True), (0, True), (1, False), (2, False), (130, False), ("boom", False)]
+)
+def test_the_line_prints_only_after_a_run_that_ends_well(monkeypatch, code, shown):
+    seen = []
+    monkeypatch.setattr(sl, "announce", lambda stage, *a, **k: seen.append(stage))
+    monkeypatch.setattr(sl, "_PENDING", "score")
+    sl.finish(code)
+    assert bool(seen) is shown
+    assert sl._PENDING is None  # one chance per run, whatever happened
+
+
+def test_main_announces_on_success_and_not_on_a_failure_or_an_exception(monkeypatch):
+    from qikly import cli
+
+    seen = []
+    monkeypatch.setattr(sl, "announce", lambda stage, *a, **k: seen.append(stage))
+
+    def run(outcome):
+        monkeypatch.setattr(sl, "_PENDING", "score")
+        monkeypatch.setattr(cli, "_main", outcome)
+        return cli.main()
+
+    assert run(lambda: 0) == 0 and seen == ["score"]
+    seen.clear()
+    assert run(lambda: 1) == 1 and seen == []
+
+    def exits():
+        raise SystemExit(3)
+
+    with pytest.raises(SystemExit):
+        run(exits)
+    assert seen == []
+
+    def breaks():
+        raise RuntimeError("traceback")
+
+    with pytest.raises(RuntimeError):
+        run(breaks)
+    assert seen == []
+
+    def exits_clean():
+        raise SystemExit(0)
+
+    with pytest.raises(SystemExit):
+        run(exits_clean)
+    assert seen == ["score"]
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["trends", "pr_comment", "check_criteria", "propose_fixtures", "demo", "compare_prompts"],
+)
+def test_commands_that_borrow_tasks_get_no_link(other):
+    assert sl.stage_for(_args(tasks="X", **{other: True})) is None
+
+
+def test_every_reachable_tag_is_a_fixed_plain_word(monkeypatch):
+    import itertools
+    import re
+
+    tags = set()
+    for kinds, exhaustive, changed in itertools.product(
+        [None, "all", "none"], [False, True], [None, "main"]
+    ):
+        tags.add(
+            sl.stage_for(
+                _args(
+                    score_code="x.py",
+                    score_kinds=kinds,
+                    score_exhaustive=exhaustive,
+                    changed_since=changed,
+                )
+            )
+        )
+    tags |= {
+        sl.stage_for(_args(bad_inputs="x.csv")),
+        sl.stage_for(_args(scaffold="x.py")),
+        sl.stage_for(_args(tasks="X")),
+    }
+    assert tags and all(re.fullmatch(r"[a-z]+(-[a-z]+)*", tag) for tag in tags), tags
+
+
+@pytest.mark.parametrize(
+    "name", ["CI", "GITHUB_ACTIONS", "BUILD_NUMBER", "TF_BUILD", sl.OFF_ENV, sl.CHILD_ENV]
+)
+def test_each_quiet_variable_silences_the_line(name):
+    assert sl.announce("score", Tty(), {name: "1"}) is None
+
+
+def test_the_line_goes_to_the_stream_it_is_given_and_never_to_stdout(capsys):
+    stream = Tty()
+    assert sl.announce("score", stream, {}) is not None
+    assert "Was this useful?" in stream.getvalue()
+    assert capsys.readouterr().out == ""
+
+
+def test_a_stream_that_cannot_be_written_to_does_not_raise():
+    class Broken(Tty):
+        def write(self, text):
+            raise BrokenPipeError
+
+    assert sl.announce("score", Broken(), {}) is None
+
+
+def test_qikly_s_own_child_processes_are_told_to_stay_quiet(monkeypatch):
+    from qikly.orchestrator import compare_prompts, run_all
+
+    assert run_all._subprocess_env()["QIKLY_NO_LINKS"] == "1"
+    captured = {}
+    monkeypatch.setattr(
+        compare_prompts.subprocess, "run", lambda cmd, env=None, **k: captured.update(env=env)
+    )
+    compare_prompts._spawn("TASK", "on")
+    assert captured["env"]["QIKLY_NO_LINKS"] == "1"

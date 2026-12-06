@@ -472,6 +472,10 @@ seconds, it happens once per invocation rather than once per task, and it reads
 only the public PyPI and GitHub release indexes you already rely on to install
 software.
 
+A run that ends well in a terminal also prints one closing line with a link to qikly.com and a tag
+for the step (`?ref=cli-score`, for example). It is text: qikly sends nothing, and opening the link
+counts a visit on the site. `QIKLY_NO_LINKS=1` turns it off. Details are in `PRIVACY.md`.
+
 ---
 
 ## Features

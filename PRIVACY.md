@@ -54,12 +54,17 @@ the end with a link to `https://qikly.com/` and a `?ref=cli-<step>` tag. **qikly
 line is text. If you open the link, the page counts one visit with that tag, which is how the project learns
 how far people go. For `--score` the tag also says which of `--score-kinds`, `--score-exhaustive` and
 `--changed-since` you used (`?ref=cli-score-kinds`, for example), and nothing else about the run: no file
-names, no counts, no paths. It prints nothing in CI, when output goes to a file or a pipe, with `--json`, or in
-qikly's own child processes. Turn it off completely:
+names, no counts, no paths. It prints only after a run that ends successfully, and only when standard
+error is a terminal, so not when that is redirected, not in CI, not with `--json`, and not in qikly's own
+child processes. Opening the link loads the qikly.com page, and the page's visit counter
+([GoatCounter](https://www.goatcounter.com/), no cookies, no personal data) records the visit with the tag, as
+the [site privacy page](https://qikly.com/privacy-policy) says. Turn the line off completely:
 
 ```bash
 export QIKLY_NO_LINKS=1
 ```
+
+`QIKLY_NO_VERSION_CHECK=1` turns it off too, since it silences the notices a run adds.
 
 ## One more, only if you ask for it
 

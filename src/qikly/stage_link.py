@@ -13,11 +13,12 @@ It is quiet where it would be noise or break something:
 - not when `--json` or `--criteria-from-docs` were asked for (same rule as the update notice);
 - not when QIKLY_NO_VERSION_CHECK is set, which the tool's own child processes inherit so they stay
   quiet, so one run prints one line;
-- not when QIKLY_NO_LINKS is set.
-It prints to stderr, once, and never changes an exit code.
+- not when QIKLY_NO_LINKS is set;
+- not after a failure: only a run that ends with exit code 0 prints it.
+It prints to stderr, once, and never changes an exit code. A run that other code calls in the same
+process (a test, say) registers nothing when an off variable is already set.
 """
 
-import atexit
 import os
 import sys
 
@@ -27,6 +28,7 @@ BASE = "https://qikly.com/"
 CI_VARS = ("CI", "GITHUB_ACTIONS", "BUILD_NUMBER", "TF_BUILD")
 
 _SHOWN = False
+_PENDING = None
 
 
 def link(stage):
@@ -57,6 +59,17 @@ def stage_for(args):
     """The stage a run belongs to, or None for the commands that get no link."""
     if getattr(args, "criteria_from_docs", None) or getattr(args, "json", None):
         return None
+    # Commands that take --tasks as their own option are not the tasks stage.
+    for other in (
+        "trends",
+        "pr_comment",
+        "check_criteria",
+        "propose_fixtures",
+        "demo",
+        "compare_prompts",
+    ):
+        if getattr(args, other, None):
+            return None
     if getattr(args, "bad_inputs", None) is not None:
         return "bad-inputs"
     if getattr(args, "scaffold", None):
@@ -91,10 +104,25 @@ def announce(stage, stream=None, environ=None):
         return None
     _SHOWN = True
     line = message(stage)
-    print(line, file=stream)
+    try:
+        print(line, file=stream)
+    except Exception:
+        return None
     return line
 
 
-def register(stage):
-    if stage:
-        atexit.register(announce, stage)
+def register(stage, environ=None):
+    """Remember the stage; main() announces it when the run ends with exit code 0."""
+    global _PENDING
+    environ = os.environ if environ is None else environ
+    if not stage or environ.get(OFF_ENV) or environ.get(CHILD_ENV):
+        return
+    _PENDING = stage
+
+
+def finish(code):
+    """Called with the exit code when a run ends. Prints the line only after success."""
+    global _PENDING
+    stage, _PENDING = _PENDING, None
+    if stage and code in (None, 0, False):
+        announce(stage)

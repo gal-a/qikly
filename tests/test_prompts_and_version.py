@@ -279,7 +279,7 @@ def test_every_invocation_checks_for_a_new_release():
 
     from qikly import cli
 
-    source = inspect.getsource(cli.main)
+    source = inspect.getsource(cli._main)
     check_at = source.index("check_for_update()")
     # Spelled as the source spells them. `--example` shares --init's branch,
     # because it needs the same layout, so that condition now names both.

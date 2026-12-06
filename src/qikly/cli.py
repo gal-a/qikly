@@ -3740,6 +3740,19 @@ def _append_criteria_to_task(task_id, criteria):
 
 
 def main() -> int | None:
+    """Run the command, and print the closing link only when it ends with exit code 0."""
+    from qikly import stage_link
+
+    try:
+        code = _main()
+    except SystemExit as stopped:
+        stage_link.finish(stopped.code)
+        raise
+    stage_link.finish(code)
+    return code
+
+
+def _main() -> int | None:
     from qikly.console import use_utf8
 
     use_utf8()

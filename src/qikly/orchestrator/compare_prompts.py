@@ -335,6 +335,7 @@ def run_arms(task_id, repeats, runner=None):
 
 def _spawn(task_id, arm):
     env = dict(os.environ)
+    env["QIKLY_NO_LINKS"] = "1"  # one closing link per run, not one per child
     if arm == "off":
         env[PROMPT_OVERRIDES_ENV] = "off"
     else:

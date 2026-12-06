@@ -152,6 +152,7 @@ def _subprocess_env(extra=None):
 
     pkg_parent = os.path.dirname(os.path.dirname(os.path.abspath(qikly.__file__)))
     env = {**os.environ}
+    env["QIKLY_NO_LINKS"] = "1"  # the children stay quiet: one closing link per run
     existing = env.get("PYTHONPATH")
     env["PYTHONPATH"] = os.pathsep.join([pkg_parent] + ([existing] if existing else []))
     if extra:

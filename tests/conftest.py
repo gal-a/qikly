@@ -20,6 +20,9 @@ for _path in (_SRC, os.path.join(_ROOT, "research")):
         sys.path.insert(0, _path)
 
 
+# No test may print the closing link, whatever terminal runs the suite.
+os.environ["QIKLY_NO_LINKS"] = "1"
+
 _LOOPBACK = ("127.0.0.1", "::1", "localhost")
 
 
