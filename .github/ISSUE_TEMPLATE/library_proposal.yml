@@ -26,6 +26,11 @@ body:
       placeholder: pkg/module.py
     validations:
       required: true
+  - type: input
+    id: tests
+    attributes:
+      label: Tests folder or file (optional)
+      placeholder: tests
   - type: textarea
     id: why
     attributes:
