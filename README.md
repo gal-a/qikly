@@ -308,6 +308,8 @@ Thank you to everyone who has had work merged:
 - [@Aadithya-kl](https://github.com/Aadithya-kl): the release check accepts annotated tags.
 - [@kavitaa30](https://github.com/kavitaa30): the `--json` `skipped` count.
 - [@jaden2dev](https://github.com/jaden2dev): types for the changed-lines helpers.
+- [@mir-ashiq](https://github.com/mir-ashiq): moved packaging, CI and the release to uv.
+- [@haseemajaz](https://github.com/haseemajaz): the `--validate` message for UTF-32 task files.
 
 Want to be on this list? See [`CONTRIBUTING.md`](https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md); the issues labelled [good first issue](https://github.com/gal-a/qikly/labels/good%20first%20issue) are small and self-contained.
 
