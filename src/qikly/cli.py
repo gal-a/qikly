@@ -2366,6 +2366,7 @@ def _do_score_suite(
                     )
             if not on_changes:
                 if dropped:
+                    record["skipped"] = len(dropped)
                     return unchanged(
                         f"There is nothing to score on the lines changed since "
                         f"{since}. {skip_note(len(dropped))}"
