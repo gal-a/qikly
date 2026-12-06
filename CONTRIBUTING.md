@@ -7,6 +7,10 @@ clean-ups and merges on CSV files, one log summary and three vehicle sensor task
 A task from finance, healthcare records or logistics shows the tool working
 somewhere new, which a longer list of CSV pipelines cannot.
 
+**Sending a pull request?** Before your first one, run qikly once and post what you saw in
+[Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports). The steps are in
+[Try qikly on a library](#try-qikly-on-a-library). Typos and small docs fixes are exempt.
+
 Found a bug, or tried it and got stuck? Use the
 [install or run problem](https://github.com/gal-a/qikly/issues/new?template=install_or_run_problem.yml)
 form, or tell us what happened in the
@@ -134,7 +138,7 @@ theme; [example.yaml](docs/bad_input_catalogs/example.yaml) shows the format.
   it in this folder before then.
 - **Quote rules, not standards you cannot.** RFC text may be quoted in a
   comment; the text of paid standards (ISO, for example) may not.
-- Sign off your commits and say if an AI assistant helped, as below. One family
+- Certify the change is yours to give (a sign-off or one line in the description) and say if an AI assistant helped, as below. One family
   or one theme per pull request is fine, and no API key is needed.
 
 The valid inputs a run starts from live in
@@ -163,6 +167,11 @@ new contributor can tell us: whether the list of missed faults matches what you 
    [Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports), and answer
    "Your reading of it" in your own words: did the list match what you would worry about, or miss
    something, and which misses would you write a test for?
+
+You can also use a different command or your own project instead of the list: run `--bad-inputs`,
+`--scaffold` or `--score` on any pure-Python library or project of yours, post the same two answers in
+Usage reports, and say which command you ran. The script above is the easiest route, and it covers
+`--score` (add `--kinds` for the extra kinds of fault).
 
 Two people can take the same library: a second result on the same code is worth having. Do not
 open an issue or a pull request on that library from the result unless you have checked the
@@ -267,10 +276,14 @@ in this order:
   one large one.
 - The tests workflow must be green. It runs on every pull request.
 - If an AI assistant helped write the change, say so in the description.
-- Sign off each commit with `git commit -s`. The `Signed-off-by` line certifies the
-  [Developer Certificate of Origin](https://developercertificate.org/): you wrote
-  the change, or have the right to submit it, under the project's licence. The
-  sign-off is asked for, and no automatic check enforces it yet.
+- Certify that the change is yours to give. Either sign off each commit with
+  `git commit -s`, or write this line in the pull request description: "I certify
+  the Developer Certificate of Origin for this pull request." Both mean the same
+  thing, in plain words: you wrote the change, or you have the right to share it,
+  under the project's licence (the [Developer Certificate of
+  Origin](https://developercertificate.org/)). It does not transfer your
+  copyright, and no automatic check enforces it. If you are not sure whether you
+  can say it, tell us in the pull request and we will talk about it first.
 - The maintainer reviews every pull request and merges it by hand. Nothing
   merges on its own.
 
