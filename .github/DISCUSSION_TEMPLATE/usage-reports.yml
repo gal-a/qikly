@@ -33,7 +33,9 @@ body:
     id: outcome
     attributes:
       label: How did it go?
+      description: "Please choose one; the first entry is only a placeholder."
       options:
+        - "(choose one)"
         - "It ran and the list was useful"
         - "It ran and the list was partly useful"
         - "It ran and the list was not useful"
@@ -51,6 +53,6 @@ body:
     id: reading
     attributes:
       label: Your reading of it
-      description: "In your own words: did the list match what you would worry about, or miss something? Which of the misses would you write a test for, and which are not worth one?"
+      description: "In your own words: did the list match what you would worry about, or miss something? Which of the misses would you write a test for, and which are not worth one? For example: 'I would test line 543 (two roots are accepted) and line 393 (a cut-off input passes silently). The other three change nothing a caller can see.' Name the lines and say why, rather than 'looks fine'."
     validations:
       required: true
