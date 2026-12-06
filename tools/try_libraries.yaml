@@ -1,6 +1,12 @@
-# Libraries to run qikly on, with what the script needs. Add one with:
+# Libraries anyone can run qikly on: python tools/try_library.py NAME   (--list shows them)
+#
+# Know a good one? Suggest it with the library proposal form:
+#   https://github.com/gal-a/qikly/issues/new?template=library_proposal.yml
+# or add it yourself in a pull request. Run
 #   python tools/try_library.py --vet https://github.com/OWNER/REPO --module PATH --tests PATH
-# Each entry is pinned to a commit so everyone scores the same code.
+# and add the entry it prints below. A good library is pure Python, needs no network, has tests
+# that pass, and has one module of a few hundred lines. Each entry is pinned to a commit, and an
+# entry with anything beyond the fields below is refused.
 - name: xmltodict
   repo: https://github.com/martinblech/xmltodict
   commit: 3481b5cdc951c08611db4fd8ebb459ea373f4e89
