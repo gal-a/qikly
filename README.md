@@ -22,6 +22,11 @@ pip install qikly
 qikly --score your_module.py
 ```
 
+Install into a virtual environment when you can: qikly pulls in a provider SDK,
+so a bare install can upgrade a package your project pinned. The
+[quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md)
+has the two-line setup, and the second reason it matters here.
+
 [![qikly --score on the bundled pricing example: 10 of 13 planted faults missed, and three of the questions they leave open](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_score.gif)](#start-here)
 
 It plants faults in a copy of your code, one at a time, and turns each one your tests

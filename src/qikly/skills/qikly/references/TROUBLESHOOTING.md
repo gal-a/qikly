@@ -36,6 +36,7 @@ what happened, then fixes to the task file, and only then more attempts.
 | **Nothing has run yet, and files you were told about are missing** | [Before a run](#before-a-run-where-did-my-files-go) | Read the first line of the command's output: it names the directory it worked in, and says when the project root is somewhere else |
 | **You are in a `demo/throwaway_<timestamp>/` folder** | [Before a run](#before-a-run-where-did-my-files-go) | That is a throwaway copy. Start your own project somewhere else |
 | `--score` says the suite does not pass | [Before a run](#before-a-run-where-did-my-files-go) | Usually pytest collected no tests at the path given to `--with-tests` |
+| **A flag is "unrecognized" after installing a newer qikly** | [An older qikly still runs](#an-older-qikly-still-runs) | `qikly --version`, then `hash -r` in bash or zsh |
 | **On macOS, no patch ever applies, on any task** | [12. On macOS, no patch ever applies](#12-on-macos-no-patch-ever-applies) | `brew install gpatch`. The system `patch` is BSD and rejects the options qikly sends |
 | Integration and system pass, unit does not | [11. Expect the unit stage to be where it fails](#11-expect-the-unit-stage-to-be-where-it-fails) | Expected. Accept it, or leave the unit stage out with `orchestrator.test_order` |
 
@@ -394,6 +395,27 @@ pip install qikly
 
 `qikly --version` also prints the package directory and the interpreter, which
 is what to check when a flag the documentation describes does not exist.
+
+### An older qikly still runs
+
+A shell remembers where it found each command. If you run `qikly` and only then
+install a newer one earlier on `PATH`, for example into a virtual environment you
+activated before installing, the shell keeps running the old one, so a flag the
+new version has comes back as `unrecognized`.
+
+Ask which one runs:
+
+```bash
+qikly --version
+```
+
+The `package` and `python` lines show which install ran. If it is not the one you
+meant, clear the shell's memory and ask again:
+
+```bash
+hash -r            # bash and zsh
+qikly --version    # now the one on PATH
+```
 
 ### `--score` says your suite does not pass
 
