@@ -9,6 +9,7 @@ failure it prevents is a confident wrong answer rather than a missing one.
 """
 
 import os
+import subprocess
 
 from qikly import code_identity
 
@@ -89,3 +90,64 @@ def test_a_run_summary_carries_the_identity(monkeypatch):
     prov = run_summary._provenance()
     assert prov["qikly_version"]
     assert prov["python_version"]
+
+
+def test_a_real_git_command_comes_back_as_text(tmp_path):
+    """
+    The mocks in this file never exercise a real process, so `capture_output`
+    and `text` could be flipped without a failure: stdout would be None or
+    bytes and the caller would get an AttributeError or a bytes commit id.
+    """
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    top = code_identity._git(["rev-parse", "--show-toplevel"], str(tmp_path))
+    assert isinstance(top, str)
+    assert os.path.normcase(os.path.realpath(top)) == os.path.normcase(
+        os.path.realpath(str(tmp_path))
+    )
+
+
+def test_a_failing_git_command_is_nothing(tmp_path):
+    """A non-zero exit is how git says no; it must not be read as an answer."""
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    assert code_identity._git(["rev-parse", "--verify", "no-such-ref"], str(tmp_path)) is None
+
+
+def test_git_strips_the_padding_around_its_output(monkeypatch):
+    class Done:
+        returncode = 0
+        stdout = "  abc123  \n"
+
+    monkeypatch.setattr(code_identity.subprocess, "run", lambda *a, **k: Done())
+    assert code_identity._git(["rev-parse", "HEAD"], ".") == "abc123"
+
+
+def test_blank_git_output_is_nothing(monkeypatch):
+    """An empty answer and no answer are the same thing: absent, not ""."""
+
+    class Done:
+        returncode = 0
+        stdout = ""
+
+    monkeypatch.setattr(code_identity.subprocess, "run", lambda *a, **k: Done())
+    assert code_identity._git(["rev-parse", "HEAD"], ".") is None
+
+
+def test_identity_answers_from_the_cache_without_collecting(monkeypatch):
+    monkeypatch.setattr(code_identity, "_CACHE", {"cached": True})
+    monkeypatch.setattr(
+        code_identity,
+        "_collect",
+        lambda: (_ for _ in ()).throw(AssertionError("collected again")),
+    )
+    assert code_identity.identity() == {"cached": True}
+
+
+def test_identity_refresh_collects_even_with_a_warm_cache(monkeypatch):
+    monkeypatch.setattr(code_identity, "_CACHE", {"stale": True})
+    monkeypatch.setattr(code_identity, "_collect", lambda: {"fresh": True})
+    assert code_identity.identity(refresh=True) == {"fresh": True}
+
+
+def test_python_version_is_the_first_word_of_sys_version(monkeypatch):
+    monkeypatch.setattr(code_identity.sys, "version", "3.13.4 (main, Jul  1 2026)")
+    assert code_identity.identity(refresh=True)["python_version"] == "3.13.4"
