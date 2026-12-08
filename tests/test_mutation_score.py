@@ -778,3 +778,24 @@ def test_a_long_per_file_table_is_cut_and_says_so():
     text = ms.render(_two_fault_result(caught=[], missed=missed, total=40), [])
     assert text.count("| `f") == ms.BY_FILE_ROWS
     assert "10 more files" in text
+
+
+def test_two_identical_faults_on_one_line_are_told_apart_by_column():
+    source = "def f(a, b):\n    return a % 12 + b % 12\n"
+    described = [
+        make_mutant(source, i, "arithmetic")[1]
+        for i in range(count_sites(source, "arithmetic"))
+    ]
+    assert described == [
+        "int 12 -> 13, line 2, column 16",
+        "int 12 -> 13, line 2, column 25",
+    ]
+
+
+def test_faults_on_different_lines_keep_the_old_description():
+    source = "def f(a, b):\n    x = a % 12\n    return b % 12\n"
+    described = [
+        make_mutant(source, i, "arithmetic")[1]
+        for i in range(count_sites(source, "arithmetic"))
+    ]
+    assert described == ["int 12 -> 13, line 2", "int 12 -> 13, line 3"]

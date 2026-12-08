@@ -101,6 +101,12 @@ def test_the_line_number_is_split_from_the_change():
     assert sq.split_change("guard disabled") == ("guard disabled", None)
 
 
+def test_a_column_is_split_out_when_one_was_added():
+    assert sq.split_location("int 12 -> 13, line 2, column 16") == ("int 12 -> 13", 2, 16)
+    assert sq.split_location("int 12 -> 13, line 2") == ("int 12 -> 13", 2, None)
+    assert sq.split_change("int 12 -> 13, line 2, column 16") == ("int 12 -> 13", 2)
+
+
 def test_a_boundary_question_names_the_comparison_and_its_value():
     source = "def f(rate):\n    if rate < 0 or rate > 100:\n        raise ValueError\n"
     question = sq.ask("> became >=", source, 2)

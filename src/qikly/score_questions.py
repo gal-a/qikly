@@ -45,7 +45,7 @@ from datetime import datetime
 
 QUESTIONS_SUFFIX = "_questions.json"
 
-_LINE = re.compile(r",\s*line (\d+)\s*$")
+_LINE = re.compile(r",\s*line (\d+)(?:,\s*column (\d+))?\s*$")
 _SWAP = re.compile(r"^(.+?) became (.+?)$")
 _INT = re.compile(r"^int (-?\d+) -> (-?\d+)$")
 _BOOL = re.compile(r"^bool (True|False) -> (True|False)$")
@@ -65,12 +65,23 @@ _NORMALISED = {
 }
 
 
-def split_change(change):
-    """('>= became >', 12) out of '>= became >, line 12'; line is None if absent."""
+def split_location(change):
+    """('>= became >', 12, 4) out of '>= became >, line 12, column 4'.
+
+    line and column are None when absent. The column is only written when two
+    faults on one line would otherwise read the same (#118).
+    """
     match = _LINE.search(change or "")
     if not match:
-        return (change or "").strip(), None
-    return change[: match.start()].strip(), int(match.group(1))
+        return (change or "").strip(), None, None
+    column = match.group(2)
+    return change[: match.start()].strip(), int(match.group(1)), int(column) if column else None
+
+
+def split_change(change):
+    """('>= became >', 12) out of '>= became >, line 12'; line is None if absent."""
+    kind, line, _ = split_location(change)
+    return kind, line
 
 
 _OPS = {

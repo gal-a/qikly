@@ -76,7 +76,9 @@ def _at(text):
 
 
 def _lines(family):
-    return sorted(int(d.rsplit("line ", 1)[1]) for d in _described(family))
+    from qikly.score_questions import split_change
+
+    return sorted(split_change(d)[1] for d in _described(family))
 
 
 def test_the_default_faults_are_exactly_what_they_were():
@@ -246,7 +248,10 @@ def test_strings_still_changes_an_ordinary_string_beside_the_ones_left_out():
         'if __name__ == "__main__":\n'
         "    f(1)\n"
     )
-    assert _described("strings", source) == ["string text changed, line 5"] * 2
+    assert _described("strings", source) == [
+        "string text changed, line 5, column 31",
+        "string text changed, line 5, column 12",
+    ]
 
 
 def test_strings_wraps_the_text():

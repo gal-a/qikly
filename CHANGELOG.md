@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **Two faults on one line no longer read the same in the report.** When two planted faults in one file would otherwise print identically, each now carries `, column N` (1-based) in the `--score` and `--score-suite` output and a `column` key in the `misses` of `--json`; an entry with no twin is unchanged. Contributed by @Beehtrix, closing #118.
 - **When there is nothing to score, the message gives examples of what qikly does change.** Comparisons, `and`/`or`, whole numbers and the like, for a whole module and for a pull request's changed lines. Contributed by @Beehtrix in #120, closing #117. Thank you!
 - **The README suggests a virtual environment, and Troubleshooting covers an older qikly that still runs.** Contributed by @Beehtrix in #121, closing #116. Thank you!
 - **`--score` without `--with-tests` runs only the test files that import the module, so its score is not always comparable with one taken before.** When some of a folder's test files import the module, the others are no longer run for every fault, which made one small module take 329 seconds instead of 18. A test that reaches the module only through other code is no longer counted; the message says how many files were left out and how to run them with `--with-tests`. Contributed by @jseiden12 in #115, closing #112. Thank you!

@@ -463,6 +463,8 @@ class _Mutator(ast.NodeTransformer):
         self.family = family
         self.seen = -1
         self.applied = None
+        self.applied_at = None
+        self.candidates = []
         self.spans = []
         self.redundant = {}
         self.unscorable = set()
@@ -537,8 +539,11 @@ class _Mutator(ast.NodeTransformer):
         where = over if over is not None else node
         first = getattr(where, "lineno", None)
         self.spans.append((first, getattr(where, "end_lineno", None) or first) if first else None)
+        line = getattr(node, "lineno", None)
+        column = getattr(where, "col_offset", None)
+        self.candidates.append((kind, line, column))
         if self.seen == self.target:
-            line = getattr(node, "lineno", None)
+            self.applied_at = (kind, line, column)
             self.applied = "%s, line %d" % (kind, line) if line else kind
             return True
         return False
@@ -745,8 +750,23 @@ def make_mutant(source, index, family="arithmetic"):
     tree = m.visit(tree)
     if m.applied is None:
         return None, None
+    described = m.applied
+    # Two faults that read the same are indistinguishable in the report, so the
+    # one that needs telling apart gets its column. Every other entry is left
+    # exactly as it was (#118).
+    if m.applied_at is not None:
+        kind, line, column = m.applied_at
+        if line is not None and column is not None:
+            # Count on an unmutated traversal: planting one candidate can expose
+            # another that was not a site of its own (`not not x`), and those
+            # must not earn a column.
+            dry = _Mutator(-1, family)
+            dry.visit(ast.parse(source))
+            same = sum(1 for k, where, _ in dry.candidates if k == kind and where == line)
+            if same > 1:
+                described = "%s, line %d, column %d" % (kind, line, column + 1)
     ast.fix_missing_locations(tree)
     try:
-        return ast.unparse(tree), m.applied
+        return ast.unparse(tree), described
     except Exception:
         return None, None

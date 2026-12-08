@@ -44,7 +44,7 @@ def _shown_path(path, here):
 def build(record, exit_code, since, limit, here, provenance=None):
     """The document `--json` prints, as a dict."""
     from qikly import __version__
-    from qikly.score_questions import split_change
+    from qikly.score_questions import split_location
 
     result = record.get("result") or {}
     if record.get("nothing_changed"):
@@ -64,16 +64,18 @@ def build(record, exit_code, since, limit, here, provenance=None):
     scored = status == "scored"
     misses = []
     for item in result.get("missed", []) if scored else []:
-        change, line = split_change(item.get("change"))
+        change, line, column = split_location(item.get("change"))
         path = item.get("path")
-        misses.append(
-            {
-                "file": _shown_path(path, here) if path else item.get("file"),
-                "line": line,
-                "change": change,
-                "family": item.get("family"),
-            }
-        )
+        miss = {
+            "file": _shown_path(path, here) if path else item.get("file"),
+            "line": line,
+            "change": change,
+            "family": item.get("family"),
+        }
+        if column is not None:
+            # Only when two faults on the line would otherwise read the same (#118).
+            miss["column"] = column
+        misses.append(miss)
     from qikly.mutation_score import per_file
 
     files = (
@@ -298,8 +300,11 @@ def comment(document):
         else:
             lines.append("")
             for item in document["misses"][:SHOWN]:
+                where = f"line {item['line']}"
+                if item.get("column"):
+                    where += f", column {item['column']}"
                 lines.append(
-                    f"- {_code(item['file'])}, line {item['line']}: {_code(item['change'])}"
+                    f"- {_code(item['file'])}, {where}: {_code(item['change'])}"
                 )
         if document["next"]:
             lines += ["", "**To turn the answers into tests,** on your own machine:", ""]
