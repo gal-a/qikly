@@ -87,6 +87,42 @@ It neither writes code nor calls a model. Point it at a package and it plants
 faults throughout it, helpers included, and tells you which ones your suite
 noticed. No task file, no seed, nothing of yours modified.
 
+## Faults of your own: `--extra-faults`
+
+The built-in faults are mechanical. They will not use the wrong variable, treat
+seconds as milliseconds or do two steps in the wrong order. You can write those,
+or ask your coding agent to, and qikly runs them:
+
+```
+qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl
+```
+
+The file has one JSON object per line:
+
+```json
+{"file": "pricing.py", "original": "days * rate", "replacement": "rate", "why": "forgets the days"}
+```
+
+- `file` is a path from where you run the command, and must be one of the files
+  being scored.
+- `original` must appear exactly once in it. Include more of the line if not.
+- A line that cannot be planted is refused with its reason, before your tests
+  run: not valid JSON or a missing field, not a file being scored, not found,
+  found more than once, does not compile, changes only comments, repeated,
+  marked to skip, or past the limit of 200 faults.
+- Your faults are counted apart. The built-in score is the same with the file or
+  without it, and `--max-missed` does not count yours.
+- A fault that stops the tests from loading counts as neither caught nor missed.
+- Not yet combined with `--changed-since` or `--json`.
+
+**The replacements are code that gets run**, as your tests are. Read a file you
+did not write before using it, and never take one from an untrusted pull request
+in a workflow that has secrets.
+
+A miss is a question, not a verdict: your fault may change nothing a test could
+see. And if the agent that wrote the code also writes the faults, they may share
+its blind spots, so keep the built-in ones in view.
+
 ## One thing worth knowing before you start
 
 The loop reruns pytest on every iteration, so it suits the deterministic layer

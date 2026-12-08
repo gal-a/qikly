@@ -299,6 +299,8 @@ SKILL_BODY_HASHES = {
     "0.3.16": "004aedb08a7597cc7ef3c98c5a9cb92c1ac407f9664fdb4938aca0fa637128cb",
     # 0.3.17 adds --score-kinds, --score-exhaustive and the `# qikly: skip` comment.
     "0.3.17": "bd30555af94ba9d11eacda1b138c8550bff2b47dd43e004fce23650ef17025b6",
+    # 0.3.18 adds --extra-faults.
+    "0.3.18": "7480d3c98e940ec43b0fac2a82997fe50bf561fac9597cb43ffe2bfc57471995",
 }
 
 

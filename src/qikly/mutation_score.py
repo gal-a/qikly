@@ -41,6 +41,7 @@ import sys
 import tempfile
 from datetime import datetime
 
+from qikly import extra_faults
 from qikly.only_tests import pytest_options
 from qikly.mutation import EXTRA_FAMILIES, FAMILIES, PR_FAMILIES, count_sites, make_mutant
 
@@ -1011,6 +1012,8 @@ def score(
     workers=1,
     changed=None,
     kinds=(),
+    extra=None,
+    invoked_from=None,
 ):
     """
     Plant faults one at a time and report which the suite caught.
@@ -1037,17 +1040,18 @@ def score(
         # the only signature for a release.
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
+    more = (extra, invoked_from)
     try:
-        result = _score_once(target, mutants, seed, code_root, workers, changed, kinds)
+        result = _score_once(target, mutants, seed, code_root, workers, changed, kinds, *more)
     except ValueError:
         # NeverRan, or the wider copy tripping the file-count limit. Either
         # way the plain root is still worth trying, and if it fails too its
         # own error is the one the reader needs.
         if fallback is None:
             raise
-        return _score_once(fallback, mutants, seed, code_root, workers, changed, kinds)
+        return _score_once(fallback, mutants, seed, code_root, workers, changed, kinds, *more)
     if result is not None and not result["baseline"] and fallback is not None:
-        wider = _score_once(fallback, mutants, seed, code_root, workers, changed, kinds)
+        wider = _score_once(fallback, mutants, seed, code_root, workers, changed, kinds, *more)
         if wider is not None and wider["baseline"]:
             return wider
     return result
@@ -1080,7 +1084,17 @@ def _generated_suite_task(target):
     return None
 
 
-def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds=()):
+def _score_once(
+    target,
+    mutants,
+    seed,
+    code_root,
+    workers=1,
+    changed=None,
+    kinds=(),
+    extra=None,
+    invoked_from=None,
+):
     files = target.files
     if not target:
         return None
@@ -1105,7 +1119,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
             found = sites_on(source, changed[where], dropped, kinds) if where in changed else []
         for family, index, described in found:
             candidates.append((path, relative, source, family, index, described))
-    if not candidates:
+    if not candidates and not extra:
         return None
 
     # Kept for the console note on a folder: how many files had anything to
@@ -1114,6 +1128,11 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
     site_count = len(candidates)
     random.Random(seed).shuffle(candidates)
     candidates = candidates[:mutants]
+    built_in = len(candidates)
+    # After the sample, never in it: the user asked for each of theirs, and
+    # the built-in faults a seed picks stay the same with a file or without.
+    theirs, refused = extra_faults.candidates(extra, files, invoked_from) if extra else ([], [])
+    candidates = candidates + theirs
 
     caught, missed, unscorable, import_broken = [], [], 0, 0
     with tempfile.TemporaryDirectory() as tmp:
@@ -1214,7 +1233,7 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
         # so a parallel score and a sequential one list the same faults the
         # same way.
         for (path, relative, source, family, index, described), verdict in zip(
-            candidates, verdicts
+            candidates[:built_in], verdicts[:built_in]
         ):
             if verdict is None:
                 unscorable += 1
@@ -1241,7 +1260,10 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
                 }
             )
 
-    if unverified and missed and not caught:
+    block = extra_faults.tally(theirs, verdicts[built_in:], refused) if extra else None
+    noticed = bool(caught) or bool(block and block["caught"])
+    unnoticed = bool(missed) or bool(block and block["missed"])
+    if unverified and unnoticed and not noticed:
         # The one combination that looks exactly like the bug this guards
         # against: nothing confirmed the suite ran this code, and nothing it
         # planted was noticed. Printing that as 0% with a caveat still puts
@@ -1270,7 +1292,8 @@ def _score_once(target, mutants, seed, code_root, workers=1, changed=None, kinds
         "timed_out": timed_out,
         "site_files": site_files,
         "sites": site_count,
-        "attempted": len(candidates),
+        "attempted": built_in,
+        "extra": block,
         "skipped": len(dropped),
         "workers": workers,
         "parallel_fallback": fell_back,
@@ -1296,7 +1319,10 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     workspace first, so the bytecode rule holds in each copy on its own.
     """
     path, relative, source, family, index, described = candidate
-    mutant, _ = make_mutant(source, index, family)
+    if family == extra_faults.FAMILY:
+        mutant = index  # already the finished source, checked to compile
+    else:
+        mutant, _ = make_mutant(source, index, family)
     if mutant is None:
         return None
     planted = os.path.join(workspace, relative)
@@ -1887,6 +1913,8 @@ def render(result, gaps):
         for number, item in enumerate(result["caught"], 1):
             lines.append(f"{number}. `{item['file']}`: {item['change']} ({item['family']})")
         lines.append("")
+    if result.get("extra"):
+        lines += extra_faults.report_lines(result["extra"], result.get("unreached") or ())
     if total:
         # The sentence that stops the number being read as a grade. A suite
         # scored 8 of 8 here while a suite written from the specification found
@@ -2188,6 +2216,7 @@ def run(
     since=None,
     record=None,
     kinds=(),
+    extra=None,
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -2200,7 +2229,14 @@ def run(
     task_id = target.label
 
     result = score(
-        target, mutants=mutants, seed=seed, workers=workers, changed=changed, kinds=kinds
+        target,
+        mutants=mutants,
+        seed=seed,
+        workers=workers,
+        changed=changed,
+        kinds=kinds,
+        extra=extra,
+        invoked_from=invoked_from,
     )
     if result is not None and kinds:
         result["kinds"] = list(kinds)
@@ -2308,7 +2344,7 @@ def run(
     print(
         f"[{task_id}] {headline(caught, total)}{scope}."
         if total
-        else f"[{task_id}] no faults planted."
+        else f"[{task_id}] no {'built-in ' if result.get('extra') else ''}faults planted."
     )
     site_files = result.get("site_files") or 0
     if total and result.get("skipped"):
@@ -2353,6 +2389,9 @@ def run(
             f"never triggers: a suite cannot catch what no row exercises. "
             f"Run --propose-fixtures --tasks {task_id} first."
         )
+    block = result.get("extra")
+    if block:
+        print(f"[{task_id}] {extra_faults.headline(block)}")
     print(f"[{task_id}] what it missed, one line each: {path}")
     if result.get("questions_path"):
         # The step people stopped at was the blank task file. This is the
