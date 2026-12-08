@@ -14,7 +14,7 @@ somewhere new, which a longer list of CSV pipelines cannot.
 Found a bug, or tried it and got stuck? Use the
 [install or run problem](https://github.com/gal-a/qikly/issues/new?template=install_or_run_problem.yml)
 form, or tell us what happened in the
-[feedback thread](https://github.com/gal-a/qikly/discussions/6).
+[Usage reports](https://github.com/gal-a/qikly/discussions/categories/usage-reports).
 
 Want to work on the code itself, such as tooling, CI, typing or performance?
 See [Working on the code](#working-on-the-code) at the end of this page.

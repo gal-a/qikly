@@ -1981,7 +1981,7 @@ def _do_install_skill(agent: str, force: bool, dry_run: bool) -> int:
                 )
             print(
                 "If it loads for you we would like to hear: "
-                "https://github.com/gal-a/qikly/discussions/6"
+                "https://github.com/gal-a/qikly/discussions/categories/usage-reports"
             )
     return 0
 

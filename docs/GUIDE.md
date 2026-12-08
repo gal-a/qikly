@@ -261,7 +261,7 @@ failing, a patch, green.](https://raw.githubusercontent.com/gal-a/qikly/main/doc
 
 That is a real run on `gemini-3.5-flash-lite`, 38 seconds, not sped up.
 
-**Tried it?** [Tell us what happened](https://github.com/gal-a/qikly/discussions/6), whether it worked, stalled
+**Tried it?** [Tell us what happened](https://github.com/gal-a/qikly/discussions/categories/usage-reports), whether it worked, stalled
 or never got past install.
 
 ## Your own data, in full
