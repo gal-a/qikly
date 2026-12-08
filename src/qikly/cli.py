@@ -2266,6 +2266,7 @@ def _do_score_suite(
                     f"No Python lines under {code} changed since "
                     f"{since}, so there is nothing to score."
                 )
+        left_out: list[str] = []
         if code and not tests:
             # The test files that import the code, searched from the project
             # root: found the way --scaffold finds them for the data rows, so
@@ -2301,10 +2302,28 @@ def _do_score_suite(
             # Absolute, not relative: a project on another drive than the
             # one the command ran from has no relative path, and relpath raised.
             tests = os.path.abspath(found)
-            print(
-                f"Scoring against {shown_path(found, INVOKED_FROM)}, the test files that "
-                f"import it. To name others, add --with-tests <file or folder>."
-            )
+            # A folder chosen because some of its files import the module is
+            # run without its other test files: each fault ran all of them,
+            # slow ones included (#112).
+            from qikly.start import narrowed_to
+
+            only, others = narrowed_to(os.path.abspath(where), found, INVOKED_FROM)
+            shown = shown_path(found, INVOKED_FROM)
+            left_out = others
+            if only:
+                names = ", ".join(shown_path(f, INVOKED_FROM) for f in only[:5])
+                if len(only) > 5:
+                    names += f" and {len(only) - 5} more"
+                print(
+                    f"Scoring against {len(only)} of the {len(only) + len(others)} test files "
+                    f"in {shown}, the ones that import it: {names}. The others are not run, "
+                    f"even if they use it indirectly. To run them too, add --with-tests {shown}"
+                )
+            else:
+                print(
+                    f"Scoring against {shown}, the test files that "
+                    f"import it. To name others, add --with-tests <file or folder>."
+                )
             # One path is scored, so tests --take-tests copied in elsewhere
             # (tests/qikly_generated/ beside a testing/ folder) are left out.
             # Said, rather than left out silently.
@@ -2346,6 +2365,9 @@ def _do_score_suite(
             target = from_paths(code, tests)
         except ValueError as exc:
             return failed(str(exc), 1)
+        for each in (target, target.fallback):
+            if each is not None:
+                each.skip = [os.path.relpath(f, each.root) for f in left_out]
         if changed is not None:
             from qikly import changed_lines, start
             from qikly.mutation_score import sites_on, skip_note

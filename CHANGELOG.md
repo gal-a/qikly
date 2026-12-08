@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **`--score` without `--with-tests` runs only the test files that import the module, so its score is not always comparable with one taken before.** When some of a folder's test files import the module, the others are no longer run for every fault, which made one small module take 329 seconds instead of 18. A test that reaches the module only through other code is no longer counted; the message says how many files were left out and how to run them with `--with-tests`. Contributed by @jseiden12 in #115, closing #112. Thank you!
 - **`--validate` names a UTF-32 task file correctly.** A UTF-32 file in either byte order was called UTF-16 or fell through to a YAML error; both orders now get a UTF-32 message with the same save-as-UTF-8 advice. Contributed by @haseemajaz in #99, closing #86. Thank you!
 - **The pull request score docs cover the `import_broken` and `kinds` fields, the `behaviour` faults and `--score-exhaustive`.** `docs/SCORE_PULL_REQUESTS.md` now says what each one means and what the behaviour faults leave alone. Contributed by @jseiden12 in #81, closing #73. Thank you!
 - **The `--json` `skipped` field says how many faults skip comments left out when nothing could be planted.** With `--changed-since`, when every fault on the changed lines is marked `# qikly: skip`, the document reported `skipped: 0` although `reason` gave the count; `skipped` now carries it, and it is read only when the status is `nothing_changed`. Contributed by @kavitaa30 in #83, closing #79. Thank you!

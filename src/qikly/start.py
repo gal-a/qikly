@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 
+from qikly.only_tests import pytest_options
 from qikly import start_options as so
 
 
@@ -461,6 +462,27 @@ def auto_tests(code, cwd=None):
     return common
 
 
+def narrowed_to(code, found, cwd=None):
+    """
+    (importing, others): the test files under the folder `found` that import
+    the module `code`, and the rest of the folder's test files. Both are empty
+    when there is nothing to narrow: a single file, a package, or no match.
+    """
+    if not found or not os.path.isdir(found) or not os.path.isfile(code):
+        return [], []
+    folder = os.path.abspath(found)
+    every = [
+        os.path.abspath(f)
+        for f in _test_files(project_root(code, cwd))
+        if os.path.abspath(f).startswith(folder + os.sep)
+    ]
+    # Not importing_tests: it drops files with no `def test`, and a file that
+    # builds its tests with a factory imports the code all the same.
+    importing = _importing(code, every)
+    others = sorted(set(every) - set(importing))
+    return (sorted(importing), others) if importing and others else ([], [])
+
+
 QUICK_ENOUGH = 300  # seconds of scoring before the user is asked first
 
 
@@ -475,7 +497,8 @@ def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kin
     sites = sum(len(ms.sites(_read(path), None, kinds)) for path, _ in target.files)
     planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
-        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive)
+        narrowed = {"skip": target.skip} if target.skip else {}
+        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive, **narrowed)
     return sites, planted
 
 
@@ -489,7 +512,7 @@ def _no_bytecode(env=None):
     return env
 
 
-def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
+def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False, skip=()):
     """
     How many faults to plant, given how long the suite takes. Every fault
     runs the whole suite once, and tabulate's folder ran for over an hour
@@ -500,6 +523,7 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
     import time
 
     started = time.monotonic()
+    env_only, extra = pytest_options(_no_bytecode(), skip)
     try:
         subprocess.run(
             [
@@ -512,12 +536,13 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
                 "-p",
                 "no:cacheprovider",
                 tests,
+                *extra,
             ],
             cwd=cwd,
             capture_output=True,
             text=True,
             timeout=_suite_limit(),
-            env=_no_bytecode(),
+            env=env_only,
         )
     except subprocess.TimeoutExpired:
         # It went on to the scoring run, which then hung for good on the same
@@ -598,7 +623,8 @@ def score_questions_pasteable(path, cwd=None):
     return score_questions._pasteable(shown(path, cwd or os.getcwd()))
 
 
-def _pytest_tail(tests, cwd, lines=12, env=None):
+def _pytest_tail(tests, cwd, lines=12, env=None, skip=()):
+    env_only, extra = pytest_options(_no_bytecode(env), skip)
     try:
         done = subprocess.run(
             [
@@ -611,12 +637,13 @@ def _pytest_tail(tests, cwd, lines=12, env=None):
                 "-p",
                 "no:cacheprovider",
                 tests,
+                *extra,
             ],
             cwd=cwd,
             capture_output=True,
             text=True,
             timeout=300,
-            env=_no_bytecode(env),
+            env=env_only,
         )
     except (subprocess.TimeoutExpired, OSError):
         return ["(pytest could not be run)"]
