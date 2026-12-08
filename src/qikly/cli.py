@@ -2266,7 +2266,7 @@ def _do_score_suite(
                     f"No Python lines under {code} changed since "
                     f"{since}, so there is nothing to score."
                 )
-        only: list[str] = []
+        left_out: list[str] = []
         if code and not tests:
             # The test files that import the code, searched from the project
             # root: found the way --scaffold finds them for the data rows, so
@@ -2309,6 +2309,7 @@ def _do_score_suite(
 
             only, others = narrowed_to(os.path.abspath(where), found, INVOKED_FROM)
             shown = shown_path(found, INVOKED_FROM)
+            left_out = others
             if only:
                 names = ", ".join(shown_path(f, INVOKED_FROM) for f in only[:5])
                 if len(only) > 5:
@@ -2366,7 +2367,7 @@ def _do_score_suite(
             return failed(str(exc), 1)
         for each in (target, target.fallback):
             if each is not None:
-                each.only = [os.path.relpath(f, each.root) for f in only]
+                each.skip = [os.path.relpath(f, each.root) for f in left_out]
         if changed is not None:
             from qikly import changed_lines, start
             from qikly.mutation_score import sites_on, skip_note

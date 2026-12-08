@@ -117,6 +117,40 @@ def test_many_importing_files_are_listed_briefly_and_scored(tmp_path):
     assert " and 5 more" in out and "1 caught" in out, out
 
 
+def test_files_that_import_it_without_def_test_or_a_usual_name_still_run(tmp_path):
+    # Only these two check the boundary: one builds its test with a factory,
+    # the other is collected because the project's python_files says so.
+    for name, extra in (("test_made.py", ""), ("check_edge.py", "check_*.py")):
+        root = tmp_path / name[:-3]
+        root.mkdir()
+        _project(root)
+        (root / "tests" / "test_mod.py").write_text(
+            USES.format(name="mod", age=40), encoding="utf-8"
+        )
+        (root / "pyproject.toml").write_text(
+            f'[tool.pytest.ini_options]\npython_files = ["test_*.py", "{extra or "x_*.py"}"]\n',
+            encoding="utf-8",
+        )
+        (root / "tests" / name).write_text(
+            "from mod import is_adult\n\n\ndef _check():\n    def run():\n"
+            "        assert is_adult(18)\n        assert not is_adult(17)\n\n"
+            "    return run\n\n\ntest_edge = _check()\n",
+            encoding="utf-8",
+        )
+        code, out = _out(root)
+        assert code == 0, out
+        assert "2 caught" in out, out
+
+
+def test_when_the_importing_files_are_all_ignored_the_way_out_is_said(tmp_path):
+    root = _project(tmp_path, unrelated="def test_unrelated():\n    assert True\n")
+    (root / "tests" / "conftest.py").write_text(
+        'collect_ignore = ["test_mod.py", "test_other.py"]\n', encoding="utf-8"
+    )
+    _, out = _out(root, "--score-mutants", "2")
+    assert "To run the whole folder, add --with-tests tests" in out, out
+
+
 def test_the_plugin_path_leaves_no_empty_entry():
     env, args = pytest_options({}, ["tests/test_mod.py"])
     assert args == ["-p", "_qikly_only"]

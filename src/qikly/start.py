@@ -471,17 +471,14 @@ def narrowed_to(code, found, cwd=None):
     if not found or not os.path.isdir(found) or not os.path.isfile(code):
         return [], []
     folder = os.path.abspath(found)
-    importing = [
+    every = [
         os.path.abspath(f)
-        for f in importing_tests(code, project_root(code, cwd))
+        for f in _test_files(project_root(code, cwd))
         if os.path.abspath(f).startswith(folder + os.sep)
     ]
-    every = [
-        os.path.join(here, name)
-        for here, _, names in os.walk(folder)
-        for name in names
-        if _is_test(name)
-    ]
+    # Not importing_tests: it drops files with no `def test`, and a file that
+    # builds its tests with a factory imports the code all the same.
+    importing = _importing(code, every)
     others = sorted(set(every) - set(importing))
     return (sorted(importing), others) if importing and others else ([], [])
 
@@ -500,7 +497,7 @@ def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kin
     sites = sum(len(ms.sites(_read(path), None, kinds)) for path, _ in target.files)
     planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
-        narrowed = {"only": target.only} if target.only else {}
+        narrowed = {"skip": target.skip} if target.skip else {}
         planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive, **narrowed)
     return sites, planted
 
@@ -515,7 +512,7 @@ def _no_bytecode(env=None):
     return env
 
 
-def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False, only=()):
+def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False, skip=()):
     """
     How many faults to plant, given how long the suite takes. Every fault
     runs the whole suite once, and tabulate's folder ran for over an hour
@@ -526,7 +523,7 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False, only
     import time
 
     started = time.monotonic()
-    env_only, extra = pytest_options(_no_bytecode(), only)
+    env_only, extra = pytest_options(_no_bytecode(), skip)
     try:
         subprocess.run(
             [
@@ -626,8 +623,8 @@ def score_questions_pasteable(path, cwd=None):
     return score_questions._pasteable(shown(path, cwd or os.getcwd()))
 
 
-def _pytest_tail(tests, cwd, lines=12, env=None, only=()):
-    env_only, extra = pytest_options(_no_bytecode(env), only)
+def _pytest_tail(tests, cwd, lines=12, env=None, skip=()):
+    env_only, extra = pytest_options(_no_bytecode(env), skip)
     try:
         done = subprocess.run(
             [

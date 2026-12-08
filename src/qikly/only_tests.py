@@ -17,34 +17,32 @@ import tempfile
 PLUGIN = "_qikly_only"
 
 _SOURCE = """
-ONLY = {only!r}
+SKIP = {skip!r}
 
 
 def pytest_ignore_collect(collection_path):
-    path = collection_path
-    if path.suffix != ".py" or path.name in ("__init__.py", "conftest.py"):
-        return None
-    if not path.is_file() or path.as_posix().endswith(ONLY):
-        return None
-    return True
+    # None, not False: the project's own settings still get their say.
+    return True if collection_path.as_posix().endswith(SKIP) else None
 """
 
 _written: dict = {}
 
 
-def pytest_options(env, only):
+def pytest_options(env, skip):
     """
-    The environment and extra pytest arguments that run only the files in
-    `only`, given relative to the project root. Unchanged when `only` is empty.
+    The environment and extra pytest arguments that leave out the test files in
+    `skip`, given relative to the project root. Unchanged when `skip` is empty.
+    Only files known not to import the code are listed, so anything else the
+    project's settings collect still runs.
     """
-    if not only:
+    if not skip:
         return env, []
-    key = tuple(sorted("/" + p.replace(os.sep, "/") for p in only))
+    key = tuple(sorted("/" + p.replace(os.sep, "/") for p in skip))
     if key not in _written:
         folder = tempfile.mkdtemp(prefix="qikly-only-")
         atexit.register(shutil.rmtree, folder, ignore_errors=True)
         with open(os.path.join(folder, PLUGIN + ".py"), "w", encoding="utf-8") as handle:
-            handle.write(_SOURCE.format(only=key))
+            handle.write(_SOURCE.format(skip=key))
         _written[key] = folder
     env = dict(os.environ if env is None else env)
     # No trailing separator: an empty PYTHONPATH entry means the current folder.

@@ -149,9 +149,9 @@ class Target(object):
         # The same files copied from a wider root, tried only when this one
         # cannot run the code. See from_paths.
         self.fallback = None
-        # The test files to run, relative to root, when --score found that only
-        # some of a folder's files import the code. Empty runs everything.
-        self.only: list[str] = []
+        # Test files to leave out, relative to root: those in the chosen folder
+        # that --score found do not import the code. Empty runs everything.
+        self.skip: list[str] = []
 
     def __bool__(self):
         return bool(self.files and self.suites)
@@ -660,7 +660,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
     caught, when no assertion ever ran.
     """
     _drop_bytecode(workspace)
-    env, only = pytest_options(env, target.only)
+    env, leave_out = pytest_options(env, target.skip)
     for directory in target.suites:
         where = os.path.join(workspace, directory)
         if not os.path.exists(where):
@@ -689,7 +689,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                     "no:cacheprovider",
                 ]
                 + (["-p", plugin] if plugin else [])
-                + only,
+                + leave_out,
                 cwd=workspace,
                 capture_output=True,
                 text=True,
@@ -1954,7 +1954,7 @@ def passes_in_place(target, env=None):
     """
     env = dict(env if env is not None else os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    env, only = pytest_options(env, target.only)
+    env, leave_out = pytest_options(env, target.skip)
     try:
         for suite in target.suites:
             result = subprocess.run(
@@ -1970,7 +1970,7 @@ def passes_in_place(target, env=None):
                     "addopts=",
                     "-p",
                     "no:cacheprovider",
-                    *only,
+                    *leave_out,
                 ],
                 cwd=target.root,
                 capture_output=True,
@@ -2242,7 +2242,7 @@ def run(
                 said = []
                 for suite in target.suites:
                     where = os.path.join(target.root, suite)
-                    tail = _pytest_tail(where, target.root, lines=4, env=env, only=target.only)
+                    tail = _pytest_tail(where, target.root, lines=4, env=env, skip=target.skip)
                     if tail:
                         if not os.environ.get("QIKLY_NO_PYTEST_QUOTE"):
                             print(f"[{task_id}] what pytest said:")
@@ -2250,6 +2250,11 @@ def run(
                                 print(f"[{task_id}]     {line}")
                         said = tail
                         break
+                if target.skip:
+                    print(
+                        f"[{task_id}] only the test files that import the code were run. "
+                        f"To run the whole folder, add --with-tests {' '.join(target.suites)}"
+                    )
                 for line in setup_advice(said, target):
                     print(f"[{task_id}] {line}")
             except Exception:
