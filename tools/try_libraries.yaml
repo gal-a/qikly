@@ -1,5 +1,5 @@
 # Libraries anyone can run qikly on: python tools/try_library.py NAME   (--list shows them)
-# How to run one and where to post what you saw: https://github.com/gal-a/qikly/discussions/95
+# How to run one and where to post what you saw: https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md#try-qikly-on-a-library
 #
 # Know a good one? Suggest it with the library proposal form:
 #   https://github.com/gal-a/qikly/issues/new?template=library_proposal.yml

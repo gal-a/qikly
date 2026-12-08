@@ -310,7 +310,7 @@ only task in your project.
    the bar. So read it as corroboration, and read the bad answer, criteria
    revised after the code landed, as the question it is.
 
-**Tried it?** [Tell us what happened](https://github.com/gal-a/qikly/discussions/6), whether it worked, stalled
+**Tried it?** [Tell us what happened](https://github.com/gal-a/qikly/discussions/categories/usage-reports), whether it worked, stalled
 or never got past install.
 
 **Keeping the suite?** Add the badge to your project's README, so the people
