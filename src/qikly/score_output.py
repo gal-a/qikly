@@ -44,7 +44,7 @@ def _shown_path(path, here):
 def build(record, exit_code, since, limit, here, provenance=None):
     """The document `--json` prints, as a dict."""
     from qikly import __version__
-    from qikly.score_questions import split_change
+    from qikly.score_questions import split_change, split_column
 
     result = record.get("result") or {}
     if record.get("nothing_changed"):
@@ -66,14 +66,18 @@ def build(record, exit_code, since, limit, here, provenance=None):
     for item in result.get("missed", []) if scored else []:
         change, line = split_change(item.get("change"))
         path = item.get("path")
-        misses.append(
-            {
-                "file": _shown_path(path, here) if path else item.get("file"),
-                "line": line,
-                "change": change,
-                "family": item.get("family"),
-            }
-        )
+        miss = {
+            "file": _shown_path(path, here) if path else item.get("file"),
+            "line": line,
+            "change": change,
+            "family": item.get("family"),
+        }
+        column, column_line = split_column(item.get("change"))
+        if column:
+            miss["column"] = column
+            if column_line != line:
+                miss["column_line"] = column_line
+        misses.append(miss)
     from qikly.mutation_score import per_file
 
     files = (
@@ -298,9 +302,12 @@ def comment(document):
         else:
             lines.append("")
             for item in document["misses"][:SHOWN]:
-                lines.append(
-                    f"- {_code(item['file'])}, line {item['line']}: {_code(item['change'])}"
-                )
+                where = f"line {item['line']}"
+                if item.get("column"):
+                    where += f", column {item['column']}"
+                    if item.get("column_line"):
+                        where += f" of line {item['column_line']}"
+                lines.append(f"- {_code(item['file'])}, {where}: {_code(item['change'])}")
         if document["next"]:
             lines += ["", "**To turn the answers into tests,** on your own machine:", ""]
             if document["command"]:

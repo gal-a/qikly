@@ -456,41 +456,17 @@ def _on_skipped(span, skipped):
     )
 
 
-def _named_apart(rows):
-    """
-    [(family, index, description)] with the column added where two faults would
-    otherwise read the same.
-
-    One line can hold the same change twice: `return a % 12 + b % 12` plants
-    "int 12 -> 13, line 2" at both ends, so a report listing one under caught
-    and one under missed cannot say which survived. Only the colliding rows
-    gain the column; every other description is left exactly as it was.
-    """
-    counts = {}
-    for _, _, described, _ in rows:
-        counts[described] = counts.get(described, 0) + 1
-    named = []
-    for family, index, described, column in rows:
-        if counts[described] > 1 and column is not None:
-            head, _, tail = described.rpartition(", line ")
-            if head:
-                described = f"{head}, col {column}, line {tail}"
-        named.append((family, index, described))
-    return named
-
-
 def sites(source, dropped=None, kinds=()):
     """
     [(family, index, description)] for every fault this can plant. Faults on
     lines marked to skip are left out and appended to `dropped` when given.
     """
-    from qikly.mutation import site_columns, site_spans
+    from qikly.mutation import site_spans
 
     skipped = skipped_lines(source)
     out = []
     for family in FAMILIES + tuple(k for k in EXTRA_FAMILIES if k in kinds):
         spans = site_spans(source, family) if skipped else []
-        columns = site_columns(source, family)
         for index in range(count_sites(source, family)):
             mutant, described = make_mutant(source, index, family)
             if mutant is not None and mutant != source:
@@ -498,10 +474,8 @@ def sites(source, dropped=None, kinds=()):
                     if dropped is not None:
                         dropped.append((family, index, described))
                     continue
-                out.append(
-                    (family, index, described, columns[index] if index < len(columns) else None)
-                )
-    return _named_apart(out)
+                out.append((family, index, described))
+    return out
 
 
 def sites_on(source, lines, dropped=None, kinds=()):
@@ -511,14 +485,13 @@ def sites_on(source, lines, dropped=None, kinds=()):
     `lines` is None, which is a file git does not track yet and so counts in full.
     """
     from qikly.changed_lines import touches
-    from qikly.mutation import site_columns, site_spans
+    from qikly.mutation import site_spans
 
     skipped = skipped_lines(source)
     out = []
     for family in PR_FAMILIES + tuple(k for k in EXTRA_FAMILIES if k in kinds):
         # Filtered before any mutant is built: building every one first took
         # minutes on a large module when a single line had changed.
-        columns = site_columns(source, family)
         for index, span in enumerate(site_spans(source, family)):
             if lines is None or span is None or touches(lines, span):
                 mutant, described = make_mutant(source, index, family)
@@ -527,10 +500,8 @@ def sites_on(source, lines, dropped=None, kinds=()):
                         if dropped is not None:
                             dropped.append((family, index, described))
                         continue
-                    out.append(
-                        (family, index, described, columns[index] if index < len(columns) else None)
-                    )
-    return _named_apart(out)
+                    out.append((family, index, described))
+    return out
 
 
 def _workspace(target, tmp, code_root=CODE_ROOT):

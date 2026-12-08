@@ -45,7 +45,10 @@ from datetime import datetime
 
 QUESTIONS_SUFFIX = "_questions.json"
 
-_LINE = re.compile(r",\s*line (\d+)\s*$")
+# A column follows the line when the same change is on that line twice
+# (qikly.mutation), with its own line when that differs, and a count if even
+# that is shared.
+_LINE = re.compile(r",\s*line (\d+)(?:, column (\d+)(?: of line (\d+))?(?: \(\d+\))?)?\s*$")
 _SWAP = re.compile(r"^(.+?) became (.+?)$")
 _INT = re.compile(r"^int (-?\d+) -> (-?\d+)$")
 _BOOL = re.compile(r"^bool (True|False) -> (True|False)$")
@@ -63,6 +66,14 @@ _NORMALISED = {
     "casefold": "only by letter case",
     "title": "only by capitalisation",
 }
+
+
+def split_column(change):
+    """(column, the line it is on) when the change names one, else (None, None)."""
+    match = _LINE.search(change or "")
+    if not match or not match.group(2):
+        return None, None
+    return int(match.group(2)), int(match.group(3) or match.group(1))
 
 
 def split_change(change):

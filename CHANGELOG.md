@@ -7,6 +7,8 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **The same change twice on one line now says which is which.** A report listed `int 12 -> 13, line 2` twice for `a % 12 + b % 12`; those two, and only such twins, now add their column. Contributed by @Beehtrix in #124, closing #118. Thank you!
+- **More tests for how qikly records its own version and git commit.** Contributed by @Beehtrix in #123. Thank you!
 - **When there is nothing to score, the message gives examples of what qikly does change.** Comparisons, `and`/`or`, whole numbers and the like, for a whole module and for a pull request's changed lines. Contributed by @Beehtrix in #120, closing #117. Thank you!
 - **The README suggests a virtual environment, and Troubleshooting covers an older qikly that still runs.** Contributed by @Beehtrix in #121, closing #116. Thank you!
 - **`--score` without `--with-tests` runs only the test files that import the module, so its score is not always comparable with one taken before.** When some of a folder's test files import the module, the others are no longer run for every fault, which made one small module take 329 seconds instead of 18. A test that reaches the module only through other code is no longer counted; the message says how many files were left out and how to run them with `--with-tests`. Contributed by @jseiden12 in #115, closing #112. Thank you!
