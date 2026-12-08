@@ -464,6 +464,7 @@ class _Mutator(ast.NodeTransformer):
         self.seen = -1
         self.applied = None
         self.spans = []
+        self.columns = []
         self.redundant = {}
         self.unscorable = set()
         self.local = None
@@ -537,6 +538,7 @@ class _Mutator(ast.NodeTransformer):
         where = over if over is not None else node
         first = getattr(where, "lineno", None)
         self.spans.append((first, getattr(where, "end_lineno", None) or first) if first else None)
+        self.columns.append(getattr(where, "col_offset", None))
         if self.seen == self.target:
             line = getattr(node, "lineno", None)
             self.applied = "%s, line %d" % (kind, line) if line else kind
@@ -736,6 +738,13 @@ def site_spans(source, family="arithmetic"):
     m = _Mutator(-1, family)
     m.visit(ast.parse(source))
     return m.spans
+
+
+def site_columns(source, family="arithmetic"):
+    """1-based column of every candidate of one family, in index order."""
+    m = _Mutator(-1, family)
+    m.visit(ast.parse(source))
+    return [None if column is None else column + 1 for column in m.columns]
 
 
 def make_mutant(source, index, family="arithmetic"):
