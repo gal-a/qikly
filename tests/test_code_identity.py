@@ -9,6 +9,7 @@ failure it prevents is a confident wrong answer rather than a missing one.
 """
 
 import os
+import sys
 
 from qikly import code_identity
 
@@ -89,3 +90,71 @@ def test_a_run_summary_carries_the_identity(monkeypatch):
     prov = run_summary._provenance()
     assert prov["qikly_version"]
     assert prov["python_version"]
+
+
+def _git_repo(path):
+    """A real repository: these tests check what `_git` actually runs."""
+    import subprocess
+
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(path)], check=True, capture_output=True, timeout=60)
+    return path
+
+
+def test_git_returns_text_for_a_working_command(tmp_path):
+    """
+    Not mocked. Every caller compares the result to a path or a commit, so a
+    stray newline or a `bytes` answer is a wrong answer. Both are invisible to
+    the tests above because they replace `_git` itself.
+    """
+    repo = _git_repo(tmp_path / "repo")
+    top = code_identity._git(["rev-parse", "--show-toplevel"], str(repo))
+    assert isinstance(top, str)
+    assert code_identity._same_path(top, str(repo))
+    assert not top.endswith("\n")
+
+
+def test_git_returns_none_when_the_command_fails(tmp_path):
+    """A command that fails is absent, not an empty string or an error text."""
+    repo = _git_repo(tmp_path / "repo")
+    assert code_identity._git(["rev-parse", "--verify", "no-such-ref"], str(repo)) is None
+
+
+def test_a_clean_tree_has_nothing_for_git_status_to_say(tmp_path):
+    """
+    The empty output of a clean `git status` must become None. `_collect` runs
+    `bool()` on this, so a leftover newline would mark every clean run as
+    having uncommitted changes.
+    """
+    repo = _git_repo(tmp_path / "repo")
+    assert code_identity._git(["status", "--porcelain", "--", "src"], str(repo)) is None
+
+
+def test_the_recorded_python_version_is_a_version():
+    """`3.12.3` splits into one token; taking the second would raise."""
+    version = code_identity.identity(refresh=True)["python_version"]
+    assert isinstance(version, str)
+    assert version == sys.version.split()[0]
+    assert " " not in version
+
+
+def test_identity_reads_the_machine_only_when_asked(monkeypatch):
+    """
+    Cached between calls, refreshed on request: a run asks three or four times
+    and the answer cannot change inside one process, but `refresh=True` has to
+    get through.
+    """
+    calls = []
+
+    def fake_collect():
+        calls.append(1)
+        return {"qikly_version": "0.0.0"}
+
+    monkeypatch.setattr(code_identity, "_collect", fake_collect)
+    monkeypatch.setattr(code_identity, "_CACHE", None)
+    code_identity.identity(refresh=True)
+    assert len(calls) == 1
+    code_identity.identity()
+    assert len(calls) == 1
+    code_identity.identity(refresh=True)
+    assert len(calls) == 2
