@@ -234,14 +234,50 @@ def test_changed_lines_all_marked_to_skip_are_counted_in_the_message(project):
         "There is nothing to score on the lines changed since HEAD. " + ms.skip_note(count)
     )
     assert out["skipped"] == count
-    # Nothing skipped: the message is as it was.
+    # Nothing skipped: the message, and the sentence naming what it changes.
     put(project, "src/shop/pricing.py", OLD + NEW + "# a note\n")
     plain = json.loads(qikly(project, *run).stdout)
     assert plain["reason"] == (
         "The lines changed since HEAD hold nothing qikly knows how to change, "
-        "so there is nothing to score."
+        "so there is nothing to score. " + ms.changes_note(ms.PR_FAMILIES)
     )
     assert plain["skipped"] == 0
+
+
+def test_nothing_to_score_names_the_kinds_of_line_it_changes(project):
+    """#117: a user asked what qikly does change, not only what it found none of."""
+    put(project, "src/shop/pricing.py", OLD + NEW + "# a note\n")
+    out = json.loads(qikly(project, *SCORE, "--changed-since", "HEAD", "--json").stdout)
+    assert out["status"] == "nothing_changed"
+    for words in ("comparisons", "numbers", "guards", "return values"):
+        assert words in out["reason"], out["reason"]
+
+
+def test_a_whole_module_with_nothing_to_change_names_the_kinds_too(tmp_path):
+    folder = tmp_path / "plain"
+    put(folder, "src/shop/__init__.py", "")
+    put(folder, "src/shop/plain.py", "def echo(value):\n    return value\n")
+    put(
+        folder,
+        "tests/conftest.py",
+        "import os, sys\nsys.path.insert(0, os.path.join("
+        "os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src'))\n",
+    )
+    put(
+        folder,
+        "tests/test_plain.py",
+        "from shop.plain import echo\n\ndef test_echo():\n    assert echo(1) == 1\n",
+    )
+    done = qikly(folder, *SCORE, "--json")
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["status"] == "nothing_changed"
+    assert out["reason"] == (
+        "There is nothing in that code qikly knows how to change, "
+        "so there is nothing to score. " + ms.changes_note(ms.FAMILIES)
+    )
+    # A whole module is not scored for behaviour faults, so it does not name them.
+    assert "return values" not in out["reason"]
 
 
 def test_a_new_module_no_test_imports_reads_as_missed(project):

@@ -53,6 +53,42 @@ STAGES = ("integration", "system")
 # than the minutes: each mutant is a full pytest run of two stages.
 DEFAULT_MUTANTS = 12
 
+# The families in the words a user reads. The two "nothing to score" messages
+# used to say what qikly had not found and stop there; a user asked what it does
+# change, so both now name these. A family is a tuple of words so the sentence
+# reads as one list: "comparisons, numbers, guards and return values".
+FAMILY_WORDS = {
+    "arithmetic": ("comparisons", "numbers"),
+    "validation": ("guards",),
+    "behaviour": ("return values",),
+    "arguments": ("arguments dropped from a call",),
+    "none": ("values replaced by None",),
+    "strings": ("changed strings",),
+}
+
+
+def _listed(words):
+    if len(words) < 2:
+        return "".join(words)
+    return ", ".join(words[:-1]) + " and " + words[-1]
+
+
+def changes_note(families, kinds=()):
+    """
+    One sentence naming the kinds of line these families change, for the two
+    "nothing to score" messages: a user asked what qikly does change.
+
+    `families` is what the caller plants (`FAMILIES` over a whole module,
+    `PR_FAMILIES` on the lines a pull request touched), and `kinds` is whatever
+    `--score-kinds` added, so the sentence never names a fault the run was not
+    looking for.
+    """
+    asked = families + tuple(k for k in EXTRA_FAMILIES if k in kinds)
+    words = [word for family in asked for word in FAMILY_WORDS.get(family, ())]
+    if not words:
+        return ""
+    return f"It changes {_listed(words)}."
+
 
 def implementation(task_id, root=CODE_ROOT):
     """

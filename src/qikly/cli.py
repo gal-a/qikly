@@ -2370,7 +2370,12 @@ def _do_score_suite(
                 each.skip = [os.path.relpath(f, each.root) for f in left_out]
         if changed is not None:
             from qikly import changed_lines, start
-            from qikly.mutation_score import sites_on, skip_note
+            from qikly.mutation_score import (
+                PR_FAMILIES,
+                changes_note,
+                sites_on,
+                skip_note,
+            )
 
             on_changes = 0
             dropped = []
@@ -2397,7 +2402,8 @@ def _do_score_suite(
                     )
                 return unchanged(
                     f"The lines changed since {since} hold nothing qikly knows "
-                    f"how to change, so there is nothing to score."
+                    f"how to change, so there is nothing to score. "
+                    f"{changes_note(PR_FAMILIES, kinds)}"
                 )
             if not mutants:
                 # Every fault on the new lines: a sample would leave a pull
@@ -2413,6 +2419,7 @@ def _do_score_suite(
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
             from qikly import start
+            from qikly.mutation_score import FAMILIES, changes_note
 
             try:
                 sites, mutants = start.how_many(
@@ -2443,7 +2450,8 @@ def _do_score_suite(
             if not mutants:
                 return unchanged(
                     "There is nothing in that code qikly knows how to "
-                    "change, so there is nothing to score."
+                    "change, so there is nothing to score. "
+                    f"{changes_note(FAMILIES, kinds)}"
                 )
             if seed is None:
                 seed = 0

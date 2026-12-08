@@ -704,6 +704,18 @@ def test_the_marker_must_be_the_whole_phrase():
     assert ms.skipped_lines("x = 1  # not a marker\n") == set()
 
 
+def test_the_changes_note_names_the_families_it_was_given():
+    """#117: the "nothing to score" messages say what qikly does change."""
+    note = ms.changes_note(ms.FAMILIES)
+    assert "comparisons" in note and "numbers" in note and "guards" in note
+    assert "return values" not in note
+    both = ms.changes_note(ms.PR_FAMILIES)
+    assert "guards" in both and "return values" in both
+    assert "changed strings" in ms.changes_note(ms.FAMILIES, ("strings",))
+    assert "changed strings" not in ms.changes_note(ms.FAMILIES)
+    assert ms.changes_note(()) == ""
+
+
 def test_a_run_where_every_fault_is_marked_says_so(tmp_path, monkeypatch, capsys):
     (tmp_path / "a.py").write_text("x = 1 + 2  # qikly: skip\n", encoding="utf-8")
     target = ms.Target("a.py", [(str(tmp_path / "a.py"), "a.py")], ["tests"], str(tmp_path))
