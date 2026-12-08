@@ -112,7 +112,7 @@ prints a `not_scored` document with the reason.
 | `import_broken` | How many of the caught faults stopped pytest from collecting the tests, so no assertion noticed them. They count as caught |
 | `kinds` | The extra kinds of fault chosen with `--score-kinds`: `arguments`, `none` and `strings`, in that order (`all` chooses all three); empty without it. Compare only scores taken with the same kinds |
 | `possible`, `attempted`, `skipped` | How many faults could be planted, how many were attempted (fewer than `possible` is a sample), and how many were left out because the code marks them to skip |
-| `misses` | `file`, `line`, `change` and `family` for each |
+| `misses` | `file`, `line`, `change` and `family` for each. When the same change is on one line more than once, also `column`: where the changed part starts (for an operator, its right-hand side), with `column_line` if that is a later line of the statement |
 | `questions` | `file`, `line`, `function`, `code`, `question`, `family` and `options` |
 | `files` | `file`, `planted`, `caught` and `missed` for each file, most missed first. Empty when the status is not `scored` or when the faults fell in a single file |
 | `never_ran` | Scored files the tests did not run |

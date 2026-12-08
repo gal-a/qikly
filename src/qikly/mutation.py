@@ -21,6 +21,8 @@ bound rather than an estimate.
 """
 
 import ast
+import collections
+import functools
 import re
 
 
@@ -464,6 +466,8 @@ class _Mutator(ast.NodeTransformer):
         self.seen = -1
         self.applied = None
         self.spans = []
+        # (kind, line, (line, byte offset) of the changed part) per candidate
+        self.found = []
         self.redundant = {}
         self.unscorable = set()
         self.local = None
@@ -522,7 +526,7 @@ class _Mutator(ast.NodeTransformer):
                 node.value = ast.copy_location(ast.Constant(value=None), node.value)
         return node
 
-    def _hit(self, kind, node=None, over=None):
+    def _hit(self, kind, node=None, over=None, at=None):
         """Record the nth candidate, and where it is.
 
         The line number matters in the report rather than here. A module with
@@ -537,8 +541,15 @@ class _Mutator(ast.NodeTransformer):
         where = over if over is not None else node
         first = getattr(where, "lineno", None)
         self.spans.append((first, getattr(where, "end_lineno", None) or first) if first else None)
+        line = getattr(node, "lineno", None)
+        # Where the changed part starts, to tell two faults on one line apart.
+        # `at` is for a change whose own node starts where another one does,
+        # as both `+` in `a + b + c` do.
+        spot = at if at is not None else where
+        if not isinstance(spot, tuple):
+            spot = (getattr(spot, "lineno", None), getattr(spot, "col_offset", None))
+        self.found.append((kind, line, spot))
         if self.seen == self.target:
-            line = getattr(node, "lineno", None)
             self.applied = "%s, line %d" % (kind, line) if line else kind
             return True
         return False
@@ -551,7 +562,9 @@ class _Mutator(ast.NodeTransformer):
         if len(node.ops) == 1 and type(node.ops[0]) in _CMP_SWAP:
             old = type(node.ops[0])
             if self._hit(
-                f"{_reads_as(old.__name__)} became {_reads_as(_CMP_SWAP[old].__name__)}", node
+                f"{_reads_as(old.__name__)} became {_reads_as(_CMP_SWAP[old].__name__)}",
+                node,
+                at=node.comparators[0],
             ):
                 node.ops = [_CMP_SWAP[old]()]
         return node
@@ -563,7 +576,9 @@ class _Mutator(ast.NodeTransformer):
         if type(node.op) in _BOOL_SWAP:
             old = type(node.op)
             if self._hit(
-                f"{_reads_as(old.__name__)} became {_reads_as(_BOOL_SWAP[old].__name__)}", node
+                f"{_reads_as(old.__name__)} became {_reads_as(_BOOL_SWAP[old].__name__)}",
+                node,
+                at=node.values[1],
             ):
                 node.op = _BOOL_SWAP[old]()
         return node
@@ -627,10 +642,11 @@ class _Mutator(ast.NodeTransformer):
             for kind, i in _removable_arguments(node, self.local):
                 if kind == "kw":
                     name = node.keywords[i].arg
-                    if self._hit(f"argument `{name}` removed from a call", node):
+                    value = node.keywords[i].value
+                    if self._hit(f"argument `{name}` removed from a call", node, at=value):
                         del node.keywords[i]
                         return node
-                elif self._hit("last argument removed from a call", node):
+                elif self._hit("last argument removed from a call", node, at=node.args[-1]):
                     node.args.pop()
                     return node
             return node
@@ -657,7 +673,9 @@ class _Mutator(ast.NodeTransformer):
             and not node.args
             and not node.keywords
         ):
-            if self._hit(f".{node.func.attr}() dropped", node):
+            # The method's name: in `x.strip().strip()` both calls start at `x`.
+            name = (node.func.end_lineno, node.func.end_col_offset - len(node.func.attr))
+            if self._hit(f".{node.func.attr}() dropped", node, at=name):
                 return node.func.value
         return node
 
@@ -691,6 +709,7 @@ class _Mutator(ast.NodeTransformer):
             if self._hit(
                 "%s became %s" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)),
                 node,
+                at=node.right,
             ):
                 node.op = _ARITH_SWAP[old]()
         return node
@@ -706,6 +725,7 @@ class _Mutator(ast.NodeTransformer):
             if self._hit(
                 "%s= became %s=" % (_reads_as(old.__name__), _reads_as(_ARITH_SWAP[old].__name__)),
                 node,
+                at=node.value,
             ):
                 node.op = _ARITH_SWAP[old]()
         return node
@@ -738,6 +758,36 @@ def site_spans(source, family="arithmetic"):
     return m.spans
 
 
+@functools.lru_cache(maxsize=16)
+def _names(source, family):
+    """
+    The description of every candidate of one family, in index order.
+
+    One line can hold the same change twice: `return a % 12 + b % 12` used to
+    give "int 12 -> 13, line 2" for both ends. Such twins, and only they, also
+    say their column. Twins are counted over the whole file, so a fault has the
+    same name whether every line is scored or only the changed ones.
+    """
+    m = _Mutator(-1, family)
+    m.visit(ast.parse(source))
+    twins = collections.Counter((kind, line) for kind, line, _ in m.found)
+    lines = re.split("\r\n|\r|\n", source)
+    names, used = [], collections.Counter()
+    for kind, line, (at_line, offset) in m.found:
+        name = "%s, line %d" % (kind, line) if line else kind
+        if line and twins[(kind, line)] > 1 and at_line and offset is not None:
+            # ast counts bytes; a reader's editor counts characters.
+            before = lines[at_line - 1].encode("utf-8")[:offset]
+            name += ", column %d" % (len(before.decode("utf-8", "replace")) + 1)
+            if at_line != line:
+                name += " of line %d" % at_line
+        used[name] += 1
+        if used[name] > 1:
+            name += " (%d)" % used[name]
+        names.append(name)
+    return tuple(names)
+
+
 def make_mutant(source, index, family="arithmetic"):
     """Returns (mutated_source, description) or (None, None) if index is out of range."""
     tree = ast.parse(source)
@@ -747,6 +797,6 @@ def make_mutant(source, index, family="arithmetic"):
         return None, None
     ast.fix_missing_locations(tree)
     try:
-        return ast.unparse(tree), m.applied
+        return ast.unparse(tree), _names(source, family)[index]
     except Exception:
         return None, None
