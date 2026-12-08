@@ -11,17 +11,22 @@ import tokenize
 
 
 def encoding_of(path):
-    """The encoding Python would use. UTF-8 when it cannot tell."""
+    """
+    The encoding Python would use, to write the file back in. UTF-8 when it
+    cannot tell, and "utf-8-sig" only for a file that has a byte-order mark.
+    """
     try:
         with open(path, "rb") as handle:
-            found = tokenize.detect_encoding(handle.readline)[0]
+            return tokenize.detect_encoding(handle.readline)[0]
     except (OSError, SyntaxError, LookupError):
-        return "utf-8-sig"
-    # utf-8-sig reads a file with a byte-order mark or without one.
-    return "utf-8-sig" if found == "utf-8" else found
+        return "utf-8"
 
 
 def read_source(path):
     """The module's text, without a byte-order mark."""
-    with open(path, encoding=encoding_of(path), errors="replace") as handle:
+    encoding = encoding_of(path)
+    # utf-8-sig reads a file with a byte-order mark or without one.
+    if encoding == "utf-8":
+        encoding = "utf-8-sig"
+    with open(path, encoding=encoding, errors="replace") as handle:
         return handle.read()

@@ -101,6 +101,24 @@ def test_a_character_the_encoding_cannot_hold_is_refused(project):
     assert planted == [] and "encoding cannot hold" in refused[0][1]
 
 
+@pytest.mark.parametrize("raw", [b"A = 1\n", b"A = 1\r\n", b"\xef\xbb\xbfA = 1\r\n"])
+def test_an_extra_fault_changes_nothing_but_the_fault(tmp_path, monkeypatch, raw):
+    """No byte-order mark added to a file without one, and line ends kept."""
+    original, workspace = tmp_path / "mod.py", tmp_path / "copy"
+    original.write_bytes(raw)
+    workspace.mkdir()
+    seen = []
+    monkeypatch.setattr(
+        mutation_score,
+        "_suite_verdict",
+        lambda *a, **k: seen.append((workspace / "mod.py").read_bytes()) or "pass",
+    )
+    text = read_source(str(original))
+    candidate = (str(original), "mod.py", text, extra_faults.FAMILY, text.replace("1", "2"), {})
+    mutation_score._plant_one(str(workspace), None, {}, candidate, 60)
+    assert seen == [raw.replace(b"1", b"2")]
+
+
 def test_every_line_of_the_example_fault_file_can_be_planted():
     entries = extra_faults.load(os.path.join(PRICING, "faults.jsonl"))
     planted, refused = extra_faults.candidates(
@@ -111,7 +129,7 @@ def test_every_line_of_the_example_fault_file_can_be_planted():
 
 @pytest.mark.parametrize(
     "yours, said",
-    [(0, "12 of 40 faults planted,"), (6, "12 of 40 faults (6 of the 40 yours) planted,")],
+    [(0, "12 of 40 faults planted,"), (6, "12 of 40 faults planted (6 of the 40 are yours),")],
 )
 def test_the_progress_line_says_how_many_are_yours(capsys, yours, said):
     mutation_score._heartbeat(12, 40, 9, 0.0, 60.0, yours)

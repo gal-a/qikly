@@ -1319,18 +1319,21 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     """
     path, relative, source, family, index, described = candidate
     # A built-in fault regenerates the module, coding line and all, so it is
-    # written as UTF-8. One from a file keeps that line, so keeps its encoding.
-    encoding = "utf-8"
+    # written as UTF-8. One from a file keeps that line, so it keeps the
+    # file's encoding and line ends: nothing but the fault should differ.
+    encoding, newline = "utf-8", "\n"
     if family == extra_faults.FAMILY:
         mutant = index  # already the finished source, checked to compile
         encoding = encoding_of(path)
+        with open(path, "rb") as handle:
+            newline = "\r\n" if b"\r\n" in handle.read() else "\n"
     else:
         mutant, _ = make_mutant(source, index, family)
     if mutant is None:
         return None
     planted = os.path.join(workspace, relative)
     try:
-        with open(planted, "w", encoding=encoding, newline="\n") as handle:
+        with open(planted, "w", encoding=encoding, newline=newline) as handle:
             handle.write(mutant)
         return _suite_verdict(workspace, target, env, timeout=fault_timeout)
     finally:
@@ -1341,10 +1344,10 @@ def _heartbeat(done_count, total, caught, began, now, yours=0):
     """The progress line, the same for one fault at a time or several."""
     left = (now - began) / done_count * (total - done_count)
     # The final score keeps --extra-faults apart, so say they are counted here.
-    theirs = f" ({yours} of the {total} yours)" if yours else ""
+    theirs = f" ({yours} of the {total} are yours)" if yours else ""
     print(
-        f"  still scoring: {done_count} of {total} faults{theirs} "
-        f"planted, {caught} caught so far, about "
+        f"  still scoring: {done_count} of {total} faults "
+        f"planted{theirs}, {caught} caught so far, about "
         + (
             f"{left / 60:.0f} minute{'' if round(left / 60) == 1 else 's'}"
             if left >= 90
