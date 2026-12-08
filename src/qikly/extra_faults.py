@@ -20,8 +20,10 @@ earlier scores.
 """
 
 import ast
+import functools
 import json
 import os
+import re
 
 # The family a candidate from the file carries. Not one of mutation.FAMILIES:
 # its candidate holds the finished source where a built-in one holds an index.
@@ -81,8 +83,23 @@ def _same_file(path):
     return os.path.normcase(os.path.realpath(path))
 
 
+# Both cached: parsing a large module takes a while, and the same faults are
+# checked once before anything runs and again when they are planted.
+@functools.lru_cache(maxsize=64)
 def _tree(source):
     return ast.dump(ast.parse(source))
+
+
+@functools.lru_cache(maxsize=2 * LIMIT)
+def _unplantable(path, source, mutant):
+    """Why this changed source cannot be planted, or None."""
+    try:
+        compile(mutant, path, "exec", dont_inherit=True)
+        if ast.dump(ast.parse(mutant)) == _tree(source):
+            return "changes only comments or layout"
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return "gives code that does not compile"
+    return None
 
 
 def candidates(entries, files, invoked_from=None):
@@ -112,13 +129,18 @@ def candidates(entries, files, invoked_from=None):
             refused.append((number, f"names {fault['file']!r}, which is not a file being scored"))
             continue
         path, relative = found
+        # Before any parsing: nothing past the limit is worth the time.
+        if len(out) >= LIMIT:
+            refused.append((number, f"is past the limit of {LIMIT} faults"))
+            continue
         if path not in sources:
             with open(path, encoding="utf-8-sig", errors="replace") as handle:
                 sources[path] = handle.read()
         source = sources[path]
         original = fault["original"].replace("\r\n", "\n")
         replacement = fault["replacement"].replace("\r\n", "\n")
-        count = source.count(original)
+        # Overlapping matches count too: "aa" is in "aaa" twice.
+        count = len(re.findall(f"(?={re.escape(original)})", source))
         if count != 1:
             refused.append(
                 (
@@ -131,25 +153,19 @@ def candidates(entries, files, invoked_from=None):
             continue
         at = source.index(original)
         mutant = source[:at] + replacement + source[at + len(original) :]
-        first = source.count("\n", 0, at) + 1
-        last = first + original.rstrip("\n").count("\n")
+        # The line the change is on, not the one a leading newline ends.
+        lead = len(original) - len(original.lstrip("\n"))
+        first = source.count("\n", 0, at + lead) + 1
+        last = first + original.strip("\n").count("\n")
         if skipped_lines(source) & set(range(first, last + 1)):
             refused.append((number, "changes a line marked to skip"))
             continue
-        try:
-            compile(mutant, path, "exec", dont_inherit=True)
-            unchanged = _tree(mutant) == _tree(source)
-        except (SyntaxError, ValueError, RecursionError, MemoryError):
-            refused.append((number, "gives code that does not compile"))
-            continue
-        if unchanged:
-            refused.append((number, "changes only comments or layout"))
+        why_not = _unplantable(path, source, mutant)
+        if why_not:
+            refused.append((number, why_not))
             continue
         if (path, mutant) in seen:
             refused.append((number, "repeats an earlier fault"))
-            continue
-        if len(out) >= LIMIT:
-            refused.append((number, f"is past the limit of {LIMIT} faults"))
             continue
         seen.add((path, mutant))
         described = {"line": first, "why": _one_line(fault["why"])}
@@ -162,6 +178,14 @@ def _one_line(text):
     text = "".join(c if c.isprintable() else " " for c in text)
     text = " ".join(text.split()).replace("`", "'").replace("<", "(").replace(">", ")")
     return text[:200] or "(no reason given)"
+
+
+def refusal_lines(refused, shown=5):
+    """The console's list of refused lines."""
+    lines = [f"  line {number} of the faults file {reason}" for number, reason in refused[:shown]]
+    if len(refused) > shown:
+        lines.append(f"  and {len(refused) - shown} more refused")
+    return lines
 
 
 def tally(planted, verdicts, refused):

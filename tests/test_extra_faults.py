@@ -114,6 +114,26 @@ def test_the_original_may_span_lines_and_windows_line_ends(project):
     assert planted[0][5]["line"] == 3
 
 
+def test_overlapping_matches_are_not_one_match(project):
+    (project / "pricing.py").write_text('NAME = "aaa"\n', encoding="utf-8")
+    planted, refused = planned(project, [fault("aa", "xa")])
+    assert planted == [] and "found 2 times" in refused[0][1]
+
+
+def test_a_leading_newline_does_not_move_the_line_number(project):
+    planted, refused = planned(project, [fault("\n    return days * rate", "\n    return rate")])
+    assert refused == [] and planted[0][5]["line"] == 5
+
+
+def test_nothing_past_the_limit_is_planted(project, monkeypatch):
+    monkeypatch.setattr(extra_faults, "LIMIT", 1)
+    planted, refused = planned(
+        project,
+        [fault("return days * rate", "return rate"), fault("return 30 * rate", "return rate")],
+    )
+    assert len(planted) == 1 and "past the limit" in refused[0][1]
+
+
 def test_the_reason_given_cannot_break_the_report(project):
     planted, _ = planned(
         project,
@@ -200,6 +220,9 @@ def test_a_file_with_nothing_plantable_fails_the_command(project):
     done = qikly(project, *SCORE, "--extra-faults", "faults.jsonl")
     assert done.returncode == 1, done.stdout + done.stderr
     assert "None of the faults in --extra-faults could be planted." in done.stderr
+    assert "line 1 of the faults file is not one JSON object" in done.stdout
+    # Said before anything runs, so a typo does not cost a whole run.
+    assert not (project / "qikly-suite-score").exists()
 
 
 @pytest.mark.parametrize(

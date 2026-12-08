@@ -106,8 +106,10 @@ The file has one JSON object per line:
 - `file` is a path from where you run the command, and must be one of the files
   being scored.
 - `original` must appear exactly once in it. Include more of the line if not.
-- A line that cannot be planted is refused with its reason: not found, found
-  twice, does not compile, changes only comments, repeated, or marked to skip.
+- A line that cannot be planted is refused with its reason, before your tests
+  run: not valid JSON or a missing field, not a file being scored, not found,
+  found more than once, does not compile, changes only comments, repeated,
+  marked to skip, or past the limit of 200 faults.
 - Your faults are counted apart. The built-in score is the same with the file or
   without it, and `--max-missed` does not count yours.
 - A fault that stops the tests from loading counts as neither caught nor missed.

@@ -2344,7 +2344,7 @@ def run(
     print(
         f"[{task_id}] {headline(caught, total)}{scope}."
         if total
-        else f"[{task_id}] no faults planted."
+        else f"[{task_id}] no {'built-in ' if result.get('extra') else ''}faults planted."
     )
     site_files = result.get("site_files") or 0
     if total and result.get("skipped"):
@@ -2392,10 +2392,6 @@ def run(
     block = result.get("extra")
     if block:
         print(f"[{task_id}] {extra_faults.headline(block)}")
-        for number, reason in block["refused"][:5]:
-            print(f"[{task_id}]   line {number} of the faults file {reason}")
-        if len(block["refused"]) > 5:
-            print(f"[{task_id}]   and {len(block['refused']) - 5} more, listed in the report")
     print(f"[{task_id}] what it missed, one line each: {path}")
     if result.get("questions_path"):
         # The step people stopped at was the blank task file. This is the

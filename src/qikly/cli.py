@@ -2190,10 +2190,6 @@ def _do_score(args: argparse.Namespace) -> int:
             kinds=kinds,
             extra=extra,
         )
-        block = (record.get("result") or {}).get("extra")
-        if status == 0 and block and not (block["caught"] or block["missed"] or block["no_import"]):
-            print("None of the faults in --extra-faults could be planted.", file=sys.stderr)
-            status = 1
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
             print(
@@ -2449,6 +2445,20 @@ def _do_score_suite(
                 )
             if seed is None:
                 seed = 0
+        if extra:
+            # Before the suite runs at all: a mistyped path cost a whole run
+            # before it was mentioned.
+            from qikly import extra_faults
+
+            print("Checking the faults in --extra-faults.", flush=True)
+            theirs, refused = extra_faults.candidates(extra, target.files, INVOKED_FROM)
+            for line in extra_faults.refusal_lines(refused):
+                print(line, flush=True)
+            if not theirs:
+                message = "None of the faults in --extra-faults could be planted."
+                print(message, file=sys.stderr)
+                record["reason"] = message
+                return 1
         if not mutants:
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
@@ -3990,7 +4000,7 @@ def main() -> int | None:
             "--extra-faults",
             args.extra_faults is not None,
             "--score",
-            "qikly --score pricing.py --extra-faults faults.jsonl",
+            "qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl",
         ),
         (
             "--score-exhaustive",
