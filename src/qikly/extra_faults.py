@@ -25,6 +25,8 @@ import json
 import os
 import re
 
+from qikly.source_text import encoding_of, read_source
+
 # The family a candidate from the file carries. Not one of mutation.FAMILIES:
 # its candidate holds the finished source where a built-in one holds an index.
 FAMILY = "extra"
@@ -134,8 +136,7 @@ def candidates(entries, files, invoked_from=None):
             refused.append((number, f"is past the limit of {LIMIT} faults"))
             continue
         if path not in sources:
-            with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                sources[path] = handle.read()
+            sources[path] = read_source(path)
         source = sources[path]
         original = fault["original"].replace("\r\n", "\n")
         replacement = fault["replacement"].replace("\r\n", "\n")
@@ -159,6 +160,11 @@ def candidates(entries, files, invoked_from=None):
         last = first + original.strip("\n").count("\n")
         if skipped_lines(source) & set(range(first, last + 1)):
             refused.append((number, "changes a line marked to skip"))
+            continue
+        try:
+            mutant.encode(encoding_of(path))
+        except UnicodeEncodeError:
+            refused.append((number, "uses a character the file's encoding cannot hold"))
             continue
         why_not = _unplantable(path, source, mutant)
         if why_not:

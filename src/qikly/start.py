@@ -21,6 +21,7 @@ import sys
 
 from qikly.only_tests import pytest_options
 from qikly import start_options as so
+from qikly.source_text import read_source
 
 
 SCORE_CAP_ONE, SCORE_CAP_MANY = 60, 150
@@ -296,6 +297,8 @@ def _test_files(root):
 
 def _read(path):
     try:
+        if str(path).endswith(".py"):
+            return read_source(path)
         with open(path, encoding="utf-8-sig", errors="replace") as handle:
             return handle.read()
     except OSError:

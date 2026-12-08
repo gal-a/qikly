@@ -42,6 +42,7 @@ import tempfile
 from datetime import datetime
 
 from qikly import extra_faults
+from qikly.source_text import encoding_of, read_source
 from qikly.only_tests import pytest_options
 from qikly.mutation import EXTRA_FAMILIES, FAMILIES, PR_FAMILIES, count_sites, make_mutant
 
@@ -258,8 +259,7 @@ def has_code(path):
     import ast
 
     try:
-        with open(path, encoding="utf-8-sig", errors="replace") as handle:
-            tree = ast.parse(handle.read())
+        tree = ast.parse(read_source(path))
     except (OSError, SyntaxError, ValueError):
         return False
     return any(
@@ -911,7 +911,7 @@ def _unreached(workspace, target, env=None, timeout=None):
             # then refused the file.
             bom = b"\xef\xbb\xbf" if raw.startswith(b"\xef\xbb\xbf") else b""
             raw = raw[len(bom) :]
-            at = _marker_line(raw.decode("utf-8", errors="replace"))
+            at = _marker_line(raw.decode(encoding_of(planted), errors="replace"))
             chunks = raw.splitlines(keepends=True)
             if at and chunks and not chunks[min(at, len(chunks)) - 1].endswith((b"\n", b"\r")):
                 chunks[min(at, len(chunks)) - 1] += b"\n"
@@ -1108,8 +1108,7 @@ def _score_once(
         # did older Notepad. Read as plain utf-8 the mark survives as U+FEFF and
         # ast.parse rejects a file Python itself runs happily. Found four hours
         # after 0.5.4 shipped, by running the release walkthrough on Windows.
-        with open(path, encoding="utf-8-sig", errors="replace") as handle:
-            source = handle.read()
+        source = read_source(path)
         if changed is None:
             found = sites(source, dropped, kinds)
         else:
@@ -1319,26 +1318,32 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     workspace first, so the bytecode rule holds in each copy on its own.
     """
     path, relative, source, family, index, described = candidate
+    # A built-in fault regenerates the module, coding line and all, so it is
+    # written as UTF-8. One from a file keeps that line, so keeps its encoding.
+    encoding = "utf-8"
     if family == extra_faults.FAMILY:
         mutant = index  # already the finished source, checked to compile
+        encoding = encoding_of(path)
     else:
         mutant, _ = make_mutant(source, index, family)
     if mutant is None:
         return None
     planted = os.path.join(workspace, relative)
     try:
-        with open(planted, "w", encoding="utf-8", newline="\n") as handle:
+        with open(planted, "w", encoding=encoding, newline="\n") as handle:
             handle.write(mutant)
         return _suite_verdict(workspace, target, env, timeout=fault_timeout)
     finally:
         shutil.copy2(path, planted)
 
 
-def _heartbeat(done_count, total, caught, began, now):
+def _heartbeat(done_count, total, caught, began, now, yours=0):
     """The progress line, the same for one fault at a time or several."""
     left = (now - began) / done_count * (total - done_count)
+    # The final score keeps --extra-faults apart, so say they are counted here.
+    theirs = f" ({yours} of the {total} yours)" if yours else ""
     print(
-        f"  still scoring: {done_count} of {total} faults "
+        f"  still scoring: {done_count} of {total} faults{theirs} "
         f"planted, {caught} caught so far, about "
         + (
             f"{left / 60:.0f} minute{'' if round(left / 60) == 1 else 's'}"
@@ -1348,6 +1353,10 @@ def _heartbeat(done_count, total, caught, began, now):
         + " left",
         flush=True,
     )
+
+
+def _yours(candidates):
+    return sum(c[3] == extra_faults.FAMILY for c in candidates)
 
 
 def _caught(verdict):
@@ -1371,7 +1380,7 @@ def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
         now = time.monotonic()
         if done_count and now - last_beat >= HEARTBEAT_SECONDS:
             last_beat = now
-            _heartbeat(done_count, len(candidates), caught, began, now)
+            _heartbeat(done_count, len(candidates), caught, began, now, _yours(candidates))
         verdict = _plant_one(workspace, target, env, candidate, fault_timeout)
         caught += _caught(verdict)
         verdicts.append(verdict)
@@ -1542,7 +1551,7 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, w
                 now = time.monotonic()
                 if pending and done_count and now - last_beat >= HEARTBEAT_SECONDS:
                     last_beat = now
-                    _heartbeat(done_count, len(candidates), caught, began, now)
+                    _heartbeat(done_count, len(candidates), caught, began, now, _yours(candidates))
         except BaseException:
             # Ctrl-C or a failed worker: drop every fault not yet started,
             # so leaving the pool does not run the rest of the list first.
@@ -1642,8 +1651,7 @@ def _skipped_everywhere(target, kinds=()):
     left_out = []
     for path, _ in target.files:
         try:
-            with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                sites(handle.read(), left_out, kinds)
+            sites(read_source(path), left_out, kinds)
         except (OSError, SyntaxError, ValueError):
             continue
     return len(left_out)
