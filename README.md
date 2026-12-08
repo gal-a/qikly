@@ -195,6 +195,13 @@ qikly writes the integration and system tests from your acceptance criteria befo
 and `qikly --explain <MY_TASK>` shows, offline and free, what each side was given.
 [What makes this different](https://github.com/gal-a/qikly/blob/main/docs/design_3_mechanism.md#what-makes-this-different).
 
+### qikly beside other tools
+
+qikly does not replace a linter or a type checker. It works on the testing side: finding gaps,
+trying problem inputs and writing tests.
+
+<img src="https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/where_qikly_fits.png" width="640" alt="Twelve open source Python tools and what each does. Ruff, mypy, Pyright, Bandit and Semgrep check code without running it. coverage.py and mutmut show test gaps. Hypothesis and CrossHair find problem inputs and write tests. Schemathesis finds problem inputs in web APIs. Pynguin writes tests. qikly shows test gaps, finds problem inputs and writes tests, and writing tests needs an LLM API key.">
+
 ## Two free checks on what your tests are not measuring
 
 **Which criteria your data cannot reach.** `qikly --validate` says when a criterion names a value
