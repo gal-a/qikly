@@ -1042,6 +1042,18 @@ def _parse_args():
         "report says when they are on.",
     )
     parser.add_argument(
+        "--extra-faults",
+        default=None,
+        metavar="FILE",
+        help="With --score: also plant the faults listed in FILE, written by "
+        "you or your coding agent, one JSON object per line with file, "
+        "original (text found exactly once), replacement and why. They are "
+        "scored apart from the built-in faults, and --max-missed does not "
+        "count them. qikly calls no model for this. The replacements are code "
+        "that gets run, so read a file you did not write. Not with "
+        "--changed-since or --json.",
+    )
+    parser.add_argument(
         "--score-exhaustive",
         action="store_true",
         help="With --score: plant every fault qikly can find in the code, "
@@ -2130,6 +2142,22 @@ def _do_score(args: argparse.Namespace) -> int:
             file=sys.stderr,
         )
         return 2
+    extra = None
+    if args.extra_faults is not None:
+        from qikly import extra_faults
+
+        clash = "--changed-since" if args.changed_since else "--json" if args.json else None
+        if clash:
+            print(f"--extra-faults does not work with {clash} yet.", file=sys.stderr)
+            return 2
+        where = args.extra_faults
+        if not os.path.isabs(where):
+            where = os.path.join(INVOKED_FROM, where)
+        try:
+            extra = extra_faults.load(where)
+        except extra_faults.ExtraFaultsError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
     from qikly.start import score_questions_pasteable as pasteable
 
     # The same score, to repeat on the reader's own machine: `--scaffold` can
@@ -2160,7 +2188,12 @@ def _do_score(args: argparse.Namespace) -> int:
             record=record,
             exhaustive=args.score_exhaustive,
             kinds=kinds,
+            extra=extra,
         )
+        block = (record.get("result") or {}).get("extra")
+        if status == 0 and block and not (block["caught"] or block["missed"] or block["no_import"]):
+            print("None of the faults in --extra-faults could be planted.", file=sys.stderr)
+            status = 1
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
             print(
@@ -2202,6 +2235,7 @@ def _do_score_suite(
     record: dict[str, Any] | None = None,
     exhaustive: bool = False,
     kinds: tuple[str, ...] = (),
+    extra: list | None = None,
 ) -> int:
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2447,7 +2481,7 @@ def _do_score_suite(
                     f"Fix it so Python can import it, then score again.",
                     1,
                 )
-            if not mutants:
+            if not mutants and not extra:
                 # Not when skip comments may be why: naming comparisons right
                 # after "nothing to change" contradicts a file full of skipped ones.
                 marked = any(skipped_lines(start._read(path)) for path, _ in target.files)
@@ -2469,6 +2503,7 @@ def _do_score_suite(
                 since=since if changed is not None else None,
                 record=record,
                 kinds=kinds,
+                extra=extra,
             )
         except Exception as exc:
             message = (
@@ -3952,6 +3987,12 @@ def main() -> int | None:
             "qikly --score pricing.py --with-tests tests/ --score-kinds arguments",
         ),
         (
+            "--extra-faults",
+            args.extra_faults is not None,
+            "--score",
+            "qikly --score pricing.py --extra-faults faults.jsonl",
+        ),
+        (
             "--score-exhaustive",
             bool(args.score_exhaustive),
             "--score",
@@ -4034,6 +4075,7 @@ def main() -> int | None:
             "--demo-dir": args.demo,
             "--score-mutants": bool(args.score_suite or args.score_code or args.score_tests),
             "--score-seed": bool(args.score_suite or args.score_code or args.score_tests),
+            "--extra-faults": bool(args.score_code),
             "--score-exhaustive": bool(args.score_code),
             "--score-kinds": bool(args.score_code),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
