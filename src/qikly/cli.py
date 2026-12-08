@@ -2419,7 +2419,7 @@ def _do_score_suite(
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
             from qikly import start
-            from qikly.mutation_score import FAMILIES, changes_note
+            from qikly.mutation_score import FAMILIES, changes_note, skipped_lines
 
             try:
                 sites, mutants = start.how_many(
@@ -2448,10 +2448,13 @@ def _do_score_suite(
                     1,
                 )
             if not mutants:
+                # Not when skip comments may be why: naming comparisons right
+                # after "nothing to change" contradicts a file full of skipped ones.
+                marked = any(skipped_lines(start._read(path)) for path, _ in target.files)
+                note = "" if marked else " " + changes_note(FAMILIES, kinds)
                 return unchanged(
                     "There is nothing in that code qikly knows how to "
-                    "change, so there is nothing to score. "
-                    f"{changes_note(FAMILIES, kinds)}"
+                    f"change, so there is nothing to score.{note}"
                 )
             if seed is None:
                 seed = 0

@@ -55,12 +55,13 @@ DEFAULT_MUTANTS = 12
 
 # The families in the words a user reads. The two "nothing to score" messages
 # used to say what qikly had not found and stop there; a user asked what it does
-# change, so both now name these. A family is a tuple of words so the sentence
-# reads as one list: "comparisons, numbers, guards and return values".
+# change, so both now name these. Examples, not the full set: a float, a chained
+# comparison or a bare `return name` is left alone, so the sentence says
+# "things like" and "whole numbers".
 FAMILY_WORDS = {
-    "arithmetic": ("comparisons", "numbers"),
-    "validation": ("guards",),
-    "behaviour": ("return values",),
+    "arithmetic": ("comparisons", "and/or", "whole numbers", "True/False"),
+    "validation": ("guards", "raise statements"),
+    "behaviour": ("computed return values",),
     "arguments": ("arguments dropped from a call",),
     "none": ("values replaced by None",),
     "strings": ("changed strings",),
@@ -87,7 +88,7 @@ def changes_note(families, kinds=()):
     words = [word for family in asked for word in FAMILY_WORDS.get(family, ())]
     if not words:
         return ""
-    return f"It changes {_listed(words)}."
+    return f"It changes things like {_listed(words)}."
 
 
 def implementation(task_id, root=CODE_ROOT):
