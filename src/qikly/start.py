@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 
+from qikly.only_tests import pytest_options
 from qikly import start_options as so
 
 
@@ -461,36 +462,28 @@ def auto_tests(code, cwd=None):
     return common
 
 
-def _importing_under(code, found, cwd=None):
-    """The test files under the folder `found` that import `code`, its own tests first."""
-    stem = os.path.splitext(os.path.basename(code))[0]
-    own = (f"test_{stem}.py", f"{stem}_test.py")
-    files = [
-        f
-        for f in importing_tests(code, project_root(code, cwd))
-        if os.path.abspath(f).startswith(os.path.abspath(found) + os.sep)
-    ]
-    return sorted(files, key=lambda f: os.path.basename(f) not in own)
-
-
-def auto_test_files(code, found, cwd=None):
+def narrowed_to(code, found, cwd=None):
     """
-    What --score runs when auto_tests chose `found`: for one module whose
-    tests share a folder, only the files in it that import the module.
-
-    The folder ran every test file in it for every fault. A 92-line module
-    imported by its own tests and one live test, skipped by default, took
-    329 seconds against the folder and 18 against its own file, for the same
-    score; another stopped at a 48 minute estimate for its folder of 27
-    test files (#112). They go to pytest in one run, so they never cost more
-    than the folder. The module's own tests go first: pytest stops at the
-    first failure, and they catch the most.
-
-    `[found]` as it was for a file or a package.
+    (importing, others): the test files under the folder `found` that import
+    the module `code`, and the rest of the folder's test files. Both are empty
+    when there is nothing to narrow: a single file, a package, or no match.
     """
     if not found or not os.path.isdir(found) or not os.path.isfile(code):
-        return [found]
-    return _importing_under(code, found, cwd) or [found]
+        return [], []
+    folder = os.path.abspath(found)
+    importing = [
+        os.path.abspath(f)
+        for f in importing_tests(code, project_root(code, cwd))
+        if os.path.abspath(f).startswith(folder + os.sep)
+    ]
+    every = [
+        os.path.join(here, name)
+        for here, _, names in os.walk(folder)
+        for name in names
+        if _is_test(name)
+    ]
+    others = sorted(set(every) - set(importing))
+    return (sorted(importing), others) if importing and others else ([], [])
 
 
 QUICK_ENOUGH = 300  # seconds of scoring before the user is asked first
@@ -507,7 +500,8 @@ def how_many(console, target, tests, cwd, many, workers=1, exhaustive=False, kin
     sites = sum(len(ms.sites(_read(path), None, kinds)) for path, _ in target.files)
     planted = sites if exhaustive else min(sites, SCORE_CAP_MANY if many else SCORE_CAP_ONE)
     if planted:
-        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive)
+        narrowed = {"only": target.only} if target.only else {}
+        planted = _fit_to_time(console, tests, cwd, planted, workers, exhaustive, **narrowed)
     return sites, planted
 
 
@@ -521,12 +515,7 @@ def _no_bytecode(env=None):
     return env
 
 
-def _paths(tests):
-    """One test path, or the several files --score found that import the code."""
-    return [tests] if isinstance(tests, str) else list(tests)
-
-
-def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
+def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False, only=()):
     """
     How many faults to plant, given how long the suite takes. Every fault
     runs the whole suite once, and tabulate's folder ran for over an hour
@@ -537,6 +526,7 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
     import time
 
     started = time.monotonic()
+    env_only, extra = pytest_options(_no_bytecode(), only)
     try:
         subprocess.run(
             [
@@ -548,20 +538,21 @@ def _fit_to_time(console, tests, cwd, planted, workers=1, exhaustive=False):
                 "--color=no",
                 "-p",
                 "no:cacheprovider",
-                *_paths(tests),
+                tests,
+                *extra,
             ],
             cwd=cwd,
             capture_output=True,
             text=True,
             timeout=_suite_limit(),
-            env=_no_bytecode(),
+            env=env_only,
         )
     except subprocess.TimeoutExpired:
         # It went on to the scoring run, which then hung for good on the same
         # test: 15 minutes of nothing on screen, then forever.
         from qikly.mutation_score import stuck_message
 
-        raise SuiteStuck(stuck_message("score", _paths(tests), _suite_limit()))
+        raise SuiteStuck(stuck_message("score", [tests], _suite_limit()))
     except OSError:
         return planted
     alone = max(time.monotonic() - started, 0.3)
@@ -635,7 +626,8 @@ def score_questions_pasteable(path, cwd=None):
     return score_questions._pasteable(shown(path, cwd or os.getcwd()))
 
 
-def _pytest_tail(tests, cwd, lines=12, env=None):
+def _pytest_tail(tests, cwd, lines=12, env=None, only=()):
+    env_only, extra = pytest_options(_no_bytecode(env), only)
     try:
         done = subprocess.run(
             [
@@ -647,13 +639,14 @@ def _pytest_tail(tests, cwd, lines=12, env=None):
                 "--color=no",
                 "-p",
                 "no:cacheprovider",
-                *_paths(tests),
+                tests,
+                *extra,
             ],
             cwd=cwd,
             capture_output=True,
             text=True,
             timeout=300,
-            env=_no_bytecode(env),
+            env=env_only,
         )
     except (subprocess.TimeoutExpired, OSError):
         return ["(pytest could not be run)"]

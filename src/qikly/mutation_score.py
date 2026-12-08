@@ -41,6 +41,7 @@ import sys
 import tempfile
 from datetime import datetime
 
+from qikly.only_tests import pytest_options
 from qikly.mutation import EXTRA_FAMILIES, FAMILIES, PR_FAMILIES, count_sites, make_mutant
 
 CODE_ROOT = os.path.join("outputs", "agent_src", "code")
@@ -148,16 +149,9 @@ class Target(object):
         # The same files copied from a wider root, tried only when this one
         # cannot run the code. See from_paths.
         self.fallback = None
-        # The test files --score found that import the code: one pytest run
-        # takes them all, as their folder did. Run one by one, a file that
-        # collects no tests (an importorskip at the top) exits 5 and failed
-        # the baseline a folder run passed, and each file paid pytest's
-        # start-up again for every fault.
-        self.together = False
-
-    def runs(self):
-        """The suites, grouped by the pytest run that takes them."""
-        return [list(self.suites)] if self.together else [[s] for s in self.suites]
+        # The test files to run, relative to root, when --score found that only
+        # some of a folder's files import the code. Empty runs everything.
+        self.only: list[str] = []
 
     def __bool__(self):
         return bool(self.files and self.suites)
@@ -244,23 +238,20 @@ def from_paths(code, tests):
     that look like a caught fault. `_SKIP` keeps that copy to source rather
     than to a virtualenv, and `_MAX_FILES` refuses rather than copying a tree
     that was clearly not what anyone meant.
-
-    `tests` is one path, or a list of the test files that import the code,
-    all given to one pytest run.
     """
-    paths = [tests] if isinstance(tests, str) else list(tests)
-    code, paths = os.path.abspath(code), [os.path.abspath(p) for p in paths]
-    tests = paths[0]
-    for path, what in [(code, "implementation")] + [(p, "suite") for p in paths]:
+    code, tests = os.path.abspath(code), os.path.abspath(tests)
+    for path, what in ((code, "implementation"), (tests, "suite")):
         if not os.path.exists(path):
             raise ValueError(
-                f"no {what} at {path}" + (_nearby_suite(code, path) if what == "suite" else "")
+                f"no {what} at {path}" + (_nearby_suite(code, tests) if what == "suite" else "")
             )
 
     try:
         root = os.path.commonpath(
-            [os.path.dirname(code) if os.path.isfile(code) else code]
-            + [os.path.dirname(p) if os.path.isfile(p) else p for p in paths]
+            [
+                os.path.dirname(code) if os.path.isfile(code) else code,
+                os.path.dirname(tests) if os.path.isfile(tests) else tests,
+            ]
         )
     except ValueError:
         # Different drives on Windows. commonpath's own message is accurate
@@ -288,7 +279,7 @@ def from_paths(code, tests):
     climbed = root
     while (
         os.path.isdir(code)
-        and any(_inside(p, code) for p in paths)
+        and _inside(tests, code)
         and os.path.isfile(os.path.join(climbed, "__init__.py"))
     ):
         parent = os.path.dirname(climbed)
@@ -314,7 +305,7 @@ def from_paths(code, tests):
                 if (
                     name.endswith(".py")
                     and (not name.startswith("__") or name == "__init__.py" and has_code(path))
-                    and not any(_inside(path, p) for p in paths)
+                    and not _inside(path, tests)
                 ):
                     sources.append(path)
         sources.sort()
@@ -334,15 +325,13 @@ def from_paths(code, tests):
         raise ValueError(f"no Python files to mutate under {code}")
 
     def at(base):
-        target = Target(
+        return Target(
             label=os.path.basename(code.rstrip(os.sep)) or code,
             files=[(s, os.path.relpath(s, base)) for s in sources],
-            suites=[os.path.relpath(p, base) for p in paths],
+            suites=[os.path.relpath(tests, base)],
             root=base,
             task_id=None,
         )
-        target.together = len(paths) > 1
-        return target
 
     if climbed == root:
         return at(root)
@@ -671,10 +660,10 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
     caught, when no assertion ever ran.
     """
     _drop_bytecode(workspace)
-    for group in target.runs():
-        wheres = [os.path.join(workspace, d) for d in group]
-        wheres = [w for w in wheres if os.path.exists(w)]
-        if not wheres:
+    env, only = pytest_options(env, target.only)
+    for directory in target.suites:
+        where = os.path.join(workspace, directory)
+        if not os.path.exists(where):
             continue
         try:
             result = subprocess.run(
@@ -682,7 +671,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                     sys.executable,
                     "-m",
                     "pytest",
-                    *wheres,
+                    where,
                     "-q",
                     "--tb=no",
                     # Stop at the first failing test: one is enough for "fail", and
@@ -699,7 +688,8 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                     "-p",
                     "no:cacheprovider",
                 ]
-                + (["-p", plugin] if plugin else []),
+                + (["-p", plugin] if plugin else [])
+                + only,
                 cwd=workspace,
                 capture_output=True,
                 text=True,
@@ -1964,14 +1954,15 @@ def passes_in_place(target, env=None):
     """
     env = dict(env if env is not None else os.environ)
     env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env, only = pytest_options(env, target.only)
     try:
-        for group in target.runs():
+        for suite in target.suites:
             result = subprocess.run(
                 [
                     sys.executable,
                     "-m",
                     "pytest",
-                    *[os.path.join(target.root, suite) for suite in group],
+                    os.path.join(target.root, suite),
                     "-q",
                     "--tb=no",
                     "-x",
@@ -1979,6 +1970,7 @@ def passes_in_place(target, env=None):
                     "addopts=",
                     "-p",
                     "no:cacheprovider",
+                    *only,
                 ],
                 cwd=target.root,
                 capture_output=True,
@@ -2248,9 +2240,9 @@ def run(
                         os.pathsep
                     )
                 said = []
-                for group in target.runs():
-                    where = [os.path.join(target.root, suite) for suite in group]
-                    tail = _pytest_tail(where, target.root, lines=4, env=env)
+                for suite in target.suites:
+                    where = os.path.join(target.root, suite)
+                    tail = _pytest_tail(where, target.root, lines=4, env=env, only=target.only)
                     if tail:
                         if not os.environ.get("QIKLY_NO_PYTEST_QUOTE"):
                             print(f"[{task_id}] what pytest said:")

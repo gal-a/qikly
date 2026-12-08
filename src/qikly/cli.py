@@ -2266,7 +2266,7 @@ def _do_score_suite(
                     f"No Python lines under {code} changed since "
                     f"{since}, so there is nothing to score."
                 )
-        suite: list[str] = []
+        only: list[str] = []
         if code and not tests:
             # The test files that import the code, searched from the project
             # root: found the way --scaffold finds them for the data rows, so
@@ -2301,29 +2301,30 @@ def _do_score_suite(
                 )
             # Absolute, not relative: a project on another drive than the
             # one the command ran from has no relative path, and relpath raised.
-            # A folder chosen because several files in it import the module is
-            # narrowed to those files: the folder ran every test file in it
-            # for every fault, a slow one included (#112).
-            from qikly.start import auto_test_files
+            tests = os.path.abspath(found)
+            # A folder chosen because some of its files import the module is
+            # run without its other test files: each fault ran all of them,
+            # slow ones included (#112).
+            from qikly.start import narrowed_to
 
-            files = [
-                os.path.abspath(f)
-                for f in auto_test_files(os.path.abspath(where), found, INVOKED_FROM)
-            ]
-            tests, suite = files[0], files
-            if len(files) > 1:
+            only, others = narrowed_to(os.path.abspath(where), found, INVOKED_FROM)
+            shown = shown_path(found, INVOKED_FROM)
+            if only:
+                names = ", ".join(shown_path(f, INVOKED_FROM) for f in only[:5])
+                if len(only) > 5:
+                    names += f" and {len(only) - 5} more"
                 print(
-                    f"Scoring against the {len(files)} test files that import it: "
-                    f"{', '.join(shown_path(f, INVOKED_FROM) for f in files)}. "
-                    f"To name others, add --with-tests <file or folder>."
+                    f"Scoring against {len(only)} of the {len(only) + len(others)} test files "
+                    f"in {shown}, the ones that import it: {names}. The others are not run, "
+                    f"even if they use it indirectly. To run them too, add --with-tests {shown}"
                 )
             else:
                 print(
-                    f"Scoring against {shown_path(tests, INVOKED_FROM)}, the test files that "
+                    f"Scoring against {shown}, the test files that "
                     f"import it. To name others, add --with-tests <file or folder>."
                 )
-            # Only tests under that folder are scored, so tests --take-tests copied
-            # in elsewhere (tests/qikly_generated/ beside a testing/ folder) are left out.
+            # One path is scored, so tests --take-tests copied in elsewhere
+            # (tests/qikly_generated/ beside a testing/ folder) are left out.
             # Said, rather than left out silently.
             from qikly.start import importing_tests, project_root
 
@@ -2352,21 +2353,20 @@ def _do_score_suite(
                 file=sys.stderr,
             )
             return 2
-
         # Relative to where the user typed the command, not to the project
         # root this process moved to at import. Scaffold already does this;
         # the first version of this did not, and `--score-code pricing.py`
         # went looking in a directory the user had never heard of.
-        def from_here(p):
-            return p if os.path.isabs(p) else os.path.join(INVOKED_FROM, p)
-
-        code, tests = from_here(code), from_here(tests)
-        # The one path to score, or the files auto-discovery narrowed it to.
-        paths: str | list[str] = suite if len(suite) > 1 else tests
+        code, tests = (
+            p if os.path.isabs(p) else os.path.join(INVOKED_FROM, p) for p in (code, tests)
+        )
         try:
-            target = from_paths(code, paths)
+            target = from_paths(code, tests)
         except ValueError as exc:
             return failed(str(exc), 1)
+        for each in (target, target.fallback):
+            if each is not None:
+                each.only = [os.path.relpath(f, each.root) for f in only]
         if changed is not None:
             from qikly import changed_lines, start
             from qikly.mutation_score import sites_on, skip_note
@@ -2417,7 +2417,7 @@ def _do_score_suite(
                 sites, mutants = start.how_many(
                     start.Console(),
                     target,
-                    paths,
+                    tests,
                     INVOKED_FROM,
                     os.path.isdir(code),
                     workers=workers,
