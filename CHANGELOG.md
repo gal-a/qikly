@@ -7,6 +7,8 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
+- **When there is nothing to score, the message gives examples of what qikly does change.** Comparisons, `and`/`or`, whole numbers and the like, for a whole module and for a pull request's changed lines. Contributed by @Beehtrix in #120, closing #117. Thank you!
+- **The README suggests a virtual environment, and Troubleshooting covers an older qikly that still runs.** Contributed by @Beehtrix in #121, closing #116. Thank you!
 - **`--score` without `--with-tests` runs only the test files that import the module, so its score is not always comparable with one taken before.** When some of a folder's test files import the module, the others are no longer run for every fault, which made one small module take 329 seconds instead of 18. A test that reaches the module only through other code is no longer counted; the message says how many files were left out and how to run them with `--with-tests`. Contributed by @jseiden12 in #115, closing #112. Thank you!
 - **`--validate` names a UTF-32 task file correctly.** A UTF-32 file in either byte order was called UTF-16 or fell through to a YAML error; both orders now get a UTF-32 message with the same save-as-UTF-8 advice. Contributed by @haseemajaz in #99, closing #86. Thank you!
 - **The pull request score docs cover the `import_broken` and `kinds` fields, the `behaviour` faults and `--score-exhaustive`.** `docs/SCORE_PULL_REQUESTS.md` now says what each one means and what the behaviour faults leave alone. Contributed by @jseiden12 in #81, closing #73. Thank you!
