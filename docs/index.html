@@ -1325,14 +1325,14 @@ def test_label():
 
   <section class="band" id="whats-new">
     <p class="eyebrow">What's new</p>
-    <h2>qikly 0.6.9, and what people are adding</h2>
+    <h2>qikly 0.7.0, and what people are adding</h2>
     <ul class="news-list">
+      <li><span class="name"><code>--extra-faults</code></span>
+        <span class="what">Plants faults that you or your coding agent wrote, such as the wrong variable or two steps in the wrong order, and scores them apart. qikly calls no model for it.</span></li>
       <li><span class="name"><code>--score-kinds</code></span>
         <span class="what">Plants more kinds of fault when you ask: an argument removed from a call, a value replaced by <code>None</code>, a string's text changed. Free, no model call.</span></li>
       <li><span class="name"><code>--bad-inputs</code></span>
         <span class="what">Makes small edits to valid inputs (a stray control character, a doubled bracket, a non-ASCII digit) and shows which broken ones your code still accepts. Free, no model call, changes nothing of yours.</span></li>
-      <li><span class="name"><code>--changed-since</code></span>
-        <span class="what">Plants faults only on the lines a branch changed, so a pull request gets questions about the new code. Free, no model call. A copy-paste GitHub workflow posts them as one comment.</span></li>
     </ul>
     <p class="news-sub">From the community</p>
     <ul class="news-list">

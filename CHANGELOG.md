@@ -6,12 +6,19 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+Nothing yet.
+
+## 0.7.0
+
+> Plant faults of your own, and correct scores for modules not saved as UTF-8.
+
 ### Fixed
 - **A module not saved as UTF-8 no longer scores as if its tests caught everything.** A Latin-1 module, with its coding line, was read as UTF-8, so each planted copy had its non-ASCII text damaged, and a test of that text failed whatever the fault was. Each module is now read in the encoding Python would use. A score taken on such a module before this was too high.
 - **The progress line says how many of its faults are your own,** since the final result counts `--extra-faults` apart.
 - **The pricing example has a fault file for `--extra-faults`.** `docs/examples/pricing/faults.jsonl` holds six faults the built-in ones cannot make.
 
 ### Changed
+- **Packaging and CI moved to uv and the astral-sh actions.** Contributed by @mir-ashiq in #85. Thank you!
 - **The same change twice on one line now says which is which.** A report listed `int 12 -> 13, line 2` twice for `a % 12 + b % 12`; those two, and only such twins, now add their column. Contributed by @Beehtrix in #124, closing #118. Thank you!
 - **More tests for how qikly records its own version and git commit.** Contributed by @Beehtrix in #123. Thank you!
 - **When there is nothing to score, the message gives examples of what qikly does change.** Comparisons, `and`/`or`, whole numbers and the like, for a whole module and for a pull request's changed lines. Contributed by @Beehtrix in #120, closing #117. Thank you!
@@ -25,7 +32,7 @@ packaging tools would read as `1.1`.
 - **`tools/release_check.py` accepts an annotated tag.** It compared the tag object, not the commit it points at, so `--after` failed on a correct annotated tag; it now resolves the tag to its commit. Contributed by @Aadithya-kl in #76, closing #74. Thank you!
 
 ### Added
-- **`--extra-faults FILE`: run faults that you or your coding agent wrote.** One JSON object per line (`file`, `original`, `replacement`, `why`) adds faults the mechanical ones cannot make, such as the wrong variable or the wrong unit. They are scored apart, so the built-in score does not move, and a line that cannot be planted is listed with its reason. The replacements are code that gets run. qikly calls no model for it. See `docs/EXISTING_CODE_AND_HELPERS.md`.
+- **`--extra-faults FILE`: run faults that you or your coding agent wrote.** One JSON object per line (`file`, `original`, `replacement`, `why`) adds faults the mechanical ones cannot make, such as the wrong variable or the wrong unit. They are scored apart, so the built-in score does not move, and a line that cannot be planted is listed with its reason. The replacements are code that gets run. qikly calls no model for it. See `docs/EXISTING_CODE_AND_HELPERS.md`. It does not yet combine with `--changed-since` or `--json`.
 - **`python tools/try_library.py NAME --mutmut` runs mutmut next to qikly on the same module and tests.** It installs mutmut 3.10.0 into the library's own environment, runs it on a copy of the project with two workers and a 40-minute cap, prints both tools' counts, and writes `items.md`: up to six misses from each tool, shuffled, with neither tool named, and `key.json` to open afterwards. A qikly miss whose line has two places with the same description is left out of the items, because qikly's result does not say which one was missed.
 - **Two more pairs run for the `--bad-inputs` pair task (issue #35).** @Tejas3545 ran `base64` against `pybase64`, and `binascii.a2b_base64` in strict mode against `pybase64`, on 326 edited Base64 inputs each (the same inputs), and all agreed on every one. Thank you!
 - **`tools/try_library.py` runs qikly on one pinned library from a short list and prints a block for the Usage reports discussion.** `python tools/try_library.py xmltodict` fetches the library at a pinned commit into its own folder and virtual environment, runs its own tests, scores one module with `--score`, and prints the result with the source line of each miss. `--vet REPO --module PATH --tests PATH` checks a library for the list and prints the entry to add to `tools/try_libraries.yaml`. It passes on no API key but is not a sandbox: it runs the library's install and tests as you. CONTRIBUTING describes it and asks new contributors to run it once; a library proposal form is added.

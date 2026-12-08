@@ -8,4 +8,4 @@ installing them at the top level of site-packages would eventually collide
 with somebody else's `orchestrator`.
 """
 
-__version__ = "0.6.9"
+__version__ = "0.7.0"
