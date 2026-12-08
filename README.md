@@ -49,8 +49,10 @@ acceptance criteria the coding agent never sees, and they run on your code.**
 *From one logged run: the test said a rate may not exceed 100. The coding agent never saw
 that rule, learned it from the failing test, and added `or rate > 100` itself.*
 
-**Run on 50 young Python libraries,** it surfaced 4 real problems as well as the test gaps;
-2 are fixed so far. [What it has caught](#examples-of-what-qikly-has-actually-caught).
+**Run on 50 Python libraries:** the tests of the 30 young ones missed 41% of the planted
+faults, and those of the 20 mature ones 17% ([the study, on Towards Data Science](https://towardsdatascience.com/i-mutation-tested-50-python-libraries-tests-in-the-young-ones-missed-41-of-planted-faults/)).
+It also surfaced 4 real problems; 2 are fixed so far.
+[What it has caught](#examples-of-what-qikly-has-actually-caught).
 
 ## Start here
 
