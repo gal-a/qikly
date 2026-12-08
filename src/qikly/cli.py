@@ -2409,13 +2409,14 @@ def _do_score_suite(
 
             on_changes = 0
             dropped = []
+            from qikly.source_text import read_source
+
             for path, _ in target.files:
                 where = changed_lines.key(path)
                 if where not in changed:
                     continue
                 try:
-                    with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                        on_changes += len(sites_on(handle.read(), changed[where], dropped, kinds))
+                    on_changes += len(sites_on(read_source(path), changed[where], dropped, kinds))
                 except SyntaxError as exc:
                     return failed(
                         f"{os.path.basename(path)}, line {exc.lineno}, does not "

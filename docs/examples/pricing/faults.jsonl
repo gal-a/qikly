@@ -1,0 +1,6 @@
+{"file": "pricing.py", "original": "1 - discount_rate / 100", "replacement": "1 - price / 100", "why": "uses the price where the discount belongs"}
+{"file": "pricing.py", "original": "round(price * (1 - discount_rate / 100), 2)", "replacement": "round(price, 2) * (1 - discount_rate / 100)", "why": "rounds before the discount instead of after it"}
+{"file": "pricing.py", "original": "1 - discount_rate / 100", "replacement": "1 - discount_rate", "why": "takes the percentage for a fraction of 1"}
+{"file": "pricing.py", "original": "discount_rate < 0 or discount_rate > 100", "replacement": "discount_rate < 0", "why": "forgets the upper limit"}
+{"file": "pricing.py", "original": "code.strip().lower()", "replacement": "code.lower()", "why": "no longer ignores spaces around the code"}
+{"file": "pricing.py", "original": "code.strip().lower() == \"vip\"", "replacement": "code.strip().lower().startswith(\"vip\")", "why": "treats any code that starts with vip as VIP"}

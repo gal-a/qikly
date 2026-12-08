@@ -43,6 +43,8 @@ import random
 import re
 from datetime import datetime
 
+from qikly.source_text import read_source
+
 QUESTIONS_SUFFIX = "_questions.json"
 
 # A column follows the line when the same change is on that line twice
@@ -328,8 +330,7 @@ def build(missed):
         path = item.get("path")
         if path and path not in sources:
             try:
-                with open(path, encoding="utf-8-sig", errors="replace") as handle:
-                    sources[path] = handle.read()
+                sources[path] = read_source(path)
             except OSError:
                 sources[path] = None
         source = sources.get(path) if path else None
@@ -403,8 +404,7 @@ def _scaffoldable(path):
     try:
         from qikly.scaffold import read_interface
 
-        with open(path, encoding="utf-8-sig", errors="replace") as handle:
-            return bool(read_interface(handle.read()))
+        return bool(read_interface(read_source(path)))
     except Exception:
         return True
 

@@ -97,6 +97,11 @@ or ask your coding agent to, and qikly runs them:
 qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl
 ```
 
+There is an [example file](examples/pricing/faults.jsonl) for the pricing
+example: from [examples/pricing/](examples/pricing/), with qikly's source
+checked out, run
+`qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl`.
+
 The file has one JSON object per line:
 
 ```json
@@ -109,7 +114,8 @@ The file has one JSON object per line:
 - A line that cannot be planted is refused with its reason, before your tests
   run: not valid JSON or a missing field, not a file being scored, not found,
   found more than once, does not compile, changes only comments, repeated,
-  marked to skip, or past the limit of 200 faults.
+  marked to skip, a character the file's encoding cannot hold, or past the
+  limit of 200 faults.
 - Your faults are counted apart. The built-in score is the same with the file or
   without it, and `--max-missed` does not count yours.
 - A fault that stops the tests from loading counts as neither caught nor missed.

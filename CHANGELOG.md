@@ -6,6 +6,11 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+### Fixed
+- **A module not saved as UTF-8 no longer scores as if its tests caught everything.** A Latin-1 module, with its coding line, was read as UTF-8, so each planted copy had its non-ASCII text damaged, and a test of that text failed whatever the fault was. Each module is now read in the encoding Python would use. A score taken on such a module before this was too high.
+- **The progress line says how many of its faults are your own,** since the final result counts `--extra-faults` apart.
+- **The pricing example has a fault file for `--extra-faults`.** `docs/examples/pricing/faults.jsonl` holds six faults the built-in ones cannot make.
+
 ### Changed
 - **The same change twice on one line now says which is which.** A report listed `int 12 -> 13, line 2` twice for `a % 12 + b % 12`; those two, and only such twins, now add their column. Contributed by @Beehtrix in #124, closing #118. Thank you!
 - **More tests for how qikly records its own version and git commit.** Contributed by @Beehtrix in #123. Thank you!
