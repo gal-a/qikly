@@ -34,6 +34,8 @@ generated bar as good".
 """
 
 import re
+from collections.abc import Sequence
+from typing import Any
 
 COVERAGE_PROMPT = """You are comparing two lists of acceptance criteria for the same specification.
 
@@ -67,7 +69,9 @@ _LINE = re.compile(
 _EXTRA = re.compile(r"^EXTRA:\s*(.*)$", re.IGNORECASE)
 
 
-def parse_coverage(text, reference_count):
+def parse_coverage(
+    text: str | None, reference_count: int
+) -> tuple[dict[int, dict[str, Any]], list[int]]:
     """
     The model's verdicts, as data. Pure: no network.
 
@@ -75,7 +79,8 @@ def parse_coverage(text, reference_count):
     with no verdict counts as unjudged rather than as covered. Silence must
     never read as success here: the whole point is to find what was missed.
     """
-    verdicts, extra = {}, []
+    verdicts: dict[int, dict[str, Any]] = {}
+    extra: list[int] = []
     for line in (text or "").split("\n"):
         line = line.strip()
         found = _LINE.match(line)
@@ -94,8 +99,13 @@ def parse_coverage(text, reference_count):
     return verdicts, extra
 
 
-def summarise(reference, draft, verdicts, extra):
-    counts = {"COVERED": 0, "PARTIAL": 0, "MISSED": 0, "UNJUDGED": 0}
+def summarise(
+    reference: Sequence[str],
+    draft: Sequence[str],
+    verdicts: dict[int, dict[str, Any]],
+    extra: list[int],
+) -> dict[str, Any]:
+    counts: dict[str, int] = {"COVERED": 0, "PARTIAL": 0, "MISSED": 0, "UNJUDGED": 0}
     for i in range(1, len(reference) + 1):
         counts[verdicts.get(i, {}).get("status", "UNJUDGED")] += 1
     return {
@@ -109,7 +119,14 @@ def summarise(reference, draft, verdicts, extra):
     }
 
 
-def render(task_id, reference, draft, verdicts, extra, summary):
+def render(
+    task_id: str,
+    reference: Sequence[str],
+    draft: Sequence[str],
+    verdicts: dict[int, dict[str, Any]],
+    extra: list[int],
+    summary: dict[str, Any],
+) -> str:
     out = ["=" * 72, f"  {task_id}: what --generate-criteria would have written", "=" * 72, ""]
     out.append(
         f"  You wrote {summary['reference_count']} criteria. Drafting from "
@@ -156,7 +173,7 @@ def render(task_id, reference, draft, verdicts, extra, summary):
     return "\n".join(out)
 
 
-def compare(task_id, seed=None):
+def compare(task_id: str, seed: int | None = None) -> dict[str, Any]:
     """Draft criteria, judge them against yours, and return the whole result."""
     import yaml
 

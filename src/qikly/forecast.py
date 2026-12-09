@@ -38,6 +38,7 @@ import glob
 import json
 import os
 import statistics
+from typing import Any, Sequence
 
 # What a task costs when there is no local history to read. From this project's
 # own measured sweeps on gemini-3.5-flash-lite: roughly 20 model calls and
@@ -50,7 +51,7 @@ RUN_SUMMARY_DIR = "outputs/reports/run_summary"
 USAGE_DIR = "outputs/reports/usage"
 
 
-def _history(task_id=None, limit=40):
+def _history(task_id: str | None = None, limit: int = 40) -> list[tuple[float, float, float]]:
     """
     Per-run (calls, tokens_in, tokens_out) from usage records on this machine.
 
@@ -58,7 +59,7 @@ def _history(task_id=None, limit=40):
     than noise: the cheapest of this project's own tasks costs a third of what
     the dearest one does, and a pooled figure would misprice both.
     """
-    records = []
+    records: list[tuple[float, float, float]] = []
     pattern = f"{task_id}_*.json" if task_id else "*.json"
     for path in sorted(glob.glob(os.path.join(USAGE_DIR, pattern)))[-limit:]:
         try:
@@ -72,11 +73,17 @@ def _history(task_id=None, limit=40):
         # The writer's field names, not guessed ones. A forecast reading keys
         # that do not exist would silently fall back to shipped defaults
         # forever while looking like it had learned from your history.
-        records.append((calls, data.get("input_tokens") or 0, data.get("output_tokens") or 0))
+        records.append(
+            (
+                float(calls),
+                float(data.get("input_tokens") or 0),
+                float(data.get("output_tokens") or 0),
+            )
+        )
     return records
 
 
-def estimate(task_ids, model, repeat=1):
+def estimate(task_ids: Sequence[str], model: str, repeat: int = 1) -> dict[str, Any]:
     """
     A projection for this invocation.
 
@@ -85,7 +92,7 @@ def estimate(task_ids, model, repeat=1):
     """
     from qikly.agent_api.usage import PRICES
 
-    per_task = []
+    per_task: list[tuple[str, float, float, float]] = []
     grounded = 0
     for task_id in task_ids:
         records = _history(task_id) or _history()
@@ -95,17 +102,19 @@ def estimate(task_ids, model, repeat=1):
             tin = statistics.median(r[1] for r in records)
             tout = statistics.median(r[2] for r in records)
         else:
-            calls, tin, tout = DEFAULT_CALLS, DEFAULT_TOKENS_IN, DEFAULT_TOKENS_OUT
+            calls = float(DEFAULT_CALLS)
+            tin = float(DEFAULT_TOKENS_IN)
+            tout = float(DEFAULT_TOKENS_OUT)
         per_task.append((task_id, calls, tin, tout))
 
     calls = sum(p[1] for p in per_task) * repeat
     tokens_in = sum(p[2] for p in per_task) * repeat
     tokens_out = sum(p[3] for p in per_task) * repeat
 
-    rate_in, rate_out = PRICES.get(model, (None, None))
+    price = PRICES.get(model)
     cost = None
-    if rate_in is not None:
-        cost = (tokens_in * rate_in + tokens_out * rate_out) / 1_000_000
+    if price is not None:
+        cost = (tokens_in * price[0] + tokens_out * price[1]) / 1_000_000
 
     return {
         "tasks": len(task_ids),
@@ -124,11 +133,11 @@ def estimate(task_ids, model, repeat=1):
             if grounded == 0
             else "part history, part shipped defaults"
         ),
-        "priced": rate_in is not None,
+        "priced": price is not None,
     }
 
 
-def render(projection):
+def render(projection: dict[str, Any]) -> str:
     """One block, printed before the run starts."""
     lines = []
     scope = f"{projection['tasks']} task(s)"

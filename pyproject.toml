@@ -167,8 +167,11 @@ markers = ["xdist_group(name): run on one xdist worker with the others of this n
 include = [
     "src/qikly/changed_lines.py",
     "src/qikly/cli.py",
+    "src/qikly/criteria_compare.py",
+    "src/qikly/forecast.py",
     "src/qikly/mcp_server.py",
     "src/qikly/mcp_tools.py",
+    "src/qikly/pr_comment.py",
     "src/qikly/take_tests.py",
 ]
 
