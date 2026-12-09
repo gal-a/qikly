@@ -6,7 +6,8 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- **`--score` now scores a project whose tests read files beside the package.** jsonschema's tests read a `json/` folder next to `jsonschema/`, so they failed in qikly's copy and nothing was scored. When that happens and you ran qikly from the project's root folder, it now copies the whole project and says so. A run that already gave a score is unchanged.
 
 ## 0.7.0
 
