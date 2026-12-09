@@ -297,8 +297,10 @@ runs last, and is the only one written with sight of the implementation.
 [design_2_performance.md](https://github.com/gal-a/qikly/blob/main/docs/design_2_performance.md#nearly-the-whole-gap-between-those-two-numbers-is-the-unit-stage)
 has the full explanation.
 
-If behavioural verification is what you need, `orchestrator.test_order` in
-settings can leave it out.
+If behavioural verification is what you need, read the integration and system
+results: those two stages are written from the spec without sight of the code.
+There is no setting that skips the unit stage (`orchestrator.test_order` must
+name all three stages, and a list without `unit` is ignored).
 
 ## 12. On macOS, no patch ever applies
 
