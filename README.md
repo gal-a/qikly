@@ -139,6 +139,7 @@ It does not fit an existing large repository yet: see [Where it fits today](#whe
 |---|---|---|---|
 | Know which of your tests would not notice a change | `qikly --score my_module.py` | No | A list of changes no test caught, each as a question about behaviour nothing checks |
 | Check just a pull request | `qikly --score src --with-tests tests --changed-since origin/main` | No | The same, on the changed lines only, and as a pull request comment through the [workflow](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) |
+| Try mistakes your coding agent thinks of | [`qikly --score my_module.py --extra-faults faults.jsonl`](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults) | No | Whether your tests notice faults written in that file, counted apart from the score |
 | See which broken inputs your parser still accepts | `qikly --bad-inputs catalog.yaml` | No | Inputs your code accepted that it may be wrong to accept |
 | See what the coding agent is not shown | `qikly --explain CALC_TAX` | No | The withheld criteria, side by side |
 | Check your task files | `qikly --validate my_module.py` | No | Problems in the spec, before any model is called |

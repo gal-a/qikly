@@ -301,6 +301,8 @@ SKILL_BODY_HASHES = {
     "0.3.17": "bd30555af94ba9d11eacda1b138c8550bff2b47dd43e004fce23650ef17025b6",
     # 0.3.18 adds --extra-faults.
     "0.3.18": "7480d3c98e940ec43b0fac2a82997fe50bf561fac9597cb43ffe2bfc57471995",
+    # 0.3.19 says --extra-faults needs 0.7.0.
+    "0.3.19": "c6e6206dba3afd8ad9f9d19d5931ef08bd2065ddc2a6e0dd1f51492f096f0594",
 }
 
 

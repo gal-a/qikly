@@ -22,6 +22,10 @@ detail, the data, running, output, configuration, CI and the feature list. The
   so, and a different seed plants the same ones. `--score --score-exhaustive`
   lifts the limits and plants every fault qikly can find, after saying how long
   that will take; it cannot be combined with `--score-mutants`.
+- `--extra-faults faults.jsonl` also plants faults that you or your coding
+  agent wrote, and counts them apart from the score. The file's replacements
+  are code that gets run. See
+  [Faults of your own](EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults).
 - `--score-kinds arguments,none,strings` (or `all`) also plants three more kinds
   of fault: a call made without one of its arguments, a value replaced by `None`,
   and a string's text changed. They are off by default, because adding them
@@ -457,7 +461,7 @@ a run.
 
 **Two ways to pin, and the choice is yours.** `@v0` is a moving alias that
 this project repoints at every release, so you receive fixes without receiving
-a breaking change. `@v0.6.9` is an exact pin that never moves, so nothing
+a breaking change. `@v0.7.0` is an exact pin that never moves, so nothing
 changes under you and nothing reaches you either. The templates use `@v0`
 because most people want the fixes; use the exact form if your policy requires
 it.
@@ -523,7 +527,7 @@ left holding afterwards.
 | **Cost forecast** | Printed before a run starts, from your own history when you have any, labelled as a projection rather than a price |
 | **PR comments** | `--pr-comment` renders the latest run as markdown; the template workflow updates one comment in place rather than adding many |
 | **Pre-commit hook** | `qikly-validate`, the free check, so a hook never bills you for typing `git commit` |
-| **GitHub Action** | `gal-a/qikly@v0.6.9`, uploading the suite, the code and the JUnit XML |
+| **GitHub Action** | `gal-a/qikly@v0.7.0`, uploading the suite, the code and the JUnit XML |
 
 ## The task file, step by step
 
