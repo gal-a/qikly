@@ -22,6 +22,10 @@ detail, the data, running, output, configuration, CI and the feature list. The
   so, and a different seed plants the same ones. `--score --score-exhaustive`
   lifts the limits and plants every fault qikly can find, after saying how long
   that will take; it cannot be combined with `--score-mutants`.
+- `--extra-faults faults.jsonl` also plants faults that you or your coding
+  agent wrote, and counts them apart from the score. The file's replacements
+  are code that gets run. See
+  [Faults of your own](EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults).
 - `--score-kinds arguments,none,strings` (or `all`) also plants three more kinds
   of fault: a call made without one of its arguments, a value replaced by `None`,
   and a string's text changed. They are off by default, because adding them

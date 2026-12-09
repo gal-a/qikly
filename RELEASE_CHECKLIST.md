@@ -218,6 +218,20 @@ Waiting for the next upload:
 Clear an item as you add it, and add one whenever something lands on the branch
 that the page cannot honestly show yet.
 
+## 7e. Every place a new command or flag is listed
+
+For each command or flag the release adds, check all of these, not only the
+changelog. 0.7.0 nearly shipped `--extra-faults` without three of them.
+
+- `README.md`: the commands table.
+- `docs/index.html`: What's new, which names this version.
+- `docs/GUIDE.md`: the `--score` notes, or the section it belongs to.
+- `.github/DISCUSSION_TEMPLATE/usage-reports.yml`: the command list people
+  pick from.
+- Both copies of the agent Skill (7d), with its version and hash.
+- The MCP server: decide whether its tools should offer it, say which in the
+  release notes to yourself, and refresh the listings if the server changed.
+
 ## 8. Upload
 
 Do not upload by hand.
