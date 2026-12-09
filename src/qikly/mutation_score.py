@@ -161,6 +161,8 @@ _SKIP = (
     "build",
     ".idea",
     ".vscode",
+    # qikly's own reports from earlier runs.
+    "qikly-suite-score",
 )
 
 # A copy above this is a sign the wrong directory was chosen, not a sign of a
@@ -1059,7 +1061,9 @@ def score(
     # One more try from the project folder, only for a run that had no score.
     if result is not None and not result["baseline"] and not result.get("baseline_timeout"):
         project = _project_copy(target, invoked_from)
-        if project is not None:
+        # Only when the tests pass at home, run from the project folder as the
+        # user would: for a suite that is simply red, a bigger copy cannot help.
+        if project is not None and passes_in_place(project):
             try:
                 whole = _score_once(
                     project, mutants, seed, code_root, workers, changed, kinds, *more
@@ -1071,11 +1075,31 @@ def score(
             if whole is not None and whole["baseline"]:
                 whole["copied_from"] = project.root
                 return whole
+            result["project_tried"] = True
     return result
 
 
 # What marks the folder the command was run in as a project's root.
 _PROJECT_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", ".git")
+
+# The wider copy is made once for each worker, so large data or model files
+# beside the code rule it out. The file count has its own limit, _MAX_FILES.
+_PROJECT_BYTES = 200 * 1024 * 1024
+
+
+def _small_enough(folder):
+    total = seen = 0
+    for base, dirs, names in os.walk(folder, followlinks=True):
+        dirs[:] = [d for d in dirs if d not in _SKIP]
+        seen += len(names) + len(dirs)
+        for name in names:
+            try:
+                total += os.path.getsize(os.path.join(base, name))
+            except OSError:
+                continue
+        if total > _PROJECT_BYTES or seen > 2 * _MAX_FILES:
+            return False
+    return True
 
 
 def _project_copy(target, invoked_from):
@@ -1091,6 +1115,8 @@ def _project_copy(target, invoked_from):
     if same or not _inside(target.root, project):
         return None
     if not any(os.path.exists(os.path.join(project, m)) for m in _PROJECT_MARKERS):
+        return None
+    if not _small_enough(project):
         return None
 
     def moved(relative):
@@ -2121,8 +2147,14 @@ def copied_note(root):
     )
 
 
-def outside_copy_lines(target):
+def outside_copy_lines(target, project_tried=False):
     """What to say when the suite passes at home and fails in qikly's copy."""
+    if project_tried:
+        return [
+            "Your tests pass in your own folder but fail in qikly's copy, including "
+            "a copy of the whole project. A test or conftest.py may reach your files "
+            "by a full path, or import an installed copy of the package.",
+        ]
     return [
         f"Your tests pass in your own folder but fail in qikly's copy of it. "
         f"qikly scores a copy of {target.root}, the folder that holds both the "
@@ -2338,7 +2370,7 @@ def run(
     ):
         # Decided before the report is written, so the file a user keeps
         # says the same as the console.
-        result["outside_copy"] = outside_copy_lines(target)
+        result["outside_copy"] = outside_copy_lines(target, result.get("project_tried"))
     path = write(result, gaps, report_dir(target, invoked_from), invoked_from)
     if record is not None:
         record.update(result=result, report=path)

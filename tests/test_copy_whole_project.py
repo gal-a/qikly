@@ -11,6 +11,8 @@ import sys
 
 import pytest
 
+from qikly import mutation_score
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), "src")
 
@@ -58,6 +60,24 @@ def test_a_project_root_run_is_scored_from_a_copy_of_the_project(project):
     assert done.returncode == 0, done.stdout + done.stderr
     assert "planted faults missed" in done.stdout
     assert "scored a copy of the whole project" in done.stdout
+
+
+def test_a_project_with_large_files_is_not_copied_whole(project, monkeypatch):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    target = mutation_score.from_paths(
+        str(project / "pkg" / "mod.py"), str(project / "pkg" / "tests")
+    )
+    assert mutation_score._project_copy(target, str(project)) is not None
+    monkeypatch.setattr(mutation_score, "_PROJECT_BYTES", 5)
+    assert mutation_score._project_copy(target, str(project)) is None
+
+
+def test_a_suite_that_is_red_at_home_is_not_retried(project):
+    (project / "pyproject.toml").write_text("[project]\nname = 'x'\n", encoding="utf-8")
+    (project / "data" / "limit.txt").write_text("not a number", encoding="utf-8")
+    done = qikly(project)
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "whole project" not in done.stdout
 
 
 def test_a_folder_that_is_not_a_project_is_never_copied_whole(project):
