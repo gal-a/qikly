@@ -1054,7 +1054,57 @@ def score(
         wider = _score_once(fallback, mutants, seed, code_root, workers, changed, kinds, *more)
         if wider is not None and wider["baseline"]:
             return wider
+    # Tests that read something beside the folder that was copied, such as a
+    # data folder next to the package, fail in the copy and pass at home.
+    # One more try from the project folder, only for a run that had no score.
+    if result is not None and not result["baseline"] and not result.get("baseline_timeout"):
+        project = _project_copy(target, invoked_from)
+        if project is not None:
+            try:
+                whole = _score_once(
+                    project, mutants, seed, code_root, workers, changed, kinds, *more
+                )
+            except ValueError:
+                # Too many files to copy, or the copy never ran the code: the
+                # first result and its advice still stand.
+                whole = None
+            if whole is not None and whole["baseline"]:
+                whole["copied_from"] = project.root
+                return whole
     return result
+
+
+# What marks the folder the command was run in as a project's root.
+_PROJECT_MARKERS = ("pyproject.toml", "setup.py", "setup.cfg", ".git")
+
+
+def _project_copy(target, invoked_from):
+    """
+    The same target copied from the project folder the command was run in, or
+    None. Never wider than that folder, and only when it looks like a project:
+    a home folder must not be copied because a test failed.
+    """
+    if target.task_id is not None or not invoked_from:
+        return None
+    project = os.path.abspath(invoked_from)
+    same = os.path.normcase(project) == os.path.normcase(target.root)
+    if same or not _inside(target.root, project):
+        return None
+    if not any(os.path.exists(os.path.join(project, m)) for m in _PROJECT_MARKERS):
+        return None
+
+    def moved(relative):
+        return os.path.relpath(os.path.join(target.root, relative), project)
+
+    wide = Target(
+        label=target.label,
+        files=[(path, os.path.relpath(path, project)) for path, _ in target.files],
+        suites=[moved(s) for s in target.suites],
+        root=project,
+        task_id=None,
+    )
+    wide.skip = [moved(s) for s in target.skip]
+    return wide
 
 
 # An import statement, not the string anywhere: a comment naming the path in
@@ -1924,6 +1974,8 @@ def render(result, gaps):
         for number, item in enumerate(result["caught"], 1):
             lines.append(f"{number}. `{item['file']}`: {item['change']} ({item['family']})")
         lines.append("")
+    if result.get("copied_from"):
+        lines += [copied_note(result["copied_from"]), ""]
     if result.get("extra"):
         lines += extra_faults.report_lines(result["extra"], result.get("unreached") or ())
     if total:
@@ -2059,6 +2111,14 @@ def passes_in_place(target, env=None):
         return bool(target.suites)
     except Exception:
         return False
+
+
+def copied_note(root):
+    """Said when the first copy could not run the tests and a wider one did."""
+    return (
+        f"Your tests need files from outside the code's folder, so qikly scored "
+        f"a copy of the whole project: {root}"
+    )
 
 
 def outside_copy_lines(target):
@@ -2400,6 +2460,8 @@ def run(
             f"never triggers: a suite cannot catch what no row exercises. "
             f"Run --propose-fixtures --tasks {task_id} first."
         )
+    if result.get("copied_from"):
+        print(f"[{task_id}] {copied_note(result['copied_from'])}")
     block = result.get("extra")
     if block:
         print(f"[{task_id}] {extra_faults.headline(block)}")
