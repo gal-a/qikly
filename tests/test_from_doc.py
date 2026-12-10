@@ -287,3 +287,52 @@ def test_validate_warns_when_a_requirement_restates_a_criterion(tmp_path, monkey
     errors, warnings = validate.check_task(str(tasks / "BAND.yaml"))
     assert any("restates a criterion" in w for w in warnings), warnings
     assert any("answer key" in w for w in warnings)
+
+
+# ---------------------------------------------- boundary & edge coverage ----
+
+
+def test_word_filtering_keeps_three_letter_words_and_drops_two_letter_or_noise():
+    assert from_doc.overlap("max", "max") == 1.0
+    assert from_doc.overlap("ok", "ok") == 0.0
+    assert from_doc.overlap("must", "must") == 0.0
+
+
+def test_common_vocabulary_starts_at_three_criteria_and_includes_exact_share():
+    assert from_doc.common_vocabulary(["alpha one", "alpha two"]) == set()
+    assert from_doc.common_vocabulary(["alpha one", "alpha two", "alpha three"]) == {"alpha"}
+    # 2 of 5 == 0.4, the exact default share boundary.
+    five = ["widget one", "widget two", "gamma three", "delta four", "epsilon five"]
+    assert "widget" in from_doc.common_vocabulary(five)
+
+
+def test_restated_flags_exact_threshold_and_rounds_score_to_two_decimals():
+    # 3 of 5 words match -> exact 0.6 default threshold.
+    exact = from_doc.restated(
+        ["alpha beta gamma"],
+        ["alpha beta gamma delta epsilon"],
+    )
+    assert exact == [("alpha beta gamma", "alpha beta gamma delta epsilon", 0.6)]
+
+    # 2 of 3 words match -> 0.666... rounds to 0.67 (2 decimals, not 3).
+    rounded = from_doc.restated(["alpha beta"], ["alpha beta gamma"])
+    assert rounded == [("alpha beta", "alpha beta gamma", 0.67)]
+
+
+def test_merge_requires_anchored_section_and_replaces_only_first_block():
+    indented_only = 'notes:\n  acceptance_criteria:\n    - "keep"\n'
+    merged, problem = from_doc.merge(indented_only, ["new rule"])
+    assert merged == indented_only
+    assert problem and "no acceptance_criteria section" in problem
+
+    with_comment_and_two_blocks = (
+        "# example acceptance_criteria:\n"
+        "  # note\n\n"
+        'acceptance_criteria:\n  - "TODO"\n\n'
+        'acceptance_criteria:\n  - "keep second"\n'
+    )
+    merged, problem = from_doc.merge(with_comment_and_two_blocks, ["new rule"])
+    assert problem is None
+    assert "# example acceptance_criteria:\n  # note" in merged
+    assert 'acceptance_criteria:\n  - "new rule"\n' in merged
+    assert 'acceptance_criteria:\n  - "keep second"\n' in merged
