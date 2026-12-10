@@ -58,4 +58,5 @@
   install: [-e, .]
   extra_requirements: [simplejson, tzdata]
   expected_minutes: 2
+  min_python: "3.11"
   note: Field validators. Needs Python 3.11 or newer.

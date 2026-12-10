@@ -39,7 +39,7 @@ HERE = Path(__file__).resolve().parent
 LIST_FILE = HERE / "try_libraries.yaml"
 
 REQUIRED = ("name", "repo", "commit", "module", "tests", "install", "expected_minutes")
-OPTIONAL = ("extra_requirements", "flags", "faults", "note")
+OPTIONAL = ("extra_requirements", "flags", "faults", "min_python", "note")
 
 # The environment a library's code runs in: only these names are passed on. Anything else, whether it
 # looks like a key or not, is dropped.
@@ -69,6 +69,7 @@ PROXY_VARS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+MIN_PYTHON_RE = re.compile(r"^3\.\d{1,2}$")
 REQUIREMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$")
 KINDS_RE = re.compile(r"^(all|none|arguments|strings)(,(none|arguments|strings))*$")
 ALLOWED_INSTALL = (["-e", "."], ["."])
@@ -193,7 +194,19 @@ def validate_entry(entry):
         raise ValueError(f"{name}: faults must be between 1 and 200")
     if not 1 <= int(entry["expected_minutes"]) <= 15:
         raise ValueError(f"{name}: expected_minutes must be between 1 and 15")
+    if "min_python" in entry:
+        # Quoted in the list: unquoted 3.10 is read as the number 3.1.
+        value = entry["min_python"]
+        if not isinstance(value, str) or not MIN_PYTHON_RE.match(value):
+            raise ValueError(f'{name}: min_python must be a quoted version like "3.11"')
     return entry
+
+
+def min_python_tuple(entry):
+    """(3, 11) for an entry that says min_python: "3.11"; None when the entry says nothing."""
+    if "min_python" not in entry:
+        return None
+    return tuple(int(part) for part in entry["min_python"].split("."))
 
 
 def load_list(path=LIST_FILE):
@@ -471,10 +484,12 @@ def default_workdir(name):
 
 def cmd_list(entries):
     width = max((len(entry["name"]) for entry in entries), default=4)
-    print(f"{'name'.ljust(width)}  minutes  module")
+    print(f"{'name'.ljust(width)}  minutes  {'needs'.ljust(12)}  module")
     for entry in entries:
+        needs = f"Python {entry['min_python']}+" if "min_python" in entry else ""
         print(
-            f"{entry['name'].ljust(width)}  {str(entry['expected_minutes']).rjust(7)}  {entry['module']}"
+            f"{entry['name'].ljust(width)}  {str(entry['expected_minutes']).rjust(7)}  "
+            f"{needs.ljust(12)}  {entry['module']}"
         )
 
 
@@ -520,6 +535,14 @@ def compare_with_mutmut(entry, clone, venv, workdir, env, document):
 
 def cmd_try(args, entries):
     entry = choose(entries, args.name)
+    needed = min_python_tuple(entry)
+    if needed and sys.version_info[:2] < needed:
+        print(
+            f"{entry['name']} needs Python {entry['min_python']} or newer, and this is Python "
+            f"{sys.version_info[0]}.{sys.version_info[1]}. Nothing was downloaded. "
+            f"Run this again with Python {entry['min_python']} or newer."
+        )
+        return 1
     env = clean_env()
     workdir = Path(args.workdir) if args.workdir else default_workdir(entry["name"])
     print(
