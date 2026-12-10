@@ -115,6 +115,32 @@ def test_a_declined_patch_is_recorded_rather_than_forgotten():
     assert "approval.decide(" in source
 
 
+def test_mode_normalizes_case_and_surrounding_whitespace(monkeypatch):
+    monkeypatch.setenv(approval.ENV_MODE, "  DRY-RUN  ")
+    assert approval.mode() == approval.DRY_RUN
+
+
+def test_review_accepts_uppercase_and_padded_yes(monkeypatch):
+    monkeypatch.setenv(approval.ENV_MODE, approval.REVIEW)
+    for answer in ("Y", "  yes  "):
+        monkeypatch.setattr("builtins.input", lambda *a, _a=answer: _a)
+        assert approval.decide("--- a\n+++ b\n", "f1", "unit", 1) == (True, None), repr(answer)
+
+
+def test_review_summary_keeps_spaces_in_paths_strips_trailing_and_ignores_other_lines(
+    monkeypatch, capsys
+):
+    monkeypatch.setenv(approval.ENV_MODE, approval.REVIEW)
+    monkeypatch.setattr("builtins.input", lambda *a: "n")
+    patch = "--- a/old name.py\n+++ b/my file.py   \n@@ -1 +1 @@\n-old\n+new line\n"
+    approval.decide(patch, "f1", "unit", 2)
+    err = capsys.readouterr().err
+    assert "across 1 file(s)" in err
+    assert "\n    b/my file.py\n" in err
+    assert "a/old name.py\n" not in err.split("  +1 / -1")[1].split("=" * 72)[0]
+    assert [line for line in err.splitlines() if line and set(line) == {"="}] == ["=" * 72] * 3
+
+
 # ============================================================= excerpt ======
 
 BIG = '''import os
