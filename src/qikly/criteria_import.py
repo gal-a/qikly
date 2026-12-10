@@ -37,6 +37,7 @@ scenarios, the honest answer is that it contains none, and that is what comes
 back.
 """
 
+import os
 import re
 
 # Lines that mark the start of a criteria section. Matched case-insensitively
@@ -60,14 +61,14 @@ _STEP = re.compile(r"^\s*(Given|When|Then|And|But)\s+(.*\S)\s*$", re.I)
 _FEATURE_NOISE = re.compile(r"^\s*(?:Feature|Background|Rule)\s*:", re.I)
 
 
-def _decorated_text(line):
+def _decorated_text(line: str) -> str:
     """A heading line reduced to its words, for matching against the heads."""
     text = line.strip().strip("#").strip()
     text = re.sub(r"^\*\*|\*\*$|^__|__$", "", text).strip()
     return text.rstrip(":").strip().lower()
 
 
-def _looks_like_heading(line):
+def _looks_like_heading(line: str) -> bool:
     stripped = line.strip()
     if not stripped:
         return False
@@ -82,11 +83,13 @@ def _looks_like_heading(line):
     return bool(re.match(r"^[A-Za-z][A-Za-z /_-]{1,40}:$", stripped))
 
 
-def _gherkin(lines):
+def _gherkin(lines: list[str]) -> list[str]:
     """One criterion per scenario, steps joined into a sentence."""
-    out, steps, open_scenario = [], [], False
+    out: list[str] = []
+    steps: list[str] = []
+    open_scenario = False
 
-    def flush():
+    def flush() -> None:
         if steps:
             out.append(" ".join(steps))
         steps.clear()
@@ -111,7 +114,7 @@ def _gherkin(lines):
     return out
 
 
-def _section(lines):
+def _section(lines: list[str]) -> list[str]:
     """
     The lines under a criteria heading, or every line if there is no heading.
 
@@ -134,7 +137,7 @@ def _section(lines):
     return lines[start:end]
 
 
-def parse_criteria(text):
+def parse_criteria(text: str | None) -> list[str]:
     """
     Every acceptance criterion in `text`, in the order it appears.
 
@@ -150,7 +153,7 @@ def parse_criteria(text):
         return scenarios
 
     body = _section(lines)
-    out = []
+    out: list[str] = []
     for line in body:
         bullet = _BULLET.match(line)
         if not bullet:
@@ -164,6 +167,6 @@ def parse_criteria(text):
     return out
 
 
-def parse_file(path):
+def parse_file(path: str | os.PathLike[str]) -> list[str]:
     with open(path, encoding="utf-8", errors="replace") as handle:
         return parse_criteria(handle.read())
