@@ -50,6 +50,8 @@ import json
 import os
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
+from typing import Any
 
 from qikly.criteria_import import parse_criteria
 
@@ -70,7 +72,7 @@ CRITERIA_FIELD_NAMES = (
 )
 
 
-def _flatten_adf(node, out, depth=0):
+def _flatten_adf(node: object, out: list[str], depth: int = 0) -> None:
     """Atlassian Document Format into plain text, keeping list structure."""
     if isinstance(node, str):
         out.append(node)
@@ -111,18 +113,20 @@ def _flatten_adf(node, out, depth=0):
     _flatten_adf(node.get("content") or [], out, depth)
 
 
-def adf_to_text(value):
+def adf_to_text(value: object) -> str:
     """A description field as text, whether it arrived as ADF or as a string."""
     if isinstance(value, str):
         return value
     if not value:
         return ""
-    parts = []
+    parts: list[str] = []
     _flatten_adf(value, parts)
     return "".join(parts)
 
 
-def parse_issue(payload, field_names=None):
+def parse_issue(
+    payload: Mapping[str, Any] | None, field_names: Mapping[str, str] | None = None
+) -> tuple[list[str], str]:
     """
     Acceptance criteria from a Jira issue payload. Pure: no network.
 
@@ -148,12 +152,12 @@ def parse_issue(payload, field_names=None):
     return parse_criteria(text), "description"
 
 
-def _auth_header(email, token):
+def _auth_header(email: str, token: str) -> str:
     raw = f"{email}:{token}".encode("utf-8")
     return "Basic " + base64.b64encode(raw).decode("ascii")
 
 
-def _get(url, email, token):
+def _get(url: str, email: str, token: str) -> Any:
     request = urllib.request.Request(
         url,
         headers={
@@ -165,14 +169,19 @@ def _get(url, email, token):
         return json.loads(response.read().decode("utf-8"))
 
 
-def fetch_issue(issue_key, base_url=None, email=None, token=None):
+def fetch_issue(
+    issue_key: str,
+    base_url: str | None = None,
+    email: str | None = None,
+    token: str | None = None,
+) -> tuple[dict[str, Any], dict[str, str]]:
     """
     One issue and the instance's field names. The only function here that opens
     a socket, kept to four lines of real work for exactly that reason.
     """
     base_url = (base_url or os.environ.get(ENV_BASE_URL) or "").rstrip("/")
-    email = email or os.environ.get(ENV_EMAIL)
-    token = token or os.environ.get(ENV_TOKEN)
+    email = email or os.environ.get(ENV_EMAIL) or ""
+    token = token or os.environ.get(ENV_TOKEN) or ""
     missing = [
         name
         for name, value in ((ENV_BASE_URL, base_url), (ENV_EMAIL, email), (ENV_TOKEN, token))
@@ -197,7 +206,12 @@ def fetch_issue(issue_key, base_url=None, email=None, token=None):
     return issue, fields
 
 
-def criteria_for(issue_key, base_url=None, email=None, token=None):
+def criteria_for(
+    issue_key: str,
+    base_url: str | None = None,
+    email: str | None = None,
+    token: str | None = None,
+) -> tuple[list[str], str]:
     """Returns (criteria, where_they_came_from)."""
     issue, field_names = fetch_issue(issue_key, base_url, email, token)
     return parse_issue(issue, field_names)

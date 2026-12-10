@@ -22,6 +22,7 @@ quietly destroys the property the tool exists to provide.
 """
 
 import re
+from collections.abc import Collection, Iterable, Sequence
 
 # Short, ordinary words carry no signal about whether two sentences say the
 # same thing, and leaving them in makes everything look like everything else.
@@ -72,7 +73,7 @@ _NOISE = {
 }
 
 
-def _words(text):
+def _words(text: str | None) -> list[str]:
     return [
         w for w in re.findall(r"[a-z0-9_]+", (text or "").lower()) if w not in _NOISE and len(w) > 2
     ]
@@ -91,24 +92,31 @@ _VOCABULARY_SHARE = 0.4
 _VOCABULARY_MIN_CRITERIA = 3
 
 
-def common_vocabulary(criteria, share=_VOCABULARY_SHARE):
+def common_vocabulary(
+    criteria: Iterable[object] | None, share: float = _VOCABULARY_SHARE
+) -> set[str]:
     """
     The words this task says everywhere, which therefore say nothing.
 
     Returns an empty set for a handful of criteria, where the measure is not
     defined rather than merely weak.
     """
-    criteria = [c for c in (criteria or []) if isinstance(c, str)]
-    if len(criteria) < _VOCABULARY_MIN_CRITERIA:
+    clean = [c for c in (criteria or []) if isinstance(c, str)]
+    if len(clean) < _VOCABULARY_MIN_CRITERIA:
         return set()
-    counts = {}
-    for crit in criteria:
+    counts: dict[str, int] = {}
+    for crit in clean:
         for word in set(_words(crit)):
             counts[word] = counts.get(word, 0) + 1
-    return {w for w, n in counts.items() if n / len(criteria) >= share}
+    return {w for w, n in counts.items() if n / len(clean) >= share}
 
 
-def overlap(requirement, criterion, threshold=0.6, common=None):
+def overlap(
+    requirement: str | None,
+    criterion: str | None,
+    threshold: float = 0.6,
+    common: set[str] | None = None,
+) -> float:
     """
     Does this requirement restate this criterion?
 
@@ -136,7 +144,11 @@ def overlap(requirement, criterion, threshold=0.6, common=None):
     return len(crit & set(_words(requirement))) / len(crit)
 
 
-def restated(requirements, criteria, threshold=0.6):
+def restated(
+    requirements: Iterable[str] | None,
+    criteria: Collection[str] | None,
+    threshold: float = 0.6,
+) -> list[tuple[str, str, float]]:
     """
     Every (requirement, criterion, score) pair that looks like a restatement.
 
@@ -144,7 +156,7 @@ def restated(requirements, criteria, threshold=0.6):
     task file whoever wrote it and however it got there.
     """
     common = common_vocabulary(criteria)
-    found = []
+    found: list[tuple[str, str, float]] = []
     for req in requirements or []:
         for crit in criteria or []:
             score = overlap(req, crit, threshold, common)
@@ -165,7 +177,7 @@ _CRITERIA_BLOCK = re.compile(
 )
 
 
-def merge(scaffold_yaml, criteria):
+def merge(scaffold_yaml: str, criteria: Sequence[object] | None) -> tuple[str, str | None]:
     """
     Put the document's criteria into the scaffold's task file.
 
