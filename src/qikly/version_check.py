@@ -43,7 +43,7 @@ TIMEOUT_SECONDS = 1.5  # a slow index must not visibly delay a run
 TITLE_MAX = 64  # this line prints on every run; keep it one line
 
 
-def _get_json(url: str) -> dict[str, Any]:
+def _get_json(url: str) -> Any:
     req = urllib.request.Request(
         url, headers={"Accept": "application/json", "User-Agent": f"{DIST_NAME}/{__version__}"}
     )

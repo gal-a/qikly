@@ -22,7 +22,7 @@ quietly destroys the property the tool exists to provide.
 """
 
 import re
-from collections.abc import Iterable, Sequence
+from collections.abc import Collection, Iterable, Sequence
 
 # Short, ordinary words carry no signal about whether two sentences say the
 # same thing, and leaving them in makes everything look like everything else.
@@ -146,7 +146,7 @@ def overlap(
 
 def restated(
     requirements: Iterable[str] | None,
-    criteria: Iterable[str] | None,
+    criteria: Collection[str] | None,
     threshold: float = 0.6,
 ) -> list[tuple[str, str, float]]:
     """
