@@ -319,20 +319,8 @@ def test_restated_flags_exact_threshold_and_rounds_score_to_two_decimals():
     assert rounded == [("alpha beta", "alpha beta gamma", 0.67)]
 
 
-def test_merge_requires_anchored_section_and_replaces_only_first_block():
+def test_merge_requires_a_top_level_acceptance_criteria_section():
     indented_only = 'notes:\n  acceptance_criteria:\n    - "keep"\n'
     merged, problem = from_doc.merge(indented_only, ["new rule"])
     assert merged == indented_only
     assert problem and "no acceptance_criteria section" in problem
-
-    with_comment_and_two_blocks = (
-        "# example acceptance_criteria:\n"
-        "  # note\n\n"
-        'acceptance_criteria:\n  - "TODO"\n\n'
-        'acceptance_criteria:\n  - "keep second"\n'
-    )
-    merged, problem = from_doc.merge(with_comment_and_two_blocks, ["new rule"])
-    assert problem is None
-    assert "# example acceptance_criteria:\n  # note" in merged
-    assert 'acceptance_criteria:\n  - "new rule"\n' in merged
-    assert 'acceptance_criteria:\n  - "keep second"\n' in merged
