@@ -30,7 +30,7 @@ written in cp1252 and read back as UTF-8.
 import sys
 
 
-def use_utf8():
+def use_utf8() -> None:
     """
     Idempotent, and never raises.
 
@@ -40,8 +40,11 @@ def use_utf8():
     """
     for stream in (sys.stdout, sys.stderr):
         try:
-            if getattr(stream, "encoding", "").lower().replace("-", "") != "utf8":
-                stream.reconfigure(encoding="utf-8", errors="replace")
+            reconfigure = getattr(stream, "reconfigure", None)
+            if getattr(stream, "encoding", "").lower().replace("-", "") != "utf8" and callable(
+                reconfigure
+            ):
+                reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError, OSError):
             # A stream that cannot be reconfigured (already wrapped, replaced
             # by a test harness, or closed) is left as it is. Correct output is

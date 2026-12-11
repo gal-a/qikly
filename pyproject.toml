@@ -165,8 +165,11 @@ markers = ["xdist_group(name): run on one xdist worker with the others of this n
 # the MCP server's tools. Add a module here once its entry points are annotated.
 [tool.ty.src]
 include = [
+    "src/qikly/approval.py",
     "src/qikly/changed_lines.py",
     "src/qikly/cli.py",
+    "src/qikly/code_identity.py",
+    "src/qikly/console.py",
     "src/qikly/criteria_import.py",
     "src/qikly/from_doc.py",
     "src/qikly/jira.py",
