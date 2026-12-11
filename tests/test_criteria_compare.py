@@ -226,3 +226,54 @@ def test_your_criteria_are_never_written_to():
 
     source = inspect.getsource(criteria_compare)
     assert '"w"' not in source, "this module must never open a file for writing"
+
+
+def test_parse_coverage_handles_indentation_case_notes_and_extra_anchor():
+    verdicts, extra = parse_coverage(
+        "  [1] covered by draft 2 |   trimmed note   \n"
+        "  [2] partial by draft 3 |    \n"
+        "  Note EXTRA: 9\n"
+        "  EXTRA: 1, 4\n",
+        2,
+    )
+    assert verdicts[1] == {"status": "COVERED", "draft": 2, "note": "trimmed note"}
+    assert verdicts[2] == {"status": "PARTIAL", "draft": 3, "note": None}
+    assert extra == [1, 4]
+
+    _, non_extra = parse_coverage("Summary says EXTRA: 2\n", 2)
+    assert non_extra == []
+
+
+def test_render_dividers_omits_none_note_and_includes_first_extra():
+    out = _rendered("[1] PARTIAL by draft 2 | omits boundary\n[2] MISSED\nEXTRA: 1\n")
+    assert [line for line in out.splitlines() if line and set(line) == {"="}] == ["=" * 72] * 3
+    assert "omits boundary" in out
+    assert "None" not in out
+    assert DRAFT[0] in out
+
+
+def test_compare_handles_empty_yaml_and_numbers_prompt_from_one(monkeypatch):
+    from qikly import criteria_compare
+
+    monkeypatch.setattr("qikly.agent_api.agent_interface._read_task", lambda task_id: "")
+    with pytest.raises(ValueError, match="nothing to compare"):
+        criteria_compare.compare("T")
+
+    prompts = []
+    monkeypatch.setattr(
+        "qikly.agent_api.agent_interface._read_task",
+        lambda task_id: 'task_id: "T"\nacceptance_criteria:\n  - "ref one"\n',
+    )
+    monkeypatch.setattr(
+        "qikly.agent_api.agent_interface.agent_generate_acceptance_criteria",
+        lambda task_id, seed=None: ["draft one"],
+    )
+    monkeypatch.setattr(
+        "qikly.agent_api.call_llm.call_llm",
+        lambda role, prompt, seed=None: prompts.append(prompt) or "[1] COVERED by draft 1\n",
+    )
+
+    result = criteria_compare.compare("T")
+    assert result["summary"]["covered"] == 1
+    assert "[1] ref one" in prompts[0]
+    assert "[1] draft one" in prompts[0]

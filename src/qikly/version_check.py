@@ -30,6 +30,7 @@ import os
 import sys
 import time
 import urllib.request
+from typing import IO, Any
 
 from qikly import __version__
 
@@ -42,7 +43,7 @@ TIMEOUT_SECONDS = 1.5  # a slow index must not visibly delay a run
 TITLE_MAX = 64  # this line prints on every run; keep it one line
 
 
-def _get_json(url):
+def _get_json(url: str) -> Any:
     req = urllib.request.Request(
         url, headers={"Accept": "application/json", "User-Agent": f"{DIST_NAME}/{__version__}"}
     )
@@ -50,7 +51,7 @@ def _get_json(url):
         return json.load(resp)
 
 
-def _parse(version):
+def _parse(version: object) -> tuple[int, ...]:
     """
     Compare release segments numerically, so 1.0.10 sorts above 1.0.9 where a
     string comparison would not. A non-numeric suffix (rc, dev, post) ends the
@@ -58,7 +59,7 @@ def _parse(version):
     something newer", and treating a prerelease as newer would nag people who
     deliberately installed a stable version.
     """
-    parts = []
+    parts: list[int] = []
     for chunk in str(version).split("."):
         digits = ""
         for ch in chunk:
@@ -71,7 +72,7 @@ def _parse(version):
     return tuple(parts)
 
 
-def _release_title():
+def _release_title() -> str | None:
     """The GitHub release name, or None. Cosmetic, so failure is fine."""
     try:
         data = _get_json(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest")
@@ -80,7 +81,7 @@ def _release_title():
         return None
 
 
-def check_for_update():
+def check_for_update() -> str | None:
     """
     Print one line if a newer release exists. Returns the message printed, or
     None, so callers and tests can assert on it without capturing stdout.
@@ -143,7 +144,7 @@ def check_for_update():
 
 # What the opening line said, so the closing one can repeat it without a second
 # request. None when there was nothing to announce, which is the normal case.
-_ANNOUNCED = None
+_ANNOUNCED: str | None = None
 
 
 # Below this many seconds, the opening line is still on screen and repeating
@@ -154,7 +155,7 @@ REPEAT_AFTER_SECONDS = 20.0
 _STARTED = time.monotonic()
 
 
-def repeat_notice(stream=None, elapsed=None):
+def repeat_notice(stream: IO[str] | None = None, elapsed: float | None = None) -> str | None:
     """
     Say it again at the end, because the beginning has scrolled off by then.
 
