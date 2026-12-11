@@ -6,7 +6,11 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
-Nothing yet.
+### Fixed
+- **`--score` now scores a project whose tests read files beside the package.** jsonschema's tests read a `json/` folder next to `jsonschema/`, so they failed in qikly's copy and nothing was scored. When that happens and you ran qikly from the project's root folder, it now copies the whole project and says so. A run that already gave a score is unchanged.
+
+### Changed
+- **Four more small modules are typed, and three have better tests.** `criteria_import.py`, `from_doc.py`, `jira.py` and `version_check.py` have annotations and are checked with ty (#136, part of #107). New tests in `from_doc.py`, `approval.py` and `criteria_compare.py` catch faults that `--score` reported as missed (#137, #138, #139, closing #109). Contributed by @md1qamar. Thank you!
 
 ## 0.7.0
 

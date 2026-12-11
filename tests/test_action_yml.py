@@ -228,6 +228,8 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "ronikobrosly/RetroFlow",
             "AhsanSheraz/pywho",
             "Yhonatangayer/shroom",
+            "markusand/utoml",
+            "podhmo/python-node-semver",
         }
         wrong = sorted(
             {

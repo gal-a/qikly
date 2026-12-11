@@ -168,11 +168,15 @@ include = [
     "src/qikly/changed_lines.py",
     "src/qikly/cli.py",
     "src/qikly/criteria_compare.py",
+    "src/qikly/criteria_import.py",
     "src/qikly/forecast.py",
+    "src/qikly/from_doc.py",
+    "src/qikly/jira.py",
     "src/qikly/mcp_server.py",
     "src/qikly/mcp_tools.py",
     "src/qikly/pr_comment.py",
     "src/qikly/take_tests.py",
+    "src/qikly/version_check.py",
 ]
 
 [tool.ruff]

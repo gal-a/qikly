@@ -1277,17 +1277,27 @@ def test_label():
     <p class="eyebrow">Found in real code</p>
     <h2>What it found in other people's libraries</h2>
     <!-- Bugs first (code bugs, then docs bugs), then test gaps: finding a
-         bug matters more than finding a gap. Five rows a page, so page 1 is
-         the bugs and page 2 the test gaps. OnlyRead came after the study, so
+         bug matters more than finding a gap. Four rows a page: page 1 is
+         the fixed bugs, page 2 the open bug and the docs bugs and the first
+         test gap, page 3 the test gaps. OnlyRead came after the study, so
          the note under the list says which four came from it. -->
     <ul class="found-list">
       <li><a href="https://github.com/BrianPugh/cyclopts/issues/1044" data-goatcounter-click="found-cyclopts">cyclopts</a>
         <span class="state fixed">fixed in 5.4.0</span>
         <span class="what"><b class="kind">Bug</b> An error that crashed when it was printed.</span>
         <span class="out">The maintainer fixed it and thanked the report.</span></li>
+      <li><a href="https://github.com/markusand/utoml/issues/1" data-goatcounter-click="found-utoml">utoml</a>
+        <span class="state fixed">fixed in 1.1.1</span>
+        <span class="what"><b class="kind">Bug</b> Strings that contain #, a comma or = are parsed wrongly.</span>
+        <span class="out">The maintainer answered within minutes and fixed it the same day.</span></li>
+      <li><a href="https://github.com/podhmo/python-node-semver/issues/56" data-goatcounter-click="found-node-semver">node-semver</a>
+        <span class="state fixed">fixed in 0.9.2</span>
+        <span class="what"><b class="kind">Bug</b> With include_prerelease on, a prerelease compares equal to its release.</span>
+        <span class="out">The maintainer merged the fix and released 0.9.2.</span></li>
       <li><a href="https://github.com/Yhonatangayer/shroom/issues/17" data-goatcounter-click="found-shroom">shroom</a>
+        <span class="state fixed">fixed</span>
         <span class="what"><b class="kind">Bug</b> Two functions validate the same inputs differently: one accepts sh_order=-1, the other rejects it.</span>
-        <span class="out">The maintainer thanked the report and asked for a small pull request with the exact rule.</span></li>
+        <span class="out">The maintainer asked for a small pull request with the exact rule, and merged it.</span></li>
       <li><a href="https://github.com/basnijholt/markdown-code-runner/pull/64" data-goatcounter-click="found-markdown-code-runner">markdown-code-runner</a>
         <span class="what"><b class="kind">Bug</b> Empties the file it runs on, on Windows.</span>
         <span class="out">A pull request with the fix.</span></li>
@@ -2091,10 +2101,10 @@ from your criteria:
     // a sliver showing under the hero at load used to start it unseen.
     }, { threshold: 0.6, rootMargin: "0px 0px -20% 0px" }).observe(list);
 
-    // Page through the list: 3 rows at a time, 5 once it reaches 10 rows.
+    // Page through the list: 4 rows at a time.
     // It moves on only while it is on screen and nobody is hovering or
     // focused in it, and the button pauses it for good.
-    var rows = list.querySelectorAll("li"), per = rows.length >= 10 ? 5 : 3,
+    var rows = list.querySelectorAll("li"), per = 4,
         pages = Math.ceil(rows.length / per),
         ctrls = document.querySelector(".found-ctrls");
     if (ctrls && pages > 1) {
