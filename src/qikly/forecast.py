@@ -38,7 +38,8 @@ import glob
 import json
 import os
 import statistics
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 # What a task costs when there is no local history to read. From this project's
 # own measured sweeps on gemini-3.5-flash-lite: roughly 20 model calls and
@@ -73,13 +74,7 @@ def _history(task_id: str | None = None, limit: int = 40) -> list[tuple[float, f
         # The writer's field names, not guessed ones. A forecast reading keys
         # that do not exist would silently fall back to shipped defaults
         # forever while looking like it had learned from your history.
-        records.append(
-            (
-                float(calls),
-                float(data.get("input_tokens") or 0),
-                float(data.get("output_tokens") or 0),
-            )
-        )
+        records.append((calls, data.get("input_tokens") or 0, data.get("output_tokens") or 0))
     return records
 
 
@@ -102,9 +97,7 @@ def estimate(task_ids: Sequence[str], model: str, repeat: int = 1) -> dict[str, 
             tin = statistics.median(r[1] for r in records)
             tout = statistics.median(r[2] for r in records)
         else:
-            calls = float(DEFAULT_CALLS)
-            tin = float(DEFAULT_TOKENS_IN)
-            tout = float(DEFAULT_TOKENS_OUT)
+            calls, tin, tout = DEFAULT_CALLS, DEFAULT_TOKENS_IN, DEFAULT_TOKENS_OUT
         per_task.append((task_id, calls, tin, tout))
 
     calls = sum(p[1] for p in per_task) * repeat
