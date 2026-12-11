@@ -26,15 +26,16 @@ import os
 import shutil
 import subprocess
 import sys
+from collections.abc import Mapping
 
 # Long enough for a cold git on Windows, short enough that a hung git cannot
 # hold up a run that has already done the work.
 _TIMEOUT = 5
 
-_CACHE = None
+_CACHE: dict[str, object] | None = None
 
 
-def _git(args, cwd):
+def _git(args: list[str], cwd: str) -> str | None:
     """One git command, its stripped stdout, or None for anything unusable."""
     exe = shutil.which("git")
     if not exe:
@@ -55,11 +56,11 @@ def _git(args, cwd):
     return done.stdout.strip() or None
 
 
-def _same_path(a, b):
+def _same_path(a: str, b: str) -> bool:
     return os.path.normcase(os.path.realpath(a)) == os.path.normcase(os.path.realpath(b))
 
 
-def checkout_root(package_dir):
+def checkout_root(package_dir: str) -> str | None:
     """
     The qikly checkout this package lives in, or None.
 
@@ -75,10 +76,10 @@ def checkout_root(package_dir):
     return top
 
 
-def _collect():
+def _collect() -> dict[str, object]:
     import qikly
 
-    out = {
+    out: dict[str, object] = {
         "qikly_version": getattr(qikly, "__version__", None),
         "python_version": sys.version.split()[0],
     }
@@ -98,7 +99,7 @@ def _collect():
     return {k: v for k, v in out.items() if v is not None}
 
 
-def identity(refresh=False):
+def identity(refresh: bool = False) -> dict[str, object]:
     """
     What is running, as a dict to fold into a run's provenance.
 
@@ -112,7 +113,7 @@ def identity(refresh=False):
     return dict(_CACHE)
 
 
-def describe(info=None):
+def describe(info: Mapping[str, object] | None = None) -> str:
     """One line for a console banner or a report header."""
     info = identity() if info is None else info
     text = "qikly %s" % info.get("qikly_version", "unknown")

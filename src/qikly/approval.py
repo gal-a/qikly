@@ -34,6 +34,7 @@ make those two runs look identical afterwards.
 
 import os
 import sys
+from typing import TextIO
 
 APPLY = "apply"
 REVIEW = "review"
@@ -43,7 +44,7 @@ MODES = (APPLY, REVIEW, DRY_RUN)
 ENV_MODE = "QIKLY_APPROVAL"
 
 
-def mode():
+def mode() -> str:
     """
     The approval mode for this process.
 
@@ -56,7 +57,7 @@ def mode():
     return value if value in MODES else APPLY
 
 
-def _summarise(patch):
+def _summarise(patch: str) -> tuple[int, int, list[str]]:
     """Counts a reviewer wants before reading a word of the diff."""
     added = sum(
         1 for line in patch.split("\n") if line.startswith("+") and not line.startswith("+++")
@@ -74,7 +75,13 @@ def _summarise(patch):
     return added, removed, files
 
 
-def decide(patch, fix_id, stage, iteration, stream=None):
+def decide(
+    patch: str,
+    fix_id: str,
+    stage: str,
+    iteration: int,
+    stream: TextIO | None = None,
+) -> tuple[bool, str | None]:
     """
     Whether to apply this patch. Returns (approved, reason).
 
