@@ -32,11 +32,14 @@ does not get a second look.
 import glob
 import json
 import os
+from typing import Any
 
 RUN_SUMMARY_DIR = "outputs/reports/run_summary"
 
 
-def latest_runs(summary_dir=None, task_ids=None):
+def latest_runs(
+    summary_dir: str | None = None, task_ids: list[str] | None = None
+) -> list[dict[str, Any]]:
     """
     The most recent summary per task.
 
@@ -45,7 +48,7 @@ def latest_runs(summary_dir=None, task_ids=None):
     months would otherwise produce a comment nobody could scroll.
     """
     directory = summary_dir or RUN_SUMMARY_DIR
-    best = {}
+    best: dict[str, dict[str, Any]] = {}
     for path in sorted(glob.glob(os.path.join(directory, "*.json"))):
         try:
             with open(path, encoding="utf-8") as handle:
@@ -61,7 +64,7 @@ def latest_runs(summary_dir=None, task_ids=None):
     return [best[k] for k in sorted(best)]
 
 
-def _blocking(payload):
+def _blocking(payload: dict[str, Any]) -> tuple[str | None, int]:
     """The stage a run stopped in, and how far it got."""
     stages = payload.get("stage_iterations") or {}
     if payload.get("passed_overall"):
@@ -71,7 +74,7 @@ def _blocking(payload):
     return (order[-1] if order else "unknown"), sum(stages.values())
 
 
-def render(payloads, artifacts_url=None):
+def render(payloads: list[dict[str, Any]], artifacts_url: str | None = None) -> str:
     """The comment body. Markdown, and safe to post verbatim."""
     if not payloads:
         return (
