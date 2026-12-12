@@ -162,6 +162,66 @@ def test_a_folder_that_is_not_a_repository_says_so(tmp_path, monkeypatch):
         cl.changed_since("main", str(tmp_path))
 
 
+def _fail_one_git_command(monkeypatch, name, result):
+    """Make `git <name>` answer `result` and let every other git command run."""
+    real = cl._git
+
+    def fake(folder, *args):
+        return result if args and args[0] == name else real(folder, *args)
+
+    monkeypatch.setattr(cl, "_git", fake)
+
+
+@pytest.mark.parametrize("name", ["diff", "ls-files"])
+def test_a_git_failure_with_no_message_still_names_the_code_and_the_command(
+    project, monkeypatch, name
+):
+    _fail_one_git_command(monkeypatch, name, (128, "", ""))
+    with pytest.raises(cl.ChangedLinesError) as caught:
+        cl.changed_since("main", str(project))
+    message = str(caught.value)
+    assert f"git {name} failed (exit code 128, git printed nothing)" in message
+    assert f"The command was: git {name} " in message
+    assert not message.rstrip(". ").endswith(":")
+
+
+def test_a_git_failure_that_wrote_only_to_stdout_quotes_it(project, monkeypatch):
+    _fail_one_git_command(monkeypatch, "diff", (1, "warning: unusual\nsecond line\n", ""))
+    with pytest.raises(cl.ChangedLinesError, match="exit code 1, warning: unusual"):
+        cl.changed_since("main", str(project))
+
+
+def test_a_git_failure_with_an_error_text_keeps_it_first(project, monkeypatch):
+    _fail_one_git_command(monkeypatch, "diff", (128, "ignored", "fatal: bad object abc\n"))
+    with pytest.raises(cl.ChangedLinesError, match="exit code 128, fatal: bad object abc"):
+        cl.changed_since("main", str(project))
+
+
+def test_a_list_of_names_after_a_failure_is_one_short_line_not_the_whole_list(project, monkeypatch):
+    names = "\0".join(f"file_{n}.py" for n in range(500))
+    _fail_one_git_command(monkeypatch, "ls-files", (128, names, "  \n "))
+    with pytest.raises(cl.ChangedLinesError) as caught:
+        cl.changed_since("main", str(project))
+    message = str(caught.value)
+    assert "exit code 128, file_0.py (" not in message  # NUL is a line break here
+    assert "exit code 128, file_0.py)" in message
+    assert "file_1.py" not in message and "\0" not in message
+
+
+def test_a_long_first_line_of_stdout_is_cut(project, monkeypatch):
+    _fail_one_git_command(monkeypatch, "diff", (1, "x" * 5000, ""))
+    with pytest.raises(cl.ChangedLinesError) as caught:
+        cl.changed_since("main", str(project))
+    assert "x" * 200 + "..." in str(caught.value)
+    assert "x" * 201 not in str(caught.value)
+
+
+def test_a_repository_lookup_that_fails_silently_still_gives_the_exit_code(project, monkeypatch):
+    _fail_one_git_command(monkeypatch, "rev-parse", (128, "", ""))
+    with pytest.raises(cl.ChangedLinesError, match="exit code 128, git printed nothing"):
+        cl.changed_since("main", str(project))
+
+
 def test_a_change_inside_a_wrapped_condition_is_found():
     source = (
         "def f(a, b):\n    if (a\n            and b):\n        raise ValueError\n    return 1\n"

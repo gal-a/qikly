@@ -17,6 +17,7 @@ import sys
 from collections.abc import Iterable, Mapping
 from typing import TypedDict
 
+_QUOTED_STDOUT = 200
 _HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 
 
@@ -44,6 +45,24 @@ def _git(folder: str | os.PathLike[str], *args: str) -> tuple[int, str, str]:
     except FileNotFoundError:
         raise ChangedLinesError("--changed-since needs git, and no git command was found.")
     return done.returncode, done.stdout, done.stderr
+
+
+def _what_git_said(code: int, out: str, err: str) -> str:
+    """
+    A failed git command's exit code and what it printed. Some failures print
+    nothing on stderr, and a message that ended in a bare colon left the reader
+    with nothing to act on. So the exit code is always there, then all of
+    stderr (a Windows `git diff` prints line-ending warnings first and the
+    error last, so the first line alone would be the wrong one) or, when stderr
+    is empty, the first line of stdout. Names from `ls-files -z` are separated
+    by NUL, so that counts as a line break, and the quoted line is cut short.
+    """
+    said = err.strip()
+    if not said:
+        said = re.split(r"[\r\n\0]", out.strip(), maxsplit=1)[0]
+        if len(said) > _QUOTED_STDOUT:
+            said = said[:_QUOTED_STDOUT] + "..."
+    return f"exit code {code}, " + (said if said else "git printed nothing")
 
 
 def key(path: str | os.PathLike[str]) -> str:
@@ -95,7 +114,8 @@ def changed_since(ref: str, where: str | os.PathLike[str]) -> dict[str, set[int]
     code, out, err = _git(folder, "rev-parse", "--show-toplevel")
     if code:
         raise ChangedLinesError(
-            f"--changed-since needs a git repository, and git found none at {folder}: {err.strip()}"
+            f"--changed-since needs a git repository, and git found none at {folder}: "
+            f"{_what_git_said(code, out, err)}"
         )
     root = out.strip()
 
@@ -115,8 +135,7 @@ def changed_since(ref: str, where: str | os.PathLike[str]) -> dict[str, set[int]
         )
     base = out.strip()
 
-    code, diff, err = _git(
-        root,
+    diff_args = (
         "diff",
         "-U0",
         "--no-color",
@@ -128,15 +147,23 @@ def changed_since(ref: str, where: str | os.PathLike[str]) -> dict[str, set[int]
         base,
         "--",
     )
+    code, diff, err = _git(root, *diff_args)
     if code:
-        raise ChangedLinesError(f"git diff failed: {err.strip()}")
+        raise ChangedLinesError(
+            f"git diff failed ({_what_git_said(code, diff, err)}). "
+            f"The command was: git {' '.join(diff_args)}, run in {root}"
+        )
     changed: dict[str, set[int] | None] = {
         key(os.path.join(root, name)): lines for name, lines in parse_diff(diff).items()
     }
 
-    code, out, err = _git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    ls_args = ("ls-files", "--others", "--exclude-standard", "-z")
+    code, out, err = _git(root, *ls_args)
     if code:
-        raise ChangedLinesError(f"git ls-files failed: {err.strip()}")
+        raise ChangedLinesError(
+            f"git ls-files failed ({_what_git_said(code, out, err)}). "
+            f"The command was: git {' '.join(ls_args)}, run in {root}"
+        )
     for name in out.split("\0"):
         if name:
             changed[key(os.path.join(root, name))] = None
@@ -177,12 +204,15 @@ def provenance(
     folder = where if os.path.isdir(where) else os.path.dirname(where)
     code, out, err = _git(folder, "rev-parse", "--show-toplevel")
     if code:
-        raise ChangedLinesError(f"git found no repository at {folder}: {err.strip()}")
+        raise ChangedLinesError(
+            f"git found no repository at {folder}: {_what_git_said(code, out, err)}"
+        )
     root = out.strip()
     code, out, err = _git(root, "merge-base", ref, "HEAD")
     if code:
         raise ChangedLinesError(
-            f"git found no commit that {ref} and the current branch share: {err.strip()}"
+            f"git found no commit that {ref} and the current branch share: "
+            f"{_what_git_said(code, out, err)}"
         )
     base = out.strip()
     code, head, _ = _git(root, "rev-parse", "HEAD")
