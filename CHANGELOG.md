@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Fixed
+- **A failed `git` call under `--changed-since` always says what failed.** `--changed-since v0.6.1` once printed `git diff failed:` and nothing after the colon, because git exited with an error and wrote no message. Every such message now gives the exit code and what git printed on stderr, or the first line of stdout when stderr is empty. The `git diff` and `git ls-files` messages also give the command that was run and the folder it ran in. Reported in a usage report.
 - **`--score` now scores a project whose tests read files beside the package.** jsonschema's tests read a `json/` folder next to `jsonschema/`, so they failed in qikly's copy and nothing was scored. When that happens and you ran qikly from the project's root folder, it now copies the whole project and says so. A run that already gave a score is unchanged.
 
 ### Changed
