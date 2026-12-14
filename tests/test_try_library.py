@@ -49,6 +49,35 @@ def test_a_good_entry_passes(tl):
     assert tl.validate_entry(with_options)
 
 
+def test_min_python_accepts_valid_version(tl):
+    entry = dict(GOOD, min_python="3.11")
+    assert tl.validate_entry(entry)["min_python"] == "3.11"
+
+
+def test_old_python_stops_before_prepare(tl, monkeypatch, tmp_path):
+    entry = dict(GOOD, min_python="3.11")
+    monkeypatch.setattr(tl.sys, "version_info", (3, 10, 0))
+
+    def unexpected_prepare(*args, **kwargs):
+        pytest.fail("prepare should not run")
+
+    monkeypatch.setattr(tl, "prepare", unexpected_prepare)
+
+    args = type("Args", (), {"name": "demo", "workdir": str(tmp_path / "work")})()
+
+    with pytest.raises(SystemExit, match="requires Python 3.11"):
+        tl.cmd_try(args, [entry])
+
+    assert not (tmp_path / "work").exists()
+
+
+@pytest.mark.parametrize("version", ["abc", "3", "3.11.1", 3.11])
+def test_min_python_rejects_invalid_version(tl, version):
+    entry = dict(GOOD, min_python=version)
+    with pytest.raises(ValueError, match="min_python"):
+        tl.validate_entry(entry)
+
+
 @pytest.mark.parametrize(
     "change",
     [

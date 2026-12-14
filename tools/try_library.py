@@ -39,7 +39,7 @@ HERE = Path(__file__).resolve().parent
 LIST_FILE = HERE / "try_libraries.yaml"
 
 REQUIRED = ("name", "repo", "commit", "module", "tests", "install", "expected_minutes")
-OPTIONAL = ("extra_requirements", "flags", "faults", "note")
+OPTIONAL = ("extra_requirements", "flags", "faults", "note", "min_python")
 
 # The environment a library's code runs in: only these names are passed on. Anything else, whether it
 # looks like a key or not, is dropped.
@@ -69,6 +69,7 @@ PROXY_VARS = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
+PYTHON_VERSION_RE = re.compile(r"^\d+\.\d+$")
 REQUIREMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$")
 KINDS_RE = re.compile(r"^(all|none|arguments|strings)(,(none|arguments|strings))*$")
 ALLOWED_INSTALL = (["-e", "."], ["."])
@@ -158,6 +159,11 @@ def validate_entry(entry):
     unknown = [key for key in entry if key not in REQUIRED + OPTIONAL]
     if unknown:
         raise ValueError(f"{name}: unknown field {', '.join(unknown)}")
+    min_python = entry.get("min_python")
+    if min_python is not None and (
+        not isinstance(min_python, str) or not PYTHON_VERSION_RE.fullmatch(min_python)
+    ):
+        raise ValueError(f"{name}: min_python must be a version like '3.11'")
     if not NAME_RE.match(name):
         raise ValueError(
             f"{name}: the name may hold letters, digits, dot, dash and underscore only"
@@ -520,6 +526,16 @@ def compare_with_mutmut(entry, clone, venv, workdir, env, document):
 
 def cmd_try(args, entries):
     entry = choose(entries, args.name)
+    min_python = entry.get("min_python")
+    if min_python is not None:
+        required_version = tuple(map(int, min_python.split(".")))
+        current_version = sys.version_info[:2]
+
+        if current_version < required_version:
+            fail(
+                f"{entry['name']} requires Python {min_python} or newer; "
+                f"you are running Python {platform.python_version()}."
+            )
     env = clean_env()
     workdir = Path(args.workdir) if args.workdir else default_workdir(entry["name"])
     print(
