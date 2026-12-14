@@ -378,4 +378,4 @@ def test_a_field_with_a_null_name_is_skipped_not_a_crash():
         {"customfield_10042": None},
     )
     assert criteria == []
-    assert where == "nowhere"
+    assert where == "description"
