@@ -689,15 +689,25 @@ def _drop_bytecode(workspace):
             dirs.remove("__pycache__")
 
 
-def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
+# How much of pytest's output is kept to decide whether a failure was the fault's
+# doing. The run's own output is small (-q, --tb=no, -x); this only bounds what stays.
+_OUTPUT_KEPT = 20000
+
+
+def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, detail=None):
     """
-    "pass", "fail" or "error" for the suite in this workspace.
+    "pass", "fail", "error" or "timeout" for the suite in this workspace.
 
     Three outcomes rather than two, because pytest's return codes are not one
-    thing: 0 passed, 1 tests failed, and 2 or more means it could not run the
-    suite at all, usually a collection error. Reading anything non-zero as
-    "the suite noticed" credits a mutant that broke collection as a fault
-    caught, when no assertion ever ran.
+    thing: 0 passed, 1 tests failed, and anything else means it did not run
+    the suite to a result: a collection error (2), a crash (3), a usage error
+    (4), no tests (5) or a signal kill (a negative code). Reading anything
+    non-zero as "the suite noticed" credits a mutant that broke collection as
+    a fault caught, when no assertion ever ran. "error" is only a report that
+    pytest did not finish; `_plant_one` decides whose doing that was.
+
+    For "error", a `detail` dict is given the exit code and the tail of the
+    output, so that decision can read them.
     """
     _drop_bytecode(workspace)
     env, leave_out = pytest_options(env, target.skip)
@@ -733,6 +743,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
                 cwd=workspace,
                 capture_output=True,
                 text=True,
+                errors="replace",
                 env=env,
                 timeout=timeout,
             )
@@ -740,11 +751,110 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None):
             # A fault that makes the code loop forever. cachetools' scoring
             # stopped for good on one, with no time limit and no heartbeat.
             return "timeout"
-        if result.returncode >= 2:
-            return "error"
-        if result.returncode != 0:
+        if result.returncode == 1:
             return "fail"
+        if result.returncode != 0:
+            tail = (
+                (result.stdout or "")[-_OUTPUT_KEPT:] + "\n" + (result.stderr or "")[-_OUTPUT_KEPT:]
+            )
+            if detail is not None:
+                detail.update(code=result.returncode, output=tail)
+            return "error"
     return "pass"
+
+
+# Errors a collection can hit that a change to the code does not cause.
+_ENVIRONMENT_ERRORS = (
+    "OSError",
+    "PermissionError",
+    "FileNotFoundError",
+    "FileExistsError",
+    "BlockingIOError",
+    "ConnectionError",
+    "TimeoutError",
+    "MemoryError",
+    "KeyboardInterrupt",
+)
+
+
+def _modules_of(relative):
+    """The dotted names a file can be imported by: pkg.mod, and mod under src/."""
+    parts = (
+        relative.replace("\\", "/")[: -len(".py")].split("/") if relative.endswith(".py") else []
+    )
+    if parts and parts[-1] == "__init__":
+        parts = parts[:-1]
+    names = [".".join(parts)] if parts else []
+    if len(parts) > 1 and parts[0] in ("src", "lib"):
+        names.append(".".join(parts[1:]))
+    return [n for n in names if n]
+
+
+def _caused_by(planted, relative, code, output):
+    """
+    True when the output ties a pytest error to the planted file.
+
+    Evidence is the planted file's full path in the output (a conftest that
+    failed to import it, a traceback through it), the file imported by its
+    dotted name (`No module named 'pkg.calc'`, `from pkg.calc import`), or, for
+    exit code 2, a collection error that is not about the machine (a file, a
+    permission, memory). pytest prints no file name for a collection error
+    under --tb=no, so that last form is what a fault in imported code usually
+    looks like, and the untouched suite collected without error. No other code
+    is trusted on that: no tests collected (5), a crash (3), a usage error (4)
+    and a signal kill (negative) need a name.
+    """
+
+    def flat(text):
+        return text.replace("\\", "/").lower()
+
+    text = flat(output or "")
+    for path in {os.path.abspath(planted), os.path.realpath(planted)}:
+        if flat(path) in text:
+            return True
+    for name in _modules_of(relative):
+        quoted = re.escape(name.lower())
+        if re.search(r"""['"]%s['"]|\b(from|import) %s\b""" % (quoted, quoted), text):
+            return True
+    if code == 2 and re.search(r"errors? during collection", text):
+        lines = [x for x in text.splitlines() if x.startswith("error ")]
+        return bool(lines) and not any(e.lower() in x for x in lines for e in _ENVIRONMENT_ERRORS)
+    return False
+
+
+class _Unrelated(str):
+    """
+    The verdict for a fault whose run ended in a pytest error the fault did not
+    cause, as far as could be told. It is left out of caught and missed.
+    """
+
+    def __new__(cls, code, reason):
+        self = super().__new__(cls, "unrelated")
+        self.code = code
+        self.reason = reason
+        return self
+
+
+_CODE_MEANING = {
+    2: "collection was interrupted",
+    3: "pytest hit an internal error",
+    4: "pytest was used wrongly or a conftest failed to load",
+    5: "no tests collected",
+}
+
+
+def _unrelated(code, untouched):
+    """The verdict and its reason, from the planted run's code and the untouched rerun's."""
+    said = "pytest exited with code %s" % code
+    if code in _CODE_MEANING:
+        said += " (%s)" % _CODE_MEANING[code]
+    elif code < 0:
+        said += " (it was killed by a signal)"
+    if untouched == "pass":
+        said += "; the cause was not the planted change"
+    else:
+        said += "; the untouched code did not pass either (%s)" % untouched
+    return _Unrelated(code, said)
 
 
 def _import_roots(target):
@@ -1210,6 +1320,7 @@ def _score_once(
     candidates = candidates + theirs
 
     caught, missed, unscorable, import_broken = [], [], 0, 0
+    unrelated = []
     with tempfile.TemporaryDirectory() as tmp:
         workspace = _workspace(target, tmp, code_root)
 
@@ -1313,14 +1424,27 @@ def _score_once(
             if verdict is None:
                 unscorable += 1
                 continue
+            if verdict == "unrelated":
+                unrelated.append(
+                    {
+                        "file": os.path.basename(path),
+                        "family": family,
+                        "change": described,
+                        "path": path,
+                        "exit_code": verdict.code,
+                        "reason": verdict.reason,
+                    }
+                )
+                continue
             if verdict == "timeout":
                 # Counted as caught, as mutation testing does: the suite did
                 # not pass with the fault in. Said in the result, not hidden.
                 timed_out += 1
             if verdict == "error":
-                # pytest could not collect the tests: the fault is in code that
-                # runs when the package is imported, so every test run fails with
-                # it in. The suite passed untouched, so this is the fault's doing.
+                # pytest could not collect the tests, and its output tied that to
+                # the planted file (see _caused_by): the fault is in code that runs
+                # when the package is imported, so every test run fails with it in.
+                # The suite passed untouched, so this is the fault's doing.
                 # Counted as caught, as a timeout is, and said apart in the result
                 # because no assertion ran.
                 import_broken += 1
@@ -1360,6 +1484,7 @@ def _score_once(
         "missed": missed,
         "unscorable": unscorable,
         "import_broken": import_broken,
+        "unrelated": unrelated,
         "total": len(caught) + len(missed),
         "generated": target.task_id is not None,
         "unreached": never_ran,
@@ -1411,7 +1536,20 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
     try:
         with open(planted, "w", encoding=encoding, newline=newline) as handle:
             handle.write(mutant)
-        return _suite_verdict(workspace, target, env, timeout=fault_timeout)
+        detail = {}
+        verdict = _suite_verdict(workspace, target, env, timeout=fault_timeout, detail=detail)
+        if verdict != "error" or _caused_by(
+            planted, relative, detail.get("code"), detail.get("output")
+        ):
+            return verdict
+        code = detail.get("code", 2)
+        # pytest did not finish and nothing ties that to the planted file. Run the
+        # suite once more on the untouched file, in this same copy, to say whether
+        # the suite fails there too. Either way the fault is not scored: nothing
+        # shows the tests had a chance to notice it.
+        shutil.copy2(path, planted)
+        again = _suite_verdict(workspace, target, env, timeout=fault_timeout)
+        return _unrelated(code, again)
     finally:
         shutil.copy2(path, planted)
 
@@ -1439,7 +1577,7 @@ def _yours(candidates):
 
 
 def _caught(verdict):
-    return verdict is not None and verdict != "pass"
+    return verdict is not None and verdict not in ("pass", "unrelated")
 
 
 def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
@@ -1776,6 +1914,26 @@ def import_broken_note(count):
     )
 
 
+def _unrelated_summary(result):
+    """(how many, their exit codes) for the faults left out as unrelated."""
+    left = result.get("unrelated") or []
+    return len(left), [u["exit_code"] for u in left]
+
+
+def unrelated_note(count, codes):
+    """
+    One sentence for faults left out because pytest failed for a reason that
+    was not the planted change, or "" when there were none.
+    """
+    if not count:
+        return ""
+    return (
+        f"{count} {'fault was' if count == 1 else 'faults were'} left out because pytest "
+        f"failed for a reason unrelated to the change (exit codes "
+        f"{', '.join(str(c) for c in sorted(set(codes)))}): in neither count above."
+    )
+
+
 def unscorable_note(unscorable, attempted):
     """One sentence for faults that could not be written or run, in neither count."""
     if not unscorable or not attempted:
@@ -1890,6 +2048,8 @@ def render(result, gaps):
             lines += [import_broken_note(result["import_broken"]), ""]
         if result.get("unscorable"):
             lines += [unscorable_note(result["unscorable"], result.get("attempted")), ""]
+        if result.get("unrelated"):
+            lines += [unrelated_note(*_unrelated_summary(result)), ""]
         if result.get("skipped"):
             lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
@@ -2458,6 +2618,8 @@ def run(
         print(f"[{task_id}] {import_broken_note(result['import_broken'])}")
     if total and result.get("unscorable"):
         print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
+    if result.get("unrelated"):
+        print(f"[{task_id}] {unrelated_note(*_unrelated_summary(result))}")
     # Not with --changed-since: the command already said how many of the
     # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))

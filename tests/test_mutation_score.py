@@ -244,35 +244,33 @@ def test_a_mutant_never_reaches_the_real_file(tmp_path, monkeypatch):
     )
 
 
-def test_a_suite_that_cannot_run_is_not_credited_with_catching_anything(tmp_path, monkeypatch):
+def test_a_suite_that_cannot_run_is_not_credited_with_catching_anything(tmp_path):
     """
     pytest returns 2 when it cannot collect: with a fault in, the tests cannot pass.
 
-    The suite passed untouched, so a collection failure is the fault's doing. It is
-    counted as caught, as a timeout is, and said apart because no assertion ran.
-    Before this it was counted as neither, so a run could plant 708 faults and
-    report 616.
+    When the output shows a collection error, the suite passed untouched, so it is
+    the fault's doing: counted as caught, as a timeout is, and said apart because
+    no assertion ran. An error with no such evidence is left out of both counts
+    instead (see tests/test_suite_errors.py). Before this it was counted as
+    neither, so a run could plant 708 faults and report 616.
     """
-    code = tmp_path / "T"
-    code.mkdir()
-    io.open(str(code / "impl.py"), "w", encoding="utf-8").write(SOURCE)
+    (tmp_path / "pyproject.toml").write_text("", encoding="utf-8")
+    (tmp_path / "impl.py").write_text(
+        "TABLE = {1: 'one'}\nNAME = TABLE[0 + 1]\n\n\ndef f(x):\n    return x\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_impl.py").write_text(
+        "from impl import f\n\n\ndef test_f():\n    assert f(1) == 1\n", encoding="utf-8"
+    )
+    target = ms.from_paths(str(tmp_path / "impl.py"), str(tmp_path / "tests"))
 
-    (tmp_path / "ws" / ms.CODE_ROOT / "T").mkdir(parents=True)
-
-    monkeypatch.setattr(ms, "suite_dirs", lambda task_id, root=None: ["tests"])
-    monkeypatch.setattr(ms, "_workspace", lambda *a, **k: str(tmp_path / "ws"))
-    # The baseline passes on untouched code; every mutant then makes pytest
-    # fail to collect at all, which is the case under test.
-    monkeypatch.setattr(ms, "_suite_passes", lambda *a, **k: True)
-    monkeypatch.setattr(ms, "_suite_verdict", lambda *a, **k: "error")
-    monkeypatch.setattr(ms.shutil, "copy2", lambda *a, **k: None)
-    monkeypatch.setattr(ms, "open", io.open, raising=False)
-
-    result = ms.score("T", mutants=3, seed=5, code_root=str(tmp_path))
+    result = ms.score(target, mutants=3, seed=5)
 
     assert result["missed"] == [] and result["caught"]
     assert result["import_broken"] == len(result["caught"])
     assert result["unscorable"] == 0
+    assert result["unrelated"] == []
 
 
 def test_the_real_suite_runner_reads_pytest_s_three_outcomes(tmp_path, monkeypatch):
