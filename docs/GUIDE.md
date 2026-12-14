@@ -26,9 +26,10 @@ detail, the data, running, output, configuration, CI and the feature list. The
   agent wrote, and counts them apart from the score. The file's replacements
   are code that gets run. See
   [Faults of your own](EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults).
-- `--score-kinds arguments,none,strings` (or `all`) also plants three more kinds
-  of fault: a call made without one of its arguments, a value replaced by `None`,
-  and a string's text changed. They are off by default, because adding them
+- `--score-kinds arguments,none,strings,loops` (or `all`) also plants four more
+  kinds of fault: a call made without one of its arguments, a value replaced by
+  `None`, a string's text changed, and a `break` swapped for a `continue` or the
+  reverse. They are off by default, because adding them
   changes which faults a seed picks and so every score taken before. Each leaves
   out the changes that proved to be noise: an argument equal to its default,
   logging and `print` calls, `super().__init__`, messages in `raise`, f-strings,

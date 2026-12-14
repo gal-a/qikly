@@ -106,14 +106,15 @@ def _reads_as(name):
 
 FAMILIES = ("arithmetic", "validation")
 
-# Three more kinds of fault, planted only when asked for (`--score-kinds`), because a
+# More kinds of fault, planted only when asked for (`--score-kinds`), because a
 # default family would reorder the seeded sample and move every score made before it.
 # A blind judging of mutmut's survivors found each worth a different amount, so each
 # keeps the changes judged to matter and leaves out the ones that did not:
 #   arguments  an argument dropped from a call
 #   none       a value replaced by None
 #   strings    a string's text changed
-EXTRA_FAMILIES = ("arguments", "none", "strings")
+#   loops      a break swapped for a continue, or the reverse
+EXTRA_FAMILIES = ("arguments", "none", "strings", "loops")
 
 _LOG_ATTRS = frozenset(
     (
@@ -741,6 +742,16 @@ class _Mutator(ast.NodeTransformer):
         ):
             if self._hit("return value replaced by None", node):
                 return ast.copy_location(ast.Return(value=ast.Constant(value=None)), node)
+        return node
+
+    def visit_Break(self, node):
+        if self.family == "loops" and self._hit("break became continue", node):
+            return ast.copy_location(ast.Continue(), node)
+        return node
+
+    def visit_Continue(self, node):
+        if self.family == "loops" and self._hit("continue became break", node):
+            return ast.copy_location(ast.Break(), node)
         return node
 
 
