@@ -212,8 +212,11 @@ def tally(planted, verdicts, refused):
             # pytest failed and nothing tied it to this fault: no evidence either way.
             block["unrelated"].append({**item, "exit_code": verdict.code, "reason": verdict.reason})
         elif verdict == "error":
-            # No test ran against it, so it is not evidence about the tests.
+            # pytest could not run the tests and the planted change is why (the
+            # output names it, or the untouched run passed). Caught, as in the
+            # built-in tally, and listed in no_import to say no assertion noticed it.
             block["no_import"].append(item)
+            block["caught"].append(item)
         else:
             block["timed_out"] += verdict == "timeout"
             block["caught"].append(item)
@@ -233,8 +236,8 @@ def headline(block):
         said += f" {block['timed_out']} of the caught ran past the time limit."
     if block["no_import"]:
         said += (
-            f" {len(block['no_import'])} stopped the tests from loading, so "
-            f"{'it counts' if len(block['no_import']) == 1 else 'they count'} as neither."
+            f" {len(block['no_import'])} of the caught stopped the tests from loading, "
+            f"so no assertion noticed {'it' if len(block['no_import']) == 1 else 'them'}."
         )
     if block["unrelated"]:
         said += (
@@ -259,7 +262,6 @@ def report_lines(block, never_ran=()):
     ]
     for title, key in (
         ("Missed", "missed"),
-        ("Stopped the tests from loading", "no_import"),
         ("Left out, pytest failed for another reason", "unrelated"),
         ("Caught", "caught"),
     ):

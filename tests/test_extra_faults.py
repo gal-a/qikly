@@ -195,8 +195,8 @@ def test_scored_apart_and_the_built_in_score_does_not_move(project):
     done = qikly(project, *SCORE, "--extra-faults", "faults.jsonl")
     assert done.returncode == 0, done.stdout + done.stderr
     assert before in done.stdout
-    assert "Your extra faults: 2 of 3 caught, 1 missed." in done.stdout
-    assert "1 stopped the tests from loading" in done.stdout
+    assert "Your extra faults: 3 of 4 caught, 1 missed." in done.stdout
+    assert "1 of the caught stopped the tests from loading" in done.stdout
     assert "line 5 of the faults file is not one JSON object" in done.stdout
     text = report(project)
     assert "## Your extra faults" in text and "a zero rate costs one" in text

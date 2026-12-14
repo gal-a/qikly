@@ -795,8 +795,9 @@ def _caused_by(planted, relative, code, output):
     True when the output ties a pytest error to the planted file.
 
     Evidence is the planted file's full path in the output (a conftest that
-    failed to import it, a traceback through it), the file imported by its
-    dotted name (`No module named 'pkg.calc'`, `from pkg.calc import`), or, for
+    failed to import it, a traceback through it), its path relative to the
+    project (a conftest traceback prints it that way, with either slash), the
+    file imported by its dotted name (`No module named 'pkg.calc'`, `from pkg.calc import`), or, for
     exit code 2, a collection error that is not about the machine (a file, a
     permission, memory). pytest prints no file name for a collection error
     under --tb=no, so that last form is what a fault in imported code usually
@@ -812,6 +813,9 @@ def _caused_by(planted, relative, code, output):
     for path in {os.path.abspath(planted), os.path.realpath(planted)}:
         if flat(path) in text:
             return True
+    rel = flat(relative)
+    if rel and re.search(r"(?<![\w./-])%s(?!\w)" % re.escape(rel), text):
+        return True
     for name in _modules_of(relative):
         quoted = re.escape(name.lower())
         if re.search(r"""['"]%s['"]|\b(from|import) %s\b""" % (quoted, quoted), text):
@@ -844,16 +848,19 @@ _CODE_MEANING = {
 
 
 def _unrelated(code, untouched):
-    """The verdict and its reason, from the planted run's code and the untouched rerun's."""
+    """
+    The verdict and its reason, from the planted run's code and the untouched
+    rerun's verdict. Used only when the rerun did not pass.
+    """
     said = "pytest exited with code %s" % code
     if code in _CODE_MEANING:
         said += " (%s)" % _CODE_MEANING[code]
     elif code < 0:
         said += " (it was killed by a signal)"
-    if untouched == "pass":
-        said += "; the cause was not the planted change"
-    else:
-        said += "; the untouched code did not pass either (%s)" % untouched
+    said += (
+        "; the untouched code did not pass either (%s), so the planted change is not shown to be the cause"
+        % (untouched)
+    )
     return _Unrelated(code, said)
 
 
@@ -1543,12 +1550,16 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
         ):
             return verdict
         code = detail.get("code", 2)
-        # pytest did not finish and nothing ties that to the planted file. Run the
-        # suite once more on the untouched file, in this same copy, to say whether
-        # the suite fails there too. Either way the fault is not scored: nothing
-        # shows the tests had a chance to notice it.
+        # pytest did not finish and the output does not name the planted file. Run
+        # the suite once more on the untouched file, in this same copy. If that
+        # passes, the planted change is what stopped pytest (an error raised
+        # without naming the file, or a crash), so the verdict stands. If the
+        # untouched run fails too, nothing shows the change caused it, and the
+        # fault is left out of both counts.
         shutil.copy2(path, planted)
         again = _suite_verdict(workspace, target, env, timeout=fault_timeout)
+        if again == "pass":
+            return verdict
         return _unrelated(code, again)
     finally:
         shutil.copy2(path, planted)
