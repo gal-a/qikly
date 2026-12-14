@@ -260,3 +260,16 @@ def test_the_report_and_json_name_the_left_out_faults(tmp_path, monkeypatch):
     assert ms.unrelated_note(3, [5, 5, 4]).startswith("3 faults were left out")
     assert "exit codes 5" in note
     assert ms.unrelated_note(0, []) == ""
+
+
+def test_json_reports_the_left_out_faults_and_does_not_score_them(tmp_path, monkeypatch):
+    from qikly import score_output
+
+    result = _score(_trip(tmp_path, monkeypatch, "exit5", flag=True))
+    assert result["unrelated"] and not result["caught"]
+    document = score_output.build({"result": result}, 0, None, None, str(tmp_path))
+    assert document["schema"] == 1
+    assert document["status"] == "not_scored" and document["reason"]
+    assert document["caught"] == 0
+    assert document["unrelated_failures"] == len(result["unrelated"])
+    assert document["unrelated_exit_codes"] == [5]
