@@ -370,3 +370,12 @@ def test_the_pr_workflow_asks_for_the_least_permission_it_needs():
     ) as handle:
         workflow = yaml.safe_load(handle)
     assert workflow["permissions"] == {"contents": "read", "pull-requests": "write"}
+
+
+def test_a_field_with_a_null_name_is_skipped_not_a_crash():
+    criteria, where = jira.parse_issue(
+        _issue("No criteria here.", {"customfield_10042": "- one\n- two"}),
+        {"customfield_10042": None},
+    )
+    assert criteria == []
+    assert where == "nowhere"
