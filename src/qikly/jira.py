@@ -125,7 +125,7 @@ def adf_to_text(value: object) -> str:
 
 
 def parse_issue(
-    payload: Mapping[str, Any] | None, field_names: Mapping[str, str] | None = None
+    payload: Mapping[str, Any] | None, field_names: Mapping[str, str | None] | None = None
 ) -> tuple[list[str], str]:
     """
     Acceptance criteria from a Jira issue payload. Pure: no network.
@@ -141,7 +141,7 @@ def parse_issue(
     for field_id, value in fields.items():
         if not value:
             continue
-        human = (field_names or {}).get(field_id, "")
+        human = (field_names or {}).get(field_id) or ""  # null name (#146): skip it
         if human.strip().lower() in CRITERIA_FIELD_NAMES:
             found = parse_criteria(adf_to_text(value))
             if found:
@@ -196,7 +196,7 @@ def fetch_issue(
     issue = _get(f"{base_url}/rest/api/3/issue/{issue_key}", email, token)
     try:
         fields = {
-            f["id"]: f.get("name", "") for f in _get(f"{base_url}/rest/api/3/field", email, token)
+            f["id"]: f.get("name") or "" for f in _get(f"{base_url}/rest/api/3/field", email, token)
         }
     except (urllib.error.URLError, ValueError, KeyError, TypeError):
         # Field names are an optimisation, not a requirement. Without them the

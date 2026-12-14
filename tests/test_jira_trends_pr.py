@@ -50,6 +50,16 @@ def test_a_named_field_wins_over_the_description():
     assert where == "Acceptance Criteria"
 
 
+def test_a_field_with_a_null_name_is_skipped_and_the_description_is_read():
+    """Jira can return "name": null for a field (#146); it must not crash."""
+    criteria, where = jira.parse_issue(
+        _issue("Acceptance criteria:\n- a", {"customfield_10042": "- not this"}),
+        {"customfield_10042": None},
+    )
+    assert criteria == ["a"]
+    assert where == "description"
+
+
 def test_a_custom_field_id_is_never_guessed_at():
     """
     Field ids differ per Jira instance, so a hardcoded customfield_10038 is
