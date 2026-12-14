@@ -542,6 +542,11 @@ _HEADLINE_RE = re.compile(
     r"\[(?P<label>[^\]]+)\] (?P<missed>\d+) of (?P<planted>\d+) planted faults "
     r"missed \((?P<percent>\d+)%\), (?P<caught>\d+) caught"
 )
+# The line `--score` prints when its faults were a random sample it can speak
+# for: its own line, so the headline pattern above stays as it was.
+_BOUND_RE = re.compile(
+    r"^\[[^\]]+\] (?P<sentence>Of all \d+ possible faults of these kinds .+)$", re.M
+)
 _REPORT_RE = re.compile(r"what it missed, one line each: (?P<path>.+?)\s*$", re.M)
 _QUESTIONS_RE = re.compile(r"(?P<n>\d+) questions? your tests leave open")
 _BANNER_RE = re.compile(r"^qikly \d")
@@ -656,6 +661,9 @@ def score_result(score_id):
         if report and "qikly-suite-score" in re.split(r"[\\/]", report.group("path")):
             out["report_path"] = report.group("path")
             out["missed_faults"] = _missed_faults(report.group("path"))[:MAX_MISSED_LINES]
+        bound = _BOUND_RE.search(log)
+        if bound:
+            out["missed_bound"] = bound.group("sentence").strip()
         questions = _QUESTIONS_RE.search(log)
         out["open_questions"] = int(questions.group("n")) if questions else 0
         return out

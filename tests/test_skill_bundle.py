@@ -303,6 +303,8 @@ SKILL_BODY_HASHES = {
     "0.3.18": "7480d3c98e940ec43b0fac2a82997fe50bf561fac9597cb43ffe2bfc57471995",
     # 0.3.19 says --extra-faults needs 0.7.0.
     "0.3.19": "c6e6206dba3afd8ad9f9d19d5931ef08bd2065ddc2a6e0dd1f51492f096f0594",
+    # 0.3.20 says what the bound on a sampled score is, and when not to quote it.
+    "0.3.20": "4a86147d22104b18199694356b9e15b5836a90415c77c21dc7f95b7904b5e054",
 }
 
 

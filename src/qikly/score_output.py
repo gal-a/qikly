@@ -104,6 +104,11 @@ def build(record, exit_code, since, limit, here, provenance=None):
         }
         for q in (result.get("questions") or [] if scored else [])
     ]
+    from qikly.mutation_score import bound_sentence, missed_share
+
+    bound = missed_share(result) if scored else None
+    if bound:
+        bound["statement"] = bound_sentence(result)
     document = {
         "schema": SCHEMA,
         "qikly_version": __version__,
@@ -138,6 +143,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "files": files,
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
+        "missed_bound": bound,
         "misses": misses,
         "questions": questions,
         "command": record.get("command"),
@@ -218,6 +224,8 @@ def _sample_lines(document):
     planted, possible = document.get("attempted") or 0, document.get("possible") or 0
     left_out = document.get("skipped") or 0
     out = []
+    if (document.get("missed_bound") or {}).get("statement"):
+        out += ["", document["missed_bound"]["statement"]]
     if document.get("kinds"):
         out += [
             "",
