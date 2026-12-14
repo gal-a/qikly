@@ -70,7 +70,7 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 REPO_RE = re.compile(r"^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 REQUIREMENT_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(==[A-Za-z0-9._+!-]+)?$")
-KINDS_RE = re.compile(r"^(all|none|arguments|strings)(,(none|arguments|strings))*$")
+KINDS_RE = re.compile(r"^(all|none|arguments|strings|loops)(,(none|arguments|strings|loops))*$")
 ALLOWED_INSTALL = (["-e", "."], ["."])
 
 # Things a library on the list should not need. A hit is a warning for a person to read, not a verdict.

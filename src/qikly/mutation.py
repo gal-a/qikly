@@ -113,7 +113,8 @@ FAMILIES = ("arithmetic", "validation")
 #   arguments  an argument dropped from a call
 #   none       a value replaced by None
 #   strings    a string's text changed
-#   loops      a break swapped for a continue, or the reverse
+#   loops      a break swapped for a continue, or the reverse (added later, not
+#              part of that judging, and with nothing left out)
 EXTRA_FAMILIES = ("arguments", "none", "strings", "loops")
 
 _LOG_ATTRS = frozenset(

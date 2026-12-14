@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-The three opt-in kinds of fault (`--score-kinds`): arguments removed, values
-replaced by None, and string text changed.
+The four opt-in kinds of fault (`--score-kinds`): arguments removed, values
+replaced by None, string text changed, and break and continue swapped.
 
 They are off by default because a default family would reorder the seeded sample
 and move every score taken before it, so the first thing pinned here is that the
@@ -270,9 +270,32 @@ def test_loops_swaps_a_break_for_a_continue_and_back():
         "break became continue, line 4",
         "continue became break, line 5",
     ]
+    # The label alone passes even when the statement is not swapped.
+    swapped = []
     for i in range(m.count_sites(source, "loops")):
         mutated, _ = m.make_mutant(source, i, "loops")
-        ast.parse(mutated)
+        tree = ast.parse(mutated)
+        swapped.append(
+            [type(n).__name__ for n in ast.walk(tree) if isinstance(n, (ast.Break, ast.Continue))]
+        )
+    assert swapped == [["Continue", "Continue"], ["Break", "Break"]]
+
+
+def test_loops_questions_name_the_statement_not_an_inverted_condition():
+    # "break became continue" also matches the generic "X became Y" swap, whose
+    # question talks about an inverted condition; the loops questions come first.
+    assert "`break` is a `continue`" in score_questions.ask("break became continue")
+    assert "`continue` is a `break`" in score_questions.ask("continue became break")
+
+
+def test_loops_is_planted_only_when_asked_for():
+    # Through `sites`, which keeps only the kinds in EXTRA_FAMILIES: the swap
+    # test above calls make_mutant directly and passes without that entry.
+    source = "def f(xs):\n    for x in xs:\n        if x:\n            break\n"
+    assert not [s for s in ms.sites(source) if s[0] == "loops"]
+    assert [s[2] for s in ms.sites(source, None, ("loops",)) if s[0] == "loops"] == [
+        "break became continue, line 4"
+    ]
 
 
 def test_loops_leaves_a_line_with_no_loop_control_alone():
