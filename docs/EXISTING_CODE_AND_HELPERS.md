@@ -118,7 +118,7 @@ The file has one JSON object per line:
   limit of 200 faults.
 - Your faults are counted apart. The built-in score is the same with the file or
   without it, and `--max-missed` does not count yours.
-- A fault that stops the tests from loading counts as neither caught nor missed.
+- A fault that stops the tests from loading counts as caught, as the built-in faults do, and the report says how many of the caught faults did so. If pytest fails for a reason the change did not cause, the fault is left out of both counts.
 - Not yet combined with `--changed-since` or `--json`.
 
 **The replacements are code that gets run**, as your tests are. Read a file you
