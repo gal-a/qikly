@@ -230,6 +230,10 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "Yhonatangayer/shroom",
             "markusand/utoml",
             "podhmo/python-node-semver",
+            "kedder/ofxstatement-iso20022",
+            "iw4p/partialjson",
+            "dajiaji/python-cwt",
+            "idlesign/vininfo",
         }
         wrong = sorted(
             {
