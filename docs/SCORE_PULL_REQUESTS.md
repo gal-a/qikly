@@ -109,7 +109,8 @@ prints a `not_scored` document with the reason.
 | `status` | `scored`, `nothing_changed` or `not_scored` |
 | `reason` | Why there is no score, otherwise `null` |
 | `planted`, `caught`, `missed` | Counts of faults |
-| `import_broken` | How many of the caught faults stopped pytest from collecting the tests, so no assertion noticed them. They count as caught |
+| `import_broken` | How many of the caught faults stopped pytest from collecting the tests, so no assertion noticed them. They count as caught. qikly counts a fault here when pytest's output names the planted file, or when pytest ended in an error with the fault in and passed on the untouched code |
+| `unrelated_failures`, `unrelated_exit_codes` | How many faults were left out of `caught` and `missed` because pytest ended in an error (any exit code but 0 or 1, or a signal kill) that the output did not tie to the planted file and that the untouched code showed too (qikly runs the suite once more on the untouched file), and the exit codes seen. Added later; `schema` stays `1`. They are not in `unscorable`, which still means a fault that could not be written |
 | `kinds` | The extra kinds of fault chosen with `--score-kinds`: `arguments`, `none` and `strings`, in that order (`all` chooses all three); empty without it. Compare only scores taken with the same kinds |
 | `possible`, `attempted`, `skipped` | How many faults could be planted, how many were attempted (fewer than `possible` is a sample), and how many were left out because the code marks them to skip |
 | `misses` | `file`, `line`, `change` and `family` for each. When the same change is on one line more than once, also `column`: where the changed part starts (for an operator, its right-hand side), with `column_line` if that is a later line of the statement |

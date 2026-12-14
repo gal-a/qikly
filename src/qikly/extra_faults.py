@@ -196,14 +196,27 @@ def refusal_lines(refused, shown=5):
 
 def tally(planted, verdicts, refused):
     """The result's own block, apart from the built-in counts."""
-    block = {"caught": [], "missed": [], "no_import": [], "timed_out": 0, "refused": refused}
+    block = {
+        "caught": [],
+        "missed": [],
+        "no_import": [],
+        "unrelated": [],
+        "timed_out": 0,
+        "refused": refused,
+    }
     for (path, relative, _, _, _, described), verdict in zip(planted, verdicts):
         item = {"file": os.path.basename(path), "relative": relative, **described}
         if verdict == "pass":
             block["missed"].append(item)
+        elif verdict == "unrelated":
+            # pytest failed and nothing tied it to this fault: no evidence either way.
+            block["unrelated"].append({**item, "exit_code": verdict.code, "reason": verdict.reason})
         elif verdict == "error":
-            # No test ran against it, so it is not evidence about the tests.
+            # pytest could not run the tests and the planted change is why (the
+            # output names it, or the untouched run passed). Caught, as in the
+            # built-in tally, and listed in no_import to say no assertion noticed it.
             block["no_import"].append(item)
+            block["caught"].append(item)
         else:
             block["timed_out"] += verdict == "timeout"
             block["caught"].append(item)
@@ -223,8 +236,13 @@ def headline(block):
         said += f" {block['timed_out']} of the caught ran past the time limit."
     if block["no_import"]:
         said += (
-            f" {len(block['no_import'])} stopped the tests from loading, so "
-            f"{'it counts' if len(block['no_import']) == 1 else 'they count'} as neither."
+            f" {len(block['no_import'])} of the caught stopped the tests from loading, "
+            f"so no assertion noticed {'it' if len(block['no_import']) == 1 else 'them'}."
+        )
+    if block["unrelated"]:
+        said += (
+            f" {len(block['unrelated'])} left out because pytest failed for a reason "
+            f"unrelated to the change."
         )
     if block["refused"]:
         said += f" {len(block['refused'])} refused."
@@ -244,7 +262,7 @@ def report_lines(block, never_ran=()):
     ]
     for title, key in (
         ("Missed", "missed"),
-        ("Stopped the tests from loading", "no_import"),
+        ("Left out, pytest failed for another reason", "unrelated"),
         ("Caught", "caught"),
     ):
         if not block[key]:
@@ -257,6 +275,8 @@ def report_lines(block, never_ran=()):
                 else ""
             )
             lines.append(f"{number}. `{item['file']}`, line {item['line']}: {item['why']}{note}")
+            if key == "unrelated":
+                lines[-1] += f" ({item['reason']})"
         lines.append("")
     if block["refused"]:
         lines += ["### Refused", ""]

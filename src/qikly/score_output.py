@@ -59,6 +59,10 @@ def build(record, exit_code, since, limit, here, provenance=None):
             else "The tests do not pass on the untouched code. Run them with pytest "
             "to see what fails."
             if result and not result.get("baseline")
+            else "Every planted fault ended in a pytest error that the change did not cause "
+            "(exit codes %s), so none could be scored."
+            % ", ".join(str(c) for c in sorted({u["exit_code"] for u in result["unrelated"]}))
+            if result and result.get("unrelated")
             else "No fault could be planted and run. The log says why."
         )
     scored = status == "scored"
@@ -118,6 +122,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "missed": len(misses),
         "unscorable": result.get("unscorable", 0),
         "import_broken": result.get("import_broken", 0),
+        "unrelated_failures": len(result.get("unrelated") or []),
+        "unrelated_exit_codes": sorted({u["exit_code"] for u in result.get("unrelated") or []}),
         "kinds": list(result.get("kinds") or []) if scored else [],
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
@@ -233,6 +239,11 @@ def _sample_lines(document):
             f"{stopped} of the {planted} planted faults could not be run, so they are in "
             f"neither count.",
         ]
+    lost = document.get("unrelated_failures") or 0
+    if lost:
+        from qikly.mutation_score import unrelated_note
+
+        out += ["", unrelated_note(lost, document.get("unrelated_exit_codes") or [])]
     if left_out:
         out += [
             "",
