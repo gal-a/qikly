@@ -125,7 +125,7 @@ def adf_to_text(value: object) -> str:
 
 
 def parse_issue(
-    payload: Mapping[str, Any] | None, field_names: Mapping[str, str] | None = None
+    payload: Mapping[str, Any] | None, field_names: Mapping[str, str | None] | None = None
 ) -> tuple[list[str], str]:
     """
     Acceptance criteria from a Jira issue payload. Pure: no network.
@@ -141,7 +141,7 @@ def parse_issue(
     for field_id, value in fields.items():
         if not value:
             continue
-        human = (field_names or {}).get(field_id, "")
+        human = (field_names or {}).get(field_id) or ""  # a field can have a null name (#146); skip it, don't crash
         if human.strip().lower() in CRITERIA_FIELD_NAMES:
             found = parse_criteria(adf_to_text(value))
             if found:
