@@ -196,7 +196,7 @@ def fetch_issue(
     issue = _get(f"{base_url}/rest/api/3/issue/{issue_key}", email, token)
     try:
         fields = {
-            f["id"]: f.get("name", "") for f in _get(f"{base_url}/rest/api/3/field", email, token)
+            f["id"]: f.get("name") or "" for f in _get(f"{base_url}/rest/api/3/field", email, token)
         }
     except (urllib.error.URLError, ValueError, KeyError, TypeError):
         # Field names are an optimisation, not a requirement. Without them the
