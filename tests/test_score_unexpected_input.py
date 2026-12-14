@@ -109,7 +109,9 @@ def test_the_scoring_run_has_its_own_limit(here, monkeypatch, capsys):
         "import time\nfrom calc import rate\n\ndef test_r():\n    time.sleep(600)\n"
     )
     assert cli._do_score_suite(None, 2, 0, code="calc.py") == 1
-    assert "did not finish within 3 seconds" in capsys.readouterr().out
+    out = capsys.readouterr()
+    assert "did not finish within 3 seconds" in out.err
+    assert "did not finish within 3 seconds" not in out.out
 
 
 def test_a_syntax_error_is_one_line_not_a_traceback(here, capsys):
