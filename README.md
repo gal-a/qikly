@@ -59,6 +59,7 @@ It also surfaced 4 real problems; 2 are fixed so far.
 **Before you start**, three things:
 
 1. **Install qikly**: `pip install --upgrade qikly`.
+   [What it installs](https://github.com/gal-a/qikly/blob/main/docs/DEPENDENCIES.md): four packages.
 2. **Set one API key**, for steps 2 and 3: Google Gemini (free tier, no card),
    Anthropic or OpenAI. In the terminal you will run qikly from:
 
