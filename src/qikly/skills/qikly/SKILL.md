@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.3.20
+  version: 0.3.21
   requires: qikly >= 0.6.8
 ---
 
@@ -386,7 +386,7 @@ yet.
 | `qikly --score-suite --tasks X` | free, and slow | after a run converges, to find what the suite would not have noticed. It plants one fault at a time in the code and reports which ones the tests missed. Free because every fault is an edit to the code's syntax tree and no model is asked anything; slow because each fault means running your whole suite again |
 | `qikly --score PATH --with-tests PATH` | free, and slow | **for a suite qikly did not write**, which is what somebody already has before they have anything else. Point it at a module or package and the tests for it, and it reports which planted faults the tests did not notice, with a question for the user about each, which `--scaffold` then writes into the task file. No task file, no run, no model call. The report lands in `qikly-suite-score/` in the directory they ran it from. With a sample it also prints the most the tests miss of all possible faults, at 95% confidence (needs qikly 0.7.1 or later): quote it only with its whole sentence, and after adding tests for the missed faults score again with a new `--score-seed` before quoting it. |
 | `qikly --score PATH --with-tests PATH --changed-since origin/main` | free | on a branch or pull request: plants faults only on the changed lines. Needs qikly 0.6.8 or later. `--json` gives the result as data and `--max-missed N` exits 3 above N misses |
-| `qikly --score PATH --with-tests PATH --score-kinds all` | free, and slower | when the user wants more kinds of fault: an argument removed, a value replaced by `None`, a string's text changed (or name some of `arguments,none,strings`). Needs qikly 0.6.9 or later. The score is not comparable with a default one, and string changes are the noisiest kind |
+| `qikly --score PATH --with-tests PATH --score-kinds all` | free, and slower | when the user wants more kinds of fault: an argument removed, a value replaced by `None`, a string's text changed, or a `break` swapped for a `continue` (or name some of `arguments,none,strings,loops`). Needs qikly 0.6.9 or later, and 0.7.1 for `loops`. The score is not comparable with a default one, and string changes are the noisiest kind |
 | `qikly --score PATH --with-tests PATH --score-exhaustive` | free, and slowest | to plant every possible fault instead of a sample. Needs qikly 0.6.9 or later. Not combined with `--score-mutants` |
 | `qikly --score PATH --with-tests PATH --extra-faults FILE` | free, and slow | to try faults the mechanical ones cannot make (wrong variable, wrong unit, wrong order). You write the file, one JSON object per line with `file`, `original` (found exactly once), `replacement` and `why`, without editing the code itself. Prefer small realistic mistakes, skip changes that behave the same, and show the user the file before running it, because the replacements are executed. Needs qikly 0.7.0 or later |
 | `qikly --bad-inputs target=M:F seeds=PATH` | free | to see which small edits to a valid input (a control character, a deleted bracket, a leading zero) the code still accepts, or give a YAML config file with the same keys. Accepting an edited input is not a bug by itself: add `reference=M:F`, a trusted implementation of the same rules, and only what it rejects and the code accepts is listed, as candidates to check by hand. No task file, no model call |

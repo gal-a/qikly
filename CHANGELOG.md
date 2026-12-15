@@ -4,7 +4,9 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
-## Unreleased
+## 0.7.1
+
+> A bound on what a sampled score misses, a `loops` kind of fault, and fixes to how a score is counted.
 
 ### Added
 - **A sampled `--score` says the most the tests miss of all possible faults.** With a random sample, the score now adds one sentence such as "Of all 180 possible faults of these kinds in parser.py, these tests miss at most 4.9%, at 95% confidence": an exact one-sided upper bound (Clopper-Pearson) from the planted and missed counts. It is in the console, the report, the pull request comment, and `--json` (a new `missed_bound` field, schema still 1). The MCP score result does not carry it yet: `qikly_score` cannot take a new seed, which the sentence tells a reader to use. It is left out when every possible fault was planted, when a fault could not be run, and when every fault was missed, and it never changes an exit code or a count. After adding tests for the missed faults, score again with a new `--score-seed` before quoting it.
@@ -20,6 +22,7 @@ packaging tools would read as `1.1`.
 - **A Jira field with a null name no longer crashes the import.** Jira can send `"name": null` for a field; `parse_issue` then failed on it. Such a field is now skipped and the description is read instead. Contributed by @haseemajaz in #150, closing #146. Thank you!
 
 ### Changed
+- **A page lists what `pip install qikly` installs.** `docs/DEPENDENCIES.md` names the four required packages, the optional extras for OpenAI, Anthropic and the MCP server, and what leaves your machine; the README links to it.
 - **Six more modules are typed.** `approval.py`, `code_identity.py`, `console.py`, `criteria_compare.py`, `forecast.py` and `pr_comment.py` have annotations and are checked with ty (#131 and #133, closing #107). Contributed by @Beehtrix. Thank you!
 - **Four more small modules are typed, and three have better tests.** `criteria_import.py`, `from_doc.py`, `jira.py` and `version_check.py` have annotations and are checked with ty (#136, part of #107). New tests in `from_doc.py`, `approval.py` and `criteria_compare.py` catch faults that `--score` reported as missed (#137, #138, #139, closing #109). Contributed by @md1qamar. Thank you!
 

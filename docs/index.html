@@ -1351,12 +1351,14 @@ def test_label():
 
   <section class="band" id="whats-new">
     <p class="eyebrow">What's new</p>
-    <h2>qikly 0.7.0, and what people are adding</h2>
+    <h2>qikly 0.7.1, and what people are adding</h2>
     <ul class="news-list">
+      <li><span class="name">A bound on what a sample misses</span>
+        <span class="what">When <code>--score</code> plants a sample of faults, it now says the most your tests miss of all possible faults, at 95% confidence. Free, no model call.</span></li>
       <li><span class="name"><code>--extra-faults</code></span>
         <span class="what">Plants faults that you or your coding agent wrote, such as the wrong variable or two steps in the wrong order, and scores them apart. qikly calls no model for it.</span></li>
       <li><span class="name"><code>--score-kinds</code></span>
-        <span class="what">Plants more kinds of fault when you ask: an argument removed from a call, a value replaced by <code>None</code>, a string's text changed. Free, no model call.</span></li>
+        <span class="what">Plants more kinds of fault when you ask: an argument removed from a call, a value replaced by <code>None</code>, a string's text changed, a <code>break</code> swapped for a <code>continue</code>. Free, no model call.</span></li>
       <li><span class="name"><code>--bad-inputs</code></span>
         <span class="what">Makes small edits to valid inputs (a stray control character, a doubled bracket, a non-ASCII digit) and shows which broken ones your code still accepts. Free, no model call, changes nothing of yours.</span></li>
     </ul>
