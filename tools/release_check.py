@@ -185,6 +185,25 @@ def check_skill_floor(version):
     return ok
 
 
+def check_lock_version(version):
+    """
+    `uv.lock` records the version of qikly itself, and CI installs with
+    `uv sync --locked`, which refuses a lock that disagrees with
+    pyproject.toml. A bump that forgets the lock turns every test and types
+    job red on the release pull request, which is how 0.7.1 failed first.
+    """
+    m = re.search(r'^name = "qikly"\nversion = "([^"]+)"', read("uv.lock"), re.M)
+    found = m.group(1) if m else None
+    return check(
+        "uv.lock records the version being released",
+        found == version,
+        "uv.lock says %s, releasing %s" % (found, version),
+        "CI runs `uv sync --locked`, which fails every job on a stale lock. "
+        "Edit only the qikly package's version line by hand: a local `uv lock` "
+        "can rewrite the whole file's format",
+    )
+
+
 def check_prose_pins(version):
     """
     The Action pins written in prose are examples people copy, so a stale one
@@ -844,6 +863,7 @@ def main():
         # start. Nothing is skipped and no bar moves; the slow ones simply
         # stop gating the fast ones.
         check_prose_pins(version)
+        check_lock_version(version)
         check_skill_floor(version)
         check_changelog(version)
         check_tree_clean()
