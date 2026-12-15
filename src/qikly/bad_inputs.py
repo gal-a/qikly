@@ -44,6 +44,9 @@ only by the parent, and only when a catalog file is given.
 import importlib
 import importlib.util
 import json
+import time
+import shutil
+import contextlib
 import os
 import queue
 import re
@@ -276,7 +279,7 @@ def _build_main(in_path, out_path):
 
 def build_in_subprocess(seeds, items, python=None, timeout=BUILD_TIMEOUT):
     """build_variants in an isolated subprocess with a time limit (catalog regexes are untrusted)."""
-    with tempfile.TemporaryDirectory(prefix="qikly-bad-build-") as tmp:
+    with _scratch_folder("qikly-bad-build-") as tmp:
         in_path, out_path = os.path.join(tmp, "in.json"), os.path.join(tmp, "out.json")
         with open(in_path, "w", encoding="utf-8") as handle:
             json.dump({"seeds": seeds, "items": items}, handle)
@@ -329,6 +332,36 @@ def _resolve(spec, sys_path):
     for part in attr.split("."):
         obj = getattr(obj, part)
     return obj
+
+
+@contextlib.contextmanager
+def _scratch_folder(prefix):
+    """
+    A temporary folder that is removed afterwards, and never fails the run.
+
+    A process the target started can outlive the worker and keep the worker's
+    folder as its own, which on Windows stops it being deleted. The results are
+    already in by then, so the removal is retried for a moment and then left to
+    the system's temp cleaning. `tempfile.TemporaryDirectory` raises here, and
+    on some Python versions recurses until it crashes.
+    """
+    path = tempfile.mkdtemp(prefix=prefix)
+    try:
+        yield path
+    finally:
+        _remove_tree(path)
+
+
+def _remove_tree(path, tries=10, wait=0.3):
+    for _ in range(tries):
+        try:
+            shutil.rmtree(path)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(wait)
+    shutil.rmtree(path, ignore_errors=True)
 
 
 def _work_main(spec_path, variants_path, start):
@@ -426,7 +459,7 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
     """
     statuses = [None] * len(texts)
     aborted = False
-    with tempfile.TemporaryDirectory(prefix="qikly-bad-run-") as tmp:
+    with _scratch_folder("qikly-bad-run-") as tmp:
         spec_path, var_path = os.path.join(tmp, "spec.json"), os.path.join(tmp, "variants.json")
         workdir = os.path.join(tmp, "cwd")
         os.mkdir(workdir)
