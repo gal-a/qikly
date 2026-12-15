@@ -1981,6 +1981,106 @@ def planted_all(planted, possible, since=None):
     )
 
 
+def missed_share(result):
+    """
+    What the sample says about the share of ALL possible faults the tests miss,
+    as a dict, or None when the run did not draw a sample it can speak for.
+
+    `--score` shuffles the fault sites it found with a seeded generator and
+    plants the first N, so the planted faults are a random sample of the
+    possible ones and an exact one-sided upper bound for the share is valid.
+    That stops holding, and None is returned, when:
+    - every possible fault was planted: nothing was sampled;
+    - a fault was dropped after the draw (could not be run, or failed for a
+      reason the change did not cause): what is left is no longer the draw;
+    - the run could not confirm it ran the code, or nothing was scored;
+    - every planted fault was missed: the bound would be 100% and say nothing.
+    Faults the code marks to skip are out of the population before the draw,
+    so they do not count against this. Extra faults of the user's own are not
+    in the totals and play no part.
+    """
+    from qikly.bounds import CONFIDENCE, upper_bound
+
+    total = result.get("total") or 0
+    planted, possible = result.get("attempted"), result.get("sites")
+    if (
+        not result.get("baseline")
+        or not total
+        or result.get("unverified")
+        or result.get("unscorable")
+        or result.get("unrelated")
+        or not planted
+        or not possible
+        or planted >= possible
+        or total != planted
+    ):
+        return None
+    missed = len(result["missed"])
+    if missed >= total:
+        return None
+    return {
+        "planted": total,
+        "missed": missed,
+        "possible": possible,
+        "upper": upper_bound(missed, total),
+        "confidence": CONFIDENCE,
+        "sided": "one",
+        "method": "exact (Clopper-Pearson)",
+    }
+
+
+def bound_note(share, since=None, site_files=1, file=None):
+    """
+    The sentence that says what a sample of planted faults implies for all the
+    faults qikly could plant, or "" when there is no bound to state.
+
+    It names the population (how many faults, where), says "at most" and the
+    confidence, says what it does not cover, and tells a reader that wrote
+    tests for the missed faults not to quote it again from the same sample.
+    """
+    from qikly.bounds import percent_text
+
+    if not share:
+        return ""
+    if since:
+        where = f"on the lines changed since {since}"
+    elif file:
+        where = f"in {file}"
+    elif site_files and site_files > 1:
+        where = f"in {site_files} files"
+    else:
+        where = "in this code"
+    return (
+        f"Of all {share['possible']} possible faults of these kinds {where}, these tests "
+        f"miss at most {percent_text(share['upper'])}, at 95% confidence. This covers these "
+        f"kinds of fault, not bugs in general, and only until tests are written against "
+        f"this sample: after adding tests for the missed faults, score again with a new "
+        f"`--score-seed` before quoting it."
+    )
+
+
+def bound_sentence(result):
+    """`bound_note` for a finished result, with the place worked out from it."""
+    share = missed_share(result)
+    if not share:
+        return ""
+    since = result.get("changed_since")
+    # The place is where the POSSIBLE faults were, not where the sample fell:
+    # a folder sample can land in one file, and two files can share a name.
+    paths = {
+        item.get("path") or item.get("file") or ""
+        for key in ("caught", "missed")
+        for item in result.get(key) or []
+    } - {""}
+    site_files = result.get("site_files") or len(paths)
+    return bound_note(
+        share,
+        since=since,
+        site_files=site_files,
+        file=os.path.basename(next(iter(paths))) if site_files == 1 and len(paths) == 1 else None,
+    )
+
+
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
@@ -2054,6 +2154,9 @@ def render(result, gaps):
         )
         if note:
             lines += [note, ""]
+        bound = bound_sentence(result)
+        if bound:
+            lines += [bound, ""]
         if result.get("kinds"):
             lines += [kinds_note(result["kinds"]), ""]
         if result.get("import_broken"):
@@ -2632,6 +2735,9 @@ def run(
         print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
     if result.get("unrelated"):
         print(f"[{task_id}] {unrelated_note(*_unrelated_summary(result))}")
+    bound = bound_sentence(result) if total else ""
+    if bound:
+        print(f"[{task_id}] {bound}")
     # Not with --changed-since: the command already said how many of the
     # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))

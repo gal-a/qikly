@@ -1,0 +1,110 @@
+"""The exact bounds on a share, against values worked out by hand and by simulation."""
+
+import random
+
+import pytest
+
+from qikly import bounds
+
+
+@pytest.mark.parametrize(
+    "n, expected",
+    [(10, 0.2589), (20, 0.1391), (40, 0.0722), (60, 0.0487), (100, 0.0295)],
+)
+def test_zero_misses_gives_the_closed_form_bound(n, expected):
+    assert bounds.upper_bound(0, n) == pytest.approx(1 - 0.05 ** (1 / n))
+    assert bounds.upper_bound(0, n) == pytest.approx(expected, abs=5e-5)
+
+
+@pytest.mark.parametrize(
+    "k, n, expected",
+    # scipy.stats.beta.ppf(0.95, k + 1, n - k), the exact one-sided limit.
+    [(1, 40, 0.113188), (1, 60, 0.07664), (21, 60, 0.463627), (3, 60, 0.124187)],
+)
+def test_the_one_sided_bound_with_misses_matches_the_beta_quantile(k, n, expected):
+    assert bounds.upper_bound(k, n) == pytest.approx(expected, abs=2e-6)
+
+
+@pytest.mark.parametrize("n", [10, 20, 40, 60, 100, 400])
+def test_the_rule_of_three_is_never_below_the_exact_bound(n):
+    assert bounds.upper_bound(0, n) < 3 / n
+
+
+@pytest.mark.parametrize(
+    "k, n, low, high",
+    [(1, 40, 0.0006, 0.1316), (21, 60, 0.2313, 0.4840), (5, 10, 0.1871, 0.8129)],
+)
+def test_two_sided_interval_matches_published_values(k, n, low, high):
+    got_low, got_high = bounds.interval(k, n)
+    assert got_low == pytest.approx(low, abs=1e-4)
+    assert got_high == pytest.approx(high, abs=1e-4)
+
+
+def test_the_edges_of_the_interval():
+    low, high = bounds.interval(0, 60)
+    assert low == 0.0
+    assert high == pytest.approx(0.0596, abs=1e-4)
+    low, high = bounds.interval(60, 60)
+    assert high == 1.0
+    assert low == pytest.approx(0.9404, abs=1e-4)
+    assert bounds.upper_bound(60, 60) == 1.0
+
+
+def test_the_upper_bound_grows_with_misses_and_shrinks_with_more_faults():
+    series = [bounds.upper_bound(k, 40) for k in range(41)]
+    assert series == sorted(series)
+    assert bounds.upper_bound(3, 100) < bounds.upper_bound(3, 50) < bounds.upper_bound(3, 25)
+
+
+def test_the_interval_contains_the_share_seen_and_the_upper_bound_sits_inside_it():
+    for k in range(0, 61, 5):
+        low, high = bounds.interval(k, 60)
+        assert low <= k / 60 <= high
+        assert bounds.upper_bound(k, 60) <= high + 1e-12 or k == 0
+
+
+@pytest.mark.parametrize("k, n", [(-1, 10), (11, 10), (0, 0), (1, -3)])
+def test_a_count_that_is_not_a_count_is_refused(k, n):
+    with pytest.raises(ValueError):
+        bounds.upper_bound(k, n)
+    with pytest.raises(ValueError):
+        bounds.interval(k, n)
+
+
+def test_a_large_n_does_not_underflow():
+    # lgamma and a log-space sum keep 5,000 faults finite and ordered.
+    low, high = bounds.interval(2500, 5000)
+    assert 0.48 < low < 0.5 < high < 0.52
+
+
+def test_rounding_never_narrows_what_is_printed():
+    assert bounds.percent_up(0.0487) == 4.9
+    assert bounds.percent_up(0.049) == 4.9
+    assert bounds.percent_up(0.04901) == 5.0
+    assert bounds.percent_down(0.2313) == 23.1
+    assert bounds.percent_down(0.0006) == 0.0
+    # A share that is exactly representable must not be pushed a tenth too far.
+    assert bounds.percent_up(0.25) == 25.0
+    assert bounds.percent_down(0.25) == 25.0
+
+
+@pytest.mark.parametrize("true_share", [0.02, 0.1, 0.35])
+def test_coverage_is_at_least_the_stated_confidence(true_share):
+    """
+    Draw many samples from a known share and count how often each statement
+    holds. The exact method is conservative, so the count must not fall below
+    the nominal 95% beyond simulation noise.
+    """
+    rng = random.Random(20261215)
+    n, runs = 40, 3000
+    cache = {}
+    inside = under = 0
+    for _ in range(runs):
+        k = sum(rng.random() < true_share for _ in range(n))
+        if k not in cache:
+            cache[k] = (bounds.interval(k, n), bounds.upper_bound(k, n))
+        (low, high), upper = cache[k]
+        inside += low <= true_share <= high
+        under += true_share <= upper
+    assert inside / runs >= 0.94
+    assert under / runs >= 0.94

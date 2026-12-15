@@ -98,6 +98,14 @@ repeat the run and report the spread. The project's own performance figures are
 in [design_2_performance.md](design_2_performance.md), with the sample sizes
 they rest on.
 
+Zero missed faults in a sample is not zero risk. When `--score` plants a random
+sample, it says how much the tests could still miss of all the possible faults,
+for example "at most 4.9%, at 95% confidence" for 0 missed of 60. That is the
+exact upper bound for a share (Clopper and Pearson), and it holds only for faults
+of the kinds planted, drawn the same way. After you write tests for the missed
+faults, score again with a new `--score-seed`, because the first sample is no
+longer a fair one.
+
 ## 8. What will a run cost?
 
 Every run prints a projection before it starts: the expected number of model

@@ -22,6 +22,19 @@ detail, the data, running, output, configuration, CI and the feature list. The
   so, and a different seed plants the same ones. `--score --score-exhaustive`
   lifts the limits and plants every fault qikly can find, after saying how long
   that will take; it cannot be combined with `--score-mutants`.
+- When the faults it planted are a random sample of the possible ones, the
+  score also says the most the tests miss of **all** the possible faults, at 95%
+  confidence: "Of all 180 possible faults of these kinds in parser.py, these
+  tests miss at most 4.9%, at 95% confidence." It is an exact one-sided upper
+  bound on a share, from the count of planted and missed faults (Clopper and
+  Pearson). Read it as a statement about faults drawn the same way: it says
+  nothing about other kinds of fault or bugs in general, and it is a 95%
+  confidence level, not a 95% chance. It stops being true once you write tests
+  against the sample, so after adding tests for the missed faults score again with
+  a new `--score-seed` before quoting it. It is not printed when every possible
+  fault was planted, when any fault could not be run, or when the tests missed
+  every one. It never changes the exit code or a count. `--json` has it as
+  `missed_bound`.
 - `--extra-faults faults.jsonl` also plants faults that you or your coding
   agent wrote, and counts them apart from the score. The file's replacements
   are code that gets run. See
