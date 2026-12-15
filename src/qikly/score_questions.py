@@ -162,6 +162,18 @@ def ask(kind, source=None, line=None):
             "Your tests pass when this value is None instead. What should "
             "depend on it, and which input would show the difference?"
         )
+    if kind == "break became continue":
+        return (
+            "Your tests pass when this `break` is a `continue`, so the loop going "
+            "on past this point is not checked. What should stop the loop, and "
+            "which input would show the difference?"
+        )
+    if kind == "continue became break":
+        return (
+            "Your tests pass when this `continue` is a `break`, so skipping the "
+            "rest of the loop body is not checked. Which items should be skipped, "
+            "and which input would show the difference?"
+        )
     if kind == "string text changed":
         return (
             "Your tests pass when this text is different. Is it behaviour a "

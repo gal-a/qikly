@@ -1037,7 +1037,8 @@ def _parse_args():
         metavar="KINDS",
         help="With --score: also plant these kinds of fault, as a comma-separated "
         "list of arguments (a call made without one of its arguments), none (a "
-        "value replaced by None) and strings (a string's text changed), or all. "
+        "value replaced by None), strings (a string's text changed) and loops (a "
+        "break swapped for a continue, or the reverse), or all. "
         "Off by default, so scores stay comparable with earlier ones; the "
         "report says when they are on.",
     )
@@ -2128,7 +2129,7 @@ def _do_score(args: argparse.Namespace) -> int:
         wrong = [k for k in asked if k not in EXTRA_FAMILIES]
         if wrong or not asked:
             print(
-                f"--score-kinds takes arguments, none, strings or all, not "
+                f"--score-kinds takes arguments, none, strings, loops or all, not "
                 f"{args.score_kinds!r}, as in: qikly --score pricing.py "
                 f"--with-tests tests/ --score-kinds arguments,none",
                 file=sys.stderr,
