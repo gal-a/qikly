@@ -599,6 +599,7 @@ def test_there_is_no_tests_line_when_nothing_was_scored():
             _prov_document(status=status, reason="x", tests_changed=["tests/test_a.py"])
         )
         assert "also changes tests" not in text
+        assert "Scored commit" not in text
 
 
 def test_a_deleted_test_is_listed_apart_from_the_changed_ones(project):

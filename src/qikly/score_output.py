@@ -278,7 +278,11 @@ def comment(document):
         "",
         "<sub>[qikly](https://qikly.com) plants one small fault at a time "
         "and runs your tests. No model is called."
-        + (f" Scored commit {_code(str(commit)[:7])}." if commit else "")
+        + (
+            f" Scored commit {_code(str(commit)[:7])}."
+            if commit and document["status"] not in ("not_scored", "nothing_changed")
+            else ""
+        )
         # Not said when there is no score: the command exits 1 then, and
         # a check built on it fails.
         + (
