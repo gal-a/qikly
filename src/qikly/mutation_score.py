@@ -2064,16 +2064,19 @@ def bound_sentence(result):
     if not share:
         return ""
     since = result.get("changed_since")
-    names = {
-        os.path.basename(item.get("path") or item.get("file") or "")
+    # The place is where the POSSIBLE faults were, not where the sample fell:
+    # a folder sample can land in one file, and two files can share a name.
+    paths = {
+        item.get("path") or item.get("file") or ""
         for key in ("caught", "missed")
         for item in result.get(key) or []
     } - {""}
+    site_files = result.get("site_files") or len(paths)
     return bound_note(
         share,
         since=since,
-        site_files=result.get("site_files") or len(names),
-        file=next(iter(names)) if len(names) == 1 else None,
+        site_files=site_files,
+        file=os.path.basename(next(iter(paths))) if site_files == 1 and len(paths) == 1 else None,
     )
 
 
@@ -2731,11 +2734,11 @@ def run(
         print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
     if result.get("unrelated"):
         print(f"[{task_id}] {unrelated_note(*_unrelated_summary(result))}")
-    # Not with --changed-since: the command already said how many of the
-    # possible faults on the changed lines it planted.
     bound = bound_sentence(result) if total else ""
     if bound:
         print(f"[{task_id}] {bound}")
+    # Not with --changed-since: the command already said how many of the
+    # possible faults on the changed lines it planted.
     note = sampled(result.get("attempted"), result.get("sites"))
     if site_files <= 1 and note and not since:
         print(f"[{task_id}] {note}")

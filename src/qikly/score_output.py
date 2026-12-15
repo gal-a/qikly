@@ -225,7 +225,9 @@ def _sample_lines(document):
     left_out = document.get("skipped") or 0
     out = []
     if (document.get("missed_bound") or {}).get("statement"):
-        out += ["", document["missed_bound"]["statement"]]
+        # It names a file and a ref from the pull request, so it is escaped
+        # like every other line that quotes the pull request.
+        out += ["", _plain(document["missed_bound"]["statement"])]
     if document.get("kinds"):
         out += [
             "",

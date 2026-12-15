@@ -16,6 +16,15 @@ def test_zero_misses_gives_the_closed_form_bound(n, expected):
     assert bounds.upper_bound(0, n) == pytest.approx(expected, abs=5e-5)
 
 
+@pytest.mark.parametrize(
+    "k, n, expected",
+    # scipy.stats.beta.ppf(0.95, k + 1, n - k), the exact one-sided limit.
+    [(1, 40, 0.113188), (1, 60, 0.07664), (21, 60, 0.463627), (3, 60, 0.124187)],
+)
+def test_the_one_sided_bound_with_misses_matches_the_beta_quantile(k, n, expected):
+    assert bounds.upper_bound(k, n) == pytest.approx(expected, abs=2e-6)
+
+
 @pytest.mark.parametrize("n", [10, 20, 40, 60, 100, 400])
 def test_the_rule_of_three_is_never_below_the_exact_bound(n):
     assert bounds.upper_bound(0, n) < 3 / n

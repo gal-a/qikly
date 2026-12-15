@@ -118,6 +118,7 @@ prints a `not_scored` document with the reason.
 | `files` | `file`, `planted`, `caught` and `missed` for each file, most missed first. Empty when the status is not `scored` or when the faults fell in a single file |
 | `never_ran` | Scored files the tests did not run |
 | `unverified` | `true` if qikly could not confirm the tests ran this code |
+| `missed_bound` | When the planted faults were a random sample of the possible ones: `planted`, `missed`, `possible`, `upper` (the most the tests miss of all `possible` faults, as a share from 0 to 1), `confidence` (`0.95`), `sided` (`"one"`), `method` and `statement`, the sentence the comment shows. `null` when every possible fault was planted, when a fault could not be run or was left out as unrelated, when qikly could not confirm the tests ran this code, and when every planted fault was missed. It covers the kinds of fault planted, not bugs in general, and only until tests are written against this sample: after adding tests for the missed faults, score again with a new `--score-seed`. Added later; `schema` stays `1` |
 | `report` | The path of the full Markdown report |
 | `commit`, `base_commit` | The commit that was checked out, and the commit the branch left `REF` at |
 | `tests_changed`, `tests_deleted` | The test files under `--with-tests` that the branch also changed or added, and the ones it deleted; `null` when that cannot be told |

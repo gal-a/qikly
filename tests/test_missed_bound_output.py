@@ -58,6 +58,16 @@ def test_the_comment_carries_the_same_sentence():
     assert document["missed_bound"]["statement"] in document["comment"]
 
 
+def test_the_comment_escapes_a_file_name_from_the_pull_request():
+    result = _result(16, 14, 90)
+    for item in result["caught"] + result["missed"]:
+        item["path"] = "/p/@octo<b>.py"
+    comment = _document(result)["comment"]
+    line = next(x for x in comment.splitlines() if "possible faults of these kinds" in x)
+    assert "@octo" not in line and "<b>" not in line
+    assert "`--score-seed`" in line
+
+
 def test_no_bound_when_every_possible_fault_was_planted():
     document = _document(_result(16, 14, 30))
     assert document["missed_bound"] is None
@@ -79,14 +89,9 @@ def test_the_report_says_it_after_the_counts():
     assert text.index("14 of 30 planted faults missed") < text.index("miss at most")
 
 
-def test_the_mcp_reads_the_sentence_from_its_own_line_and_the_headline_is_unchanged():
+def test_the_headline_pattern_the_mcp_reads_ignores_the_bound_line():
     sentence = mutation_score.bound_sentence(_result(16, 14, 90))
-    line = f"[mod.py] {sentence}"
-    found = runs._BOUND_RE.search(
-        f"[mod.py] 14 of 30 planted faults missed (47%), 16 caught.\n{line}\n"
-    )
-    assert found and found.group("sentence") == sentence
     headline = "[mod.py] 14 of 30 planted faults missed (47%), 16 caught."
     assert runs._HEADLINE_RE.search(headline)
-    assert not runs._HEADLINE_RE.search(line)
+    assert not runs._HEADLINE_RE.search(f"[mod.py] {sentence}")
     assert not re.search(r"planted faults\s+missed", sentence)

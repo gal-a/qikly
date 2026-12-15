@@ -99,6 +99,32 @@ def test_the_place_is_the_file_count_for_a_folder():
     assert "in 4 files" in mutation_score.bound_sentence(result)
 
 
+def test_a_folder_sample_that_fell_in_one_file_still_names_the_folder():
+    # The 180 possible faults are spread over 3 files; the sample is not.
+    result = _sample(1, site_files=3)
+    result["caught"] = [{"path": "/p/pkg/parser.py"}] * 59
+    result["missed"] = [{"path": "/p/pkg/parser.py"}]
+    sentence = mutation_score.bound_sentence(result)
+    assert "in 3 files" in sentence
+    assert "parser.py" not in sentence
+
+
+def test_the_changed_lines_win_over_a_single_file_name():
+    result = _sample(21, changed_since="v0.6.4", site_files=1)
+    result["caught"] = [{"path": "/p/parser.py"}] * 39
+    result["missed"] = [{"path": "/p/parser.py"}] * 21
+    sentence = mutation_score.bound_sentence(result)
+    assert "on the lines changed since v0.6.4" in sentence
+    assert "parser.py" not in sentence
+
+
+def test_two_files_with_one_name_are_two_files():
+    result = _sample(1, site_files=0)
+    result["caught"] = [{"path": "/p/pkg/a/util.py"}] * 59
+    result["missed"] = [{"path": "/p/pkg/b/util.py"}]
+    assert "in 2 files" in mutation_score.bound_sentence(result)
+
+
 @pytest.mark.parametrize("over", [{"possible": 60}, {"unscorable": 1}, {"unverified": True}])
 def test_the_sentence_is_empty_when_there_is_no_bound(over):
     assert mutation_score.bound_sentence(_sample(0, **over)) == ""
