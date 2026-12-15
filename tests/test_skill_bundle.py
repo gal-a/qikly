@@ -305,6 +305,8 @@ SKILL_BODY_HASHES = {
     "0.3.19": "c6e6206dba3afd8ad9f9d19d5931ef08bd2065ddc2a6e0dd1f51492f096f0594",
     # 0.3.20 says what the bound on a sampled score is, and when not to quote it.
     "0.3.20": "8dcf4d66cee0266c7527e86e49338076cdc434a9bb72867074d4dd6757a0624e",
+    # 0.3.21 adds the `loops` kind of fault to the --score-kinds row.
+    "0.3.21": "66a00d0bdbd6f83c88ab8fbe59c5bd152f4f0743f3de76e4cd5d8e02cfba0f07",
 }
 
 
