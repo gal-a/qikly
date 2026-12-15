@@ -67,6 +67,7 @@ FAMILY_WORDS = {
     "arguments": ("arguments dropped from a call",),
     "none": ("values replaced by None",),
     "strings": ("changed strings",),
+    "loops": ("break/continue",),
 }
 
 

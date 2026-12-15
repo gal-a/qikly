@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-The three opt-in kinds of fault (`--score-kinds`): arguments removed, values
-replaced by None, and string text changed.
+The four opt-in kinds of fault (`--score-kinds`): arguments removed, values
+replaced by None, string text changed, and break and continue swapped.
 
 They are off by default because a default family would reorder the seeded sample
 and move every score taken before it, so the first thing pinned here is that the
@@ -264,6 +264,44 @@ def test_extra_kinds_appear_in_the_site_list_only_when_asked():
     assert {s[0] for s in asked} - set(m.FAMILIES) == {"arguments"}
 
 
+def test_loops_swaps_a_break_for_a_continue_and_back():
+    source = "def f(xs):\n    for x in xs:\n        if x:\n            break\n        continue\n"
+    assert _described("loops", source) == [
+        "break became continue, line 4",
+        "continue became break, line 5",
+    ]
+    # The label alone passes even when the statement is not swapped.
+    swapped = []
+    for i in range(m.count_sites(source, "loops")):
+        mutated, _ = m.make_mutant(source, i, "loops")
+        tree = ast.parse(mutated)
+        swapped.append(
+            [type(n).__name__ for n in ast.walk(tree) if isinstance(n, (ast.Break, ast.Continue))]
+        )
+    assert swapped == [["Continue", "Continue"], ["Break", "Break"]]
+
+
+def test_loops_questions_name_the_statement_not_an_inverted_condition():
+    # "break became continue" also matches the generic "X became Y" swap, whose
+    # question talks about an inverted condition; the loops questions come first.
+    assert "`break` is a `continue`" in score_questions.ask("break became continue")
+    assert "`continue` is a `break`" in score_questions.ask("continue became break")
+
+
+def test_loops_is_planted_only_when_asked_for():
+    # Through `sites`, which keeps only the kinds in EXTRA_FAMILIES: the swap
+    # test above calls make_mutant directly and passes without that entry.
+    source = "def f(xs):\n    for x in xs:\n        if x:\n            break\n"
+    assert not [s for s in ms.sites(source) if s[0] == "loops"]
+    assert [s[2] for s in ms.sites(source, None, ("loops",)) if s[0] == "loops"] == [
+        "break became continue, line 4"
+    ]
+
+
+def test_loops_leaves_a_line_with_no_loop_control_alone():
+    assert _described("loops", "def f(x):\n    return x + 1\n") == []
+
+
 def test_a_fault_on_a_skip_line_is_left_out_for_the_new_kinds_too():
     source = "def g(a, b=1):\n    return a\n\n\ndef f(x):\n    return g(x, b=2)  # qikly: skip\n"
     dropped = []
@@ -282,6 +320,8 @@ def test_a_fault_on_a_skip_line_is_left_out_for_the_new_kinds_too():
         "argument `tags` replaced by None, line 3",
         "assigned value replaced by None, line 3",
         "string text changed, line 3",
+        "break became continue, line 3",
+        "continue became break, line 3",
     ],
 )
 def test_each_new_kind_has_a_question(kind):
@@ -307,7 +347,7 @@ def test_the_flag_needs_score():
 def test_an_unknown_kind_is_refused():
     done = _run("--score", "pricing.py", "--with-tests", "tests", "--score-kinds", "colours")
     assert done.returncode == 2
-    assert "arguments, none, strings or all" in done.stderr
+    assert "arguments, none, strings, loops or all" in done.stderr
 
 
 def test_the_report_says_the_extra_kinds_were_planted(tmp_path):

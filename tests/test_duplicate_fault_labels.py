@@ -15,7 +15,7 @@ from qikly.score_questions import split_change, split_column
 
 DOUBLE = "def f(a, b):\n    return a % 12 + b % 12\n"
 SINGLE = "def g(a):\n    x = 5\n    return x + 1\n"
-KINDS = ("arguments", "none", "strings")
+KINDS = ("arguments", "none", "strings", "loops")
 
 
 def names(source, kinds=()):
