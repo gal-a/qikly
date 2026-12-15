@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
+## Unreleased
+
+### Fixed
+- **The pull request comment no longer says "Scored commit" when nothing was scored.** For a run with status `not_scored` or `nothing_changed` the comment now leaves the sentence out; a scored run still names the commit. Contributed by @Souravpandere in #160, closing #87. Thank you!
+
 ## 0.7.1
 
 > A bound on what a sampled score misses, a `loops` kind of fault, and fixes to how a score is counted.

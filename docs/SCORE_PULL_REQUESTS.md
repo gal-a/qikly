@@ -61,8 +61,9 @@ can change the workflow, including `--max-missed` and the qikly version it
 installs, or weaken the tests it is scored with. As advice this is harmless. The
 comment helps a reviewer with the second case:
 
-- It names the commit it scored. On a `pull_request` run that is GitHub's merge
-  commit, the pull request merged into its base, as the run checked it out.
+- When it gives a score, it names the commit it scored. On a `pull_request`
+  run that is GitHub's merge commit, the pull request merged into its base, as
+  the run checked it out.
 - It lists the test files under `--with-tests` that the pull request also
   changed, and the ones it deletes.
 
