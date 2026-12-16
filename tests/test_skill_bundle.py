@@ -12,6 +12,7 @@ the docs over again, not to edit the copy.
 """
 
 import io
+import json
 import os
 import re
 import shutil
@@ -32,6 +33,17 @@ def _read(path):
 
 def test_the_skill_exists_where_an_agent_looks_for_it():
     assert os.path.isfile(os.path.join(SKILL_DIR, "SKILL.md"))
+
+
+def test_the_marketplace_installs_the_packaged_skill():
+    marketplace = json.loads(_read(os.path.join(ROOT, ".claude-plugin", "marketplace.json")))
+    assert marketplace["name"] == "qikly"
+    entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "qikly")
+    plugin_dir = os.path.join(ROOT, entry["source"])
+    plugin = json.loads(_read(os.path.join(plugin_dir, ".claude-plugin", "plugin.json")))
+
+    assert plugin["name"] == entry["name"]
+    assert os.path.samefile(os.path.join(plugin_dir, plugin["skills"]), SKILL_DIR)
 
 
 @pytest.mark.parametrize("name", BUNDLED)

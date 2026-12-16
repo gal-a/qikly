@@ -11,6 +11,28 @@ to keep running.
 
 ## Install it
 
+### From the marketplace
+
+In a terminal with Codex installed, run:
+
+```bash
+codex plugin marketplace add gal-a/qikly
+codex plugin add qikly@qikly
+```
+
+In a Claude Code session, run:
+
+```text
+/plugin marketplace add gal-a/qikly
+/plugin install qikly@qikly
+```
+
+Start a new agent session and ask it to use the qikly skill on a Python module.
+To install from a local checkout, use its absolute path in place of `gal-a/qikly`.
+To run qikly commands, install the Python package with `pip install --upgrade qikly`.
+
+### From the qikly package
+
 **First, make sure the qikly you are about to run is the current one.** The
 Skill ships inside the package, so an old qikly writes an old Skill, and it
 then describes commands that do not exist yet.
@@ -94,7 +116,7 @@ different halves of the same problem, and neither replaces the other.
 |---|---|---|
 | What it ships | a running process exposing typed tools | a folder of Markdown |
 | What it gives the model | the ability to call `qikly_run`, `qikly_status`, `qikly_validate`, `qikly_scaffold`, `qikly_score` and `qikly_score_result` | the judgement around those calls |
-| Setup | `qikly --install-mcp`, then host configuration | `qikly --install-skill` |
+| Setup | `qikly --install-mcp`, then host configuration | [Marketplace](#from-the-marketplace) or `qikly --install-skill` |
 | Can enforce a rule | **yes**, in server code | no, it is instructions |
 | Works when the agent has no shell | yes | no |
 
@@ -126,11 +148,9 @@ text says so, and a test asserts that it still does.
 
 Three causes, in the order to check them.
 
-**1. Your agent is not in that directory.** The Skill is per project. It is
-files on disk, so an agent started in another folder, or running in a browser
-with its own sandbox rather than on your machine, cannot see them. Start the
-agent in the directory you installed into. This is the commonest cause by some
-distance.
+**1. Your agent cannot see the Skill.** For a marketplace install, check that
+`qikly@qikly` is enabled in the host's plugin list. For a copy made with
+`qikly --install-skill`, start the agent in the directory you installed into.
 
 **2. Just name it.** This always works, because it does not depend on the
 agent being told what the Skill is for:
@@ -163,19 +183,15 @@ A Skill either loads or it does not, and it never tells you which, so it is
 worth five minutes once. **If you only do one of these, do number four:** the
 others check that the Skill arrived, and that one checks that it is right.
 
-**1. The files are where your agent looks for them.** In the project you ran
-`qikly --install-skill` in:
+**1. The files are where your agent looks for them.** For a marketplace install,
+look for `qikly@qikly` in `codex plugin list` or in `/plugin` in Claude Code.
+For a project-local copy, check the files in the directory you ran
+`qikly --install-skill` in and start your agent there:
 
 ```bash
 ls .claude/skills/qikly/SKILL.md        # macOS, Linux
 dir .claude\skills\qikly\SKILL.md       # Windows PowerShell
 ```
-
-**And start your agent in that same directory.** The Skill is per project, not
-per machine: an agent started somewhere else, or running in a browser with its
-own sandbox rather than on your computer, cannot see these files and will never
-load them. That is the commonest reason a correctly installed Skill appears to
-do nothing.
 
 **2. It loads on a request that should trigger it.** Start a fresh session and
 ask for something in its territory, **naming a real module of your own** and
@@ -209,7 +225,9 @@ and its build-failing test, not at the Skill.
 
 ## Keeping it current
 
-**An installed Skill does not update itself, and until 0.5.4 nothing told you.**
+Use your agent's plugin manager to refresh a marketplace install.
+
+**A copy made with `qikly --install-skill` updates separately from the package.**
 `pip install --upgrade qikly` replaces the package; it cannot touch a folder
 copied into your project, so after an upgrade you can be following instructions
 that name a different set of commands. From 0.5.4 any qikly command says so

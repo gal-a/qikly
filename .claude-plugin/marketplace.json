@@ -1,0 +1,13 @@
+{
+  "name": "qikly",
+  "owner": {
+    "name": "Gal Arav"
+  },
+  "plugins": [
+    {
+      "name": "qikly",
+      "source": "./src/qikly/skills",
+      "category": "Developer Tools"
+    }
+  ]
+}

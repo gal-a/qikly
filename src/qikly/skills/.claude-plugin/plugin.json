@@ -1,0 +1,5 @@
+{
+  "name": "qikly",
+  "description": "Write Python tests from a specification and check existing tests by planting faults.",
+  "skills": "./qikly"
+}

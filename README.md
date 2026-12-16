@@ -163,9 +163,9 @@ In VS Code: [Install qikly MCP](https://vscode.dev/redirect/mcp/install?name=qik
 **No qikly tool returns your acceptance criteria**, on success or on failure.
 [`docs/mcp.md`](https://github.com/gal-a/qikly/blob/main/docs/mcp.md) has the tools, other hosts and troubleshooting.
 
-`qikly --install-skill` copies a Skill into `.claude/skills/qikly` that tells your agent when qikly
-is the right move. [`docs/skill.md`](https://github.com/gal-a/qikly/blob/main/docs/skill.md) has what is in it, and
-[the hosts it has been seen to load in](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-skill-where-it-has-been-seen-to-load).
+The qikly Skill tells your agent when and how to use qikly.
+[Install it from the marketplace in Codex or Claude Code](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-marketplace),
+or use [`qikly --install-skill` for a project-local copy](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-qikly-package).
 
 ## The idea
 
