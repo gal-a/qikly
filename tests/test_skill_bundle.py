@@ -58,8 +58,9 @@ def test_the_plugin_ships_only_the_skill_text():
     a new file has to be a deliberate change to this list.
     """
     plugin_dir = os.path.dirname(SKILL_DIR)
-    listed = subprocess.run(["git", "ls-files", "--", plugin_dir], cwd=ROOT,
-                            capture_output=True, text=True)
+    listed = subprocess.run(
+        ["git", "ls-files", "--", plugin_dir], cwd=ROOT, capture_output=True, text=True
+    )
     if listed.returncode != 0 or not listed.stdout:
         pytest.skip("not a git checkout")
     prefix = os.path.relpath(plugin_dir, ROOT).replace(os.sep, "/") + "/"
