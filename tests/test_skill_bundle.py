@@ -65,7 +65,7 @@ def test_the_plugin_ships_only_the_skill_text():
         pytest.skip("not a git checkout")
     prefix = os.path.relpath(plugin_dir, ROOT).replace(os.sep, "/") + "/"
 
-    assert sorted(line[len(prefix):] for line in listed.stdout.split()) == [
+    assert sorted(line.removeprefix(prefix) for line in listed.stdout.split()) == [
         ".claude-plugin/plugin.json",
         "qikly/SKILL.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
