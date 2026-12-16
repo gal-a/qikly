@@ -166,6 +166,7 @@ In VS Code: [Install qikly MCP](https://vscode.dev/redirect/mcp/install?name=qik
 The qikly Skill tells your agent when and how to use qikly.
 [Install it from the marketplace in Codex or Claude Code](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-marketplace),
 or use [`qikly --install-skill` for a project-local copy](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-qikly-package).
+[Where the Skill has been seen to load](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-skill-where-it-has-been-seen-to-load).
 
 ## The idea
 

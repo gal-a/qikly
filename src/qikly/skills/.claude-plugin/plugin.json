@@ -1,5 +1,8 @@
 {
   "name": "qikly",
   "description": "Write Python tests from a specification and check existing tests by planting faults.",
-  "skills": "./qikly"
+  "skills": "./qikly",
+  "author": {"name": "Gal Arav"},
+  "homepage": "https://github.com/gal-a/qikly",
+  "license": "Apache-2.0"
 }

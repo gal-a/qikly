@@ -30,6 +30,15 @@ In a Claude Code session, run:
 Start a new agent session and ask it to use the qikly skill on a Python module.
 To install from a local checkout, use its absolute path in place of `gal-a/qikly`.
 To run qikly commands, install the Python package with `pip install --upgrade qikly`.
+Claude Code lists a marketplace copy as `qikly:qikly`. If you also made a copy
+with `qikly --install-skill`, you will see both, so keep one.
+
+A marketplace install follows this repository's `main` branch, not the latest
+release on PyPI, so the Skill can describe something your installed qikly does
+not have yet. Compare the `requires:` line in the Skill with `qikly --version`.
+To stay on a release instead, add `gal-a/qikly#vX.Y.Z` in Claude Code, or use
+`--ref vX.Y.Z` in Codex, with a release from 0.7.2 on (older tags have no
+marketplace file).
 
 ### From the qikly package
 
@@ -150,7 +159,10 @@ Three causes, in the order to check them.
 
 **1. Your agent cannot see the Skill.** For a marketplace install, check that
 `qikly@qikly` is enabled in the host's plugin list. For a copy made with
-`qikly --install-skill`, start the agent in the directory you installed into.
+`qikly --install-skill`, start the agent in the directory you installed into: an
+agent started in another folder, or running in a browser with its own sandbox
+rather than on your machine, cannot see these files. This is the commonest cause
+by some distance.
 
 **2. Just name it.** This always works, because it does not depend on the
 agent being told what the Skill is for:
@@ -225,7 +237,11 @@ and its build-failing test, not at the Skill.
 
 ## Keeping it current
 
-Use your agent's plugin manager to refresh a marketplace install.
+A marketplace install does not update by itself unless you turn that on. In
+Claude Code run `/plugin marketplace update qikly`, or enable auto-update for the
+qikly marketplace under `/plugin`. In Codex run
+`codex plugin marketplace upgrade qikly`. The stale-Skill notice below covers
+only copies made with `qikly --install-skill`.
 
 **A copy made with `qikly --install-skill` updates separately from the package.**
 `pip install --upgrade qikly` replaces the package; it cannot touch a folder
