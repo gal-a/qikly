@@ -895,3 +895,16 @@ def test_cli_score_plain_text_and_json_preserve_contract(tmp_path, monkeypatch, 
     assert SCORE_DISCLAIMER not in payload["comment"]
     assert SCORE_DISCLAIMER in (tmp_path / payload["report"]).read_text(encoding="utf-8")
     assert SCORE_DISCLAIMER in as_json.err
+
+
+def test_workspace_omits_its_own_scratch_directory(tmp_path):
+    source = tmp_path / "shipping.py"
+    source.write_text("def free(total): return total >= 50")
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    scratch = tmp_path / "temp"
+    scratch.mkdir()
+    target = ms.from_paths(str(source), str(tests))
+    copy = ms._workspace(target, str(scratch))
+    assert os.path.isfile(os.path.join(copy, "shipping.py"))
+    assert not os.path.exists(os.path.join(copy, "temp"))
