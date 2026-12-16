@@ -218,3 +218,17 @@ def test_a_quota_word_alone_does_not_make_it_retryable():
     from qikly.agent_api.retry import classify
 
     assert classify("403 insufficient_quota for this project") == "permanent"
+
+
+def test_a_budget_is_final_even_when_the_token_count_looks_like_http_500():
+    from qikly.agent_api.usage import BudgetExceeded
+
+    calls = []
+
+    def limited():
+        calls.append(1)
+        raise BudgetExceeded("stopped after 500 tokens")
+
+    with pytest.raises(BudgetExceeded):
+        r.with_retry(limited, sleep=lambda _: None)
+    assert len(calls) == 1

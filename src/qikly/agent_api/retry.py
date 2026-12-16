@@ -22,6 +22,8 @@ import random
 import re
 import time
 
+from qikly.agent_api.usage import BudgetExceeded
+
 # Substrings that mean "ask again in a moment". Matched against the exception
 # text because the four provider SDKs raise four unrelated exception types for
 # the same underlying condition, and importing all four to catch them would
@@ -151,6 +153,8 @@ def with_retry(fn, attempts=4, sleep=time.sleep, rng=None, log=print):
     for attempt in range(attempts):
         try:
             return fn()
+        except BudgetExceeded:
+            raise
         except Exception as e:
             last = e
             kind = classify(e)
