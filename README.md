@@ -86,6 +86,7 @@ qikly --tasks my_module.py       # 3. the run                      a cent or so
 
 1. **`--score` scores the tests you have** and names the planted faults they did not notice,
    each as a question. It finds your tests itself, or takes `--with-tests tests/`.
+   This score covers only the kinds of change qikly plants. It does not show that the code is correct or that error paths are tested.
 2. **`--scaffold` drafts the spec** as a task file. With a key, a spec agent answers each
    question from your README, docs and docstrings, never your code, and marks what it could
    not decide as a TODO for you:
