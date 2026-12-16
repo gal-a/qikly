@@ -1,0 +1,14 @@
+{
+  "name": "qikly",
+  "description": "The qikly agent Skill: tests written from a specification the coder never sees.",
+  "owner": {
+    "name": "Gal Arav"
+  },
+  "plugins": [
+    {
+      "name": "qikly",
+      "source": "./src/qikly/skills",
+      "category": "Developer Tools"
+    }
+  ]
+}
