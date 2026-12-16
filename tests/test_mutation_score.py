@@ -850,7 +850,7 @@ def test_the_docs_state_what_the_score_does_not_show():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     for rel in ("README.md", os.path.join("docs", "GUIDE.md")):
         text = _read(os.path.join(root, rel))
-        assert SCORE_DISCLAIMER in text, f"{rel} is missing the score disclaimer"
+        assert SCORE_DISCLAIMER in " ".join(text.split()), f"{rel} is missing the score disclaimer"
 
 
 def test_cli_score_plain_text_and_json_preserve_contract(tmp_path, monkeypatch, capsys):
