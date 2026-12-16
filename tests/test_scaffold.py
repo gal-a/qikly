@@ -342,3 +342,15 @@ def test_a_question_block_that_fails_says_it_was_not_used(monkeypatch):
 def test_without_the_placeholder_line_nothing_is_replaced():
     text = 'acceptance_criteria:\n  - "a criterion the user wrote"\n'
     assert scaffold.with_questions(text, [{"question": "What should f(0) do?"}]) == (text, False)
+
+
+def test_scaffold_preserves_positional_and_keyword_only_parameters(module):
+    module.write_text(
+        "def free(total, /, *, member: bool): pass\n"
+        "class Shop:\n    def free(self, amount, /, *, member): pass\n",
+        encoding="utf-8",
+    )
+    text, problem = scaffold.build_task(str(module), str(module.parent.parent))
+    assert not problem
+    assert "free(total, /, *, member: bool)" in text
+    assert "Shop.free(amount, /, *, member)" in text

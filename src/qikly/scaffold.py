@@ -203,20 +203,17 @@ def _signature(fn):
     """A readable signature line for one top level function or class member."""
     args = []
     a = fn.args
-    for i, arg in enumerate(a.args):
-        text = arg.arg
-        if arg.annotation is not None:
-            try:
-                text += f": {ast.unparse(arg.annotation)}"
-            except Exception:
-                pass
-        args.append(text)
+    args.extend(ast.unparse(arg) for arg in a.posonlyargs)
+    if a.posonlyargs:
+        args.append("/")
+    args.extend(ast.unparse(arg) for arg in a.args)
     if a.vararg:
-        args.append("*" + a.vararg.arg)
-    for arg in a.kwonlyargs:
-        args.append(arg.arg)
+        args.append("*" + ast.unparse(a.vararg))
+    elif a.kwonlyargs:
+        args.append("*")
+    args.extend(ast.unparse(arg) for arg in a.kwonlyargs)
     if a.kwarg:
-        args.append("**" + a.kwarg.arg)
+        args.append("**" + ast.unparse(a.kwarg))
     if getattr(fn, "inherited", False):
         return f"{fn.name}(...)"
     sig = fn.name if getattr(fn, "attribute", False) else f"{fn.name}({', '.join(args)})"
@@ -312,8 +309,8 @@ def _without_first(args, first=True):
     while defaults and defaults[0] is None:
         defaults.pop(0)
     return ast.arguments(
-        posonlyargs=[],
-        args=[a for a, _ in keep],
+        posonlyargs=[a for a, _ in keep if a in args.posonlyargs],
+        args=[a for a, _ in keep if a in args.args],
         vararg=args.vararg,
         kwonlyargs=[a for a, _ in kw],
         kw_defaults=[d for _, d in kw],
