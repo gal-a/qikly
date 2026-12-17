@@ -18,6 +18,8 @@ from qikly import cli
 @pytest.fixture
 def here(tmp_path, monkeypatch):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    # Keep test discovery inside this fixture when its parent is a project.
+    (tmp_path / "pyproject.toml").touch()
     (tmp_path / "calc.py").write_text("def rate(x):\n    return x\n")
     (tmp_path / "notes.txt").write_text("hello\n")
     (tmp_path / "pkg").mkdir()
