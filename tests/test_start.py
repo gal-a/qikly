@@ -299,4 +299,27 @@ def test_the_interactive_variable_forces_prompts_for_a_terminal_python_cannot_se
     assert start.is_terminal() is False
 
 
+# --------------------------------------------------------- enrich ----------
+
+
+def test_enrich_sets_a_mutant_that_differs_from_the_source(tmp_path):
+    from qikly import score_questions as sq
+
+    module = tmp_path / "pricing.py"
+    module.write_text(PRICING, encoding="utf-8")
+    question_text = sq.ask("> became >=", PRICING, 2)
+    q = {
+        "file": "pricing.py",
+        "path": str(module),
+        "line": 2,
+        "function": "apply_discount",
+        "question": question_text,
+    }
+    missed = [{"path": str(module), "change": "> became >=, line 2"}]
+    start.enrich([q], missed)
+    source = module.read_text(encoding="utf-8")
+    assert q.get("mutant") is not None
+    assert q["mutant"] != source
+
+
 # ------------------------------------- the answers file, the sixth audit --
