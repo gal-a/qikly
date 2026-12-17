@@ -120,3 +120,27 @@ def test_coverage_is_at_least_the_stated_confidence(true_share):
         under += true_share <= upper
     assert inside / runs >= 0.94
     assert under / runs >= 0.94
+
+
+
+def test_upper_bound_with_one_observation():
+    # With no misses, the one-sided 95% Clopper-Pearson limit is 0.95.
+    assert bounds.upper_bound(0, 1) == pytest.approx(0.95)
+    # With every observation missed, the upper limit is the full share.
+    assert bounds.upper_bound(1, 1) == 1.0
+
+
+@pytest.mark.parametrize(
+    "k, n, expected",
+    [
+        (1, 2, 0.9746794344808963),
+        (2, 3, 0.9830475724915585),
+        (1, 40, 0.11318836094473754),
+        (3, 60, 0.12418721047743608),
+    ],
+)
+def test_upper_bound_search_matches_clopper_pearson_reference_values(k, n, expected):
+    assert bounds.upper_bound(k, n) == pytest.approx(expected, abs=2e-10)
+    # At the exact upper limit, the probability of seeing at most k misses
+    # is alpha (5% for the default 95% confidence level).
+    assert bounds._tail(k, n, bounds.upper_bound(k, n)) == pytest.approx(0.05, abs=1e-10)
