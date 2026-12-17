@@ -13,8 +13,10 @@ detail, the data, running, output, configuration, CI and the feature list. The
   what should notice.
 - It tells you what your tests would notice changing. It cannot tell you whether
   the code was right to begin with, because it works by breaking code that is
-  there, so anything the code never did is invisible to it. No model is called,
-  nothing of yours is modified, and no code leaves your machine.
+  there, so anything the code never did is invisible to it.
+  This score covers only the kinds of change qikly plants. It does not show that the
+  code is correct or that error paths are tested.
+  No model is called, nothing of yours is modified, and no code leaves your machine.
 - It plants every fault it can, up to 60 in one module or 150 in a folder,
   and a sample when your tests are slow. `--score-mutants 48` sets the
   number, and `--score-seed 1` draws a different sample. When the code has

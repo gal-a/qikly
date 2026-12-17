@@ -2081,6 +2081,12 @@ def bound_sentence(result):
     )
 
 
+SCORE_LIMITATIONS = (
+    "This score covers only the kinds of change qikly plants. "
+    "It does not show that the code is correct or that error paths are tested."
+)
+
+
 def render(result, gaps):
     """The report, with what the number does not mean stated after the lists."""
     task = result["task"]
@@ -2294,6 +2300,8 @@ def render(result, gaps):
             "about a rule nobody implemented, because there is nothing "
             "there to break, so a high score is not a clean bill of "
             "health (read the result as a floor rather than a verdict).",
+            "",
+            SCORE_LIMITATIONS,
             "",
         ]
     lines += _invite_lines(result)
@@ -2789,4 +2797,6 @@ def run(
         )
         for line in result["questions_advice"]:
             print(f"[{task_id}] {line}")
+    if total:
+        print(f"[{task_id}] {SCORE_LIMITATIONS}")
     return path

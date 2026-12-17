@@ -9,6 +9,9 @@ packaging tools would read as `1.1`.
 ### Added
 - **The Skill can be installed from a plugin marketplace in Codex and Claude Code.** `/plugin marketplace add gal-a/qikly` and `/plugin install qikly@qikly` in Claude Code, or `codex plugin marketplace add gal-a/qikly` and `codex plugin add qikly@qikly` in Codex, install the same Skill as `qikly --install-skill`, once for the machine instead of once per project. A marketplace install follows the `main` branch, not the latest release: `docs/skill.md` says how to stay on a release and how to update. A test now fails if any file is added to the plugin folder. Contributed by @Dev-iL in #162. Thank you!
 
+### Changed
+- **The plain-text `--score` report and docs state what the score does not show.** The report and the terminal output now state "This score covers only the kinds of change qikly plants. It does not show that the code is correct or that error paths are tested." With `--json`, stdout is unchanged and the sentence goes to stderr with the other console lines.
+
 ### Fixed
 - **The pull request comment no longer says "Scored commit" when nothing was scored.** For a run with status `not_scored` or `nothing_changed` the comment now leaves the sentence out; a scored run still names the commit. Contributed by @Souravpandere in #160, closing #87. Thank you!
 

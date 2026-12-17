@@ -776,3 +776,122 @@ def test_a_long_per_file_table_is_cut_and_says_so():
     text = ms.render(_two_fault_result(caught=[], missed=missed, total=40), [])
     assert text.count("| `f") == ms.BY_FILE_ROWS
     assert "10 more files" in text
+
+
+SCORE_DISCLAIMER = (
+    "This score covers only the kinds of change qikly plants. "
+    "It does not show that the code is correct or that error paths are tested."
+)
+
+
+def test_the_plain_text_report_and_console_state_what_the_score_does_not_show(
+    tmp_path, monkeypatch, capsys
+):
+    clean = _two_fault_result(
+        missed=[],
+        caught=[{"file": "impl.py", "family": "arithmetic", "change": "Lt -> LtE"}],
+        total=1,
+    )
+    clean_report = ms.render(clean, [])
+    assert SCORE_DISCLAIMER in clean_report
+    assert clean_report.index("What the score cannot tell you") < clean_report.index(
+        SCORE_DISCLAIMER
+    )
+    assert clean_report.rstrip().endswith(SCORE_DISCLAIMER)
+
+    with_miss = _two_fault_result(task="a.py", generated=False)
+    miss_report = ms.render(with_miss, [])
+    assert SCORE_DISCLAIMER in miss_report
+    assert miss_report.index("What the score cannot tell you") < miss_report.index(SCORE_DISCLAIMER)
+
+    target = ms.Target("a.py", [("a.py", "a.py")], ["tests"], str(tmp_path))
+    monkeypatch.setattr(ms, "score", lambda *a, **k: dict(with_miss))
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+    ms.run(target, invoked_from=str(tmp_path))
+    out_lines = capsys.readouterr().out.rstrip().splitlines()
+    assert out_lines and out_lines[-1].endswith(SCORE_DISCLAIMER)
+
+
+def test_the_json_output_is_unchanged_and_omits_the_report_disclaimer(tmp_path):
+    import json
+
+    from qikly import score_output
+
+    result = _two_fault_result(
+        task="mod.py",
+        caught=[{"file": "mod.py", "path": str(tmp_path / "mod.py"), "family": "x", "change": "a"}],
+        missed=[
+            {
+                "file": "mod.py",
+                "path": str(tmp_path / "mod.py"),
+                "family": "validation",
+                "change": "guard disabled, line 2",
+            }
+        ],
+        total=2,
+        attempted=2,
+        sites=2,
+    )
+    record = {"result": result, "command": "qikly --score mod.py", "report": "r.md"}
+    raw = score_output.dumps(record, 0, None, None, str(tmp_path))
+    assert SCORE_DISCLAIMER not in raw
+    document = json.loads(raw)
+    assert document["schema"] == 1
+    assert document["status"] == "scored"
+    assert document["planted"] == 2
+    assert document["caught"] == 1
+    assert document["missed"] == 1
+    assert len(document["misses"]) == 1
+    assert document["misses"][0]["change"] == "guard disabled"
+    assert SCORE_DISCLAIMER not in document["comment"]
+
+
+def test_the_docs_state_what_the_score_does_not_show():
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for rel in ("README.md", os.path.join("docs", "GUIDE.md")):
+        text = _read(os.path.join(root, rel))
+        assert SCORE_DISCLAIMER in " ".join(text.split()), f"{rel} is missing the score disclaimer"
+
+
+def test_cli_score_plain_text_and_json_preserve_contract(tmp_path, monkeypatch, capsys):
+    import json
+    import sys
+
+    from qikly import cli
+
+    (tmp_path / "mod.py").write_text("def f(x):\n    return x > 1\n", encoding="utf-8")
+    result = _two_fault_result(
+        task="mod.py",
+        caught=[{"file": "mod.py", "path": str(tmp_path / "mod.py"), "family": "x", "change": "a"}],
+        missed=[],
+        total=1,
+        attempted=1,
+        sites=1,
+    )
+    monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(ms, "score", lambda *a, **k: dict(result))
+    monkeypatch.setattr(ms, "unreachable_criteria", lambda task_id: [])
+
+    monkeypatch.setattr(sys, "argv", ["qikly", "--score", "mod.py", "--with-tests", str(tmp_path)])
+    assert cli.main() == 0
+    plain = capsys.readouterr()
+    assert plain.out.count(SCORE_DISCLAIMER) == 1
+    assert plain.out.rstrip().splitlines()[-1].endswith(SCORE_DISCLAIMER)
+    assert plain.err == ""
+
+    monkeypatch.setattr(
+        sys, "argv", ["qikly", "--score", "mod.py", "--with-tests", str(tmp_path), "--json"]
+    )
+    assert cli.main() == 0
+    as_json = capsys.readouterr()
+    assert SCORE_DISCLAIMER not in as_json.out
+    payload = json.loads(as_json.out)
+    assert payload["schema"] == 1
+    assert payload["status"] == "scored"
+    assert payload["exit_code"] == 0
+    assert payload["planted"] == 1 and payload["caught"] == 1 and payload["missed"] == 0
+    assert SCORE_DISCLAIMER not in payload["comment"]
+    assert SCORE_DISCLAIMER in (tmp_path / payload["report"]).read_text(encoding="utf-8")
+    assert SCORE_DISCLAIMER in as_json.err
