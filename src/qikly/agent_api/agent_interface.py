@@ -856,9 +856,15 @@ def agent_generate_unit_tests(task_id, seed=None, criteria=None, guidance=None):
     test, since unit tests need to target the implementation's actual
     functions by name.
     """
-    test_agent_md = _load_test_agent_md()
     task = _task_with_criteria(task_id, criteria)
     codebase_text = load_codebase(agent_src_code_path(task_id))
+    return generate_unit_source(task, codebase_text, seed, guidance)
+
+
+def generate_unit_source(
+    task: str, codebase_text: str, seed: int | None, guidance: str | None
+) -> str:
+    test_agent_md = _load_test_agent_md()
 
     prompt = _with_guidance(build_unit_test_prompt(test_agent_md, task, codebase_text), guidance)
     raw = call_llm("test_unit", prompt, seed=seed)
