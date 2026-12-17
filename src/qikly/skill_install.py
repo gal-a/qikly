@@ -53,6 +53,7 @@ files into and the name is ours by convention rather than by right.
 """
 
 import os
+from pathlib import Path
 import shutil
 
 SKILL_NAME = "qikly"
@@ -250,6 +251,10 @@ def install(root, force=False, dry_run=False, host="claude"):
     # Copilot actually opens. Both have to be considered together, or every
     # promise this module makes about the folder is broken for the file.
     pointer = os.path.join(root, POINTER) if host == "copilot" else None
+
+    for path in (destination, pointer):
+        if path and not Path(path).resolve().is_relative_to(Path(root).resolve()):
+            raise OSError("Skill path leads outside this project. Check directory links.")
 
     if not os.path.isfile(os.path.join(source, "SKILL.md")):
         return destination, "missing", None

@@ -552,9 +552,17 @@ def _workspace(target, tmp, code_root=CODE_ROOT):
         # SameFileError. Worse than that, a mutant written through such a link
         # would land on the user's real source, which is the one thing this
         # module promises can never happen.
-        shutil.copytree(
-            target.root, workspace, dirs_exist_ok=True, ignore=shutil.ignore_patterns(*_SKIP)
-        )
+        # TMPDIR can be inside the project. Never copy the workspace into itself.
+        ignore = shutil.ignore_patterns(*_SKIP)
+        parent, scratch = os.path.split(os.path.realpath(tmp))
+
+        def excluded(folder, names):
+            skipped = ignore(folder, names)
+            if scratch in names and os.path.realpath(folder) == parent:
+                skipped.add(scratch)
+            return skipped
+
+        shutil.copytree(target.root, workspace, dirs_exist_ok=True, ignore=excluded)
         return workspace
 
     for relative in ("inputs_private", "inputs_public", "outputs"):

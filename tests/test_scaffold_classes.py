@@ -76,7 +76,7 @@ def _lines(tmp_path, text, name="config.py"):
 def test_a_module_of_classes_is_scaffolded_with_constructors_and_methods(tmp_path):
     interface = _lines(tmp_path, CLASSES)
     assert interface["integration_functions"] == [
-        "Config(path, data, encoding)",
+        "Config(path, data, *, encoding)",
         "Config.get(section, name, default)",
         "Config.sections -> list",
         "Config.parse(text, strict)",
@@ -94,9 +94,9 @@ def test_overload_stubs_private_names_and_dunders_are_left_out(tmp_path):
 
 
 def test_the_entrypoint_is_the_class_named_as_the_module(tmp_path):
-    assert _lines(tmp_path, CLASSES)["system_entrypoint"] == "Config(path, data, encoding)"
+    assert _lines(tmp_path, CLASSES)["system_entrypoint"] == "Config(path, data, *, encoding)"
     other = _lines(tmp_path, CLASSES, name="reader.py")["system_entrypoint"]
-    assert other == "Config(path, data, encoding)", "else the class with the most methods"
+    assert other == "Config(path, data, *, encoding)", "else the class with the most methods"
 
 
 def test_a_top_level_function_is_still_preferred_as_the_entrypoint(tmp_path):

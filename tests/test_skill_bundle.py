@@ -997,3 +997,19 @@ def test_the_repository_carries_the_skill_where_a_crawler_looks():
         "the root copy has drifted from the packaged one. The packaged copy "
         "is canonical: copy it over .claude/skills/qikly/SKILL.md"
     )
+
+
+def test_install_stays_in_project(tmp_path):
+    from qikly.skill_install import install_all
+
+    project = tmp_path / "project"
+    project.mkdir()
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    try:
+        (project / ".agents").symlink_to(outside, target_is_directory=True)
+    except OSError:
+        pytest.skip("directory links unavailable")
+    result = install_all(str(project), ["agents"], force=True)
+    assert not list(outside.iterdir())
+    assert result[0][2].startswith("failed:")
