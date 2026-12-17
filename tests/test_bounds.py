@@ -41,6 +41,27 @@ def test_two_sided_interval_matches_published_values(k, n, low, high):
 
 
 @pytest.mark.parametrize(
+    "k, n, low, high",
+    [
+        # n = 1 with k = 0 and k = n: the exact corners of the interval.
+        (0, 1, 0.0, 0.975),
+        (1, 1, 0.025, 1.0),
+        # k = 0 and k = n at a larger n: 1 - (0.05 / 2) ** (1 / n) and
+        # (0.05 / 2) ** (1 / n).
+        (0, 20, 0.0, 0.168433),
+        (20, 20, 0.831567, 1.0),
+        # A middle k: scipy.stats.beta.ppf(0.025, 5, 16) and
+        # scipy.stats.beta.ppf(0.975, 6, 15).
+        (5, 20, 0.086571, 0.491046),
+    ],
+)
+def test_two_sided_interval_matches_the_exact_limits(k, n, low, high):
+    got_low, got_high = bounds.interval(k, n)
+    assert got_low == pytest.approx(low, abs=2e-6)
+    assert got_high == pytest.approx(high, abs=2e-6)
+
+
+@pytest.mark.parametrize(
     "p, first, last, expected",
     [(0, 0, 9, 1.0), (0, 1, 10, 0.0), (1, 1, 10, 1.0), (1, 0, 9, 0.0)],
 )
