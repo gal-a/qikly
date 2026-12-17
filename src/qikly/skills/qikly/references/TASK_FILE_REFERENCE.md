@@ -24,7 +24,7 @@ Bullet lists, a headed `Acceptance Criteria` section and Gherkin `Scenario:`
 blocks are all understood. Your page stays the source of truth and nobody
 retypes anything.
 
-**One section is never filled for you: `requirements`.** The coding agent reads
+**Document import leaves `requirements` to you.** The coding agent reads
 it, and a feature page usually restates its own acceptance criteria in the
 prose above them, so lifting requirements across would hand the criteria to the
 one agent that must never see them. `qikly --validate` warns if what you write
@@ -45,7 +45,8 @@ between them:
    naming its boundary value. **Only test generation reads this.**
 
 "Spec" below means 1 and 2 together, which is what the coding agent is given.
-A tick means you already have that part.
+A tick means you already have that part. You can install the skill before
+writing any of the three parts, so that row leaves all three columns blank.
 
 One thing the three parts do not say, and it matters: **test generation never
 reads the implementation either.** Integration and system tests are written
@@ -65,7 +66,7 @@ stages, because unit tests have to name real functions.
 | You have all three but doubt they agree | Y | Y | Y | `qikly --check-criteria`<br>`--tasks <MY_TASKS>` | One model call asking whether any implementation could satisfy the description, **#1** and **#3** at once, and whether any two of **#3** agree with each other. Advisory, and exits non-zero on a contradiction so a pipeline can gate on it. **You get:** a list of the pairs that cannot both hold, before spending a stage budget on them. Two criteria setting different numbers on the same quantity are always reported, since that is a typo rather than a tighter bar. |
 | A previous run stopped before finishing | Y | Y | Y | `qikly --tasks <MY_TASKS>`<br>`--resume` | Generating the tests and the first implementation already cost model calls, and they are still on disk. This keeps them and picks up where it stopped, instead of paying for them twice. **You get:** the same outputs as a full run, without paying for the parts already built. |
 | You would rather run it from your editor than a terminal | Y | Y | Y | `qikly --install-mcp`<br>add `vscode`, `claude`, `cursor` or `all` | Registers qikly as an MCP server, writing `.mcp.json`, `.vscode/mcp.json` or `.cursor/mcp.json` in the directory you are standing in. Your editor's agent can then run a task, check a run's status, validate a task file or scaffold one. Add `--dry-run` to see which file it would write, and whether it would create or update it, before anything is written. The withholding holds here too: the MCP tools never return the acceptance criteria, and a test fails the build if that changes. Cursor's file is written correctly but not yet confirmed loaded by Cursor. **You get:** the same four commands, reachable from whatever you already work in. For Claude Code it also adds deny rules to `.claude/settings.json` that keep the assistant out of the generated tests; `--lock-task-files` adds the task files. |
-| Your coding agent should know when to reach for qikly, and how to split a spec | Y | Y | Y | `qikly --install-skill` | Copies qikly's agent Skill into `.claude/skills/qikly` in the directory you are standing in. A Skill is a folder your agent reads rather than a server it calls: it carries the one question that decides where each line of a spec goes, what a stalled repair loop means, and which commands are free. It teaches; it does not enforce, and it says so. The withholding is enforced by the tool either way. **You get:** an agent that uses qikly properly without being told how each time. |
+| Teach your agent when to use qikly | | | | `qikly --install-skill claude` | Copies the skill into `.claude/skills/qikly` in the current directory. Use `agents` for `.agents/skills/qikly`. Name the skill explicitly if your host does not discover it. |
 
 `<MY_TASKS>` is one task_id or several separated by commas. A task_id is a
 filename under `inputs_private/config/tasks/` without the `.yaml`:
@@ -75,11 +76,14 @@ task found. `<MY_TASK>`, singular, takes exactly one.
 `QIKLY_MAX_CALLS=200 qikly` stops at a call limit rather than a bill.
 
 `--scaffold` reads the module path and the real signatures of every public
-function straight out of the file, because they are already there. It leaves
-`requirements` and `acceptance_criteria` for you, and that is deliberate:
-criteria derived from an implementation can only describe what that
-implementation already does, and a bar that agrees with the code by
-construction is the exact failure this tool exists to prevent.
+function straight out of the file. Deriving criteria from the implementation
+would turn its current behavior into the expected result, so the resulting
+tests could pass even when the implementation has a bug.
+
+If a prior score raised questions,
+scaffolding can draft requirements and answers from documentation with a
+configured provider. Set `QIKLY_NO_DRAFT=1` unless that disclosure and
+expense are authorized. Check each decision against the agreed behavior.
 
 ## Writing a task by hand
 
@@ -432,4 +436,3 @@ The refinement loop does this for you on what it adds. When
 same way, lists the new criteria first in the report, and logs how many have no
 data that reaches them, so a sharper bar does not arrive partly unmeasurable.
 It still applies nothing.
-

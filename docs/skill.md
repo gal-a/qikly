@@ -112,8 +112,14 @@ Claude's.
 - **What to do when a run does not converge**, and the one thing never to do,
   which is loosen a criterion to get green.
 - **The honest limit**, so an agent does not oversell it on your behalf.
-- **Two bundled references**: the task file reference and the troubleshooting
-  guide, complete, so the Skill works with no network.
+- **Guidance loaded as needed** for an existing suite or a standalone run.
+  The bundle also includes the task file reference and troubleshooting guide.
+
+When the skill scaffolds a task, it sets `QIKLY_NO_DRAFT=1` unless you
+authorize model drafting. This keeps local setup from making a separate
+provider call just because a key is configured. In a terminal,
+`qikly --scaffold` can draft answers from project documentation when a key
+is set and an earlier score raised questions.
 
 ## Skill or MCP server, and why qikly has both
 
@@ -278,7 +284,7 @@ changes in a way it describes: a new or renamed flag, a change to which
 commands are free, a re-measured convergence figure, a new failure mode worth
 carrying.
 
-Half of it cannot go stale on its own. The two bundled references are asserted
-byte-identical to `docs/TASK_FILE_REFERENCE.md` and `docs/TROUBLESHOOTING.md`
-by a test, so a drifted copy fails the build. The prose in `SKILL.md` has no
-such test, which is why it is on the release checklist instead.
+Tests keep the bundled task reference and troubleshooting guide in sync with
+the docs. The version check covers the instructions in `SKILL.md`,
+`STANDALONE.md` and `SCORE.md`, so an edit to one of those guides requires
+a new skill version.
