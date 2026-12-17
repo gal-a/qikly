@@ -96,6 +96,43 @@ def test_an_entry_that_could_do_more_than_name_a_library_is_refused(tl, change):
         tl.validate_entry(dict(GOOD, **change))
 
 
+@pytest.mark.parametrize("value", ["3.11", "3.10", "3.9"])
+def test_a_quoted_min_python_is_accepted(tl, value):
+    assert tl.validate_entry(dict(GOOD, min_python=value))["min_python"] == value
+    assert tl.min_python_tuple(dict(GOOD, min_python=value)) == tuple(
+        int(part) for part in value.split(".")
+    )
+
+
+@pytest.mark.parametrize("value", ["3", "3.x", "3.11.1", "2.7", "", ">=3.11", 3.1, 3.11])
+def test_a_malformed_min_python_is_refused(tl, value):
+    with pytest.raises(ValueError, match="min_python"):
+        tl.validate_entry(dict(GOOD, min_python=value))
+
+
+def test_an_entry_that_stops_before_download_on_an_old_python(tl, monkeypatch, capsys):
+    import subprocess
+
+    def no_download(*args, **kwargs):
+        raise AssertionError("cloned or built an environment before stopping")
+
+    # Every route to the network or to a new environment: the helpers, and the subprocess calls
+    # they all end in, so the check holds whichever path a future change takes.
+    for name in ("prepare", "fetch", "run"):
+        monkeypatch.setattr(tl, name, no_download)
+    monkeypatch.setattr(subprocess, "run", no_download)
+    monkeypatch.setattr(subprocess, "Popen", no_download)
+    monkeypatch.setattr(tl, "choose", lambda entries, name: dict(GOOD, min_python="99.0"))
+    args = type(
+        "Args",
+        (),
+        {"name": "demo", "workdir": None, "kinds": False, "mutmut": False, "keep": False},
+    )()
+    assert tl.cmd_try(args, []) == 1
+    out = capsys.readouterr().out
+    assert "needs Python 99.0 or newer" in out and "Nothing was downloaded" in out
+
+
 def test_a_new_entry_missing_a_field_is_refused(tl, tmp_path):
     bad = tmp_path / "list.yaml"
     bad.write_text("- name: x\n  repo: https://github.com/a/b\n", encoding="utf-8")
