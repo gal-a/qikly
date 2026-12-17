@@ -40,6 +40,14 @@ def test_two_sided_interval_matches_published_values(k, n, low, high):
     assert got_high == pytest.approx(high, abs=1e-4)
 
 
+@pytest.mark.parametrize(
+    "p, first, last, expected",
+    [(0, 0, 9, 1.0), (0, 1, 10, 0.0), (1, 1, 10, 1.0), (1, 0, 9, 0.0)],
+)
+def test_all_the_mass_is_at_one_end(p, first, last, expected):
+    assert bounds._mass(first, last, 10, p) == expected
+
+
 def test_the_edges_of_the_interval():
     low, high = bounds.interval(0, 60)
     assert low == 0.0
@@ -75,6 +83,10 @@ def test_a_large_n_does_not_underflow():
     # lgamma and a log-space sum keep 5,000 faults finite and ordered.
     low, high = bounds.interval(2500, 5000)
     assert 0.48 < low < 0.5 < high < 0.52
+
+
+def test_percent_down_at_a_full_share():
+    assert bounds.percent_down(1.0) == 100.0
 
 
 def test_rounding_never_narrows_what_is_printed():
