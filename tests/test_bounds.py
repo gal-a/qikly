@@ -122,7 +122,6 @@ def test_coverage_is_at_least_the_stated_confidence(true_share):
     assert under / runs >= 0.94
 
 
-
 def test_upper_bound_with_one_observation():
     # With no misses, the one-sided 95% Clopper-Pearson limit is 0.95.
     assert bounds.upper_bound(0, 1) == pytest.approx(0.95)
