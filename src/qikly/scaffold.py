@@ -111,10 +111,9 @@ interface:
   system_entrypoint: "{entrypoint}"
 
 # ----------------------------------------------------------------------------
-# What the code is for, in your words. The coding agent reads this, so give
-# its purpose, not the values the questions below ask about. Replace the
-# line, keeping the quotes, for example:
-#   - "reads sensor readings and writes one summary per station per day"
+# Give the purpose and every decision needed to implement it, including
+# thresholds and whether equality counts. Put examples of the results
+# under acceptance_criteria. Replace the line, keeping the quotes.
 requirements:
   - {requirement}
 

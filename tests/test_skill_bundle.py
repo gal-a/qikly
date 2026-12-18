@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -68,6 +69,9 @@ def test_the_plugin_ships_only_the_skill_text():
     assert sorted(line.removeprefix(prefix) for line in listed.stdout.split()) == [
         ".claude-plugin/plugin.json",
         "qikly/SKILL.md",
+        "qikly/references/GENERATE.md",
+        "qikly/references/SCORE.md",
+        "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
         "qikly/references/TROUBLESHOOTING.md",
     ]
@@ -169,7 +173,7 @@ def test_the_honest_limit_is_in_the_skill():
     """
     # Whitespace-normalised, because these documents are hard wrapped and a
     # phrase that straddles a line break is still the phrase.
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).lower().split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).lower().split())
     assert "open" in text and "six experiments" in text
     assert "refining" in text, "the six experiments were about refinement"
     assert "has not been run, here or anywhere" in text, (
@@ -185,25 +189,13 @@ def test_the_honest_limit_is_in_the_skill():
     )
 
 
-def test_the_free_commands_named_are_really_free():
-    """
-    Really cross-checked against the CLI, not against a list in this file.
-
-    An earlier version compared the Skill's prose with two hardcoded tuples and
-    its docstring claimed the two could not drift. They could: a new paid flag
-    would have to be remembered in both places. This reads the parser instead,
-    so a flag whose own help says it costs a model call cannot be listed as
-    free.
-
-    It reads the command table rather than a sentence, because the sentence
-    that used to list the free commands was a second copy of the table and was
-    deleted for that reason.
-    """
+def test_the_local_commands_need_no_model():
+    """Cross-check the local command table against the CLI help."""
     import argparse
 
     from qikly import cli
 
-    text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
+    text = _read(os.path.join(SKILL_DIR, "references", "STANDALONE.md"))
     rows = [
         line
         for line in text.splitlines()
@@ -211,12 +203,12 @@ def test_the_free_commands_named_are_really_free():
     ]
     assert rows, "no command table in the skill"
 
-    free = set()
+    local = set()
     for row in rows:
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        if len(cells) >= 2 and cells[1].lower().startswith("free"):
-            free |= set(re.findall(r"(--[a-z-]+)", cells[0]))
-    assert free, "the command table marks nothing as free"
+        if len(cells) >= 2 and cells[1].lower().startswith("local"):
+            local |= set(re.findall(r"(--[a-z-]+)", cells[0]))
+    assert local, "the command table marks no commands as local"
 
     captured = {}
 
@@ -237,13 +229,13 @@ def test_the_free_commands_named_are_really_free():
         for option in action.option_strings:
             helps[option] = (action.help or "").lower()
 
-    for flag in sorted(free):
-        assert flag in helps, "%s is listed as free but is not a qikly flag" % flag
-        # A free flag's help often says "no model calls", so the phrase alone
+    for flag in sorted(local):
+        assert flag in helps, "%s is listed as local but is not a qikly flag" % flag
+        # A local flag's help often says "no model calls", so the phrase alone
         # proves nothing. Remove the denials first and see what is left.
         spends = helps[flag].replace("no model calls", "").replace("no model call", "")
         assert "model call" not in spends and "costs money" not in spends, (
-            "%s is listed as free but its own help says it spends" % flag
+            "%s is listed as local but its own help says it calls a model" % flag
         )
 
 
@@ -293,6 +285,7 @@ def test_the_frontmatter_carries_the_metadata_directories_sort_on():
 # happened because somebody remembered. This exists so the next one does not
 # depend on that.
 SKILL_BODY_HASHES = {
+    "0.4.0": "7cd99f2df4bfba7d5dafdf8b9a2b21fad7faeefbc1dd55507045b95438860102",
     "0.3.2": "ff71bda1a1be618ed8050bb4a60ba1d28bba1eb13130c8e3b20580d41ad408cf",
     "0.3.3": "4598a415ca38cbe76fd8cd8520992ad757068ebc6339a83330b4076bb4e468ea",
     # 0.3.4 corrects one sentence: staged feedback was described as
@@ -490,7 +483,7 @@ def test_the_skill_says_what_to_do_when_the_project_disagrees():
     conflict, because resolving it silently is the one outcome that helps
     nobody.
     """
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).split())
     assert "You cannot follow both." in text
     assert "let them decide which applies here" in text
 
@@ -505,7 +498,7 @@ def test_the_skill_asks_for_a_criterion_per_requirement():
     that worried them and left the rest of the specification unchecked, which
     then made a stalled run harder to diagnose.
     """
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).split())
     assert "go back through the requirements and pair them" in text.lower()
     assert "A requirement with no answer is a requirement nothing is testing." in text
 
@@ -1013,3 +1006,27 @@ def test_install_stays_in_project(tmp_path):
     result = install_all(str(project), ["agents"], force=True)
     assert not list(outside.iterdir())
     assert result[0][2].startswith("failed:")
+
+
+@pytest.mark.parametrize("host", ["agents", "claude"])
+def test_installed_unit_generation_and_scoring_guides(tmp_path, host):
+    from qikly.skill_install import install
+
+    installed, status, _ = install(str(tmp_path), host=host)
+    assert status == "written"
+    root = Path(installed)
+    repo = Path(ROOT) / ".claude/skills/qikly"
+    for path in Path(SKILL_DIR).rglob("*.md"):
+        relative = path.relative_to(SKILL_DIR)
+        assert (root / relative).read_bytes() == (repo / relative).read_bytes() == path.read_bytes()
+    entry = _read(root / "SKILL.md")
+    for route in ("GENERATE", "SCORE", "STANDALONE"):
+        assert f"references/{route}.md" in entry
+    refs = root / "references"
+    generate = _read(refs / "GENERATE.md")
+    harness, direct = generate.split("## Direct generation", 1)
+    assert "current harness" in harness and "QIKLY_NO_DRAFT=1" in harness
+    assert "--propose-unit-tests" not in harness
+    assert "--propose-unit-tests --tasks" in direct and "provider API key" in direct
+    score = _read(refs / "SCORE.md")
+    assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score
