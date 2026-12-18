@@ -28,6 +28,12 @@ from mcp.client.stdio import stdio_client  # noqa: E402
 
 from qikly import paths  # noqa: E402
 
+# The server process must import the checkout under test. Without this it
+# imports whichever qikly is installed, so a machine with an older release in
+# site-packages sees an older list of tools and the test fails for a reason
+# that says nothing about this code. An absolute path, as in the other tests.
+SRC = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src")
+
 
 def _text(result):
     """The text payload of a CallToolResult, across SDK shapes."""
@@ -41,7 +47,7 @@ async def _session(run):
         command=sys.executable,
         args=["-m", "qikly.mcp_server"],
         cwd=paths.project_root(),
-        env=dict(os.environ),
+        env=dict(os.environ, PYTHONPATH=SRC),
     )
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
