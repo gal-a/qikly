@@ -100,7 +100,7 @@ qikly --tasks my_module.py       # 3. the run                      a cent or so
    ```
 
    `qikly --validate my_module.py` checks the file, free.
-3. **`--tasks` runs it.** A test agent writes tests from your criteria before any code is shown
+3. **`--tasks` runs it.** A test-writing agent writes tests from your criteria before any code is shown
    to it, and a separate coding agent, which never sees your criteria, repairs a copy of your
    code until the tests pass. Your files are never edited.
    `qikly --take-tests my_module.py` copies the new tests into your own tests folder.

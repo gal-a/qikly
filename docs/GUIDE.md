@@ -586,7 +586,7 @@ left holding afterwards.
    it and run step 3 again. `qikly --validate my_module.py` checks it, free,
    and shows each short answer as the criterion it becomes.
 3. **`--tasks` runs it**, which needs an API key (Google Gemini, Anthropic or
-   OpenAI). A test agent writes tests from your criteria before any code is
+   OpenAI). A test-writing agent writes tests from your criteria before any code is
    shown to it, and a separate coding agent, which never sees your criteria, repairs a
    copy of your code until the tests pass. Your files are never edited. It ends by
    pointing at **`qikly --take-tests my_module.py`**, which copies the new
@@ -594,7 +594,7 @@ left holding afterwards.
    import your module rather than qikly's copy, and runs them on your code. A
    test that fails there is one to compare with its criterion: either your
    code or the test is wrong, and the report says which failures were written
-   from a criterion and which are the test writer's own reading, to check.
+   from a criterion and which are the test-writing agent's own reading, to check.
 
 The task is named after the module, `MY_MODULE_VERIFY`, where `_VERIFY` marks
 a task that tests code you already have. You never need to type it: every
