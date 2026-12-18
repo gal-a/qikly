@@ -143,3 +143,7 @@ def test_upper_bound_search_matches_clopper_pearson_reference_values(k, n, expec
     # At the exact upper limit, the probability of seeing at most k misses
     # is alpha (5% for the default 95% confidence level).
     assert bounds._tail(k, n, bounds.upper_bound(k, n)) == pytest.approx(0.05, abs=1e-10)
+
+
+def test_upper_bound_reaches_above_99_percent_when_all_but_one_missed():
+    assert bounds.upper_bound(9, 10) == pytest.approx(0.95 ** 0.1, abs=1e-12)
