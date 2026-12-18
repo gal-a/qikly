@@ -357,6 +357,8 @@ the project root. This example uses `shipping.py`.
 
 1. Run `QIKLY_NO_DRAFT=1 qikly --scaffold shipping.py` to prepare a task
    for the actual module. The setting turns off model-written scaffold drafts.
+   In PowerShell, run `$env:QIKLY_NO_DRAFT = "1"` and then
+   `qikly --scaffold shipping.py`. The setting lasts for the session.
 2. Fill in the intended behavior, complete acceptance criteria and any
    required fixtures. Run `qikly --validate shipping.py`.
 3. Check the [provider settings](CONFIGURATION.md) and set up a

@@ -29,8 +29,9 @@ that "not answering" is visible rather than inferred.
 
 ## LLM provider
 
-Every call in a run goes to one provider. One provider per run; mixing them
-per agent role is not supported.
+In `config/settings.yaml`, `agents.default` sets the default provider and model.
+You can override either setting for each role, such as
+`agents.code`, `agents.test` or `agents.review`.
 
 ### Getting a key
 
