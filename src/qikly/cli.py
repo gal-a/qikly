@@ -1127,15 +1127,16 @@ def _parse_args():
         "data reaches it, and propose a row for the ones nothing reaches. "
         "A criterion no row can trigger produces a test that passes "
         "whatever the code does. Writes a proposal file for you to read "
-        "and copy from; never edits your fixtures. One model call per "
-        "task, using Qikly's configured provider API key.",
+        "and copy from; never edits your fixtures. Qikly makes a separate "
+        "provider API call per task that may cost money.",
     )
     parser.add_argument(
         "--propose-unit-tests",
         action="store_true",
         help="Use --tasks to select one scaffolded task by ID, module or folder. "
-        "Calls the configured provider directly with your task and source. "
-        "Requires a provider API key. Writes pytest drafts for review without running them.",
+        "Qikly sends your task and source to the configured provider using "
+        "its API key. These separate API calls may cost money. "
+        "Writes pytest drafts for review without running them.",
     )
     parser.add_argument(
         "--scaffold",

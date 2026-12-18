@@ -350,6 +350,31 @@ relative to the criterion it was proposed for, and fixtures that grow in
 whatever direction a model finds interesting stop resembling the data you
 actually process.
 
+## Propose unit tests for existing code
+
+To get pytest drafts for one existing module, run these commands from
+the project root. This example uses `shipping.py`.
+
+1. Run `QIKLY_NO_DRAFT=1 qikly --scaffold shipping.py` to prepare a task
+   for the actual module. The setting turns off model-written scaffold drafts.
+2. Fill in the intended behavior, complete acceptance criteria and any
+   required fixtures. Run `qikly --validate shipping.py`.
+3. Check the [provider settings](CONFIGURATION.md) and set up a
+   [provider API key](PROVIDER_KEY_SETUP.md). Qikly sends the task, module
+   source and test instructions to that provider. Fixture rows stay local.
+   These separate API calls may cost money. Run
+   `qikly --propose-unit-tests --tasks shipping.py`. You can also give a task
+   ID or a folder that matches exactly one task.
+4. Qikly prints the provider, model, input files and maximum draft attempts,
+   then starts immediately. Review the `.py.txt` files in
+   `.qikly-unit-SHIPPING_VERIFY/` (use the task ID from step 1).
+5. Save approved drafts as new `test_*.py` files under `tests/` and run
+   `python -m pytest tests/` or your project's test command.
+
+The draft folder stays after generation starts, including partial runs.
+Keep the drafts you need and move the folder aside before proposing tests
+for the same task again.
+
 ## Running
 
 ```bash
