@@ -22,6 +22,10 @@ pip install qikly
 qikly --score your_module.py
 ```
 
+qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introduced in
+[this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
+written from the spec, and the coding agent never sees the acceptance checks.
+
 Install into a virtual environment when you can: qikly pulls in a provider SDK,
 so a bare install can upgrade a package your project pinned. The
 [quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md)
