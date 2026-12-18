@@ -1127,8 +1127,16 @@ def _parse_args():
         "data reaches it, and propose a row for the ones nothing reaches. "
         "A criterion no row can trigger produces a test that passes "
         "whatever the code does. Writes a proposal file for you to read "
-        "and copy from; never edits your fixtures. One model call per "
-        "task, so this costs money.",
+        "and copy from; never edits your fixtures. Qikly makes a separate "
+        "provider API call per task that may cost money.",
+    )
+    parser.add_argument(
+        "--propose-unit-tests",
+        action="store_true",
+        help="Use --tasks to select one scaffolded task by ID, module or folder. "
+        "Qikly sends your task and source to the configured provider using "
+        "its API key. These separate API calls may cost money. "
+        "Writes pytest drafts for review without running them.",
     )
     parser.add_argument(
         "--scaffold",
@@ -1229,7 +1237,7 @@ def _parse_args():
         default=None,
         metavar="N",
         help="The seed for the model calls of --scaffold, --tasks, --demo, "
-        "--propose-fixtures and --compare-criteria "
+        "--propose-fixtures, --propose-unit-tests and --compare-criteria "
         "(default 42, or AGENT_SEED). On Gemini and OpenAI the same seed tends "
         "to write the same tests, and another seed writes different ones; "
         "Anthropic ignores it.",
@@ -3843,6 +3851,39 @@ def main() -> int | None:
                 file=sys.stderr,
             )
             return 2
+    if args.propose_unit_tests:
+        from qikly.generate_unit import generate
+
+        others = [
+            flag
+            for dest, (default, flag) in args._qikly_options.items()
+            if dest not in ("propose_unit_tests", "tasks", "seed")
+            and getattr(args, dest) != default
+        ]
+        if others or not args.tasks:
+            print(
+                "Use qikly --propose-unit-tests --tasks SHIPPING_VERIFY "
+                "with one task and an optional --seed.",
+                file=sys.stderr,
+            )
+            return 2
+        if os.path.realpath(INVOKED_FROM) != os.path.realpath(os.getcwd()):
+            print("Run --propose-unit-tests from the Qikly project root.", file=sys.stderr)
+            return 2
+        resolved = _task_ids_for(args.tasks)
+        if resolved is None:
+            return 2
+        if not resolved or "," in resolved:
+            matched = f" Matched {resolved.replace(',', ', ')}." if resolved else ""
+            print(
+                f"--propose-unit-tests needs exactly one task.{matched} "
+                "Name one task ID or a module with one task.",
+                file=sys.stderr,
+            )
+            return 2
+        seed = args.seed if args.seed is not None else _seed()
+        return generate(resolved, seed)
+
     # --seed sets the one variable every model call already reads. Three runs
     # of jambo's task under the default seed wrote byte-identical tests, so
     # "three runs" were one sample.

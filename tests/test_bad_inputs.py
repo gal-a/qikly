@@ -852,6 +852,7 @@ OTHER_MODES = [
     (["--scaffold", "m.py"], "--scaffold"),
     (["--check-criteria"], "--check-criteria"),
     (["--propose-fixtures"], "--propose-fixtures"),
+    (["--propose-unit-tests"], "--propose-unit-tests"),
     (["--tasks", "CALC_TAX"], "--tasks"),
     (["--generate-criteria"], "--generate-criteria"),
     (["--dry-run"], "--dry-run"),

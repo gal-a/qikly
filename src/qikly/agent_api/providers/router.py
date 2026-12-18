@@ -416,8 +416,13 @@ def _selected(cfg):
                 os.environ[var] = was
 
 
+def model_selection(mode):
+    """Apply the configuration for a call mode while inspecting or using it."""
+    return _selected(_agent_config(_MODE_ROLE.get(mode, "default")))
+
+
 def route_model(mode, prompt, seed=None):
-    with _selected(_agent_config(_MODE_ROLE.get(mode, "default"))):
+    with model_selection(mode):
         return _call(prompt, seed)
 
 
