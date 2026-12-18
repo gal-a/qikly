@@ -22,6 +22,10 @@ pip install qikly
 qikly --score your_module.py
 ```
 
+qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introduced in
+[this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
+written from the spec, and the coding agent never sees the acceptance checks.
+
 Install into a virtual environment when you can: qikly pulls in a provider SDK,
 so a bare install can upgrade a package your project pinned. The
 [quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md)
@@ -100,10 +104,15 @@ qikly --tasks my_module.py       # 3. the run                      a cent or so
    ```
 
    `qikly --validate my_module.py` checks the file, free.
-3. **`--tasks` runs it.** A test agent writes tests from your criteria before any code is shown
+3. **`--tasks` runs it.** A test-writing agent writes tests from your criteria before any code is shown
    to it, and a separate coding agent, which never sees your criteria, repairs a copy of your
    code until the tests pass. Your files are never edited.
    `qikly --take-tests my_module.py` copies the new tests into your own tests folder.
+
+This method is called **Independent Spec-Driven Development (ISDD)**: the tests come from the
+spec, and the coding agent never sees the acceptance checks. The term was introduced in
+[a Towards Data Science article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/) and
+[covered by TechGig](https://techgig.com/news/software-devops/google-research-validates-spec-driven-test-generation-benefits/134752506).
 
 [The task file and the three steps in detail](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-task-file-step-by-step).
 

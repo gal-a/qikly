@@ -24,7 +24,7 @@ agent, failed on exactly that behaviour.
 
 **Why it is the clearest case on this page.** The criteria settled the
 question, a person wrote them, and the implementation departed from them. The
-test agent exercised no judgement of its own: it encoded a decision somebody
+test-writing agent exercised no judgement of its own: it encoded a decision somebody
 had already made.
 
 **What it does not show.** That the same defect would have survived a suite

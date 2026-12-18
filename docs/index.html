@@ -1467,7 +1467,7 @@ def test_label():
           <span class="n">Step 3</span>
           <b>Get a fresh test suite written from your answers</b>
           <code class="cmd"><span>qikly</span> <span>--tasks</span> <span>your_module.py</span><span class="or">or</span><span>qikly</span> <span>--tasks</span> <span>your_project_folder</span></code>
-          <p>A test agent writes tests from your answers
+          <p>A test-writing agent writes tests from your answers
             before any code is shown to it, and a separate coding agent,
             which never sees your answers, repairs a copy of your code until the
             tests pass. Your files are never edited. Then
@@ -1475,7 +1475,7 @@ def test_label():
             into your own tests folder, importing your code, and runs them on
             it: a test that fails there is one to compare with your answer.</p>
           <ul class="never">
-            <li><b>Test agent:</b> <em>never sees the code</em> until the unit tests, written last</li>
+            <li><b>Test-writing agent:</b> <em>never sees the code</em> until the unit tests, written last</li>
             <li><b>Coding agent:</b> <em>never sees your answers</em></li>
           </ul>
           <span class="cost key">about a cent with a key</span>
@@ -1519,18 +1519,22 @@ from your criteria:
 
   <section class="band">
     <p class="eyebrow">The core idea</p>
-    <h2>Independent test generation for AI-written code</h2>
+    <h2>Independent Spec-Driven Development (ISDD) for AI-written code</h2>
     <p>This is step 3 above, <code>qikly --tasks</code>.</p>
+    <p>In ISDD the tests come from
+      the spec, and the coding agent never sees the acceptance checks. The term was introduced in
+      <a href="https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/" data-goatcounter-click="isdd-article">a Towards Data Science article</a>
+      and <a href="https://techgig.com/news/software-devops/google-research-validates-spec-driven-test-generation-benefits/134752506" data-goatcounter-click="isdd-techgig">covered by TechGig</a>.</p>
     <figure class="shot">
       <img src="images/qikly_hero.png" width="3200" height="1680" loading="lazy"
-           alt="The coder never sees the answer key. Its tests come from criteria it was never shown, so they can disagree with it. Two code panels kept apart: calc.py written by the coding agent, and test_calc.py written by the test agent, which asserts a tax rate limit the coding agent was never given. The suite passes 9 of 9.">
+           alt="The coder never sees the answer key. Its tests come from criteria it was never shown, so they can disagree with it. Two code panels kept apart: calc.py written by the coding agent, and test_calc.py written by the test-writing agent, which asserts a tax rate limit the coding agent was never given. The suite passes 9 of 9.">
       <!-- 2026-10-14: the run the image shows, in small text under it, so the
            hero reads image, command, and nothing in between. The idea itself
            is the section after the hero, The Concept. -->
       <figcaption>
         <p>This was run by two independent AI agents:</p>
         <ol>
-          <li><b>The Test Agent wrote a test from the spec alone:</b> it was told,
+          <li><b>The Test-Writing Agent wrote a test from the spec alone:</b> it was told,
             from the spec's acceptance criteria, that the rate may not exceed
             100.</li>
           <li><b>The Coding Agent never saw the acceptance criteria and
@@ -1548,7 +1552,7 @@ from your criteria:
     <h2>The coding agent never sees the acceptance criteria</h2>
     <p>
       One task file holds the requirements, the interface and the acceptance
-      criteria. The test agent reads all three and writes the integration and
+      criteria. The test-writing agent reads all three and writes the integration and
       system tests before any code exists. The coding agent gets the same file
       with the criteria cut out, and works from failing tests until the suite
       passes.

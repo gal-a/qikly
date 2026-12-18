@@ -174,7 +174,7 @@ folder, and every step takes the same path:
    qikly --tasks my_metrics.py
    ```
 
-   A test agent writes tests from your criteria before any code is shown to
+   A test-writing agent writes tests from your criteria before any code is shown to
    it, and a separate coding agent, which never sees your criteria, repairs a copy of
    your code until the tests pass. Your files are never edited. It ends by
    pointing at the last command:
@@ -187,7 +187,7 @@ folder, and every step takes the same path:
    rewritten to import your own module, and runs them on your code. A test
    that fails there is one to compare with its criterion: either your code
    or the test is wrong. The report says which failures were written from a
-   criterion and which are the test writer's own reading, to check.
+   criterion and which are the test-writing agent's own reading, to check.
 
 ## Command by command
 
