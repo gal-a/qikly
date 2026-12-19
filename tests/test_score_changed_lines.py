@@ -350,6 +350,24 @@ def test_a_module_with_everything_skipped_is_not_told_what_qikly_changes(tmp_pat
     assert reason.endswith("so there is nothing to score."), reason
 
 
+def test_a_module_with_everything_skipped_reports_skipped_count(tmp_path):
+    folder = tmp_path / "skipped"
+    # `1 + 2` has two faults qikly could plant (1 -> 2 and 2 -> 3), so skipped is 2.
+    put(folder, "mod.py", "def add():\n    return 1 + 2  # qikly: skip\n")
+    put(
+        folder,
+        "tests/test_mod.py",
+        "from mod import add\n\ndef test_add():\n    assert add() == 3\n",
+    )
+    put(folder, "pyproject.toml", "")
+    done = qikly(folder, "--score", "mod.py", "--json")
+    out = json.loads(done.stdout)
+
+    assert out["status"] == "nothing_changed", done.stderr
+    assert out["skipped"] == 2, out
+    assert out["reason"].endswith("so there is nothing to score."), out
+
+
 def test_a_new_module_no_test_imports_reads_as_missed(project):
     put(project, "src/shop/untested.py", "def big(n):\n    return n > 10\n")
     done = qikly(project, *SCORE, "--changed-since", "HEAD", "--json")
