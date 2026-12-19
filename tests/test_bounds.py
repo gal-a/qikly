@@ -146,4 +146,4 @@ def test_upper_bound_search_matches_clopper_pearson_reference_values(k, n, expec
 
 
 def test_upper_bound_reaches_above_99_percent_when_all_but_one_missed():
-    assert bounds.upper_bound(9, 10) == pytest.approx(0.95 ** 0.1, abs=1e-12)
+    assert bounds.upper_bound(9, 10) == pytest.approx(0.95**0.1, abs=1e-12)
