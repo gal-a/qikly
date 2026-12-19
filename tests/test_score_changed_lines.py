@@ -340,8 +340,19 @@ def test_a_whole_module_with_nothing_to_change_names_the_kinds_too(tmp_path):
     assert "return values" not in out["reason"]
 
 
+def test_a_module_with_everything_skipped_is_not_told_what_qikly_changes(tmp_path):
+    folder = tmp_path / "skipped"
+    put(folder, "mod.py", "def big(n):\n    return n > 10  # qikly: skip\n")
+    put(folder, "tests/test_mod.py", "from mod import big\n\ndef test_big():\n    big(1)\n")
+    put(folder, "pyproject.toml", "")
+    done = qikly(folder, "--score", "mod.py", "--json")
+    reason = json.loads(done.stdout)["reason"]
+    assert reason.endswith("so there is nothing to score."), reason
+
+
 def test_a_module_with_everything_skipped_reports_skipped_count(tmp_path):
     folder = tmp_path / "skipped"
+    # `1 + 2` has two faults qikly could plant (1 -> 2 and 2 -> 3), so skipped is 2.
     put(folder, "mod.py", "def add():\n    return 1 + 2  # qikly: skip\n")
     put(
         folder,
