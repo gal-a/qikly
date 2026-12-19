@@ -340,14 +340,21 @@ def test_a_whole_module_with_nothing_to_change_names_the_kinds_too(tmp_path):
     assert "return values" not in out["reason"]
 
 
-def test_a_module_with_everything_skipped_is_not_told_what_qikly_changes(tmp_path):
+def test_a_module_with_everything_skipped_reports_skipped_count(tmp_path):
     folder = tmp_path / "skipped"
-    put(folder, "mod.py", "def big(n):\n    return n > 10  # qikly: skip\n")
-    put(folder, "tests/test_mod.py", "from mod import big\n\ndef test_big():\n    big(1)\n")
+    put(folder, "mod.py", "def add():\n    return 1 + 2  # qikly: skip\n")
+    put(
+        folder,
+        "tests/test_mod.py",
+        "from mod import add\n\ndef test_add():\n    assert add() == 3\n",
+    )
     put(folder, "pyproject.toml", "")
     done = qikly(folder, "--score", "mod.py", "--json")
-    reason = json.loads(done.stdout)["reason"]
-    assert reason.endswith("so there is nothing to score."), reason
+    out = json.loads(done.stdout)
+
+    assert out["status"] == "nothing_changed", done.stderr
+    assert out["skipped"] == 2, out
+    assert out["reason"].endswith("so there is nothing to score."), out
 
 
 def test_a_new_module_no_test_imports_reads_as_missed(project):
