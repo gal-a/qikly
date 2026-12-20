@@ -30,8 +30,10 @@ that "not answering" is visible rather than inferred.
 ## LLM provider
 
 In `config/settings.yaml`, `agents.default` sets the default provider and model.
-You can override either setting for each role, such as
-`agents.code`, `agents.test` or `agents.review`.
+You can override these settings for each role, such as
+`agents.code`, `agents.test` or `agents.review`. A role that sets only a
+provider still uses the default model, so when you change a role's provider,
+set its model too.
 
 ### Getting a key
 
