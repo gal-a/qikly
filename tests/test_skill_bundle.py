@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+from pathlib import Path
 
 import pytest
 
@@ -68,6 +69,8 @@ def test_the_plugin_ships_only_the_skill_text():
     assert sorted(line.removeprefix(prefix) for line in listed.stdout.split()) == [
         ".claude-plugin/plugin.json",
         "qikly/SKILL.md",
+        "qikly/references/SCORE.md",
+        "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
         "qikly/references/TROUBLESHOOTING.md",
     ]
@@ -169,7 +172,7 @@ def test_the_honest_limit_is_in_the_skill():
     """
     # Whitespace-normalised, because these documents are hard wrapped and a
     # phrase that straddles a line break is still the phrase.
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).lower().split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).lower().split())
     assert "open" in text and "six experiments" in text
     assert "refining" in text, "the six experiments were about refinement"
     assert "has not been run, here or anywhere" in text, (
@@ -185,25 +188,13 @@ def test_the_honest_limit_is_in_the_skill():
     )
 
 
-def test_the_free_commands_named_are_really_free():
-    """
-    Really cross-checked against the CLI, not against a list in this file.
-
-    An earlier version compared the Skill's prose with two hardcoded tuples and
-    its docstring claimed the two could not drift. They could: a new paid flag
-    would have to be remembered in both places. This reads the parser instead,
-    so a flag whose own help says it costs a model call cannot be listed as
-    free.
-
-    It reads the command table rather than a sentence, because the sentence
-    that used to list the free commands was a second copy of the table and was
-    deleted for that reason.
-    """
+def test_the_local_commands_need_no_model():
+    """Cross-check the local command table against the CLI help."""
     import argparse
 
     from qikly import cli
 
-    text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
+    text = _read(os.path.join(SKILL_DIR, "references", "STANDALONE.md"))
     rows = [
         line
         for line in text.splitlines()
@@ -211,12 +202,12 @@ def test_the_free_commands_named_are_really_free():
     ]
     assert rows, "no command table in the skill"
 
-    free = set()
+    local = set()
     for row in rows:
         cells = [cell.strip() for cell in row.strip("|").split("|")]
-        if len(cells) >= 2 and cells[1].lower().startswith("free"):
-            free |= set(re.findall(r"(--[a-z-]+)", cells[0]))
-    assert free, "the command table marks nothing as free"
+        if len(cells) >= 2 and cells[1].lower().startswith("local"):
+            local |= set(re.findall(r"(--[a-z-]+)", cells[0]))
+    assert local, "the command table marks no commands as local"
 
     captured = {}
 
@@ -237,13 +228,13 @@ def test_the_free_commands_named_are_really_free():
         for option in action.option_strings:
             helps[option] = (action.help or "").lower()
 
-    for flag in sorted(free):
-        assert flag in helps, "%s is listed as free but is not a qikly flag" % flag
-        # A free flag's help often says "no model calls", so the phrase alone
+    for flag in sorted(local):
+        assert flag in helps, "%s is listed as local but is not a qikly flag" % flag
+        # A local flag's help often says "no model calls", so the phrase alone
         # proves nothing. Remove the denials first and see what is left.
         spends = helps[flag].replace("no model calls", "").replace("no model call", "")
         assert "model call" not in spends and "costs money" not in spends, (
-            "%s is listed as free but its own help says it spends" % flag
+            "%s is listed as local but its own help says it calls a model" % flag
         )
 
 
@@ -346,6 +337,8 @@ SKILL_BODY_HASHES = {
     "0.3.20": "8dcf4d66cee0266c7527e86e49338076cdc434a9bb72867074d4dd6757a0624e",
     # 0.3.21 adds the `loops` kind of fault to the --score-kinds row.
     "0.3.21": "66a00d0bdbd6f83c88ab8fbe59c5bd152f4f0743f3de76e4cd5d8e02cfba0f07",
+    # 0.3.22 routes standalone work and scoring to separate guides.
+    "0.3.22": "5c1d5fd27545d022aa842b573aefe327725fd544ba932799224c942046656035",
 }
 
 
@@ -361,8 +354,13 @@ def test_the_skill_version_moves_when_the_instructions_move():
     text = _read(os.path.join(SKILL_DIR, "SKILL.md"))
     front = yaml.safe_load(text.split("---", 2)[1])
     version = str((front.get("metadata") or {}).get("version"))
-    body = text.split("---", 2)[2]
-    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
+    instructions = text.split("---", 2)[2]
+    # Older versions held these instructions in SKILL.md itself.
+    for name in ("STANDALONE.md", "SCORE.md"):
+        reference = Path(SKILL_DIR) / "references" / name
+        if reference.is_file():
+            instructions += f"\n--- {name} ---\n{_read(reference)}"
+    digest = hashlib.sha256(instructions.encode("utf-8")).hexdigest()
 
     known = SKILL_BODY_HASHES.get(version)
     assert known is not None, (
@@ -372,7 +370,7 @@ def test_the_skill_version_moves_when_the_instructions_move():
         "reason." % (version, version, digest)
     )
     assert digest == known, (
-        "SKILL.md's body changed while metadata.version stayed at %s. Bump "
+        "Skill instructions changed while metadata.version stayed at %s. Bump "
         "metadata.version, then add an entry to SKILL_BODY_HASHES keyed on the "
         "NEW version with this digest: %s\n"
         "Do not key it on %s. Re-using the current version is what this test "
@@ -490,7 +488,7 @@ def test_the_skill_says_what_to_do_when_the_project_disagrees():
     conflict, because resolving it silently is the one outcome that helps
     nobody.
     """
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).split())
     assert "You cannot follow both." in text
     assert "let them decide which applies here" in text
 
@@ -505,7 +503,7 @@ def test_the_skill_asks_for_a_criterion_per_requirement():
     that worried them and left the rest of the specification unchecked, which
     then made a stalled run harder to diagnose.
     """
-    text = " ".join(_read(os.path.join(SKILL_DIR, "SKILL.md")).split())
+    text = " ".join(_read(os.path.join(SKILL_DIR, "references", "STANDALONE.md")).split())
     assert "go back through the requirements and pair them" in text.lower()
     assert "A requirement with no answer is a requirement nothing is testing." in text
 
@@ -1013,3 +1011,23 @@ def test_install_stays_in_project(tmp_path):
     result = install_all(str(project), ["agents"], force=True)
     assert not list(outside.iterdir())
     assert result[0][2].startswith("failed:")
+
+
+@pytest.mark.parametrize("host", ["agents", "claude"])
+def test_installed_routing_guides(tmp_path, host):
+    from qikly.skill_install import install
+
+    installed, status, _ = install(str(tmp_path), host=host)
+    assert status == "written"
+    root = Path(installed)
+    repo = Path(ROOT) / ".claude/skills/qikly"
+    for path in Path(SKILL_DIR).rglob("*.md"):
+        relative = path.relative_to(SKILL_DIR)
+        assert (root / relative).read_bytes() == (repo / relative).read_bytes() == path.read_bytes()
+    entry = _read(root / "SKILL.md")
+    for route in ("SCORE", "STANDALONE"):
+        assert f"references/{route}.md" in entry
+    refs = root / "references"
+    score = _read(refs / "SCORE.md")
+    assert "`qikly_score`" in score and "`qikly_score_result`" in score
+    assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score
