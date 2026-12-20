@@ -3,11 +3,12 @@
 ## In a coding agent
 
 1. Find the agreed behavior and the actual module. Use local checks first.
-   If a task needs scaffolding, use `QIKLY_NO_DRAFT=1 qikly --scaffold
-   shipping.py`. Scaffolding can run the module for hints from an earlier
-   score, so use an approved environment. For an existing task run `qikly
-   --validate --tasks shipping.py`. If there is a relevant passing suite,
-   use `qikly --score shipping.py --with-tests tests --json` to locate gaps.
+   If there is a relevant passing suite, use `qikly --score shipping.py
+   --with-tests tests --json` to locate gaps. If a task needs scaffolding,
+   use `QIKLY_NO_DRAFT=1 qikly --scaffold shipping.py`. Scaffolding can run
+   the module for hints from an earlier score, so use an approved
+   environment. For an existing task run `qikly --validate --tasks
+   shipping.py`.
 2. Use settled requirements to decide expected values. Use the module for
    signatures and imports. If the requested tests still need work, draft
    them through the current harness. A separate provider API key is only
