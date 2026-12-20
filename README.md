@@ -156,6 +156,7 @@ It does not fit an existing large repository yet: see [Where it fits today](#whe
 | See what the coding agent is not shown | `qikly --explain CALC_TAX` | No | The withheld criteria, side by side |
 | Check your task files | `qikly --validate my_module.py` | No | Problems in the spec, before any model is called |
 | Turn a missed change into a test | `qikly --scaffold my_module.py`, answer the questions, then `qikly --tasks my_module.py` | Yes | Tests written from your answers by an agent that does not see your code, and a repair loop for the code |
+| Get pytest drafts for one module, to read and keep | `qikly --scaffold my_module.py`, answer the questions, then `qikly --propose-unit-tests --tasks my_module.py` | Yes | Drafts saved as `.py.txt` files for you to review, from one paid call on your own key that prints its provider, model and limits first |
 
 The evidence so far is small and uneven: see [what it has caught](#examples-of-what-qikly-has-actually-caught)
 and [where it fits today](#where-it-fits-today).
