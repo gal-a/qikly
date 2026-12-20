@@ -71,6 +71,7 @@ Start with the local checks for the module or folder.
   model drafting is off or no key is set, the answers and requirements stay
   as TODOs. Replace them only
   with their words. `qikly --validate my_module.py` checks it locally.
+- **For reviewable unit drafts**, follow `GENERATE.md` after validation.
 - **For a requested full run**, `qikly --tasks my_module.py` calls the configured
   provider using the user's API key. It ends by pointing at
   `qikly --take-tests my_module.py`, which copies the tests and runs them

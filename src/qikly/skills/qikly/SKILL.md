@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.3.22
+  version: 0.4.0
   requires: qikly >= 0.6.8
 ---
 
@@ -24,6 +24,9 @@ inputs and cost.
 
 Do not read these by default. Resolve paths relative to this skill folder.
 
+- Read `references/GENERATE.md` for reviewable unit tests from agreed
+  requirements. Draft in the current agent unless the caller selects
+  qikly's direct generator.
 - Read `references/SCORE.md` when scoring an existing passing pytest suite.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.

@@ -1,5 +1,13 @@
 # When a run does not converge
 
+For `--propose-unit-tests`, there is no repair loop. Check the task with
+`--validate --tasks TASK`, the project file and its signatures, the provider
+and the remaining budget. An existing `.qikly-unit-TASK` folder protects
+earlier work. Review any partial drafts before moving it aside. A successful
+export still needs review and pytest in the project. See the
+[skill guide](https://github.com/gal-a/qikly/blob/main/docs/skill.md#generate-candidates).
+The rest of this page covers full runs.
+
 **If a run has not started yet, skip to [Before a run: where did my files
 go?](#before-a-run-where-did-my-files-go) at the end.** Everything above that
 section assumes a run has already failed, and the commonest reports this

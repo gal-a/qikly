@@ -48,11 +48,13 @@ between them:
 A tick means you already have that part. You can install the skill before
 writing any of the three parts, so that row leaves all three columns blank.
 
-One thing the three parts do not say, and it matters: **test generation never
-reads the implementation either.** Integration and system tests are written
-before any code exists, from the specification alone. The unit stage is the
-single exception, written last from the code that just cleared the earlier
-stages, because unit tests have to name real functions.
+Integration and system tests use the specification alone. Unit tests also
+need the implementation to name real functions. In a full run, the unit
+stage reads the private copy after the earlier stages pass. For one existing
+module, `qikly --propose-unit-tests --tasks TASK` sends the project file
+named by `seed.implementation` to the provider and exports drafts for review.
+See the [skill guide](https://github.com/gal-a/qikly/blob/main/docs/skill.md#generate-candidates)
+for permissions, validation and adoption.
 
 | Where you are starting | #1 | #2 | #3 | Run | What happens |
 |---|:-:|:-:|:-:|---|---|

@@ -112,7 +112,7 @@ Claude's.
 - **What to do when a run does not converge**, and the one thing never to do,
   which is loosen a criterion to get green.
 - **The honest limit**, so an agent does not oversell it on your behalf.
-- **Guidance loaded as needed** for an existing suite or a standalone run.
+- **Guidance loaded as needed** for unit drafts, scoring or a standalone run.
   The bundle also includes the task file reference and troubleshooting guide.
 
 When the skill scaffolds a task, it sets `QIKLY_NO_DRAFT=1` unless you
@@ -120,6 +120,105 @@ authorize model drafting. This keeps local setup from making a separate
 provider call just because a key is configured. In a terminal,
 `qikly --scaffold` can draft answers from project documentation when a key
 is set and an earlier score raised questions.
+
+## Choose the work
+
+| Request | Result |
+| --- | --- |
+| “Use the qikly skill to check whether this rule is testable.” | Decisions still needed and examples that distinguish them |
+| “Have Qikly write the unit tests for this module.” | Candidate pytest files for review |
+| “Use Qikly to score shipping.py with tests/.” | Changes the passing suite missed, or why measurement was unavailable |
+| “Generate and score.” | Review and run the generated tests in the project before scoring them |
+
+Standalone users can also ask for [the full Qikly run](design_3_mechanism.md).
+It executes generated tests automatically and can repair a private copy. The [unit command](../src/qikly/generate_unit.py)
+uses one existing Python module with public functions or classes. It leaves
+the module and existing tests unchanged. Check the scaffold's
+`seed.implementation`, the path to the source under test. If it names
+a package directory (for example, to support sibling imports) or
+`__init__.py`, generation is unsupported. Scoring can still cover packages.
+
+## Use Qikly from Codex or Claude Code
+
+Tell the agent which module to test and which requirements it must satisfy.
+The skill starts with local validation and scores an existing passing suite
+when that helps identify gaps. If tests are still needed, the coding agent
+drafts them through its own harness, reviews them and uses project pytest
+and local scoring to check them. An isolated test author can handle the
+drafts when a fresh context helps. This workflow requires no Qikly
+provider API key.
+
+Direct generation requires qikly 0.7.2 or later. Check that `qikly --help`
+lists `--propose-unit-tests`. Older versions can still support agent drafting.
+
+## Generate candidates
+
+For example, from a project root containing `shipping.py`, use a POSIX shell
+with the project environment active. Check for existing task files and
+links first. Scaffolding can execute the module for hints from a prior score.
+Use a trusted or isolated environment with permission to run it.
+
+```bash
+export QIKLY_PROJECT_ROOT="$PWD"
+export QIKLY_NO_DRAFT=1
+qikly --scaffold shipping.py
+```
+
+Use the printed task ID. Fill in the [task file](TASK_FILE_REFERENCE.md)
+and fixture rows. Keep the real signatures in `interface`, the rule “shipping is free
+for orders of 50 or more” in `requirements` and the outcomes at 49, 50 and 51 in
+`acceptance_criteria`. The
+[unit prompt](../src/qikly/inputs_public/agent_defs/unit_test_prompt.md)
+receives the source and task, including criteria and fixture paths.
+Put needed values in the task. The generator does not load fixture rows.
+[Withholding](../tests/test_withholding.py) applies to the criteria
+section in Qikly's internal coding prompts.
+
+```bash
+qikly --validate --tasks SHIPPING_VERIFY
+```
+
+Resolve errors, warnings and missing decisions. Confirm permission for the
+provider, model, disclosed inputs including prompt overrides, and cost
+before any model call. A configured key alone grants nothing.
+`QIKLY_NO_DRAFT=1` disables [automatic drafting](../src/qikly/spec_draft.py).
+Direct generation uses a [provider API key](PROVIDER_KEY_SETUP.md) in the
+environment that runs Qikly. Check for role-specific overrides for `test_unit`.
+Set `LLM_PROVIDER` and `LLM_MODEL` if you need to select a specific approved
+provider and model.
+
+```bash
+qikly --propose-unit-tests --tasks SHIPPING_VERIFY
+```
+
+You can also select one task ID or a folder with exactly one matching task.
+The command prints the provider, model, inputs and call counts before the
+first request and reports usage after the run.
+
+The [generator](../src/qikly/orchestrator/orchestrator.py) allows three
+draft attempts per batch. The default is one batch. A positive
+`test_generation.criteria_per_batch` in `inputs_private/config/settings.yaml`
+splits the criteria. Allow for [transport retries](../src/qikly/agent_api/retry.py)
+and SDK retries. Use provider controls for a hard spending limit.
+
+Review every `.py.txt` in `.qikly-unit-SHIPPING_VERIFY/` before execution.
+Check imports, side effects, assertions and coverage against the requirements.
+Copy approved drafts to new names such as
+`tests/test_shipping_verify_1.py` and verify the imported module's
+`__file__` points at the intended checkout. Use the project test command,
+for example `python -m pytest -q tests`. An export only writes files.
+An import or collection error gives no behavior verdict. For an assertion
+failure compare the expectation with the rule. Return a wrong test to its
+author or a real defect to the developer. Repeat the failing case after repair.
+Once generation starts, the draft folder stays after success or failure.
+Review it and move it aside before proposing drafts for the same task again.
+
+For a request to generate and score, run
+`qikly --score shipping.py --with-tests tests --json` once the tests pass.
+For example, testing only 75 can miss a change from `>= 50` to `> 50`.
+Test at 50 and check the same fault again. On handoff, include the commands,
+results, report paths, remaining budget and unresolved checks. After an
+interruption, reconcile provider calls before retrying.
 
 ## Skill or MCP server, and why qikly has both
 
