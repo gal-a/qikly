@@ -29,8 +29,9 @@ that "not answering" is visible rather than inferred.
 
 ## LLM provider
 
-Every call in a run goes to one provider. One provider per run; mixing them
-per agent role is not supported.
+In `config/settings.yaml`, `agents.default` sets the default provider and model.
+You can override either setting for each role, such as
+`agents.code`, `agents.test` or `agents.review`.
 
 ### Getting a key
 
@@ -108,7 +109,15 @@ the point of it.
 | `QIKLY_REQUEST_TIMEOUT` | Seconds per call, default 300. `0` waits forever |
 | `QIKLY_MAX_CALLS` | Hard stop after N model calls, for an unattended run |
 
-One provider per run. Mixing them per agent role is not supported.
+For `--propose-unit-tests`, Qikly uses the configured `test_unit` role.
+Explicit `LLM_PROVIDER` and `LLM_MODEL` take precedence over the role
+settings. The shipped configuration uses Gemini. The command prints the
+effective provider and model before the first call.
+
+Configure a provider API key for Qikly when a script or the terminal
+calls a model directly through Qikly. A coding agent can draft tests in its
+own harness and use Qikly for local scoring and validation. Those checks
+need no provider API key.
 
 ### Determinism is best-effort, and uneven
 

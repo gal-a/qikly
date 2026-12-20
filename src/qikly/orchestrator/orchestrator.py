@@ -901,7 +901,18 @@ def _takes_guidance(generator):
     return "guidance" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
 
 
-def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidance=None):
+def _generate_one(
+    stage,
+    generator,
+    task_id,
+    seed,
+    criteria,
+    batch_index,
+    guidance=None,
+    *,
+    check=None,
+    record=None,
+):
     """
     One generation call, retried on invalid output.
 
@@ -911,6 +922,7 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
     no second chance at all. Batches perturb it further so two batches of the
     same task do not come back as the same file.
     """
+    record = record or log_transaction
     source, rejected = None, None
     for attempt in range(1, GENERATE_TESTS_MAX_ATTEMPTS + 1):
         attempt_seed = seed
@@ -932,6 +944,8 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
         extra = {"guidance": told} if told and _takes_guidance(generator) else {}
         source = generator(task_id, seed=attempt_seed, criteria=criteria, **extra)
         error = _validate_generated_tests(source, stage)
+        if not error and check:
+            error = check(source)
         if not error:
             return source
         # On the last attempt, a file refused only for an always-true assert
@@ -941,8 +955,12 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
 
         if attempt == GENERATE_TESTS_MAX_ATTEMPTS and REFUSAL in error:
             stripped = _strip_vacuous(source)
-            if stripped != source and not _validate_generated_tests(stripped, stage):
-                log_transaction(
+            if (
+                stripped != source
+                and not _validate_generated_tests(stripped, stage)
+                and (not check or not check(stripped))
+            ):
+                record(
                     {
                         "stage": stage,
                         "error": error,
@@ -954,7 +972,7 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
                 return stripped
         rejected = error
         if attempt < GENERATE_TESTS_MAX_ATTEMPTS:
-            log_transaction(
+            record(
                 {
                     "stage": stage,
                     "error": error,
@@ -967,7 +985,7 @@ def _generate_one(stage, generator, task_id, seed, criteria, batch_index, guidan
             # Log the invalid source before raising: otherwise the only trace
             # of what the model produced is the error message, which is not
             # enough to tell a one-off fluke from a prompt problem.
-            log_transaction(
+            record(
                 {
                     "stage": stage,
                     "error": error,
