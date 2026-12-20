@@ -20,6 +20,7 @@ body:
         - "--scaffold"
         - "--tasks"
         - "--check-criteria or --propose-fixtures"
+        - "--propose-unit-tests"
         - "The GitHub Action"
         - "The MCP server or a coding agent"
         - "Something else"
