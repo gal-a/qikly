@@ -3,11 +3,11 @@
 ## In a coding agent
 
 1. Find the agreed behavior and the actual module. Use local checks first.
-   For an existing task run `qikly --validate --tasks shipping.py`. If there
-   is a relevant passing suite, use `qikly --score shipping.py --with-tests
-   tests --json` to locate gaps. If a task needs scaffolding, use
-   `QIKLY_NO_DRAFT=1 qikly --scaffold shipping.py`. Scaffolding can run the
-   module for hints from an earlier score, so use an approved environment.
+   If a task needs scaffolding, use `QIKLY_NO_DRAFT=1 qikly --scaffold
+   shipping.py`. Scaffolding can run the module for hints from an earlier
+   score, so use an approved environment. For an existing task run `qikly
+   --validate --tasks shipping.py`. If there is a relevant passing suite,
+   use `qikly --score shipping.py --with-tests tests --json` to locate gaps.
 2. Use settled requirements to decide expected values. Use the module for
    signatures and imports. If the requested tests still need work, draft
    them through the current harness. A separate provider API key is only
@@ -18,7 +18,7 @@
    fixtures and any missed changes. Have that agent draft pytest cases and
    use Qikly's local checks for evidence. Keep the module and original tests
    intact. Have the agent return candidate paths, the requirement each test
-   covers and any unresolved choices. Keep one author responsible for each draft.
+   covers and any unresolved choices.
 4. Review imports, expected values, side effects and skips before executing
    drafts. Adopt approved tests under new names. Verify that pytest imports
    the intended checkout and that the tests collect and pass as expected.
@@ -44,10 +44,12 @@ unsupported.
 Refresh stale task details from a separate scaffold. Put callable signatures
 in `interface`, product decisions in `requirements`, and concrete
 consequences in `acceptance_criteria`. Keep the scaffold's `interface.module`
-for import rewriting. Validate the task before generation.
+for import rewriting. Resolve every validation error, warning and TODO
+before generation. Run from the project root.
 
 Confirm permission for the provider, model, cost and inputs (source, task
-and test prompt overrides). Use a provider API key configured for Qikly.
+and the two test prompts, including any overrides in
+`inputs_private/agent_defs`). Use a provider API key configured for Qikly.
 Set `LLM_PROVIDER` and `LLM_MODEL` as needed. Check for test role overrides.
 The command previews the files and batches. Allow for up to three draft
 attempts per batch plus transport and SDK retries. Fixture data rows stay local.
@@ -55,4 +57,4 @@ attempts per batch plus transport and SDK retries. Fixture data rows stay local.
 Apply the same review, adoption and pytest checks as in step 4. Exporting
 a `.py.txt` file does not run it. Review partial drafts in `.qikly-unit-TASK/`
 and reconcile interrupted calls before retrying. Move the folder aside to
-preserve edits and target only outstanding criteria when possible.
+preserve edits. A rerun drafts every criterion again.

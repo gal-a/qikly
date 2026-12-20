@@ -340,8 +340,8 @@ SKILL_BODY_HASHES = {
     "0.3.21": "66a00d0bdbd6f83c88ab8fbe59c5bd152f4f0743f3de76e4cd5d8e02cfba0f07",
     # 0.3.22 routes standalone work and scoring to separate guides.
     "0.3.22": "5c1d5fd27545d022aa842b573aefe327725fd544ba932799224c942046656035",
-    # 0.4.0 routes unit drafts to the generation guide.
-    "0.4.0": "cd662c8609aac3889ae2e472ae64a534eb8102548942fa63dadd9e39e458bd13",
+    # 0.4.0 routes unit drafts to the generation guide. Unreleased, so updated in place.
+    "0.4.0": "d66a7dc65757a774f7e3227e39c75debeda562fcbe2ab2365496c233af7d067b",
 }
 
 

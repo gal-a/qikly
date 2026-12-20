@@ -7,7 +7,8 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Changed
-- **The Skill is split into a standalone guide and a scoring guide.** `SKILL.md` now points to `references/STANDALONE.md` for writing tests from a spec and `references/SCORE.md` for scoring, and the Skill is at version 0.3.22. When scaffolding it sets `QIKLY_NO_DRAFT=1` unless you authorize model drafting, and it asks you to confirm the provider, inputs and cost before any separate model call. The task file reference now says what scaffold drafting reads, what the `CHECK` marks mean, that drafting is a paid call and how to skip it, and shows `qikly --install-skill` with host detection. Contributed by @Dev-iL in #173. Thank you!
+- **The Skill is split into a standalone guide and a scoring guide.** `SKILL.md` now points to `references/STANDALONE.md` for writing tests from a spec and `references/SCORE.md` for scoring, and the Skill reached version 0.3.22. When scaffolding it sets `QIKLY_NO_DRAFT=1` unless you authorize model drafting, and it asks you to confirm the provider, inputs and cost before any separate model call. The task file reference now says what scaffold drafting reads, what the `CHECK` marks mean, that drafting is a paid call and how to skip it, and shows `qikly --install-skill` with host detection. Contributed by @Dev-iL in #173. Thank you!
+- **The Skill has a guide for drafting unit tests for one module.** `SKILL.md` now points to `references/GENERATE.md`, and the Skill is at version 0.4.0. The guide tells an agent to draft the tests in the current session from agreed requirements, reviewing them before they run. For a script or terminal it covers `qikly --propose-unit-tests --tasks`, which needs qikly 0.7.2 or later: running it from the project root, confirming the provider, model, cost and inputs first, and what to do with partial drafts. The task reference and troubleshooting guide cover the same workflow. Contributed by @Dev-iL in #190. Thank you!
 
 ## 0.7.2
 
