@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
+## Unreleased
+
+### Changed
+- **The Skill is split into a standalone guide and a scoring guide.** `SKILL.md` now points to `references/STANDALONE.md` for writing tests from a spec and `references/SCORE.md` for scoring, and the Skill is at version 0.3.22. When scaffolding it sets `QIKLY_NO_DRAFT=1` unless you authorize model drafting, and it asks you to confirm the provider, inputs and cost before any separate model call. The task file reference now says what scaffold drafting reads, what the `CHECK` marks mean, that drafting is a paid call and how to skip it, and shows `qikly --install-skill` with host detection. Contributed by @Dev-iL in #173. Thank you!
+
 ## 0.7.2
 
 > New `--propose-unit-tests` drafts pytest tests for one module (a paid call on your own key), the Skill installs from a plugin marketplace, and `--score --json` counts skipped faults for a whole module.
