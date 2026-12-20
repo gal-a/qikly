@@ -4,7 +4,9 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
-## Unreleased
+## 0.7.2
+
+> New `--propose-unit-tests` drafts pytest tests for one module (a paid call on your own key), the Skill installs from a plugin marketplace, and `--score --json` counts skipped faults for a whole module.
 
 ### Added
 - **`--propose-unit-tests` drafts pytest tests for one scaffolded task.** `qikly --propose-unit-tests --tasks shipping.py` sends the task, the module source and the test instructions to the configured provider and saves the drafts as `.py.txt` files in `.qikly-unit-TASK/` for review. It prints the provider, model, files, and the most draft attempts before the first call, and the usage and estimated cost at the end. These are separate provider API calls that may cost money. Contributed by @Dev-iL in #170. Thank you!
