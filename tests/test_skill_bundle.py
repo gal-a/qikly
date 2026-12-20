@@ -69,6 +69,7 @@ def test_the_plugin_ships_only_the_skill_text():
     assert sorted(line.removeprefix(prefix) for line in listed.stdout.split()) == [
         ".claude-plugin/plugin.json",
         "qikly/SKILL.md",
+        "qikly/references/GENERATE.md",
         "qikly/references/SCORE.md",
         "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
@@ -339,6 +340,8 @@ SKILL_BODY_HASHES = {
     "0.3.21": "66a00d0bdbd6f83c88ab8fbe59c5bd152f4f0743f3de76e4cd5d8e02cfba0f07",
     # 0.3.22 routes standalone work and scoring to separate guides.
     "0.3.22": "5c1d5fd27545d022aa842b573aefe327725fd544ba932799224c942046656035",
+    # 0.4.0 routes unit drafts to the generation guide. Unreleased, so updated in place.
+    "0.4.0": "0ecc1bb278073dacc48a0350c95d3488a361f44d9af72166a4861188349072b2",
 }
 
 
@@ -356,7 +359,7 @@ def test_the_skill_version_moves_when_the_instructions_move():
     version = str((front.get("metadata") or {}).get("version"))
     instructions = text.split("---", 2)[2]
     # Older versions held these instructions in SKILL.md itself.
-    for name in ("STANDALONE.md", "SCORE.md"):
+    for name in ("STANDALONE.md", "SCORE.md", "GENERATE.md"):
         reference = Path(SKILL_DIR) / "references" / name
         if reference.is_file():
             instructions += f"\n--- {name} ---\n{_read(reference)}"
@@ -1025,9 +1028,14 @@ def test_installed_routing_guides(tmp_path, host):
         relative = path.relative_to(SKILL_DIR)
         assert (root / relative).read_bytes() == (repo / relative).read_bytes() == path.read_bytes()
     entry = _read(root / "SKILL.md")
-    for route in ("SCORE", "STANDALONE"):
+    for route in ("GENERATE", "SCORE", "STANDALONE"):
         assert f"references/{route}.md" in entry
     refs = root / "references"
+    generate = _read(refs / "GENERATE.md")
+    harness, direct = generate.split("## Direct generation", 1)
+    assert "current harness" in harness and "QIKLY_NO_DRAFT=1" in harness
+    assert "--propose-unit-tests" not in harness
+    assert "--propose-unit-tests --tasks" in direct and "provider API key" in direct
     score = _read(refs / "SCORE.md")
     assert "`qikly_score`" in score and "`qikly_score_result`" in score
     assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score
