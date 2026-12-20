@@ -66,7 +66,7 @@ stages, because unit tests have to name real functions.
 | You have all three but doubt they agree | Y | Y | Y | `qikly --check-criteria`<br>`--tasks <MY_TASKS>` | One model call asking whether any implementation could satisfy the description, **#1** and **#3** at once, and whether any two of **#3** agree with each other. Advisory, and exits non-zero on a contradiction so a pipeline can gate on it. **You get:** a list of the pairs that cannot both hold, before spending a stage budget on them. Two criteria setting different numbers on the same quantity are always reported, since that is a typo rather than a tighter bar. |
 | A previous run stopped before finishing | Y | Y | Y | `qikly --tasks <MY_TASKS>`<br>`--resume` | Generating the tests and the first implementation already cost model calls, and they are still on disk. This keeps them and picks up where it stopped, instead of paying for them twice. **You get:** the same outputs as a full run, without paying for the parts already built. |
 | You would rather run it from your editor than a terminal | Y | Y | Y | `qikly --install-mcp`<br>add `vscode`, `claude`, `cursor` or `all` | Registers qikly as an MCP server, writing `.mcp.json`, `.vscode/mcp.json` or `.cursor/mcp.json` in the directory you are standing in. Your editor's agent can then run a task, check a run's status, validate a task file or scaffold one. Add `--dry-run` to see which file it would write, and whether it would create or update it, before anything is written. The withholding holds here too: the MCP tools never return the acceptance criteria, and a test fails the build if that changes. Cursor's file is written correctly but not yet confirmed loaded by Cursor. **You get:** the same four commands, reachable from whatever you already work in. For Claude Code it also adds deny rules to `.claude/settings.json` that keep the assistant out of the generated tests; `--lock-task-files` adds the task files. |
-| Teach your agent when to use qikly | | | | `qikly --install-skill claude` | Copies the skill into `.claude/skills/qikly` in the current directory. Use `agents` for `.agents/skills/qikly`. Name the skill explicitly if your host does not discover it. |
+| Teach your agent when to use qikly | | | | `qikly --install-skill` | Detects `.claude/`, `.agents/`, `.cursor/`, `.gemini/`, and Copilot conventions under `.github/`. If it finds none, it uses `.claude/` and `.agents/`. **You get** a skill in the locations your agents use. The skill teaches the workflow. Enforcement stays in qikly. |
 
 `<MY_TASKS>` is one task_id or several separated by commas. A task_id is a
 filename under `inputs_private/config/tasks/` without the `.yaml`:
@@ -80,10 +80,12 @@ function straight out of the file. Deriving criteria from the implementation
 would turn its current behavior into the expected result, so the resulting
 tests could pass even when the implementation has a bug.
 
-If a prior score raised questions,
-scaffolding can draft requirements and answers from documentation with a
-configured provider. Set `QIKLY_NO_DRAFT=1` unless that disclosure and
-expense are authorized. Check each decision against the agreed behavior.
+If a prior score raised questions, scaffolding can draft requirements and
+answers from your README, project docs and docstrings. The prompt leaves
+out function bodies. qikly marks answers that need your review with
+`CHECK`. Drafting sends your documentation to the configured provider
+and makes a model call that may cost money. Set `QIKLY_NO_DRAFT=1` to skip
+drafting.
 
 ## Writing a task by hand
 

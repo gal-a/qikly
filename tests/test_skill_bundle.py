@@ -338,7 +338,7 @@ SKILL_BODY_HASHES = {
     # 0.3.21 adds the `loops` kind of fault to the --score-kinds row.
     "0.3.21": "66a00d0bdbd6f83c88ab8fbe59c5bd152f4f0743f3de76e4cd5d8e02cfba0f07",
     # 0.3.22 routes standalone work and scoring to separate guides.
-    "0.3.22": "5804893e871d8c35e20ff6555e39de22aba4bdf6c81530e9ec5792523cff7ae0",
+    "0.3.22": "5c1d5fd27545d022aa842b573aefe327725fd544ba932799224c942046656035",
 }
 
 
