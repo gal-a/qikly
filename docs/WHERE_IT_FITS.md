@@ -58,5 +58,5 @@ gaps in behaviour the code already attempts and cannot surface a behaviour the
 requirements never asked for. How much it sharpens a bar is
 [an open question](https://github.com/gal-a/qikly/blob/main/docs/design_2_performance.md#does-refining-the-criteria-make-the-suite-catch-more).
 
-**One provider per run**, and no cross-run trend reporting yet: the metrics
+**No cross-run trend reporting yet**: the metrics
 report covers a single run.

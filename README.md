@@ -254,7 +254,7 @@ The first thing to try is **a stronger model**. Then see
 
 ## Configuration and LLM provider
 
-Gemini by default; OpenAI and Anthropic are supported. One provider per run.
+Gemini by default; OpenAI and Anthropic are supported. Each agent role (code, tests, review and so on) can use its own provider and model.
 [Configuration and provider](https://github.com/gal-a/qikly/blob/main/docs/CONFIGURATION.md).
 
 ## More in the guide

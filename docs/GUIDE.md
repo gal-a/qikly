@@ -447,7 +447,7 @@ Everything is namespaced by `task_id` so concurrent runs never collide:
 
 ## Configuration and LLM provider
 
-Gemini by default; OpenAI and Anthropic are supported. One provider per run.
+Gemini by default; OpenAI and Anthropic are supported. Each agent role (code, tests, review and so on) can use its own provider and model.
 
 ```bash
 export GEMINI_API_KEY=...
