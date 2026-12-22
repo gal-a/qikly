@@ -628,11 +628,39 @@ h1 {
   color: #57b8bd; padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid #1e4144; }
 .hero-panel .btn { background: transparent; border-color: #3d4a4a; color: #e6efee; }
 .hero-panel .btn-primary { background: #57b8bd; border-color: #57b8bd; color: #0b0f10; }
-.hero-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: stretch; }
 .hero-actions .btn { padding: 11px 18px; display: inline-flex; align-items: center; gap: 9px; }
 .btn-icon { flex: 0 0 auto; }
-.hero-panel .btn-video { font-size: 1.02rem; font-weight: 600; padding: 13px 22px; box-shadow: 0 0 0 4px rgba(87,184,189,.18), 0 6px 22px rgba(87,184,189,.25); }
+.hero-panel .btn-video { font-size: 1.02rem; font-weight: 600; padding: 13px 16px; box-shadow: 0 0 0 4px rgba(87,184,189,.18), 0 6px 22px rgba(87,184,189,.25); }
 .hero-panel .btn-video:hover { background: #7fd0d4; border-color: #7fd0d4; }
+/* The 19-minute talk button: a pink "New" tag with sparkles that twinkle. The
+   motion stops for people who ask for less of it. */
+.hero-panel .btn-talk { position: relative; font-size: 1.02rem; font-weight: 600; padding: 13px 16px; border-color: #7a3a5e; }
+.hero-actions .btn-text { display: flex; flex-direction: column; line-height: 1.25; text-align: left; }
+.hero-actions .btn-text b { font-weight: 700; }
+.hero-actions .btn-text small { font-size: .76rem; font-weight: 500; opacity: .8; }
+.hero-panel .btn-talk:hover { border-color: #f472b6; background: rgba(244,114,182,.08); }
+.new-tag { position: absolute; top: -12px; right: -6px; background: #ec4899; color: #fff; font-size: .62rem; font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase; line-height: 1; padding: 4px 8px; border-radius: 999px;
+  animation: newglow 2.4s ease-in-out infinite; }
+.new-tag .sp, .spark-word .sp { position: absolute; background: #fbcfe8; pointer-events: none; opacity: 0;
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  animation: twinkle 1.9s ease-in-out infinite; }
+.new-tag .s1 { width: 11px; height: 11px; top: -9px; left: -7px; }
+.new-tag .s2 { width: 8px; height: 8px; top: -10px; right: 9px; animation-delay: .6s; }
+.new-tag .s3 { width: 10px; height: 10px; bottom: -8px; right: -8px; animation-delay: 1.2s; }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg); } 50% { opacity: 1; transform: scale(1) rotate(45deg); } }
+@keyframes newglow { 0%, 100% { box-shadow: 0 0 0 0 rgba(236,72,153,.55); } 50% { box-shadow: 0 0 12px 3px rgba(236,72,153,.55); } }
+/* "ISDD" where the text first names it: pink, glowing, with twinkling stars. */
+.spark-word { position: relative; display: inline-block; font-weight: 700; color: #f472b6; animation: wordglow 2.4s ease-in-out infinite; }
+.spark-word .s1 { width: 11px; height: 11px; top: -8px; left: -9px; }
+.spark-word .s2 { width: 8px; height: 8px; top: -10px; right: 8px; animation-delay: .6s; }
+.spark-word .s3 { width: 10px; height: 10px; top: 1px; right: -13px; animation-delay: 1.2s; }
+.spark-word.big .s1 { width: 16px; height: 16px; top: -10px; left: -12px; }
+.spark-word.big .s2 { width: 12px; height: 12px; top: -13px; right: 14px; }
+.spark-word.big .s3 { width: 14px; height: 14px; top: 2px; right: -17px; }
+@keyframes wordglow { 0%, 100% { text-shadow: 0 0 0 rgba(244,114,182,0); } 50% { text-shadow: 0 0 10px rgba(244,114,182,.75); } }
+@media (prefers-reduced-motion: reduce) { .new-tag { animation: none; } .new-tag .sp, .spark-word .sp { animation: none; opacity: .9; } .spark-word { animation: none; } }
 .hero-try-it { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 34px; font-family: "IBM Plex Sans", sans-serif; }
 .hero-try-it .install { width: 100%; box-sizing: border-box; }
 
@@ -861,9 +889,10 @@ h1 {
   .card-fault .card-head { gap: 8px; }
   .apart > span { white-space: nowrap; font-size: .72rem; padding: 4px 12px; }
   .card pre { font-size: .72rem; white-space: pre-wrap; }
-  .hero-actions { width: 100%; }
+  .hero-actions { width: 100%; grid-template-columns: 1fr; }
   .hero-actions .btn { flex: 1 1 100%; justify-content: center; }
   .hero-panel .btn-video { white-space: nowrap; font-size: .95rem; padding: 12px 14px; }
+  .hero-panel .btn-talk { font-size: .95rem; padding: 12px 14px; margin-top: 6px; }
   .card { padding: 10px 12px 18px; }
   .card-test, .card-fault { transform: none; }
   .card-head b { font-size: .82rem; }
@@ -1225,7 +1254,8 @@ footer {
           <span><span class="prompt">$</span> qikly --score your_module.py</span>
         </div>
         <div class="hero-actions">
-          <a class="btn btn-primary btn-video" href="https://www.youtube.com/watch?v=paNIbTQPkmk" data-goatcounter-click="hero-video"><svg class="btn-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9v6l5-3z" fill="currentColor"/></svg>Watch the 10-min walkthrough</a>
+          <a class="btn btn-primary btn-video" href="https://www.youtube.com/watch?v=paNIbTQPkmk" target="_blank" rel="noopener" aria-label="Watch the 10-minute walkthrough" data-goatcounter-click="hero-video"><svg class="btn-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9v6l5-3z" fill="currentColor"/></svg><span class="btn-text"><b>Walkthrough</b><small>10 min &middot; November 2026</small></span></a>
+          <a class="btn btn-talk" href="https://youtu.be/mMJZxbwi5wA" target="_blank" rel="noopener" aria-label="Watch the 19-minute IsraelClouds talk" data-goatcounter-click="hero-talk"><svg class="btn-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 9v6l5-3z" fill="currentColor"/></svg><span class="btn-text"><b>IsraelClouds talk</b><small>19 min &middot; December 2026</small></span><span class="new-tag" aria-label="New">New<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></span></a>
         </div>
       </div>
       <div class="hero-right">
@@ -1282,74 +1312,90 @@ def test_label():
   <section class="band" id="found">
     <p class="eyebrow">Found in real code</p>
     <h2>What it found in other people's libraries</h2>
-    <!-- Bugs first (code bugs, then docs bugs), then test gaps: finding a
-         bug matters more than finding a gap. Four rows a page: page 1 is
-         the fixed bugs, page 2 the open bug and the docs bugs and the first
-         test gap, pages 3 and 4 the test gaps. OnlyRead came after the study, so
-         the note under the list says which four came from it. -->
+    <!-- Ordered by reach, 2026-12-22: libraries with the most GitHub stars first
+         (then PyPI downloads), and inside each size tier the rows with a
+         confirmed maintainer result ahead of open reports. Bugs and test gaps
+         are mixed on purpose. Four rows a page, so 20 rows are five pages.
+         OnlyRead came after the study, so the note under the list says which
+         four came from it. -->
     <ul class="found-list">
       <li><a href="https://github.com/BrianPugh/cyclopts/issues/1044" data-goatcounter-click="found-cyclopts">cyclopts</a>
         <span class="state fixed">fixed in 5.4.0</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> An error that crashed when it was printed.</span>
         <span class="out">The maintainer fixed it and thanked the report.</span></li>
-      <li><a href="https://github.com/markusand/utoml/issues/1" data-goatcounter-click="found-utoml">utoml</a>
-        <span class="state fixed">fixed in 1.1.1</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Strings that contain #, a comma or = are parsed wrongly.</span>
-        <span class="out">The maintainer answered within minutes and fixed it the same day.</span></li>
-      <li><a href="https://github.com/podhmo/python-node-semver/issues/56" data-goatcounter-click="found-node-semver">node-semver</a>
-        <span class="state fixed">fixed in 0.9.2</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With include_prerelease on, a prerelease compares equal to its release.</span>
-        <span class="out">The maintainer merged the fix and released 0.9.2.</span></li>
-      <li><a href="https://github.com/Yhonatangayer/shroom/issues/17" data-goatcounter-click="found-shroom">shroom</a>
-        <span class="state fixed">fixed</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Two functions validate the same inputs differently: one accepts sh_order=-1, the other rejects it.</span>
-        <span class="out">The maintainer asked for a small pull request with the exact rule, and merged it.</span></li>
-      <li><a href="https://github.com/basnijholt/markdown-code-runner/pull/64" data-goatcounter-click="found-markdown-code-runner">markdown-code-runner</a>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Empties the file it runs on, on Windows.</span>
-        <span class="out">A pull request with the fix.</span></li>
-      <li><a href="https://github.com/Goldziher/prompt-template/issues/48" data-goatcounter-click="found-prompt-template">prompt-template</a>
-        <span class="state fixed">fixed in 1.2.1</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> A README example that fails as written.</span>
-        <span class="out">The maintainer fixed it by correcting the README example.</span></li>
       <li><a href="https://github.com/martinblech/xmltodict/pull/437" data-goatcounter-click="found-xmltodict">xmltodict</a>
+        <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> README namespace examples that no longer hold.</span>
-        <span class="out">A pull request with the docs fix.</span></li>
-      <li><a href="https://github.com/Vedantgitbot/booth/pull/42" data-goatcounter-click="found-booth">booth</a>
-        <span class="state fixed">tests merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> An evidence threshold no test checked at its edge.</span>
-        <span class="out">The maintainer credited the runs in the <a href="https://github.com/Vedantgitbot/booth/releases/tag/v0.6.0" data-goatcounter-click="found-booth-release">v0.6.0 release</a>.</span></li>
-      <li><a href="https://github.com/AlexFlipnote/discord.http/pull/39" data-goatcounter-click="found-discord-http">discord.http</a>
-        <span class="state fixed">tests merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A download method no test had ever called.</span>
-        <span class="out">The maintainer answered the four questions in <a href="https://github.com/AlexFlipnote/discord.http/issues/40" data-goatcounter-click="found-discord-http-issue">issue #40</a> and fixed them with new tests.</span></li>
+        <span class="out">The maintainer merged the docs fix.</span></li>
+      <li><a href="https://github.com/ICRAR/ijson/issues/210" data-goatcounter-click="found-ijson">ijson</a>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With the C backend, an unterminated string after a complete value is accepted with no error.</span>
+        <span class="out">Reported in issue #210.</span></li>
+      <li><a href="https://github.com/5j9/wikitextparser/issues/168" data-goatcounter-click="found-wikitextparser">wikitextparser</a>
+        <span class="state fixed">fixed in 3.0.1</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> A clean-up method crashed on repeated numbered arguments, a regression in 3.0.0.</span>
+        <span class="out">The maintainer thanked the report and fixed it in 3.0.1.</span></li>
       <li><a href="https://github.com/onlyreadai/onlyread/pull/45" data-goatcounter-click="found-onlyread">OnlyRead</a>
         <span class="state fixed">test merged</span>
         <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A release check its tests could not tell had broken.</span>
         <span class="out">The test checks that a release refuses a wrong name or title alone.</span></li>
-      <li><a href="https://github.com/ronikobrosly/RetroFlow/pull/1" data-goatcounter-click="found-retroflow">RetroFlow</a>
-        <span class="state fixed">test merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A per-call font option no test had ever checked.</span>
-        <span class="out">The maintainer then merged two large PRs and released 0.11.0.</span></li>
-      <li><a href="https://github.com/AhsanSheraz/pywho/pull/73" data-goatcounter-click="found-pywho">pywho</a>
-        <span class="state fixed">test merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A default option no test checked.</span>
-        <span class="out">Approved and merged the same day.</span></li>
-      <li><a href="https://github.com/kedder/ofxstatement-iso20022/pull/29" data-goatcounter-click="found-ofxstatement">ofxstatement-iso20022</a>
-        <span class="state fixed">tests merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> Entries in another currency are left out, and no test checked it.</span>
-        <span class="out">Merged the same day. The maintainer then took up the pull request check for the repo.</span></li>
       <li><a href="https://github.com/iw4p/partialjson/pull/15" data-goatcounter-click="found-partialjson">partialjson</a>
         <span class="state fixed">tests merged</span>
         <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> Uppercase-E exponents without a decimal point had no test.</span>
         <span class="out">Merged within minutes: &#8220;Our tests would have missed a regression.&#8221;</span></li>
-      <li><a href="https://github.com/dajiaji/python-cwt/pull/739" data-goatcounter-click="found-python-cwt">python-cwt</a>
-        <span class="state fixed">tests merged</span>
-        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> No test tried each key operation that EC2 and OKP keys must refuse.</span>
-        <span class="out">Merged the same day as a useful addition.</span></li>
       <li><a href="https://github.com/idlesign/vininfo/pull/37" data-goatcounter-click="found-vininfo">vininfo</a>
         <span class="state fixed">tests merged</span>
         <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> Check digits for six letters of a vehicle number had no test.</span>
         <span class="out">Merged the same day.</span></li>
+      <li><a href="https://github.com/AhsanSheraz/pywho/pull/73" data-goatcounter-click="found-pywho">pywho</a>
+        <span class="state fixed">test merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A default option no test checked.</span>
+        <span class="out">Approved and merged the same day.</span></li>
+      <li><a href="https://github.com/basnijholt/markdown-code-runner/pull/64" data-goatcounter-click="found-markdown-code-runner">markdown-code-runner</a>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Empties the file it runs on, on Windows.</span>
+        <span class="out">A pull request with the fix.</span></li>
+      <li><a href="https://github.com/Vedantgitbot/booth/pull/42" data-goatcounter-click="found-booth">booth</a>
+        <span class="state fixed">tests merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> An evidence threshold no test checked at its edge.</span>
+        <span class="out">The maintainer wrote in the v0.6.1 notes that qikly <a href="https://github.com/Vedantgitbot/booth/discussions/34#discussioncomment-20066237" data-goatcounter-click="found-booth-release">&#8220;found 4 behaviours in core.py that no test checked.&#8221;</a></span></li>
+      <li><a href="https://github.com/podhmo/python-node-semver/issues/56" data-goatcounter-click="found-node-semver">node-semver</a>
+        <span class="state fixed">fixed in 0.9.2</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With include_prerelease on, a prerelease compares equal to its release.</span>
+        <span class="out">The maintainer merged the fix and released 0.9.2.</span></li>
+      <li><a href="https://github.com/dajiaji/python-cwt/pull/739" data-goatcounter-click="found-python-cwt">python-cwt</a>
+        <span class="state fixed">tests merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> No test tried each key operation that EC2 and OKP keys must refuse.</span>
+        <span class="out">Merged the same day as a useful addition.</span></li>
+      <li><a href="https://github.com/AlexFlipnote/discord.http/pull/39" data-goatcounter-click="found-discord-http">discord.http</a>
+        <span class="state fixed">tests merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A download method no test had ever called.</span>
+        <span class="out">The maintainer answered the four questions in <a href="https://github.com/AlexFlipnote/discord.http/issues/40" data-goatcounter-click="found-discord-http-issue">issue #40</a> and fixed them with new tests.</span></li>
+      <li><a href="https://github.com/Yhonatangayer/shroom/issues/17" data-goatcounter-click="found-shroom">shroom</a>
+        <span class="state fixed">fixed</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Two functions validate the same inputs differently: one accepts sh_order=-1, the other rejects it.</span>
+        <span class="out">The maintainer asked for a small pull request with the exact rule, and merged it.</span></li>
+      <li><a href="https://github.com/Goldziher/prompt-template/issues/48" data-goatcounter-click="found-prompt-template">prompt-template</a>
+        <span class="state fixed">fixed in 1.2.1</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> A README example that fails as written.</span>
+        <span class="out">The maintainer fixed it by correcting the README example.</span></li>
+      <li><a href="https://github.com/ronikobrosly/RetroFlow/pull/1" data-goatcounter-click="found-retroflow">RetroFlow</a>
+        <span class="state fixed">test merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A per-call font option no test had ever checked.</span>
+        <span class="out">The maintainer then merged two large PRs and released 0.11.0.</span></li>
+      <li><a href="https://github.com/kedder/ofxstatement-iso20022/pull/29" data-goatcounter-click="found-ofxstatement">ofxstatement-iso20022</a>
+        <span class="state fixed">tests merged</span>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> Entries in another currency are left out, and no test checked it.</span>
+        <span class="out">Merged the same day. The maintainer then took up the pull request check for the repo.</span></li>
+      <li><a href="https://github.com/OnroerendErfgoed/brdr/issues/375" data-goatcounter-click="found-brdr">brdr</a>
+        <span class="state fixed">fix merged</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> A config docstring gave defaults that had since changed. Found while reading the code during a qikly run.</span>
+        <span class="out">The maintainer merged a fix that pins the defaults with tests; it will ship in 0.20.0.</span></li>
+      <li><a href="https://github.com/sn/ydnatl/issues/12" data-goatcounter-click="found-ydnatl">ydnatl</a>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> pop() removes the first child, while its guide says the last.</span>
+        <span class="out">Reported in issue #12.</span></li>
+      <li><a href="https://github.com/markusand/utoml/issues/1" data-goatcounter-click="found-utoml">utoml</a>
+        <span class="state fixed">fixed in 1.1.1</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Strings that contain #, a comma or = are parsed wrongly.</span>
+        <span class="out">The maintainer answered within minutes and fixed it the same day.</span></li>
     </ul>
     <p class="found-ctrls" hidden><button type="button" class="btn-step prev" aria-label="Previous page" data-goatcounter-click="found-prev"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="found-page" aria-live="polite">1 / 1</span><button type="button" class="btn-step next" aria-label="Next page" data-goatcounter-click="found-next"><svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button type="button" class="btn-tour" aria-pressed="false" aria-label="Pause the list" data-goatcounter-click="found-tour-pause"><svg class="i-pause" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><svg class="i-play" viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor"/></svg></button></p>
     <p class="found-note">Four of these came from <a href="https://towardsdatascience.com/i-mutation-tested-50-python-libraries-tests-in-the-young-ones-missed-41-of-planted-faults/" data-goatcounter-click="found-article">a study of 50 Python libraries</a>: the tests of the 30 young ones missed 41% of the planted faults, those of the 20 mature ones 17%.</p>
@@ -1372,7 +1418,7 @@ def test_label():
       <li><span class="name"><code>--bad-inputs</code></span>
         <span class="what">Makes small edits to valid inputs (a stray control character, a doubled bracket, a non-ASCII digit) and shows which broken ones your code still accepts. Free, no model call, changes nothing of yours.</span></li>
     </ul>
-    <p class="news-sub">From the community</p>
+    <p class="news-sub">Added by the community (20+ contributors on GitHub!)</p>
     <ul class="news-list">
       <li><a class="name" href="https://github.com/gal-a/qikly/blob/main/docs/bad_input_catalogs/semver.yaml" data-goatcounter-click="new-semver">SemVer versions</a>
         <span class="what">A catalog of edits for version strings, by <a href="https://github.com/md1qamar" data-goatcounter-click="new-md1qamar">@md1qamar</a>.</span></li>
@@ -1523,12 +1569,14 @@ from your criteria:
 
   <section class="band">
     <p class="eyebrow">The core idea</p>
-    <h2>Independent Spec-Driven Development (ISDD) for AI-written code</h2>
+    <h2><span class="spark-word big">ISDD<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></span>: Independent Spec-Driven Development for AI-written code</h2>
     <p>This is step 3 above, <code>qikly --tasks</code>.</p>
     <p>In ISDD the tests come from
-      the spec, and the coding agent never sees the acceptance checks. The term was introduced in
-      <a href="https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/" data-goatcounter-click="isdd-article">a Towards Data Science article</a>
-      and <a href="https://techgig.com/news/software-devops/google-research-validates-spec-driven-test-generation-benefits/134752506" data-goatcounter-click="isdd-techgig">covered by TechGig</a>.</p>
+      the spec, and the coding agent never sees the acceptance checks. I introduced the new concept in
+      <a href="https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/" data-goatcounter-click="isdd-article">a Towards Data Science article</a>,
+      and it was <a href="https://techgig.com/news/software-devops/google-research-validates-spec-driven-test-generation-benefits/134752506" data-goatcounter-click="isdd-techgig">covered by TechGig</a>.
+      ISDD features on slide #16 of my 19-minute talk at IsraelClouds (December 2026):
+      <a href="https://youtu.be/mMJZxbwi5wA?t=798" target="_blank" rel="noopener" data-goatcounter-click="isdd-talk">Who checks the code your AI generated?</a></p>
     <figure class="shot">
       <img src="images/qikly_hero.png" width="3200" height="1680" loading="lazy"
            alt="The coder never sees the answer key. Its tests come from criteria it was never shown, so they can disagree with it. Two code panels kept apart: calc.py written by the coding agent, and test_calc.py written by the test-writing agent, which asserts a tax rate limit the coding agent was never given. The suite passes 9 of 9.">
@@ -1553,7 +1601,7 @@ from your criteria:
 
   <section class="band">
     <p class="eyebrow">How it works</p>
-    <h2>The coding agent never sees the acceptance criteria</h2>
+    <h2><span class="spark-word big">ISDD<i class="sp s1"></i><i class="sp s2"></i><i class="sp s3"></i></span>: The coding agent never sees the acceptance criteria</h2>
     <p>
       One task file holds the requirements, the interface and the acceptance
       criteria. The test-writing agent reads all three and writes the integration and
@@ -2101,6 +2149,17 @@ from your criteria:
           drop();
         });
       }
+      // Every 12 seconds the opening plays again, the way the replay button
+      // plays it: the flask erupts and the bugs fly in. Only while the bugs are
+      // on screen and the tab is in front. Not a click, so it is not counted.
+      setInterval(function () {
+        if (document.hidden) return;
+        var rr = row.getBoundingClientRect();
+        if (rr.width <= 0 || rr.bottom <= 0 || rr.top >= window.innerHeight) return;
+        if (eruptNow) eruptNow();
+        hold();
+        drop();
+      }, 12000);
       var nextBtn = document.querySelector(".btn-try");
       if (nextBtn) nextBtn.addEventListener("click", function (e) {
         if (!e.isTrusted || !row.classList.contains("go")) return;
