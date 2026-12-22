@@ -234,6 +234,10 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "iw4p/partialjson",
             "dajiaji/python-cwt",
             "idlesign/vininfo",
+            "5j9/wikitextparser",
+            "OnroerendErfgoed/brdr",
+            "sn/ydnatl",
+            "ICRAR/ijson",
         }
         wrong = sorted(
             {
