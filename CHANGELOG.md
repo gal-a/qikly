@@ -11,7 +11,7 @@ packaging tools would read as `1.1`.
 - **The Skill has a guide for drafting unit tests for one module.** `SKILL.md` now points to `references/GENERATE.md`, and the Skill is at version 0.4.0. The guide tells an agent to draft the tests in the current session from agreed requirements, reviewing them before they run. For a script or terminal it covers `qikly --propose-unit-tests --tasks`, which needs qikly 0.7.2 or later: running it from the project root, confirming the provider, model, cost and inputs first, and what to do with partial drafts. The task reference and troubleshooting guide cover the same workflow. Contributed by @Dev-iL in #190. Thank you!
 
 ### Fixed
-- **`# qikly: skip` no longer reaches past the code it marks.** On the decorator of a method that is the first statement in its class it skipped the whole class, and inside one `case`, or on the `match` line, it skipped the whole `match`. The first now skips only that method, the second only the marked statement, and the third only the header.
+- **`# qikly: skip` no longer reaches past the code it marks.** On the decorator of a method that is the first statement in its class it skipped the whole class, and inside one `case`, or on the `match` line, it skipped the whole `match`. The first now skips only that method, the second only the marked statement, and the third only the header. Contributed by @ziv-shapira in #193. Thank you!
 
 ## 0.7.2
 
