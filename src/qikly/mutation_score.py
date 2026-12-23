@@ -406,13 +406,18 @@ def _inside(path, directory):
 SKIP_MARKER = re.compile(r"#\s*(?:qikly:\s*skip|pragma:\s*no mutate)(?![\w])")
 
 
+def _first_line(node):
+    """Where a statement starts, counting its decorators."""
+    return min([node.lineno] + [d.lineno for d in getattr(node, "decorator_list", [])])
+
+
 def skipped_lines(source):
     """
     The line numbers no fault is planted on: lines whose comment says
     `# qikly: skip` (or `# pragma: no mutate`, which mutmut users already
     write); the whole statement when the comment is on any line of a simple
-    statement, and the header when it is on any line of an `if`, `for` or
-    `while` header; the whole of a function or class when the comment is on
+    statement, and the header when it is on any line of an `if`, `for`,
+    `while` or `match` header; the whole of a function or class when the comment is on
     any line of its signature or decorators; and the whole of any definition
     decorated `@overload` (or `x.overload`), whose signatures never run.
     """
@@ -438,13 +443,17 @@ def skipped_lines(source):
                 (d.id if isinstance(d, ast.Name) else getattr(d, "attr", None)) == "overload"
                 for d in node.decorator_list
             )
-            signature_end = max(node.lineno, node.body[0].lineno - 1) if node.body else node.lineno
+            signature_end = (
+                max(node.lineno, _first_line(node.body[0]) - 1) if node.body else node.lineno
+            )
             if overload or marked & set(range(first, signature_end + 1)):
                 out.update(range(first, (node.end_lineno or node.lineno) + 1))
         elif isinstance(node, ast.stmt):
             body = getattr(node, "body", None)
-            if isinstance(body, list) and body:
-                span = range(node.lineno, max(node.lineno, body[0].lineno - 1) + 1)
+            if isinstance(node, ast.Match):
+                span = range(node.lineno, max(node.lineno, node.cases[0].pattern.lineno - 1) + 1)
+            elif isinstance(body, list) and body:
+                span = range(node.lineno, max(node.lineno, _first_line(body[0]) - 1) + 1)
             else:
                 span = range(node.lineno, (node.end_lineno or node.lineno) + 1)
             if marked & set(span):

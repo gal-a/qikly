@@ -908,3 +908,45 @@ def test_workspace_omits_its_own_scratch_directory(tmp_path):
     copy = ms._workspace(target, str(scratch))
     assert os.path.isfile(os.path.join(copy, "shipping.py"))
     assert not os.path.exists(os.path.join(copy, "temp"))
+
+
+def test_a_marker_on_the_first_methods_decorator_skips_only_that_method():
+    source = (
+        "class Cart:\n"
+        "    @property  # qikly: skip\n"
+        "    def label(self):\n"
+        '        return "cart"\n'
+        "\n"
+        "    def discount(self, n):\n"
+        "        return 5 if n > 10 else 0\n"
+    )
+    assert ms.skipped_lines(source) == {2, 3, 4}
+    lines, _ = _planted_lines(source)
+    assert 7 in lines, "the unmarked method still gets faults"
+
+
+def test_a_marker_inside_a_case_does_not_skip_the_whole_match():
+    source = (
+        "def fee(kind, n):\n"
+        "    match kind:\n"
+        '        case "bulk":\n'
+        "            if n > 10:\n"
+        '                raise ValueError("too many")\n'
+        "            return n * 2\n"
+        "        case _:\n"
+        '            print("unknown")  # qikly: skip\n'
+        "            return 0\n"
+    )
+    assert ms.skipped_lines(source) == {8}
+    lines, _ = _planted_lines(source)
+    assert {4, 6} <= lines, "the other case still gets faults"
+
+
+def test_a_marker_on_a_match_header_skips_only_the_header():
+    source = (
+        "def fee(kind, n):\n"
+        "    match kind:  # qikly: skip\n"
+        '        case "bulk":\n'
+        "            return n * 2\n"
+    )
+    assert ms.skipped_lines(source) == {2}
