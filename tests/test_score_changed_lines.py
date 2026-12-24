@@ -727,6 +727,20 @@ def test_the_family_of_a_miss_reaches_the_json_questions(tmp_path):
     assert [q["family"] for q in document["questions"]] == ["validation"]
 
 
+def test_the_comment_says_what_a_failing_test_may_mean_only_when_there_are_questions():
+    from qikly.score_questions import BUG_CHECK
+
+    assert so.comment(_document()).count(BUG_CHECK) == 1
+    assert so.comment(_document(next=["Next: qikly --scaffold a.py"])).count(BUG_CHECK) == 1
+    for quiet in (
+        _document(questions=[]),
+        _document(missed=0),
+        _document(status="not_scored", reason="no tests"),
+        _document(status="nothing_changed", reason="no code changed"),
+    ):
+        assert BUG_CHECK not in so.comment(quiet)
+
+
 def test_the_comment_says_when_the_faults_are_a_sample():
     text = so.comment(_document(possible=90, attempted=20))
     assert "A sample: 20 of 90 possible faults were planted." in text

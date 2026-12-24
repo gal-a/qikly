@@ -34,3 +34,12 @@ rule. After a repair verify the original fault is caught, using
 `--score-exhaustive` on qikly 0.6.9 or later, or replaying that edit in an
 isolated copy.
 A new sample that omits the fault cannot verify the repair.
+
+Closing a survivor's gap can also expose a bug. Write the test from the requirement or
+the documentation, not from the code, and run it on the unmodified code. If
+it fails and the requirement is clear, treat it as a candidate bug. Reproduce
+it outside the test, check that a mock is not hiding it (a test double must
+return what the real dependency returns), search the project's issues and
+pull requests for an existing report, and have someone else confirm it
+before reporting. Say it was found while closing a gap that `--score`
+reported: the score plants faults, it does not find bugs.

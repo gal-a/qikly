@@ -465,6 +465,7 @@ def test_score_then_scaffold_puts_the_questions_where_criteria_live(scored):
     assert "`qikly --scaffold pricing.py`" in done.stdout
     report = [p for p in (project / "qikly-suite-score").glob("*.md")][0]
     assert "## Questions your tests leave open" in report.read_text(encoding="utf-8")
+    assert sq.BUG_CHECK in report.read_text(encoding="utf-8")
 
     made = _run(["--scaffold", "pricing.py"], str(project))
     assert made.returncode == 0, made.stdout + made.stderr
