@@ -2645,8 +2645,8 @@ from your criteria:
   var prow = {};
   Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
   var MODES = {
-    none: { states: ["ok", "ok", "ok", "ok", "ok", "equiv"], pill: "\u2713 6/6 tests passed", lcd: "ALL TESTS PASSED", tag: "", sub: "SCENARIO: SOLID TESTS", title: "A solid test suite", body: "Five detectors sound. The sixth change makes no difference anyone could notice, so no test could catch it. Pick a case above to see how green can still be wrong.",
-      post: function () { return "1 CHANGE NO TEST COULD SEE"; } },
+    none: { states: ["ok", "equiv", "ok", "ok", "ok", "equiv"], pill: "\u2713 6/6 tests passed", lcd: "ALL TESTS PASSED", tag: "", sub: "SCENARIO: SOLID TESTS", title: "A solid test suite", body: "Four detectors sound. Two changes make no difference anyone could notice, so no test could catch them. Pick a case above to see how green can still be wrong.",
+      post: function () { return "2 CHANGES NO TEST COULD SEE"; } },
     blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "A test runs this code, but its checks are too weak to notice a change.",
       post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
     missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test runs these rooms, so a fault there cannot fail anything.",
