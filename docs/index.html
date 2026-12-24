@@ -1241,6 +1241,8 @@ footer {
 .alarm .modes label { position: relative; cursor: pointer; }
 .alarm .modes input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .alarm .modes span { display: inline-block; padding: 6px 14px; border: 1px solid #3d4a4a; border-radius: 999px; color: #e6efee; }
+.alarm .modes input:disabled + span { opacity: .45; cursor: default; }
+.alarm .modes input:disabled { cursor: default; }
 .alarm .modes input:checked + span { background: #57b8bd; border-color: #57b8bd; color: #0b0f10; font-weight: 600; }
 .alarm .modes input:focus-visible + span { outline: 2px solid #e6efee; outline-offset: 2px; }
 
@@ -1368,8 +1370,10 @@ footer {
 .alarm .tools button:focus-visible, 
 .alarm .tools label { color: #98a5a3; cursor: pointer; }
 .alarm .score { color: #e6efee; font-weight: 600; margin: 2px 0 0; min-height: 1.4em; font-size: .95rem; }
-.alarm .callouts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; counter-reset: c; }
-.alarm .callouts li { position: relative; border: 1px solid #1e4144; border-radius: 12px; background: #0f2224; padding: 10px 12px 10px 46px; transition: border-color .2s, background .2s; cursor: pointer; }
+.alarm .callouts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; counter-reset: c; }
+@media (min-width: 760px) { .alarm .callouts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .alarm .callouts { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.alarm .callouts li { position: relative; border: 1px solid #1e4144; border-radius: 12px; background: #0f2224; padding: 42px 12px 10px; min-width: 0; overflow-wrap: anywhere; transition: border-color .2s, background .2s; cursor: pointer; }
 .alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 11px; top: 10px; width: 25px; height: 25px; border-radius: 50%; background: #e6efee; color: #0b0f10; font-weight: 600; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
 .alarm .callouts li.extra { border-style: dashed; }
 .alarm .callouts li.lit { border-color: #57b8bd; background: #12302f; }
@@ -2570,6 +2574,8 @@ from your criteria:
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var HOME = "translate(66px, 386px)";
   var timers = [], running = false, mode = "blind", pinned = 0, hover = 0;
+  var modeInputs = Array.prototype.slice.call(box.querySelectorAll('input[name="alarm-mode"]'));
+  function lockModes(on) { modeInputs.forEach(function (i) { i.disabled = on; }); }
   box.querySelector(".tools").hidden = false;
   var prow = {};
   Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
@@ -2653,7 +2659,7 @@ from your criteria:
   }
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function finish() {
-    running = false; runBtn.removeAttribute("aria-disabled");
+    running = false; runBtn.removeAttribute("aria-disabled"); lockModes(false);
     runBtn.textContent = "Run it again";
     insp.style.transform = HOME;
     tally(true);
@@ -2661,7 +2667,7 @@ from your criteria:
   function run() {
     if (running) { return; }
     reset(true);
-    running = true; runBtn.setAttribute("aria-disabled", "true");
+    running = true; runBtn.setAttribute("aria-disabled", "true"); lockModes(true);
     tally(false);
     var i = 0;
     (function next() {
@@ -2672,7 +2678,7 @@ from your criteria:
   }
   function reset(keepText) {
     timers.forEach(clearTimeout); timers = [];
-    running = false; runBtn.removeAttribute("aria-disabled");
+    running = false; runBtn.removeAttribute("aria-disabled"); lockModes(false);
     if (!keepText) { runBtn.textContent = "Run the inspection"; }
     rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); preRow(r); });
     panel.classList.remove("sound");
