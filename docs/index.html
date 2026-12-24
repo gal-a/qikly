@@ -1381,7 +1381,7 @@ def test_label():
         <tr data-hl="all"><td>Smoke goes into a copy of the building</td><td>Faults go into a copy; your files are never changed</td><td></td></tr>
         <tr class="act" data-hl="caught"><td><button type="button" class="rowbtn" aria-pressed="false">A detector sounded: caught</button></td><td>A failing test noticed the fault</td><td></td></tr>
         <tr class="act" data-hl="missed"><td><button type="button" class="rowbtn" aria-pressed="false">Smoke no detector sensed: a survivor</button></td><td>A fault your tests did not notice, asked as a question</td><td></td></tr>
-        <tr class="act" data-hl="gap"><td><button type="button" class="rowbtn" aria-pressed="false">Install a detector where it stayed quiet</button></td><td>Write a test for the behaviour nothing checks (<code>--tasks</code> needs an API key)</td><td><code>--scaffold</code>, <code>--tasks</code>, <code>--take-tests</code></td></tr>
+        <tr class="act" data-hl="gap"><td><button type="button" class="rowbtn" aria-pressed="false">Add or strengthen a test where it stayed quiet</button></td><td>Write a test for the behaviour nothing checks (<code>--tasks</code> needs an API key)</td><td><code>--scaffold</code>, <code>--tasks</code>, <code>--take-tests</code></td></tr>
       </tbody>
     </table>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2392,8 +2392,11 @@ from your criteria:
     if (r.classList.contains("puffed") && hold) { return; }
     r.classList.add("puffed");
     if (!instant && !still) {
+      clearTimeout(r._pt);
+      r.classList.remove("puffing");
+      void r.getBoundingClientRect();
       r.classList.add("puffing");
-      setTimeout(function () { r.classList.remove("puffing"); }, 950);
+      r._pt = setTimeout(function () { r.classList.remove("puffing"); }, 950);
     }
     paint(r);
     if (!hold) { tally(); }
@@ -2416,18 +2419,18 @@ from your criteria:
   function reset() {
     timers.forEach(clearTimeout); timers = [];
     allBtn.disabled = false;
-    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); });
+    rooms.forEach(function (r) { clearTimeout(r._pt); r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); });
     clearRows(); tally();
   }
   function all(instant) {
     var todo = rooms.filter(function (r) { return !r.classList.contains("puffed"); });
-    if (!todo.length) { return; }
-    if (instant || still) { todo.forEach(function (r) { puff(r, true, true); }); tally(); return; }
+    if (!todo.length) { allBtn.disabled = true; return; }
+    if (instant || still) { todo.forEach(function (r) { puff(r, true, true); }); allBtn.disabled = true; tally(); return; }
     allBtn.disabled = true;
     todo.forEach(function (r, i) {
       timers.push(setTimeout(function () {
         puff(r, false, true);
-        if (i === todo.length - 1) { allBtn.disabled = false; tally(); }
+        if (i === todo.length - 1) { allBtn.disabled = true; tally(); }
       }, i * 300));
     });
   }
