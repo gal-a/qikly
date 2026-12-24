@@ -169,3 +169,21 @@ package whose name is also a standard library module's, such as `json`; and
 modules that import each other circularly at the top level, which plain Python
 rejects too. The full matrix, including the import shapes that do not work,
 is in [TASK_FILE_REFERENCE.md](TASK_FILE_REFERENCE.md#seeding-a-package-when-the-implementation-is-more-than-one-module).
+
+## 13. What does "N tests passed" prove?
+
+That those N checks passed, and nothing about inputs nobody tried. After a passing run qikly
+prints one line saying so: the generated tests check chosen examples, so the count does not
+bound the failure rate on other inputs.
+
+A bound is possible when inputs are independent random draws from a distribution you can name.
+If a check passes on `n` such draws with no failure, the failure rate for inputs like those is
+below about `3 / n` at 95% confidence (the rule of three; the exact limit is `1 - 0.05^(1/n)`,
+7.2% for 40 draws and 3.0% for 100). Three things break it: examples picked by hand, which are
+nobody's random sample; draws that are not independent, such as many cases built from one seed;
+and a check that is itself wrong. qikly does not print such a bound after a run, because it does
+not know how the inputs of a generated test were chosen. It prints one for `--score` instead,
+where it does the sampling.
+
+A green count is evidence that the examples work. It is not evidence that the code is correct.
+

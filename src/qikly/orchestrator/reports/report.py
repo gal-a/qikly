@@ -356,11 +356,16 @@ def _summary_html(task_id, run_timestamp, summary, task_meta):
             f"{_esc(evidence.get('detail'))}{limit_html}</div>"
         )
 
+    note_html = ""
+    if summary["passed_overall"]:
+        from qikly.pass_note import PASS_NOTE
+
+        note_html = f'\n  <div class="result-note">{_esc(PASS_NOTE)}</div>'
     return f"""
 <header class="report-header">
   <h1>{_esc(task_id)}{title_extra}</h1>
   <div class="run-meta">Run {_esc(ts_display)} - {_esc(describe())} - <a href="{metrics_href}">view metrics report</a></div>
-  <div class="result-banner {result_cls}">{result_text}</div>{independence_html}
+  <div class="result-banner {result_cls}">{result_text}</div>{note_html}{independence_html}
 </header>
 """
 
@@ -412,6 +417,7 @@ h4 { font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.03em; colo
 }
 .result-pass { color: var(--ok); background: var(--ok-bg); }
 .result-fail { color: var(--err); background: var(--err-bg); }
+.result-note { color: var(--muted); font-size: 0.85rem; margin: -0.5rem 0 1rem; max-width: 60ch; }
 .run-meta a { color: var(--accent); }
 .setup ul { color: var(--muted); font-size: 0.9rem; }
 code { font-family: ui-monospace, Consolas, Menlo, monospace; font-size: 0.85em; }

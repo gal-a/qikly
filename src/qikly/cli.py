@@ -386,7 +386,10 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
     if failed:
         sys.exit(1)
 
+    from qikly.pass_note import PASS_NOTE
+
     print("All tests passed.")
+    print(PASS_NOTE)
     _say_where_the_new_tests_are(task_id)
 
 
