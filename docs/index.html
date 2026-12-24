@@ -1241,24 +1241,41 @@ footer {
 .alarm .room:focus { outline: none; }
 .alarm .room:focus-visible rect.rm { stroke: #e6efee; stroke-width: 4; stroke-dasharray: none; }
 .alarm .insp { transition: transform .6s ease-in-out; pointer-events: none; }
-.alarm .insp .hat { fill: #1b1b24; stroke: #0b0f10; stroke-width: 2; }
-.alarm .insp .band { fill: #57b8bd; }
-.alarm .insp .coat { fill: #c9a66b; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
-.alarm .insp .belt { fill: #6b4f2b; }
-.alarm .insp .collar { fill: #e0c48e; stroke: #0b0f10; stroke-width: 1.5; stroke-linejoin: round; }
+.alarm .insp .helmet { fill: #e6efee; stroke: #0b0f10; stroke-width: 2; }
+.alarm .insp .stripe { fill: #57b8bd; }
+.alarm .insp .shirt { fill: #57b8bd; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
+.alarm .insp .vest { fill: #d7f23a; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
+.alarm .insp .refl { fill: #e6efee; }
 .alarm .insp .skin { fill: #f0d5b8; stroke: #0b0f10; stroke-width: 2; }
 .alarm .insp .leg { fill: #2a2540; stroke: #0b0f10; stroke-width: 1.5; }
-.alarm .insp .arm { stroke: #c9a66b; stroke-width: 6; stroke-linecap: round; }
-.alarm .insp .lens { fill: rgba(230,239,238,.16); stroke: #e6efee; stroke-width: 3.5; }
-.alarm .insp .glint { fill: none; stroke: #e6efee; stroke-width: 2; stroke-linecap: round; }
-.alarm .insp .handle { stroke: #8a6f4d; stroke-width: 5; stroke-linecap: round; }
+.alarm .insp .arm { stroke: #57b8bd; stroke-width: 6; stroke-linecap: round; }
+.alarm .insp .pole { stroke: #98a5a3; stroke-width: 3; stroke-linecap: round; }
+.alarm .insp .can { fill: #9aa6a5; stroke: #0b0f10; stroke-width: 1.5; }
+.alarm .insp .can-l { fill: #f4a4a4; }
+.alarm .insp .clip { fill: #e0c48e; stroke: #0b0f10; stroke-width: 1.5; }
+.alarm .insp .clip-l { stroke: #6b4f2b; stroke-width: 1.5; }
 .alarm .badge circle { fill: #e6efee; stroke: #0d1a1b; stroke-width: 2.5; transition: fill .2s; }
 .alarm .badge text { fill: #0b0f10; font-family: "IBM Plex Sans", sans-serif; font-size: 15px; font-weight: 600; }
 .alarm .lead { stroke: #98a5a3; stroke-width: 2; }
 .alarm .badge.lit circle { fill: #57b8bd; }
 .alarm .dim { opacity: .28; }
-.alarm .copy.on .ghost { stroke: #57b8bd; stroke-width: 3.5; opacity: 1; }
-.alarm .insp.on .band { fill: #a78bda; }
+.alarm .twin { fill: #131219; stroke: #6e6390; stroke-width: 2.5; stroke-linejoin: round; }
+.alarm .twin-roof { fill: #2a2540; }
+.alarm .twin-door { fill: #1a1824; stroke: #3a3550; stroke-width: 1.5; }
+.alarm .twin-check { fill: none; stroke: #4ade80; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.alarm .copy.on .twin { stroke: #57b8bd; stroke-width: 4; }
+.alarm.hl-2 .roof, .alarm.hl-2 .wall { stroke: #57b8bd; }
+.alarm .cord { fill: none; stroke: #c3d0cf; stroke-width: 4; stroke-linecap: round; }
+.alarm .plate { fill: #e6efee; stroke: #98a5a3; stroke-width: 1.5; }
+.alarm .plate-h { fill: #3d4a4a; }
+.alarm .strand { stroke: #f59e42; stroke-width: 2; stroke-linecap: round; fill: none; }
+.alarm .spark { fill: #f2d675; stroke: #f59e42; stroke-width: 1.5; stroke-linejoin: round; animation: alarm-spark 1.2s steps(2, start) infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes alarm-spark { 50% { opacity: .2; transform: scale(.6); } }
+.alarm .breaker { fill: #14292b; stroke: #2b8f95; stroke-width: 2; }
+.alarm .lever { fill: #e6efee; }
+.alarm .cable.on .cord { stroke: #57b8bd; }
+.alarm .cable.on .breaker { stroke: #57b8bd; stroke-width: 3.5; }
+.alarm .insp.on .stripe { fill: #a78bda; }
 .alarm .insp.on { filter: drop-shadow(0 0 5px #57b8bd); }
 .alarm .wire { fill: none; stroke: #3d4a4a; stroke-width: 4; stroke-linecap: round; }
 .alarm .pole { fill: #3d4a4a; }
@@ -1303,6 +1320,7 @@ footer {
 .alarm .callouts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; counter-reset: c; }
 .alarm .callouts li { position: relative; border: 1px solid #1e4144; border-radius: 12px; background: #0f2224; padding: 14px 14px 12px 50px; transition: border-color .2s, background .2s; cursor: default; }
 .alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 12px; top: 13px; width: 26px; height: 26px; border-radius: 50%; background: #e6efee; color: #0b0f10; font-weight: 600; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
+.alarm .callouts li.extra { border-style: dashed; }
 .alarm .callouts li.lit { border-color: #57b8bd; background: #12302f; }
 .alarm .callouts li.lit::before { background: #57b8bd; }
 .alarm .callouts b { display: block; color: #c7f0ef; font-weight: 600; margin-bottom: 4px; }
@@ -1310,7 +1328,7 @@ footer {
 .alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: #0a1112; color: #e6efee; border: 1px solid #1e4144; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .alarm .callouts .auto { font-style: normal; font-size: .8em; color: #98a5a3; border: 1px dashed #3d4a4a; border-radius: 5px; padding: 1px 7px; }
-@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .insp { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .alarm .spark { animation: none; } .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .insp { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -1440,7 +1458,7 @@ def test_label():
   <section class="band" id="how-it-scores">
     <p class="eyebrow">In plain terms</p>
     <h2>What <code>--score</code> does, as a smoke alarm check</h2>
-    <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the detective: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
+    <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the fire safety inspector: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
     <div class="alarm" id="alarm">
       <div class="stage">
       <svg viewBox="0 0 960 470" role="group" aria-labelledby="alarm-t alarm-d">
@@ -1449,14 +1467,23 @@ def test_label():
         <rect class="ground" x="14" y="418" width="932" height="40" rx="10"/>
 <g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="196" width="196" height="50" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="218">READY</text><text class="lcd2" id="alarm-lcd2" x="740" y="236">CAUGHT 0   MISSED 0</text><rect class="gauge-bg" x="730" y="254" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="254" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="254" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="275" r="5.5"/><text class="p-name" x="750" y="278">bedroom_lights_on()</text><text class="p-state" x="926" y="278">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="292" r="5.5"/><text class="p-name" x="750" y="295">laundry_dryer_on()</text><text class="p-state" x="926" y="295">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="309" r="5.5"/><text class="p-name" x="750" y="312">bathroom_heater_on()</text><text class="p-state" x="926" y="312">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="326" r="5.5"/><text class="p-name" x="750" y="329">kitchen_oven_on()</text><text class="p-state" x="926" y="329">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="343" r="5.5"/><text class="p-name" x="750" y="346">patio_stove_on()</text><text class="p-state" x="926" y="346">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="360" r="5.5"/><text class="p-name" x="750" y="363">garage_charger_on()</text><text class="p-state" x="926" y="363">--</text></g><rect class="pbtn" x="730" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="761" y="395">SILENCE</text><rect class="pbtn" x="800" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="831" y="395">RESET</text><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
-          <path class="ghost" d="M104 160 L398 38 L692 160 Z"/>
-          <rect class="ghost" x="146" y="146" width="528" height="272" rx="6"/>
-          <text class="cap" x="412" y="28">a copy</text>
+          <path class="twin twin-roof" d="M772 84 L830 40 L888 84 Z"/>
+          <rect class="twin" x="780" y="84" width="100" height="62" rx="3"/>
+          <rect class="twin-door" x="816" y="108" width="26" height="38" rx="2"/>
+          <path class="twin-check" d="M800 118 l8 8 l14 -16" transform="translate(40 -2)"/>
+          <text class="cap" x="830" y="30" text-anchor="middle">your code, untouched</text>
         </g>
         <path class="roof" d="M100 168 L380 56 L662 168 Z"/>
         <path class="shingle" d="M180 140 L380 78 L580 140 M240 158 L380 112 L520 158"/>
         <rect class="chimney" x="520" y="62" width="30" height="62"/>
-        <text class="sign" x="380" y="150" text-anchor="middle">your code</text>
+        <text class="sign" x="380" y="150" text-anchor="middle">practice copy</text>
+        <g class="cable" id="alarm-cable" aria-hidden="true">
+          <rect class="breaker" x="92" y="236" width="26" height="24" rx="4"/><rect class="lever" x="102" y="241" width="6" height="9" rx="1"/>
+          <rect class="plate" x="104" y="196" width="24" height="30" rx="4"/><rect class="plate-h" x="112" y="204" width="3" height="7"/><rect class="plate-h" x="118" y="204" width="3" height="7"/><rect class="plate-h" x="114" y="214" width="5" height="3"/>
+          <path class="cord" d="M104 212 C 84 212, 78 222, 66 234"/>
+          <path class="strand" d="M66 234 l-8 -3 M66 234 l-9 3 M66 234 l-5 8"/>
+          <path class="spark" d="M52 226 l3 -6 l2 5 l5 -2 l-3 6 l-2 -3 Z"/>
+        </g>
         <rect class="wall" x="128" y="160" width="528" height="258" rx="6"/>
         <path class="slab" d="M128 289 H656"/>
         <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="bedroom_lights_on()"><rect class="rm" x="140" y="170" width="163" height="116" rx="9"/><text class="nm" x="154" y="218">bedroom_lights_on()</text><g class="ic" transform="translate(154 228) scale(.82)"><path class="glow" d="M13 3 H37 L43 21 H7 Z"/><path d="M25 21 V33"/><rect x="15" y="33" width="20" height="6" rx="2"/><path class="heat" d="M3 11 l-3 -3 M47 11 l3 -3 M25 0 v-2"/></g><circle class="ring" cx="279" cy="190" r="15"/><g class="sd" transform="translate(279 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="252" cy="248" r="16"/><circle cx="266" cy="240" r="13"/><circle cx="240" cy="236" r="11"/></g><text class="st" x="154" y="277"></text><g class="add"><circle cx="281" cy="248" r="11"/><path d="M276 248 h10 M281 243 v10"/></g></g>
@@ -1467,18 +1494,19 @@ def test_label():
         <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="garage_charger_on()"><rect class="rm" x="482" y="292" width="163" height="116" rx="9"/><text class="nm" x="496" y="340">garage_charger_on()</text><g class="ic" transform="translate(496 350) scale(.82)"><rect x="2" y="12" width="34" height="26" rx="4"/><path d="M8 12 v-4 h6 v4 M24 12 v-4 h6 v4"/><path class="bolt" d="M20 16 L12 27 H19 L16 35 L26 23 H19 Z"/><path d="M36 25 H42 M42 20 v10 M47 21 v8"/></g><circle class="ring" cx="621" cy="312" r="15"/><g class="sd" transform="translate(621 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="594" cy="370" r="16"/><circle cx="608" cy="362" r="13"/><circle cx="582" cy="358" r="11"/></g><text class="st" x="496" y="399"></text><g class="add"><circle cx="623" cy="370" r="11"/><path d="M618 370 h10 M623 365 v10"/></g></g>
         <g class="insp" id="alarm-insp" style="transform: translate(66px, 386px)" aria-hidden="true">
           <rect class="leg" x="-9" y="16" width="7" height="14" rx="2"/><rect class="leg" x="2" y="16" width="7" height="14" rx="2"/>
-          <path class="coat" d="M-14 -16 L14 -16 L17 18 L-17 18 Z"/>
-          <rect class="belt" x="-15" y="2" width="30" height="4"/>
-          <path class="collar" d="M-10 -17 L0 -4 L-12 -9 Z M10 -17 L0 -4 L12 -9 Z"/>
+          <path class="shirt" d="M-14 -16 L14 -16 L16 18 L-16 18 Z"/>
+          <path class="vest" d="M-12 -16 L-5 -16 L0 -4 L5 -16 L12 -16 L14 18 L-14 18 Z"/>
+          <path class="refl" d="M-13 -2 H13 V1 H-13 Z M-13.5 9 H13.5 V12 H-13.5 Z"/>
+          <rect class="clip" x="-25" y="-6" width="12" height="17" rx="2"/><path class="clip-l" d="M-22 -1 h6 M-22 3 h6 M-22 7 h6"/>
           <circle class="skin" cx="0" cy="-27" r="9"/>
-          <path class="hat" d="M-18 -32 Q0 -27 18 -32 Q0 -38 -18 -32 Z"/>
-          <path class="hat" d="M-9 -33 Q-9 -47 0 -47 Q9 -47 9 -33 Z"/>
-          <path class="band" d="M-9 -36 H9 V-33 H-9 Z"/>
-          <path class="arm" d="M10 -10 L26 -14"/>
-          <circle class="lens" cx="36" cy="-16" r="11"/><path class="glint" d="M30 -20 q3 -4 7 -4"/><path class="handle" d="M44 -8 L53 3"/>
+          <path class="helmet" d="M-11 -29 Q-11 -42 0 -42 Q11 -42 11 -29 Z"/>
+          <path class="helmet" d="M-14 -29 H14 V-26 H-14 Z"/><rect class="stripe" x="-3" y="-41" width="6" height="12"/>
+          <path class="arm" d="M10 -10 L22 -16"/>
+          <path class="pole" d="M20 -14 L62 -56"/>
+          <rect class="can" x="56" y="-70" width="13" height="18" rx="3" transform="rotate(42 62 -56)"/><rect class="can-l" x="57" y="-64" width="11" height="6" transform="rotate(42 62 -56)"/>
         </g>
         <text class="cap" x="66" y="446" text-anchor="middle">qikly</text>
-        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M702 92 L646 140"/><circle cx="702" cy="92" r="14"/><text x="702" y="97" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M100 228 L142 228"/><circle cx="100" cy="228" r="14"/><text x="100" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M926 124 L906 152"/><circle cx="926" cy="124" r="14"/><text x="926" y="129" text-anchor="middle">6</text></g>
+        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M748 70 L776 74"/><circle cx="748" cy="70" r="14"/><text x="748" y="75" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M700 130 L722 152"/><circle cx="700" cy="130" r="14"/><text x="700" y="135" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M76 180 L98 206"/><circle cx="76" cy="180" r="14"/><text x="76" y="185" text-anchor="middle">6</text></g>
       </svg>
       </div>
       <div class="tools" hidden>
@@ -1488,12 +1516,12 @@ def test_label():
       </div>
       <p class="score" id="alarm-score" role="status" aria-live="polite"></p>
       <ol class="callouts" role="list" aria-label="What each numbered step means">
-        <li tabindex="0" data-n="1"><b>The detective walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
-        <li tabindex="0" data-n="2"><b>Smoke goes into a copy of the house</b><span>Faults go into a copy; your files are never changed.</span><span class="fl"><i class="auto">automatic</i></span></li>
-        <li tabindex="0" data-n="3"><b>A detector sounded: caught</b><span>A failing test noticed the fault.</span><span class="fl"><i class="auto">automatic</i></span></li>
-        <li tabindex="0" data-n="4"><b>Smoke no detector sensed: survivor faults</b><span>Faults your tests did not notice, each asked as a question.</span><span class="fl"><code>--json</code></span></li>
-        <li tabindex="0" data-n="5"><b>Add or strengthen a test where it stayed quiet</b><span>Write a test for the behaviour nothing checks. Writing the tests needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
-        <li tabindex="0" data-n="6"><b>The panel keeps the score</b><span>The report shows on screen, as JSON, or as a PR comment. A limit can fail the run when more built-in faults survive than you allow.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
+        <li tabindex="0" data-n="1"><b>The inspector walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
+        <li tabindex="0" data-n="2"><b>Smoke goes into a practice copy; a detector that sounds is a catch</b><span>Faults go into a copy, so your files are never changed. A failing test that notices the fault means it is caught.</span><span class="fl"><i class="auto">automatic</i></span></li>
+        <li tabindex="0" data-n="3"><b>Smoke no detector sensed: survivor faults</b><span>Faults your tests did not notice, each asked as a question.</span><span class="fl"><code>--json</code></span></li>
+        <li tabindex="0" data-n="4"><b>Add or strengthen a test where it stayed quiet</b><span>Write a test for the behaviour nothing checks. Writing the tests needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
+        <li tabindex="0" data-n="5"><b>The panel keeps the score</b><span>The report shows on screen, as JSON, or as a PR comment. A limit can fail the run when more built-in faults survive than you allow.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
+        <li class="extra" tabindex="0" data-n="6"><b>A second check: a frayed cable</b><span>Plug a frayed cable into a socket: does the breaker trip? qikly edits valid inputs in small ways and lists the broken ones your code still accepts. Accepting one is not a bug by itself.</span><span class="fl"><code>--bad-inputs</code><i class="auto">runs on its own</i></span></li>
       </ol>
     </div>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor fault can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2495,7 +2523,7 @@ from your criteria:
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function pos(r) {
     var i = +r.getAttribute("data-i");
-    return "translate(" + (200 + (i % 3) * 171) + "px, " + (244 + Math.floor(i / 3) * 122) + "px)";
+    return "translate(" + (196 + (i % 3) * 171) + "px, " + (244 + Math.floor(i / 3) * 122) + "px)";
   }
   function listening(r) {
     return r.getAttribute("data-det") === "1" && r.getAttribute("data-weak") !== "1" &&
@@ -2598,20 +2626,23 @@ from your criteria:
   runBtn.addEventListener("click", run);
   document.getElementById("alarm-reset").addEventListener("click", function () { reset(false); });
   fewer.addEventListener("change", setOff);
+  var cable = document.getElementById("alarm-cable");
   function light(n, on) {
     badges.forEach(function (b) { b.classList.toggle("lit", on && +b.getAttribute("data-n") === n); });
     items.forEach(function (li) { li.classList.toggle("lit", on && +li.getAttribute("data-n") === n); });
     var focus = [];
-    if (on && n === 3) { focus = rooms.filter(function (r) { return r.classList.contains("caught"); }); }
-    if (on && (n === 4 || n === 5)) { focus = rooms.filter(function (r) { return r.classList.contains("missed"); }); }
+    if (on && n === 2) { focus = rooms.filter(function (r) { return r.classList.contains("caught"); }); }
+    if (on && (n === 3 || n === 4)) { focus = rooms.filter(function (r) { return r.classList.contains("missed"); }); }
     rooms.forEach(function (r) {
       r.classList.toggle("dim", focus.length > 0 && focus.indexOf(r) < 0);
       var a = r.querySelector(".add");
-      a.style.opacity = on && n === 5 && r.classList.contains("missed") ? "1" : "";
+      a.style.opacity = on && n === 4 && r.classList.contains("missed") ? "1" : "";
     });
     insp.classList.toggle("on", on && n === 1);
-    panel.classList.toggle("on", on && n === 6);
     copy.classList.toggle("on", on && n === 2);
+    box.classList.toggle("hl-2", on && n === 2);
+    panel.classList.toggle("on", on && n === 5);
+    cable.classList.toggle("on", on && n === 6);
   }
   function wire(el) {
     var n = +el.getAttribute("data-n");
