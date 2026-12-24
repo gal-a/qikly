@@ -2637,13 +2637,13 @@ from your criteria:
   var MODES = {
     none: { states: ["ok", "ok", "ok", "ok", "ok", "ok"], tag: "", sub: "SCENARIO: SOLID TESTS", title: "A solid test suite", body: "Every detector sounds. Pick a case above to see how green can still be wrong.",
       post: function () { return "ALL CAUGHT"; } },
-    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "They run the code but do not notice a change.",
+    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "They run the code but do not notice a change.",
       post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
-    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test ever runs these rooms.",
+    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test ever runs these rooms.",
       post: function () { return count("none") + " FILES NEVER RAN"; } },
-    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
+    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4 passed, 2 skipped", lcd: "4 PASSED, 2 SKIPPED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
       post: function () { return count("unplugged") + " TESTS SKIPPED (IN JSON)"; } },
-    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
+    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
       post: function () { return "ALL CAUGHT. CHECK THE SPEC"; } }
   };
   function goto(t) { insp.style.transform = t; box.classList.toggle("away", t !== HOME); }
@@ -2699,7 +2699,7 @@ from your criteria:
     gBad.setAttribute("width", Math.round(full * (c.done - c.caught) / rooms.length));
     if (!c.done) {
       lcd1.setAttribute("class", "lcd1"); lcd1.textContent = "NOT INSPECTED";
-      lcd2.textContent = cfg.sub; lcd3.textContent = mode === "none" ? "ALL TESTS PASSED" : "TESTS: 6/6 PASSED";
+      lcd2.textContent = cfg.sub; lcd3.textContent = mode === "none" ? "ALL TESTS PASSED" : cfg.lcd;
       score.textContent = running ? "Inspecting..." : "Run the inspection to see what qikly would report.";
       return;
     }
@@ -2770,6 +2770,7 @@ from your criteria:
     bT.textContent = cfg.title; bB.textContent = cfg.body; bubble.classList.remove("up");
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
     pill.hidden = name === "none";
+    if (cfg.pill) { pill.textContent = cfg.pill; }
     reset(false);
   }
   rooms.forEach(function (r) {
