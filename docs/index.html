@@ -1190,7 +1190,7 @@ footer {
 .alarm .tree-trunk { fill: var(--ink-faint); }
 .alarm .ghost { fill: none; stroke: var(--ink-faint); stroke-width: 2; stroke-dasharray: 7 6; }
 .alarm .cap { fill: var(--ink-soft); font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
-.alarm .sign { fill: var(--surface); font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 600; }
+.alarm .sign { fill: var(--surface); font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 500; }
 .alarm .roof { fill: var(--accent); stroke: var(--ink); stroke-opacity: .25; stroke-width: 2; stroke-linejoin: round; }
 .alarm .shingle { fill: none; stroke: var(--surface); stroke-opacity: .28; stroke-width: 2; }
 .alarm .chimney { fill: var(--ink-soft); }
@@ -1199,7 +1199,7 @@ footer {
 .alarm .room rect.rm { fill: var(--surface-2); stroke: var(--rule); stroke-width: 2; transition: fill .25s, stroke .25s; }
 .alarm .room .win { fill: var(--accent-soft); stroke: var(--ink-faint); stroke-width: 1.5; }
 .alarm .room .floor { stroke: var(--ink-faint); stroke-width: 3; }
-.alarm .room .nm { fill: var(--ink); font-family: "IBM Plex Mono", monospace; font-size: 15px; font-weight: 500; }
+.alarm .room .nm { fill: var(--ink); font-family: "IBM Plex Mono", monospace; font-size: 14px; font-weight: 500; }
 .alarm .room .st { fill: var(--ink-soft); font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
 .alarm .det { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 2.5; }
 .alarm .led { fill: var(--ink-faint); }
@@ -1226,17 +1226,34 @@ footer {
 .alarm .room:hover rect.rm { stroke: var(--accent); }
 .alarm .room:focus { outline: none; }
 .alarm .room:focus-visible rect.rm { stroke: var(--ink); stroke-width: 4; stroke-dasharray: none; }
-.alarm .insp { transition: transform .6s ease-in-out; }
+.alarm .insp { transition: transform .6s ease-in-out; pointer-events: none; }
 .alarm .insp .hat { fill: var(--warn); }
 .alarm .insp .body { fill: var(--accent); }
 .alarm .insp .head { fill: var(--surface); stroke: var(--ink); stroke-width: 2; }
 .alarm .insp .lens { fill: var(--surface); fill-opacity: .6; stroke: var(--ink); stroke-width: 3; }
 .alarm .insp .handle { stroke: var(--ink); stroke-width: 4; stroke-linecap: round; }
 .alarm .badge circle { fill: var(--ink); stroke: var(--surface); stroke-width: 2.5; transition: fill .2s; }
-.alarm .badge text { fill: var(--surface); font-family: "IBM Plex Sans", sans-serif; font-size: 15px; font-weight: 700; }
+.alarm .badge text { fill: var(--surface); font-family: "IBM Plex Sans", sans-serif; font-size: 15px; font-weight: 600; }
 .alarm .lead { stroke: var(--ink); stroke-width: 2; stroke-opacity: .55; }
 .alarm .badge.lit circle { fill: var(--accent); }
 .alarm .dim { opacity: .28; }
+.alarm .wire { fill: none; stroke: var(--ink-faint); stroke-width: 4; stroke-linecap: round; }
+.alarm .pole { fill: var(--ink-faint); }
+.alarm .panel-body { fill: #12191a; stroke: var(--ink); stroke-opacity: .5; stroke-width: 2; }
+.alarm .panel.on .panel-body { stroke: var(--accent); stroke-opacity: 1; stroke-width: 4; }
+.alarm .p-title { fill: #98a5a3; font-family: "IBM Plex Mono", monospace; font-size: 12px; letter-spacing: .12em; }
+.alarm .p-count { fill: #57b8bd; font-family: "IBM Plex Mono", monospace; font-size: 34px; font-weight: 600; }
+.alarm .p-unit { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 13px; }
+.alarm .p-row .p-name { fill: #e3eae8; font-family: "IBM Plex Mono", monospace; font-size: 13px; }
+.alarm .p-row .p-state { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 13px; text-anchor: end; }
+.alarm .p-row .lamp { fill: #2b3637; stroke: #4a5859; stroke-width: 1.5; }
+.alarm .p-row.caught .lamp { fill: #57b8bd; stroke: #57b8bd; filter: drop-shadow(0 0 4px #57b8bd); }
+.alarm .p-row.caught .p-state { fill: #57b8bd; font-weight: 600; }
+.alarm .p-row.missed .lamp { fill: #d9a743; stroke: #d9a743; }
+.alarm .p-row.missed .p-state { fill: #d9a743; font-weight: 600; }
+.alarm .p-row.testing .lamp { fill: #d9a743; animation: alarm-blink .45s steps(2, start) infinite; }
+.alarm .p-row.testing .p-state { fill: #e3eae8; }
+@keyframes alarm-blink { 50% { opacity: .25; } }
 .alarm .copy.on .ghost { stroke: var(--accent); stroke-width: 3.5; }
 .alarm .insp.on .body { fill: var(--code); }
 .alarm .insp.on { filter: drop-shadow(0 0 5px var(--accent)); }
@@ -1244,21 +1261,22 @@ footer {
 .alarm .tools[hidden] { display: none; }
 .alarm .tools button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid var(--rule); background: var(--surface); color: var(--ink); cursor: pointer; }
 .alarm .tools button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); font-weight: 600; }
-.alarm .tools button:disabled { opacity: .55; cursor: default; }
+.alarm .tools button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .alarm .tools button:hover:not(:disabled) { border-color: var(--accent); }
 .alarm .tools button:focus-visible, .alarm .callouts li:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .alarm .tools label { color: var(--ink-soft); cursor: pointer; }
 .alarm .score { color: var(--ink); font-weight: 600; margin: 4px 0 0; min-height: 1.5em; }
 .alarm .callouts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; counter-reset: c; }
 .alarm .callouts li { position: relative; border: 1px solid var(--rule); border-radius: 12px; background: var(--surface); padding: 14px 14px 12px 50px; transition: border-color .2s, background .2s; cursor: default; }
-.alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 12px; top: 13px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--surface); font-weight: 700; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
+.alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 12px; top: 13px; width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--surface); font-weight: 600; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
 .alarm .callouts li.lit { border-color: var(--accent); background: var(--accent-soft); }
 .alarm .callouts li.lit::before { background: var(--accent); }
 .alarm .callouts b { display: block; color: var(--ink); font-weight: 600; margin-bottom: 4px; }
 .alarm .callouts span { display: block; color: var(--ink-soft); font-size: .94rem; }
-.alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: var(--surface-2); border-radius: 5px; padding: 1px 6px; margin-right: 4px; white-space: nowrap; }
-.alarm .callouts .fl { margin-top: 8px; }
-@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .puff circle, .alarm .room.caught .ring { animation: none; } .alarm .insp { transition: none; } }
+.alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: var(--surface-2); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+.alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.alarm .callouts .auto { font-style: normal; font-size: .8em; color: var(--ink-soft); border: 1px dashed var(--ink-faint); border-radius: 5px; padding: 1px 7px; }
+@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp { animation: none; } .alarm .insp { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -1391,27 +1409,27 @@ def test_label():
     <p class="lede">Think of your code as a house and your tests as its smoke detectors. qikly is the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.</p>
     <div class="alarm" id="alarm">
       <div class="stage">
-      <svg viewBox="0 0 780 440" role="group" aria-labelledby="alarm-t alarm-d">
+      <svg viewBox="0 0 960 440" role="group" aria-labelledby="alarm-t alarm-d">
         <title id="alarm-t">A house with six rooms, each a function in your code</title>
-        <desc id="alarm-d">Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room and shows whether a detector noticed it.</desc>
-        <rect class="ground" x="14" y="390" width="752" height="40" rx="10"/>
-        <g class="tree" aria-hidden="true"><rect class="tree-trunk" x="709" y="338" width="10" height="52"/><circle class="tree-top" cx="714" cy="322" r="30"/><circle class="tree-top" cx="696" cy="338" r="19"/></g>
+        <desc id="alarm-d">Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
+        <rect class="ground" x="14" y="390" width="932" height="40" rx="10"/>
+<g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V270 H716"/><rect class="pole" x="823" y="386" width="10" height="4"/><rect class="panel-body" x="716" y="150" width="224" height="236" rx="12"/><text class="p-title" x="732" y="176">ALARM PANEL</text><text class="p-count" id="alarm-count" x="732" y="216">0 / 6</text><text class="p-unit" x="852" y="216">caught</text><g class="p-row" data-i="0"><circle class="lamp" cx="740" cy="254" r="6.5"/><text class="p-name" x="756" y="258">lock_door()</text><text class="p-state" x="924" y="258">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="740" cy="275" r="6.5"/><text class="p-name" x="756" y="279">lights_on()</text><text class="p-state" x="924" y="279">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="740" cy="296" r="6.5"/><text class="p-name" x="756" y="300">set_temp()</text><text class="p-state" x="924" y="300">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="740" cy="317" r="6.5"/><text class="p-name" x="756" y="321">start_oven()</text><text class="p-state" x="924" y="321">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="740" cy="338" r="6.5"/><text class="p-name" x="756" y="342">water_lawn()</text><text class="p-state" x="924" y="342">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="740" cy="359" r="6.5"/><text class="p-name" x="756" y="363">open_gate()</text><text class="p-state" x="924" y="363">--</text></g></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
           <path class="ghost" d="M104 160 L398 38 L692 160 Z"/>
           <rect class="ghost" x="146" y="146" width="528" height="232" rx="6"/>
-          <text class="cap" x="596" y="100">a copy</text>
+          <text class="cap" x="412" y="28">a copy</text>
         </g>
         <path class="roof" d="M100 168 L380 56 L662 168 Z"/>
         <path class="shingle" d="M180 140 L380 78 L580 140 M240 158 L380 112 L520 158"/>
         <rect class="chimney" x="520" y="62" width="30" height="62"/>
         <text class="sign" x="380" y="150" text-anchor="middle">your code</text>
         <rect class="wall" x="128" y="160" width="528" height="232" rx="6"/>
-        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="login()" role="button" tabindex="0" aria-label="login(): puff smoke here"><rect class="rm" x="140" y="170" width="163" height="104" rx="9"/><rect class="win" x="154" y="210" width="30" height="24" rx="3"/><path class="floor" d="M146 268 H297"/><text class="nm" x="154" y="196">login()</text><circle class="ring" cx="278" cy="200" r="13"/><circle class="det" cx="278" cy="200" r="13"/><circle class="led" cx="278" cy="200" r="4.5"/><g class="puff"><circle cx="236" cy="232" r="16"/><circle cx="252" cy="224" r="13"/><circle cx="224" cy="220" r="11"/></g><text class="st" x="154" y="259"></text><g class="add"><circle cx="281" cy="234" r="11"/><path d="M276 234 h10 M281 229 v10"/></g></g>
-        <g class="room" data-i="1" data-det="1" data-quiet="0" data-weak="0" data-name="tax()" role="button" tabindex="0" aria-label="tax(): puff smoke here"><rect class="rm" x="311" y="170" width="163" height="104" rx="9"/><rect class="win" x="325" y="210" width="30" height="24" rx="3"/><path class="floor" d="M317 268 H468"/><text class="nm" x="325" y="196">tax()</text><circle class="ring" cx="449" cy="200" r="13"/><circle class="det" cx="449" cy="200" r="13"/><circle class="led" cx="449" cy="200" r="4.5"/><g class="puff"><circle cx="407" cy="232" r="16"/><circle cx="423" cy="224" r="13"/><circle cx="395" cy="220" r="11"/></g><text class="st" x="325" y="259"></text><g class="add"><circle cx="452" cy="234" r="11"/><path d="M447 234 h10 M452 229 v10"/></g></g>
-        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="discount()" role="button" tabindex="0" aria-label="discount(): puff smoke here"><rect class="rm" x="482" y="170" width="163" height="104" rx="9"/><rect class="win" x="496" y="210" width="30" height="24" rx="3"/><path class="floor" d="M488 268 H639"/><text class="nm" x="496" y="196">discount()</text><circle class="ring" cx="620" cy="200" r="13"/><circle class="det" cx="620" cy="200" r="13"/><circle class="led" cx="620" cy="200" r="4.5"/><g class="puff"><circle cx="578" cy="232" r="16"/><circle cx="594" cy="224" r="13"/><circle cx="566" cy="220" r="11"/></g><text class="st" x="496" y="259"></text><g class="add"><circle cx="623" cy="234" r="11"/><path d="M618 234 h10 M623 229 v10"/></g></g>
-        <g class="room" data-i="3" data-det="1" data-quiet="1" data-weak="0" data-name="parse()" role="button" tabindex="0" aria-label="parse(): puff smoke here"><rect class="rm" x="140" y="280" width="163" height="104" rx="9"/><rect class="win" x="154" y="320" width="30" height="24" rx="3"/><path class="floor" d="M146 378 H297"/><text class="nm" x="154" y="306">parse()</text><circle class="ring" cx="278" cy="310" r="13"/><circle class="det" cx="278" cy="310" r="13"/><circle class="led" cx="278" cy="310" r="4.5"/><g class="puff"><circle cx="236" cy="342" r="16"/><circle cx="252" cy="334" r="13"/><circle cx="224" cy="330" r="11"/></g><text class="st" x="154" y="369"></text><g class="add"><circle cx="281" cy="344" r="11"/><path d="M276 344 h10 M281 339 v10"/></g></g>
-        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="export()" role="button" tabindex="0" aria-label="export(): puff smoke here"><rect class="rm" x="311" y="280" width="163" height="104" rx="9"/><rect class="win" x="325" y="320" width="30" height="24" rx="3"/><path class="floor" d="M317 378 H468"/><text class="nm" x="325" y="306">export()</text><circle class="nodet-spot" cx="449" cy="310" r="13"/><g class="puff"><circle cx="407" cy="342" r="16"/><circle cx="423" cy="334" r="13"/><circle cx="395" cy="330" r="11"/></g><text class="st" x="325" y="369"></text><g class="add"><circle cx="452" cy="344" r="11"/><path d="M447 344 h10 M452 339 v10"/></g></g>
-        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="retry()" role="button" tabindex="0" aria-label="retry(): puff smoke here"><rect class="rm" x="482" y="280" width="163" height="104" rx="9"/><rect class="win" x="496" y="320" width="30" height="24" rx="3"/><path class="floor" d="M488 378 H639"/><text class="nm" x="496" y="306">retry()</text><circle class="ring" cx="620" cy="310" r="13"/><circle class="det" cx="620" cy="310" r="13"/><circle class="led" cx="620" cy="310" r="4.5"/><g class="puff"><circle cx="578" cy="342" r="16"/><circle cx="594" cy="334" r="13"/><circle cx="566" cy="330" r="11"/></g><text class="st" x="496" y="369"></text><g class="add"><circle cx="623" cy="344" r="11"/><path d="M618 344 h10 M623 339 v10"/></g></g>
+        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="lock_door()"><rect class="rm" x="140" y="170" width="163" height="104" rx="9"/><rect class="win" x="154" y="210" width="30" height="24" rx="3"/><path class="floor" d="M146 268 H297"/><text class="nm" x="154" y="196">lock_door()</text><circle class="ring" cx="278" cy="200" r="13"/><circle class="det" cx="278" cy="200" r="13"/><circle class="led" cx="278" cy="200" r="4.5"/><g class="puff"><circle cx="236" cy="232" r="16"/><circle cx="252" cy="224" r="13"/><circle cx="224" cy="220" r="11"/></g><text class="st" x="154" y="259"></text><g class="add"><circle cx="281" cy="234" r="11"/><path d="M276 234 h10 M281 229 v10"/></g></g>
+        <g class="room" data-i="1" data-det="1" data-quiet="0" data-weak="0" data-name="lights_on()"><rect class="rm" x="311" y="170" width="163" height="104" rx="9"/><rect class="win" x="325" y="210" width="30" height="24" rx="3"/><path class="floor" d="M317 268 H468"/><text class="nm" x="325" y="196">lights_on()</text><circle class="ring" cx="449" cy="200" r="13"/><circle class="det" cx="449" cy="200" r="13"/><circle class="led" cx="449" cy="200" r="4.5"/><g class="puff"><circle cx="407" cy="232" r="16"/><circle cx="423" cy="224" r="13"/><circle cx="395" cy="220" r="11"/></g><text class="st" x="325" y="259"></text><g class="add"><circle cx="452" cy="234" r="11"/><path d="M447 234 h10 M452 229 v10"/></g></g>
+        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="set_temp()"><rect class="rm" x="482" y="170" width="163" height="104" rx="9"/><rect class="win" x="496" y="210" width="30" height="24" rx="3"/><path class="floor" d="M488 268 H639"/><text class="nm" x="496" y="196">set_temp()</text><circle class="ring" cx="620" cy="200" r="13"/><circle class="det" cx="620" cy="200" r="13"/><circle class="led" cx="620" cy="200" r="4.5"/><g class="puff"><circle cx="578" cy="232" r="16"/><circle cx="594" cy="224" r="13"/><circle cx="566" cy="220" r="11"/></g><text class="st" x="496" y="259"></text><g class="add"><circle cx="623" cy="234" r="11"/><path d="M618 234 h10 M623 229 v10"/></g></g>
+        <g class="room" data-i="3" data-det="1" data-quiet="1" data-weak="0" data-name="start_oven()"><rect class="rm" x="140" y="280" width="163" height="104" rx="9"/><rect class="win" x="154" y="320" width="30" height="24" rx="3"/><path class="floor" d="M146 378 H297"/><text class="nm" x="154" y="306">start_oven()</text><circle class="ring" cx="278" cy="310" r="13"/><circle class="det" cx="278" cy="310" r="13"/><circle class="led" cx="278" cy="310" r="4.5"/><g class="puff"><circle cx="236" cy="342" r="16"/><circle cx="252" cy="334" r="13"/><circle cx="224" cy="330" r="11"/></g><text class="st" x="154" y="369"></text><g class="add"><circle cx="281" cy="344" r="11"/><path d="M276 344 h10 M281 339 v10"/></g></g>
+        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="water_lawn()"><rect class="rm" x="311" y="280" width="163" height="104" rx="9"/><rect class="win" x="325" y="320" width="30" height="24" rx="3"/><path class="floor" d="M317 378 H468"/><text class="nm" x="325" y="306">water_lawn()</text><circle class="nodet-spot" cx="449" cy="310" r="13"/><g class="puff"><circle cx="407" cy="342" r="16"/><circle cx="423" cy="334" r="13"/><circle cx="395" cy="330" r="11"/></g><text class="st" x="325" y="369"></text><g class="add"><circle cx="452" cy="344" r="11"/><path d="M447 344 h10 M452 339 v10"/></g></g>
+        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="open_gate()"><rect class="rm" x="482" y="280" width="163" height="104" rx="9"/><rect class="win" x="496" y="320" width="30" height="24" rx="3"/><path class="floor" d="M488 378 H639"/><text class="nm" x="496" y="306">open_gate()</text><circle class="ring" cx="620" cy="310" r="13"/><circle class="det" cx="620" cy="310" r="13"/><circle class="led" cx="620" cy="310" r="4.5"/><g class="puff"><circle cx="578" cy="342" r="16"/><circle cx="594" cy="334" r="13"/><circle cx="566" cy="330" r="11"/></g><text class="st" x="496" y="369"></text><g class="add"><circle cx="623" cy="344" r="11"/><path d="M618 344 h10 M623 339 v10"/></g></g>
         <g class="insp" id="alarm-insp" style="transform: translate(66px, 352px)" aria-hidden="true">
           <circle class="head" cx="0" cy="-30" r="10"/>
           <path class="hat" d="M-12 -34 Q0 -50 12 -34 Z"/>
@@ -1419,7 +1437,7 @@ def test_label():
           <circle class="lens" cx="22" cy="-6" r="9"/><path class="handle" d="M28 0 L38 11"/>
         </g>
         <text class="cap" x="66" y="414" text-anchor="middle">qikly</text>
-        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 292 L66 318"/><circle cx="66" cy="292" r="14"/><text x="66" y="297" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M732 262 L676 262"/><circle cx="732" cy="262" r="14"/><text x="732" y="267" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M100 212 L142 212"/><circle cx="100" cy="212" r="14"/><text x="100" y="217" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M690 212 L650 212"/><circle cx="690" cy="212" r="14"/><text x="690" y="217" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M396 424 L396 394"/><circle cx="396" cy="424" r="14"/><text x="396" y="429" text-anchor="middle">5</text></g>
+        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 278 L66 300"/><circle cx="66" cy="278" r="14"/><text x="66" y="283" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M702 92 L646 140"/><circle cx="702" cy="92" r="14"/><text x="702" y="97" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M100 212 L142 212"/><circle cx="100" cy="212" r="14"/><text x="100" y="217" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M692 212 L650 212"/><circle cx="692" cy="212" r="14"/><text x="692" y="217" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M396 424 L396 394"/><circle cx="396" cy="424" r="14"/><text x="396" y="429" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M926 124 L906 152"/><circle cx="926" cy="124" r="14"/><text x="926" y="129" text-anchor="middle">6</text></g>
       </svg>
       </div>
       <div class="tools" hidden>
@@ -1428,12 +1446,13 @@ def test_label():
         <label><input type="checkbox" id="alarm-fewer"> Leave some of your tests out</label>
       </div>
       <p class="score" id="alarm-score" role="status" aria-live="polite"></p>
-      <ol class="callouts" aria-label="What each numbered step means">
+      <ol class="callouts" role="list" aria-label="What each numbered step means">
         <li tabindex="0" data-n="1"><b>The inspector walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
-        <li tabindex="0" data-n="2"><b>Smoke goes into a copy of the house</b><span>Faults go into a copy; your files are never changed.</span></li>
-        <li tabindex="0" data-n="3"><b>A detector sounded: caught</b><span>A failing test noticed the fault.</span></li>
-        <li tabindex="0" data-n="4"><b>Smoke no detector sensed: a survivor</b><span>A fault your tests did not notice, asked as a question.</span></li>
-        <li tabindex="0" data-n="5"><b>Add or strengthen a test where it stayed quiet</b><span>Write a test for the behaviour nothing checks. <code>--tasks</code> needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
+        <li tabindex="0" data-n="2"><b>Smoke goes into a copy of the house</b><span>Faults go into a copy; your files are never changed.</span><span class="fl"><i class="auto">automatic</i></span></li>
+        <li tabindex="0" data-n="3"><b>A detector sounded: caught</b><span>A failing test noticed the fault.</span><span class="fl"><i class="auto">automatic</i></span></li>
+        <li tabindex="0" data-n="4"><b>Smoke no detector sensed: a survivor</b><span>A fault your tests did not notice, asked as a question.</span><span class="fl"><code>--json</code></span></li>
+        <li tabindex="0" data-n="5"><b>Add or strengthen a test where it stayed quiet</b><span>Write a test for the behaviour nothing checks. Writing the tests needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
+        <li tabindex="0" data-n="6"><b>The panel keeps the score</b><span>The report shows on screen, as JSON, or as a PR comment. A limit can fail the run when more built-in faults survive than you allow.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
       </ol>
     </div>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2409,6 +2428,16 @@ from your criteria:
   var rooms = Array.prototype.slice.call(box.querySelectorAll(".room"));
   var insp = document.getElementById("alarm-insp");
   var copy = document.getElementById("alarm-copy");
+  var panel = document.getElementById("alarm-panel");
+  var pcount = document.getElementById("alarm-count");
+  var prow = {};
+  Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
+  function pset(r, state, text) {
+    var g = prow[r.getAttribute("data-i")];
+    g.classList.remove("testing", "caught", "missed");
+    if (state) { g.classList.add(state); }
+    g.querySelector(".p-state").textContent = text;
+  }
   var score = document.getElementById("alarm-score");
   var fewer = document.getElementById("alarm-fewer");
   var runBtn = document.getElementById("alarm-run");
@@ -2422,7 +2451,7 @@ from your criteria:
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function pos(r) {
     var i = +r.getAttribute("data-i");
-    return "translate(" + (150 + (i % 3) * 171) + "px, " + (236 + Math.floor(i / 3) * 110) + "px)";
+    return "translate(" + (172 + (i % 3) * 171) + "px, " + (258 + Math.floor(i / 3) * 110) + "px)";
   }
   function listening(r) {
     return r.getAttribute("data-det") === "1" && r.getAttribute("data-weak") !== "1" &&
@@ -2437,6 +2466,7 @@ from your criteria:
     var ok = listening(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
+    pset(r, ok ? "caught" : "missed", ok ? "caught" : "missed");
     if (ok) { say(r, "caught", "caught, a detector sounded"); }
     else if (r.getAttribute("data-det") !== "1") { say(r, "missed: no test", "missed, no detector here"); }
     else if (r.getAttribute("data-weak") === "1") { say(r, "missed: not noticed", "missed, a detector is here but did not notice"); }
@@ -2449,23 +2479,24 @@ from your criteria:
   }
   function tally(final) {
     var c = counts();
+    pcount.textContent = c.caught + " / " + rooms.length;
     if (!c.done) { score.textContent = "Run the inspection, or click a room to puff smoke into it."; return; }
-    var text = c.caught + " of " + c.done + " smoke puffs caught.";
+    var text = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught.";
     if (final && c.done === rooms.length) { text += " The rooms that stayed quiet are the questions qikly would ask you."; }
-    if (fewer.checked) { text += " With some tests left out, the score is a lower bound."; }
+    if (fewer.checked) { text += " With some tests left out, the score can only go up when you add them back."; }
     score.textContent = text;
   }
   function inspect(r, done) {
     insp.style.transform = pos(r);
     var wait = still ? 0 : 650;
     later(function () {
-      r.classList.add("puffed");
+      pset(r, "testing", "testing");
       if (!still) { r.classList.remove("puffing"); void r.getBoundingClientRect(); r.classList.add("puffing"); }
-      later(function () { paint(r); if (done) { done(); } }, still ? 0 : 750);
+      later(function () { r.classList.add("puffed"); paint(r); if (done) { done(); } }, still ? 0 : 750);
     }, wait);
   }
   function finish() {
-    running = false; runBtn.disabled = false;
+    running = false; runBtn.removeAttribute("aria-disabled");
     runBtn.textContent = "Run it again";
     insp.style.transform = HOME;
     tally(true);
@@ -2473,7 +2504,8 @@ from your criteria:
   function run() {
     if (running) { return; }
     reset(true);
-    running = true; runBtn.disabled = true;
+    score.textContent = "Inspecting...";
+    running = true; runBtn.setAttribute("aria-disabled", "true");
     var i = 0;
     (function next() {
       if (i >= rooms.length) { later(finish, still ? 0 : 400); return; }
@@ -2483,25 +2515,26 @@ from your criteria:
   }
   function reset(keepText) {
     timers.forEach(clearTimeout); timers = [];
-    running = false; runBtn.disabled = false;
+    running = false; runBtn.removeAttribute("aria-disabled");
     if (!keepText) { runBtn.textContent = "Run the inspection"; }
-    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); });
+    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); pset(r, "", "--"); });
     insp.style.transform = HOME;
     if (!keepText) { tally(false); }
   }
   function setOff() {
     rooms.forEach(function (r) {
       r.classList.toggle("off", fewer.checked && r.getAttribute("data-quiet") === "1");
-      if (r.classList.contains("puffed")) { paint(r); }
+      if (r.classList.contains("caught") || r.classList.contains("missed")) { paint(r); }
     });
-    tally(counts().done === rooms.length);
+    if (!running) { tally(counts().done === rooms.length); }
   }
   rooms.forEach(function (r) {
+    r.setAttribute("role", "button"); r.setAttribute("tabindex", "0");
     hint(r);
     function one() {
       if (running) { return; }
       timers.forEach(clearTimeout); timers = [];
-      inspect(r, function () { insp.style.transform = HOME; tally(false); });
+      inspect(r, function () { insp.style.transform = HOME; tally(counts().done === rooms.length); });
     }
     r.addEventListener("click", one);
     r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); one(); } });
@@ -2521,6 +2554,7 @@ from your criteria:
       a.style.opacity = on && n === 5 && r.classList.contains("missed") ? "1" : "";
     });
     insp.classList.toggle("on", on && n === 1);
+    panel.classList.toggle("on", on && n === 6);
     copy.classList.toggle("on", on && n === 2);
   }
   function wire(el) {
