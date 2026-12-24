@@ -1566,14 +1566,14 @@ def test_label():
   <section class="band" id="how-it-scores">
     <p class="eyebrow">In plain terms</p>
     <h2>What <code>--score</code> does, as a smoke alarm check</h2>
-    <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the fire safety inspector: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
+    <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the fire inspector: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
     <div class="alarm" id="alarm">
       <div class="stage">
       <svg viewBox="0 0 960 458" role="group" aria-labelledby="alarm-t alarm-d">
         <title id="alarm-t">A house with six rooms, each a function in your code that switches on something that could start a fire</title>
         <desc id="alarm-d">Each room is a function with a drawing of the hazard it switches on, and a smoke detector in a room stands for a test. Depending on the case you choose, a room may have a blind detector, no detector, or one that is switched off. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
         <path class="ground" d="M14 418 H946"/>
-        <g class="tpill-g" id="alarm-pill" aria-hidden="true"><text class="tpill-c" x="24" y="24">What your test run misleadingly says</text><rect class="tpill" id="alarm-pill-r" x="22" y="30" width="190" height="30" rx="15"/><text class="tpill-t" id="alarm-pill-t" x="117" y="51" text-anchor="middle">✓ 6/6 tests passed</text></g>
+        <g class="tpill-g" id="alarm-pill" aria-hidden="true"><text class="tpill-c" id="alarm-pill-c" x="24" y="24">What your test run says</text><rect class="tpill" id="alarm-pill-r" x="22" y="30" width="190" height="30" rx="15"/><text class="tpill-t" id="alarm-pill-t" x="117" y="51" text-anchor="middle">✓ 6/6 tests passed</text></g>
         <g class="spill-g" id="alarm-spill" aria-hidden="true"><text class="tpill-c" x="24" y="82">What qikly found</text><rect class="spill" id="alarm-spill-r" x="22" y="88" width="190" height="30" rx="15"/><text class="spill-t" id="alarm-spill-t" x="117" y="109" text-anchor="middle">-/6 caught</text></g>
 <g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="194" width="196" height="62" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="214">NOT INSPECTED</text><text class="lcd2" id="alarm-lcd2" x="740" y="230"></text><text class="lcd3" id="alarm-lcd3" x="740" y="245"></text><rect class="gauge-bg" x="730" y="264" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="264" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="264" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="285" r="5"/><text class="p-name" x="750" y="288">bedroom_lights_on()</text><text class="p-state" x="926" y="288">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="301" r="5"/><text class="p-name" x="750" y="304">laundry_dryer_on()</text><text class="p-state" x="926" y="304">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="317" r="5"/><text class="p-name" x="750" y="320">bathroom_heater_on()</text><text class="p-state" x="926" y="320">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="333" r="5"/><text class="p-name" x="750" y="336">kitchen_oven_on()</text><text class="p-state" x="926" y="336">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="349" r="5"/><text class="p-name" x="750" y="352">patio_stove_on()</text><text class="p-state" x="926" y="352">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="365" r="5"/><text class="p-name" x="750" y="368">garage_charger_on()</text><text class="p-state" x="926" y="368">--</text></g><g class="pbtn-g" id="alarm-silence" role="button" tabindex="0" aria-pressed="false" aria-label="Silence the beacon"><rect class="pbtn-sh" x="730" y="385" width="76" height="18" rx="9"/><rect class="pbtn" x="730" y="383" width="76" height="18" rx="9"/><circle class="pdot" cx="743" cy="392" r="3.6"/><text class="pbtn-t" x="776" y="395">SILENCE</text></g><g class="pbtn-g" id="alarm-resetp" role="button" tabindex="0" aria-label="Reset the panel and start again"><rect class="pbtn-sh" x="812" y="385" width="76" height="18" rx="9"/><rect class="pbtn" x="812" y="383" width="76" height="18" rx="9"/><circle class="pdot" cx="825" cy="392" r="3.6"/><text class="pbtn-t" x="858" y="395">RESET</text></g><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
@@ -1646,11 +1646,11 @@ def test_label():
       <p class="score" id="alarm-score" role="status" aria-live="polite"></p>
       <ol class="callouts" role="list" aria-label="What each numbered step means. Select one to highlight it in the house.">
         <li data-n="1"><button type="button" class="cardbtn" aria-pressed="false"><b>The inspector walks in</b></button><span>Name the code; qikly finds its tests, or you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
-        <li data-n="2"><button type="button" class="cardbtn" aria-pressed="false"><b>Smoke goes into a copy</b></button><span>Your files are never changed. A failing test that notices the smoke means caught.</span><span class="fl"><i class="auto">automatic</i></span></li>
-        <li data-n="3"><button type="button" class="cardbtn" aria-pressed="false"><b>Survivor faults</b></button><span>Smoke no detector sensed, each asked as a question and listed in the JSON.</span><span class="fl"><code>--json</code></span></li>
+        <li data-n="2"><button type="button" class="cardbtn" aria-pressed="false"><b>Smoke goes into a copy</b></button><span>Your files are never changed. A failing or timed-out test with the smoke in means caught.</span><span class="fl"><i class="auto">automatic</i></span></li>
+        <li data-n="3"><button type="button" class="cardbtn" aria-pressed="false"><b>Survivor faults</b></button><span>Smoke no detector sensed, each asked as a question and listed in the JSON. Some may be changes no test could notice.</span><span class="fl"><code>--json</code></span></li>
         <li data-n="4"><button type="button" class="cardbtn" aria-pressed="false"><b>Add tests where it stayed quiet</b></button><span><code>--scaffold</code> drafts the questions, <code>--tasks</code> writes tests from your answers (needs an API key), <code>--take-tests</code> copies them into your tests.</span></li>
         <li data-n="5"><button type="button" class="cardbtn" aria-pressed="false"><b>The panel keeps the score</b></button><span>On screen, as JSON, or as a PR comment. A limit can fail the run.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
-        <li class="extra" data-n="6"><button type="button" class="cardbtn" aria-pressed="false"><b>A second check: a frayed cable</b></button><span>Does the breaker trip? qikly edits valid inputs and lists the broken ones your code still accepts. Free, and not a bug by itself.</span><span class="fl"><code>--bad-inputs</code><i class="auto">runs on its own</i></span></li>
+        <li class="extra" data-n="6"><button type="button" class="cardbtn" aria-pressed="false"><b>A second check: a frayed cable</b></button><span>Does the breaker trip? qikly edits valid inputs and lists the broken ones your code still accepts. No model call. A broken input it accepts is not a bug by itself.</span><span class="fl"><code>--bad-inputs</code><i class="auto">runs on its own</i></span></li>
       </ol>
     </div>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor fault can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2645,15 +2645,15 @@ from your criteria:
   var prow = {};
   Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
   var MODES = {
-    none: { states: ["ok", "equiv", "ok", "ok", "ok", "equiv"], pill: "\u2713 6/6 tests passed", lcd: "ALL TESTS PASSED", tag: "", sub: "SCENARIO: SOLID TESTS", title: "A solid test suite", body: "Four detectors sound. Two changes make no difference anyone could notice, so no test could catch them. Pick a case above to see how green can still be wrong.",
-      post: function () { return "2 CHANGES NO TEST COULD SEE"; } },
-    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "A test runs this code, but its checks are too weak to notice a change.",
+    none: { states: ["ok", "equiv", "ok", "ok", "ok", "equiv"], pill: "\u2713 6/6 tests passed", lcd: "ALL TESTS PASSED", tag: "", sub: "SCENARIO: STRONG TESTS", title: "Strong tests", body: "Four detectors sound. Two changes may make no difference a test could notice, but qikly cannot tell those from real misses. Pick a case to see how green can still be wrong.",
+      post: function () { return "2 MISSED: MAYBE NO DIFFERENCE"; } },
+    blind: { cap: "What your test run misleadingly says", states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "A test runs this code, but its checks are too weak to notice a change.",
       post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
-    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test runs these rooms, so a fault there cannot fail anything.",
+    missing: { cap: "What your test run misleadingly says", states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test runs these rooms, so a fault there cannot fail anything. qikly counts it as missed and names any file no test ran.",
       post: function () { return count("none") + " ROOMS NO TEST RAN"; } },
-    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: some tests are switched off", body: "Skipped or left-out tests never run, so they cannot fail. Faults in those rooms go unnoticed.",
+    unplugged: { cap: "What your test run misleadingly says", states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: some tests are switched off", body: "Skipped or left-out tests never run, so they cannot fail. qikly counts those faults as missed; the JSON lists the skips.",
       post: function () { return count("unplugged") + " TESTS OFF: FAULTS MISSED"; } },
-    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong answer", body: "qikly counts the fault as caught, but it cannot tell whether the test expects the right answer. Tests written from your spec check that.",
+    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test and the code agree on a wrong answer", body: "qikly counts the fault as caught, but scoring cannot tell whether the test expects the right answer. Tests written from your spec can; one that fails on your untouched code is a possible real bug.",
       post: function () { return "ALL CAUGHT"; } }
   };
   function goto(t) { insp.style.transform = t; box.classList.toggle("away", t !== HOME); }
@@ -2678,7 +2678,7 @@ from your criteria:
   function stateOf(r) { return r.getAttribute("data-state"); }
   function count(st) { return rooms.filter(function (r) { return stateOf(r) === st; }).length; }
   function listening(r) { var st = stateOf(r); return !(silenced && (st === "ok" || st === "wrong")) && (st === "ok" || st === "wrong"); }
-  var PRE = { ok: "READY", equiv: "READY", blind: "BLIND", none: "NO TEST", unplugged: "SKIPPED", wrong: "WRONG" };
+  var PRE = { ok: "READY", equiv: "READY", blind: "BLIND", none: "NO TEST", unplugged: "TEST OFF", wrong: "WRONG" };
   function prowSet(r, cls, text) {
     var g = prow[r.getAttribute("data-i")];
     g.classList.remove("testing", "caught", "missed", "skipped", "warn", "q");
@@ -2705,9 +2705,9 @@ from your criteria:
     if (silenced && (st === "ok" || st === "wrong")) { prowSet(r, "missed", "MUTED"); say(r, "\u2717 test muted", "missed, the test was muted but the smoke is still there"); }
     else if (st === "ok") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, a detector sounded"); }
     else if (st === "wrong") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, but this test may expect the wrong thing"); }
-    else if (st === "equiv") { prowSet(r, "missed", "MISSED"); say(r, "\u2717 no difference", "missed, but this change makes no difference a test could notice"); }
+    else if (st === "equiv") { prowSet(r, "missed", "MISSED"); say(r, "\u2717 maybe no change", "missed, and this change may make no difference a test could notice"); }
     else if (st === "none") { prowSet(r, "missed", "NO TEST"); say(r, "\u2717 no test", "missed, no test runs this code"); }
-    else if (st === "unplugged") { prowSet(r, "missed", "SKIPPED"); say(r, "\u2717 test skipped", "missed, the test is switched off"); }
+    else if (st === "unplugged") { prowSet(r, "missed", "TEST OFF"); say(r, "\u2717 test off", "missed, the test is switched off"); }
     else { prowSet(r, "missed", "MISSED"); say(r, "\u2717 not noticed", "missed, a test runs this code but did not notice"); }
     if (ok && !silenced) { panel.classList.remove("sound"); void panel.getBoundingClientRect(); panel.classList.add("sound"); }
   }
@@ -2807,6 +2807,7 @@ from your criteria:
     rooms.forEach(function (r) { r.classList.remove("muted"); });
     bT.textContent = cfg.title; bB.textContent = cfg.body; bubble.classList.remove("up");
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
+    $("alarm-pill-c").textContent = cfg.cap || "What your test run says";
     updatePill();
     reset(false);
   }
@@ -2844,7 +2845,7 @@ from your criteria:
     });
     tally(counts().done === rooms.length);
     if (!quiet) {
-      if (on) { sayBubble("Silenced, not fixed", "Muting a test that would sound keeps the suite green. The smoke is still there, and qikly counts that room as missed.", true); }
+      if (on) { sayBubble("Silenced, not fixed", "Muting a test that would sound keeps your tests green. The smoke is still there, and qikly counts that room as missed.", true); }
       else { sayBubble(MODES[mode].title, MODES[mode].body); }
     }
   }
@@ -2853,7 +2854,7 @@ from your criteria:
     if (running) { return; }
     setSilence(false, true);
     applyMode(mode);
-    sayBubble("Panel re-armed", "Reset clears the results, not the faults. Run again and the same rooms stay quiet; a new seed would draw a different sample.", true);
+    sayBubble("Panel re-armed", "Reset clears the results, not the faults. With the same --score-seed the same faults stay missed; without one, each run draws a new sample.", true);
   }
   press(runBtn, run);
   press(silBtn, doSilence);
@@ -2883,7 +2884,7 @@ from your criteria:
     if (n === 1) { keepRooms = rooms; keepRoots = [insp, pill, $("alarm-spill")]; }
     if (n === 2) { keepRooms = rooms.filter(listening); keepRoots = [house, copy]; }
     if (n === 3) { keepRooms = missedSet; keepRoots = [panel]; }
-    if (n === 4) { keepRooms = missedSet.filter(function (r) { return stateOf(r) !== "unplugged" && !r.classList.contains("muted"); }); keepRoots = []; }
+    if (n === 4) { keepRooms = missedSet.filter(function (r) { return stateOf(r) !== "unplugged" && stateOf(r) !== "equiv" && !r.classList.contains("muted"); }); keepRoots = []; }
     if (n === 5) { keepRoots = [panel, $("alarm-spill")]; }
     if (n === 6) { keepRoots = [cable]; }
     [house, copy, insp, panel, cable, pill, $("alarm-spill")].forEach(function (el) { el.classList.toggle("dim", n > 0 && keepRoots.indexOf(el) < 0); });
