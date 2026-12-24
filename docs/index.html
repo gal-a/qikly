@@ -2654,7 +2654,7 @@ from your criteria:
       post: function () { return count("none") + " ROOMS NO TEST RAN"; } },
     unplugged: { cap: "What your test run misleadingly says", states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: some tests are switched off", body: "Skipped or left-out tests never run, so they cannot fail. qikly counts those faults as missed; the JSON lists the skips.",
       post: function () { return count("unplugged") + " TESTS OFF: FAULTS MISSED"; } },
-    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test and the code agree on a wrong answer", body: "qikly counts the fault as caught, but scoring cannot tell whether the test expects the right answer. Tests written from your spec can; one that fails on your untouched code is a possible real bug.",
+    wrong: { states: ["wrong", "ok", "ok", "ok", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test and the code agree on a wrong answer", body: "The test expects the lamp to stay on; the spec says it switches off after 30 minutes. Scoring still counts the fault as caught and cannot see this. Tests written from your spec can: one that fails on untouched code is a possible real bug.",
       post: function () { return "ALL CAUGHT"; } }
   };
   function goto(t) { insp.style.transform = t; box.classList.toggle("away", t !== HOME); }
