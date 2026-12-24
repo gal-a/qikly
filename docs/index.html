@@ -1236,7 +1236,7 @@ footer {
 .alarm .tpill { fill: #0f2a18; stroke: #15803d; stroke-width: 2; }
 .alarm .tpill-t { fill: #4ade80; font-family: "IBM Plex Mono", monospace; font-size: 15px; font-weight: 500; }
 .alarm .tpill-c { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 12px; letter-spacing: .04em; }
-.alarm .modes { border: 0; padding: 0; margin: 0 0 4px; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.alarm .modes { border: 0; padding: 0; margin: 0; flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .alarm .modes legend { float: left; margin-right: 8px; color: #c7f0ef; font-weight: 600; padding: 0; }
 .alarm .modes label { position: relative; cursor: pointer; }
 .alarm .modes input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
@@ -1293,6 +1293,11 @@ footer {
 .alarm .dim { opacity: .28; }
 .alarm .room.hot .sd { filter: drop-shadow(0 0 6px #57b8bd); }
 .alarm .room.hot .sd .body { stroke: #57b8bd; stroke-width: 2.5; }
+.alarm .modebubble { position: relative; flex: 1 1 250px; min-width: 230px; margin-left: 10px; background: #0f2224; border: 2px solid #57b8bd; border-radius: 10px; padding: 6px 12px; }
+.alarm .modebubble::before { content: ""; position: absolute; left: -10px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left: 0; border-right: 8px solid #57b8bd; }
+.alarm .modebubble b { display: block; color: #c7f0ef; font-size: .9rem; font-weight: 600; }
+.alarm .modebubble span { color: #9dc7c8; font-size: .85rem; }
+.alarm .modebubble.pop { animation: alarm-pop .3s ease-out; }
 .alarm .bubble-body { fill: #0f2224; stroke: #57b8bd; stroke-width: 2; }
 .alarm .bubble-t { fill: #c7f0ef; font-family: "IBM Plex Sans", sans-serif; font-size: 14px; font-weight: 600; }
 .alarm .bubble-b { fill: #9dc7c8; font-family: "IBM Plex Sans", sans-serif; font-size: 12.5px; }
@@ -1558,11 +1563,6 @@ def test_label():
           <rect class="can" x="56" y="-70" width="13" height="18" rx="3" transform="rotate(42 62 -56)"/><rect class="can-l" x="57" y="-64" width="11" height="6" transform="rotate(42 62 -56)"/>
         </g>
         <text class="cap" x="66" y="446" text-anchor="middle">qikly</text>
-        <g class="bubble" id="alarm-bubble" aria-hidden="true">
-          <path class="bubble-body" d="M240 12 H700 a8 8 0 0 1 8 8 V50 a8 8 0 0 1 -8 8 H306 l-12 11 l-2 -11 H248 a8 8 0 0 1 -8 -8 V20 a8 8 0 0 1 8 -8 Z"/>
-          <text class="bubble-t" id="alarm-bt" x="256" y="31"></text>
-          <text class="bubble-b" id="alarm-bb" x="256" y="49"></text>
-        </g>
         <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M748 70 L776 74"/><circle cx="748" cy="70" r="14"/><text x="748" y="75" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M700 130 L722 152"/><circle cx="700" cy="130" r="14"/><text x="700" y="135" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M76 180 L98 206"/><circle cx="76" cy="180" r="14"/><text x="76" y="185" text-anchor="middle">6</text></g>
       </svg>
       </div>
@@ -1573,6 +1573,7 @@ def test_label():
           <label><input type="radio" name="alarm-mode" value="unplugged"><span>Switched off</span></label>
           <label><input type="radio" name="alarm-mode" value="wrong"><span>Wrong thing</span></label>
         </fieldset>
+        <div class="modebubble" id="alarm-bubble" aria-live="polite"><b id="alarm-bt"></b><span id="alarm-bb"></span></div>
         <button type="button" class="primary" id="alarm-run">Run the inspection</button>
         <button type="button" id="alarm-reset">Start again</button>
       </div>
