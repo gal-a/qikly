@@ -1190,7 +1190,7 @@ footer {
     linear-gradient(135deg, #0a1112, #0d1a1b 55%, #0b1416); }
 .alarm .stage { overflow-x: auto; }
 .alarm svg { width: 100%; min-width: 640px; height: auto; display: block; }
-.alarm .ground { fill: #0d1a1b; stroke: #1e2b2c; stroke-width: 1.5; }
+.alarm .ground { fill: none; stroke: #2b3637; stroke-width: 3; stroke-linecap: round; }
 .alarm .ghost { fill: none; stroke: #6e6390; stroke-width: 2; stroke-dasharray: 7 6; opacity: .8; }
 .alarm .cap { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
 .alarm .sign { fill: #ddd6ee; font-family: "IBM Plex Mono", monospace; font-size: 14px; font-weight: 500; }
@@ -1274,6 +1274,10 @@ footer {
 .alarm .room:hover rect.rm { stroke: #57b8bd; }
 .alarm .room:focus { outline: none; }
 .alarm .room:focus-visible rect.rm { stroke: #e6efee; stroke-width: 4; stroke-dasharray: none; }
+.alarm .nameplate { transition: opacity .2s; }
+.alarm .nameplate rect { fill: #0f2224; stroke: #57b8bd; stroke-width: 1.5; }
+.alarm .nameplate text { fill: #c7f0ef; font-family: "IBM Plex Sans", sans-serif; font-size: 11px; font-weight: 600; }
+.alarm.away .nameplate { opacity: 0; }
 .alarm .insp { transition: transform .25s ease-in-out; pointer-events: none; }
 .alarm .insp .helmet { fill: #e6efee; stroke: #0b0f10; stroke-width: 2; }
 .alarm .insp .stripe { fill: #57b8bd; }
@@ -1392,7 +1396,11 @@ footer {
 .alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: #0a1112; color: #e6efee; border: 1px solid #1e4144; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .alarm .callouts .auto { font-style: normal; font-size: .8em; color: #98a5a3; border: 1px dashed #3d4a4a; border-radius: 5px; padding: 1px 7px; }
-@media (prefers-reduced-motion: reduce) { .alarm .spark { animation: none; } .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .insp { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .alarm .spark { animation: none; } .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .nameplate { transition: opacity .2s; }
+.alarm .nameplate rect { fill: #0f2224; stroke: #57b8bd; stroke-width: 1.5; }
+.alarm .nameplate text { fill: #c7f0ef; font-family: "IBM Plex Sans", sans-serif; font-size: 11px; font-weight: 600; }
+.alarm.away .nameplate { opacity: 0; }
+.alarm .insp { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -1525,10 +1533,10 @@ def test_label():
     <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the fire safety inspector: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
     <div class="alarm" id="alarm">
       <div class="stage">
-      <svg viewBox="0 0 960 470" role="group" aria-labelledby="alarm-t alarm-d">
+      <svg viewBox="0 0 960 458" role="group" aria-labelledby="alarm-t alarm-d">
         <title id="alarm-t">A house with six rooms, each a function in your code that switches on something that could start a fire</title>
         <desc id="alarm-d">Each room is a function with a drawing of the hazard it switches on. Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
-        <rect class="ground" x="14" y="418" width="932" height="40" rx="10"/>
+        <path class="ground" d="M14 418 H946"/>
         <g class="tpill-g" id="alarm-pill" aria-hidden="true"><text class="tpill-c" x="24" y="30">WHAT YOUR TEST RUN SAYS</text><rect class="tpill" x="22" y="40" width="190" height="36" rx="18"/><text class="tpill-t" x="117" y="63" text-anchor="middle">✓ 6/6 tests passed</text></g>
 <g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="194" width="196" height="62" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="214">NOT INSPECTED</text><text class="lcd2" id="alarm-lcd2" x="740" y="230"></text><text class="lcd3" id="alarm-lcd3" x="740" y="245"></text><rect class="gauge-bg" x="730" y="264" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="264" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="264" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="285" r="5"/><text class="p-name" x="750" y="288">bedroom_lights_on()</text><text class="p-state" x="926" y="288">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="301" r="5"/><text class="p-name" x="750" y="304">laundry_dryer_on()</text><text class="p-state" x="926" y="304">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="317" r="5"/><text class="p-name" x="750" y="320">bathroom_heater_on()</text><text class="p-state" x="926" y="320">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="333" r="5"/><text class="p-name" x="750" y="336">kitchen_oven_on()</text><text class="p-state" x="926" y="336">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="349" r="5"/><text class="p-name" x="750" y="352">patio_stove_on()</text><text class="p-state" x="926" y="352">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="365" r="5"/><text class="p-name" x="750" y="368">garage_charger_on()</text><text class="p-state" x="926" y="368">--</text></g><g class="pbtn-g" id="alarm-silence" role="button" tabindex="0" aria-pressed="false" aria-label="Silence the beacon"><rect class="pbtn" x="730" y="383" width="68" height="18" rx="9"/><text class="pbtn-t" x="764" y="395">SILENCE</text></g><g class="pbtn-g" id="alarm-resetp" role="button" tabindex="0" aria-label="Reset the panel and start again"><rect class="pbtn" x="806" y="383" width="68" height="18" rx="9"/><text class="pbtn-t" x="840" y="395">RESET</text></g><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
@@ -1572,8 +1580,8 @@ def test_label():
           <path class="pole" d="M20 -14 L62 -56"/>
           <rect class="can" x="56" y="-70" width="13" height="18" rx="3" transform="rotate(42 62 -56)"/><rect class="can-l" x="57" y="-64" width="11" height="6" transform="rotate(42 62 -56)"/>
         </g>
-        <text class="cap" x="66" y="446" text-anchor="middle">qikly</text>
-        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M748 70 L776 74"/><circle cx="748" cy="70" r="14"/><text x="748" y="75" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M700 130 L722 152"/><circle cx="700" cy="130" r="14"/><text x="700" y="135" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M76 180 L98 206"/><circle cx="76" cy="180" r="14"/><text x="76" y="185" text-anchor="middle">6</text></g>
+        <g class="nameplate" aria-hidden="true"><rect x="40" y="321" width="52" height="16" rx="8"/><text x="66" y="333" text-anchor="middle">qikly</text></g>
+        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 292 L66 319"/><circle cx="66" cy="292" r="14"/><text x="66" y="297" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M748 70 L776 74"/><circle cx="748" cy="70" r="14"/><text x="748" y="75" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M396 440 L396 412"/><circle cx="396" cy="440" r="14"/><text x="396" y="445" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M700 130 L722 152"/><circle cx="700" cy="130" r="14"/><text x="700" y="135" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M76 180 L98 206"/><circle cx="76" cy="180" r="14"/><text x="76" y="185" text-anchor="middle">6</text></g>
       </svg>
       </div>
       <div class="tools" hidden>
@@ -2595,6 +2603,7 @@ from your criteria:
     wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
       post: function () { return "ALL CAUGHT. CHECK THE SPEC"; } }
   };
+  function goto(t) { insp.style.transform = t; box.classList.toggle("away", t !== HOME); }
   function stateOf(r) { return r.getAttribute("data-state"); }
   function count(st) { return rooms.filter(function (r) { return stateOf(r) === st; }).length; }
   function listening(r) { var st = stateOf(r); return st === "ok" || st === "wrong"; }
@@ -2654,7 +2663,7 @@ from your criteria:
     score.textContent = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught." + (final && c.done === rooms.length ? " The quiet rooms are the questions qikly asks." : "");
   }
   function inspect(r, done) {
-    insp.style.transform = pos(r);
+    goto(pos(r));
     later(function () {
       prowSet(r, "testing", "TESTING");
       lcd1.setAttribute("class", "lcd1 testing");
@@ -2667,7 +2676,7 @@ from your criteria:
   function finish() {
     running = false; runBtn.removeAttribute("aria-disabled"); lockModes(false);
     runBtn.textContent = "Run it again";
-    insp.style.transform = HOME;
+    goto(HOME);
     tally(true);
   }
   function run() {
@@ -2688,7 +2697,7 @@ from your criteria:
     if (!keepText) { runBtn.textContent = "Run the inspection"; }
     rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); preRow(r); });
     panel.classList.remove("sound");
-    insp.style.transform = HOME;
+    goto(HOME);
     tally(false);
   }
   function applyMode(name) {
@@ -2717,7 +2726,7 @@ from your criteria:
     function one() {
       if (running) { return; }
       timers.forEach(clearTimeout); timers = [];
-      inspect(r, function () { insp.style.transform = HOME; tally(counts().done === rooms.length); });
+      inspect(r, function () { goto(HOME); tally(counts().done === rooms.length); });
     }
     r.addEventListener("click", one);
     r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); one(); } });
