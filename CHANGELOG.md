@@ -7,7 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Added
-- **A passing run says what a pass shows.** After "All tests passed." the console, and under the "ALL STAGES PASSED" banner the run report, add one line: the tests check chosen examples, so a pass shows those examples work, does not bound the failure rate on other inputs, and does not show the code is correct. qikly prints no number, because it cannot know how a generated test chose its inputs. The FAQ has a new entry on what "N tests passed" proves, with the rule of three for readers who draw their own random inputs. Counts, exit codes and the JSON are unchanged.
+- **A passing run says what a pass shows.** After "All tests passed." the console, and under the "ALL STAGES PASSED" banner the run report and the metrics report, add one line: the tests check chosen examples, so a pass shows the code passed those checks, does not bound the failure rate on other inputs, and does not show the code is correct. qikly prints no number, because it cannot know how a generated test chose its inputs. The FAQ has a new entry on what "N tests passed" proves, with the rule of three for readers who draw their own random inputs. Counts, exit codes and the JSON are unchanged.
 - **`--score --json` reports what pytest ran on the untouched copy.** The new `baseline_tests` block gives the tests passed and skipped, with the skip reasons grouped, so a score taken on a reduced suite is not mistaken for a score on all your tests. It is `null` for a task or when no baseline was recorded, and `schema` stays `1`. Contributed by @Dev-iL in #200. Thank you!
 
 ### Changed

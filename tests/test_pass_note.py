@@ -6,7 +6,7 @@ import re
 import pytest
 
 from qikly import pass_note
-from qikly.orchestrator.reports import report
+from qikly.orchestrator.reports import metrics_report, report
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -60,7 +60,42 @@ def test_the_console_prints_the_note_right_after_all_tests_passed():
 
 def test_the_faq_explains_what_a_pass_count_proves_and_when_a_bound_is_valid():
     faq = " ".join(_read("docs", "FAQ.md").split())
-    assert '## 13. What does "N tests passed" prove?' in faq
+    assert "## 13. Does a pass count bound the failure rate?" in faq
     assert "rule of three" in faq
     assert "7.2% for 40 draws" in faq
     assert "does not know how the inputs of a generated test were chosen" in faq
+
+
+def _metrics(passed):
+    import datetime
+
+    summary = {
+        "passed_overall": passed,
+        "total_fix_attempts": 8,
+        "regression_fails": 0,
+        "apply_failed": 0,
+        "ineffective_patches": 0,
+        "stage_iterations": {"integration": 2, "system": 1, "unit": 3},
+        "patch_outcomes": {"applied": 6, "apply_failed": 0, "too_large": 0, "generation_failed": 0},
+        "duration_seconds": 50,
+    }
+    stage = {
+        "iterations": 1,
+        "first_attempt_pass": True,
+        "regression_checks": 0,
+        "regression_failures": 0,
+    }
+    return metrics_report.render_metrics_html(
+        "T",
+        "20260101_000000",
+        summary,
+        summary["patch_outcomes"],
+        {"integration": stage, "system": stage, "unit": stage},
+        datetime.timedelta(seconds=50),
+        {"task_name": "T"},
+    )
+
+
+def test_the_metrics_report_carries_the_note_on_a_pass_and_not_otherwise():
+    assert pass_note.PASS_NOTE in _metrics(True)
+    assert pass_note.PASS_NOTE not in _metrics(False)

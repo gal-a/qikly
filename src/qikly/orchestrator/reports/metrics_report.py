@@ -151,6 +151,7 @@ h1 { font-size: 1.5rem; margin: 0 0 0.15rem; }
 h2 { font-size: 1.05rem; margin: 2.25rem 0 0.75rem; }
 .run-meta { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 0.9rem; }
 .run-meta a { color: var(--series-1); }
+.result-note { color: var(--muted); font-size: 0.85rem; margin: -0.5rem 0 1rem; max-width: 60ch; }
 .result-banner {
   display: inline-block; font-weight: 600; font-size: 0.85rem; letter-spacing: 0.03em;
   padding: 0.3rem 0.7rem; border-radius: 6px; margin-bottom: 1.5rem;
@@ -285,6 +286,11 @@ def render_metrics_html(
     stage_iterations_total = sum(d["iterations"] for d in stage_details.values())
     result_cls = "result-pass" if summary["passed_overall"] else "result-fail"
     result_text = "ALL STAGES PASSED" if summary["passed_overall"] else "DID NOT COMPLETE"
+    note_html = ""
+    if summary["passed_overall"]:
+        from qikly.pass_note import PASS_NOTE
+
+        note_html = f'\n  <div class="result-note">{_esc(PASS_NOTE)}</div>'
     try:
         ts_display = datetime.strptime(run_timestamp, "%Y%m%d_%H%M%S").strftime("%Y-%m-%d %H:%M:%S")
     except ValueError:
@@ -304,7 +310,7 @@ def render_metrics_html(
 <main>
   <h1>{_esc(task_id)}{title_extra}</h1>
   <div class="run-meta">Run {_esc(ts_display)} - {_esc(describe())} - <a href="{timeline_href}">view debugging timeline</a></div>
-  <div class="result-banner {result_cls}">{result_text}</div>
+  <div class="result-banner {result_cls}">{result_text}</div>{note_html}
   <p class="single-run-note"><strong>This is one run, not a measurement.</strong> Convergence is not
   deterministic: the same task, with the same inputs and the same seed, converges on some runs and
   exhausts its budget on others. Nothing on this page supports a claim about how often this task

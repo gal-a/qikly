@@ -8,6 +8,6 @@ draws, so none is printed here. The sentence says what the count is, and what it
 """
 
 PASS_NOTE = (
-    "These tests check chosen examples. A pass shows those examples work; it does not "
-    "bound the failure rate on other inputs, and it does not show the code is correct."
+    "These tests check chosen examples. A pass shows the code passed those checks; it does "
+    "not bound the failure rate on other inputs, and it does not show the code is correct."
 )
