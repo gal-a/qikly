@@ -225,15 +225,41 @@ def test_a_file_with_nothing_plantable_fails_the_command(project):
     assert not (project / "qikly-suite-score").exists()
 
 
+def test_json_lists_refusals_even_when_none_can_be_planted(project):
+    write(project, ["nonsense"])
+    done = qikly(project, *SCORE, "--extra-faults", "faults.jsonl", "--json")
+    assert done.returncode == 1
+    out = json.loads(done.stdout)
+    assert out["status"] == "not_scored"
+    assert out["extra"]["refused"] == [[1, "is not one JSON object on one line"]]
+
+
+def test_json_keeps_extra_misses_out_of_the_gate(tmp_path):
+    (tmp_path / "pricing.py").write_text(
+        "def price(days):\n    return days + 1\n", encoding="utf-8"
+    )
+    (tmp_path / "test_pricing.py").write_text(
+        "from pricing import price\n\ndef test_price():\n    assert price(2) == 3\n",
+        encoding="utf-8",
+    )
+    write(tmp_path, [fault("days + 1", "3", why="constant price"), "nonsense"])
+    done = qikly(tmp_path, *SCORE, "--extra-faults", "faults.jsonl", "--json", "--max-missed", "0")
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["status"] == "scored" and out["missed"] == 0
+    assert out["caught"] == out["planted"] > 0
+    assert "built-in fault" in out["comment"]
+    assert "## Built-in faults" in report(tmp_path)
+    assert out["extra"]["missed"][0]["why"] == "constant price"
+    assert out["extra"]["refused"][0][0] == 2
+    assert "--extra-faults faults.jsonl" in out["command"]
+    assert "Your extra faults: 0 of 1 caught, 1 missed." in out["comment"]
+
+
 @pytest.mark.parametrize(
     "args, said",
     [
         (("--extra-faults", "faults.jsonl"), "--score"),
-        ((*SCORE, "--extra-faults", "faults.jsonl", "--json"), "does not work with --json"),
-        (
-            (*SCORE, "--extra-faults", "faults.jsonl", "--changed-since", "main"),
-            "does not work with --changed-since",
-        ),
         ((*SCORE, "--extra-faults", "absent.jsonl"), "could not read"),
     ],
 )

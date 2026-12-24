@@ -25,6 +25,7 @@ import json
 import os
 import re
 
+from qikly import changed_lines
 from qikly.source_text import encoding_of, read_source
 
 # The family a candidate from the file carries. Not one of mutation.FAMILIES:
@@ -104,7 +105,7 @@ def _unplantable(path, source, mutant):
     return None
 
 
-def candidates(entries, files, invoked_from=None):
+def candidates(entries, files, invoked_from=None, changed=None):
     """
     (candidates, refused) for these entries against the files being scored.
 
@@ -158,6 +159,11 @@ def candidates(entries, files, invoked_from=None):
         lead = len(original) - len(original.lstrip("\n"))
         first = source.count("\n", 0, at + lead) + 1
         last = first + original.strip("\n").count("\n")
+        if changed is not None and not changed_lines.touches(
+            changed.get(changed_lines.key(path), ()), (first, last)
+        ):
+            refused.append((number, "does not touch a changed line"))
+            continue
         if skipped_lines(source) & set(range(first, last + 1)):
             refused.append((number, "changes a line marked to skip"))
             continue
@@ -256,7 +262,7 @@ def report_lines(block, never_ran=()):
         "",
         headline(block),
         "",
-        "These came from your file, and are not part of the score above. A miss may "
+        "These came from your file, and are scored apart from the built-in faults. A miss may "
         "be a fault that changes nothing a test could see.",
         "",
     ]

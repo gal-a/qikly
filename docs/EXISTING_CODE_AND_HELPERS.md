@@ -119,7 +119,11 @@ The file has one JSON object per line:
 - Your faults are counted apart. The built-in score is the same with the file or
   without it, and `--max-missed` does not count yours.
 - A fault that stops the tests from loading counts as caught, as the built-in faults do, and the report says how many of the caught faults did so. If pytest fails for a reason the change did not cause, the fault is left out of both counts.
-- Not yet combined with `--changed-since` or `--json`.
+- With `--changed-since REF`, the span of `original` must include a changed
+  line. A fault outside the diff is refused. An eligible fault still runs
+  when there are no built-in faults on the changed lines.
+- With `--json`, the [`extra` field](SCORE_PULL_REQUESTS.md#--json) holds
+  your results separately, including refusals. Both flags can be used together.
 
 **The replacements are code that gets run**, as your tests are. Read a file you
 did not write before using it, and never take one from an untrusted pull request

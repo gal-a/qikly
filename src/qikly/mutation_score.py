@@ -1341,7 +1341,9 @@ def _score_once(
     built_in = len(candidates)
     # After the sample, never in it: the user asked for each of theirs, and
     # the built-in faults a seed picks stay the same with a file or without.
-    theirs, refused = extra_faults.candidates(extra, files, invoked_from) if extra else ([], [])
+    theirs, refused = (
+        extra_faults.candidates(extra, files, invoked_from, changed) if extra else ([], [])
+    )
     candidates = candidates + theirs
 
     caught, missed, unscorable, import_broken = [], [], 0, 0
@@ -2166,6 +2168,8 @@ def render(result, gaps):
         # Both counts, each on its own line, so neither has to be worked out
         # from the other. The console keeps the one-line headline().
         missed = total - caught
+        if result.get("extra"):
+            lines += ["## Built-in faults", ""]
         lines += [
             f"**{caught} of {total} planted faults caught ({100 - percent(missed, total)}%).**",
             "",

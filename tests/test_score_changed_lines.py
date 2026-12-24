@@ -101,6 +101,43 @@ def qikly(folder, *args):
 SCORE = ("--score", "src/shop", "--with-tests", "tests")
 
 
+@pytest.mark.parametrize("as_json", [False, True])
+def test_only_extra_faults_touching_the_diff_run_even_without_builtin_sites(project, as_json):
+    put(project, "src/shop/pricing.py", OLD + NEW.replace("return total\n", "return member\n"))
+    faults = [
+        ("return 5", "return 6"),
+        ("return total * 0.9\n    return member", "return total * 0.9\n    return total"),
+    ]
+    put(
+        project,
+        "faults.jsonl",
+        "\n".join(
+            json.dumps(dict(file="src/shop/pricing.py", original=old, replacement=new, why="rate"))
+            for old, new in faults
+        ),
+    )
+    args = (
+        *SCORE,
+        "--extra-faults",
+        "faults.jsonl",
+        "--changed-since",
+        "HEAD",
+        "--max-missed",
+        "0",
+    )
+    done = qikly(project, *args, *(["--json"] if as_json else []))
+    assert done.returncode == 0, done.stderr
+    if as_json:
+        out = json.loads(done.stdout)
+        assert out["status"] == "scored" and out["planted"] == 0
+        assert out["extra"]["refused"] == [[1, "does not touch a changed line"]]
+        assert len(out["extra"]["missed"]) == 1
+        assert "all 0" not in out["comment"]
+    else:
+        assert "Your extra faults: 0 of 1 caught, 1 missed." in done.stdout
+        assert "does not touch a changed line" in done.stdout
+
+
 def test_parse_diff_reads_only_new_lines_and_file_headers():
     diff = "\n".join(
         [
@@ -231,6 +268,29 @@ def test_a_change_inside_a_wrapped_condition_is_found():
     # The body of the guard is not its condition.
     assert [d for _, _, d in ms.sites_on(source, {4})] == ["raise swallowed, line 4"]
     assert [s for s in ms.sites_on(source, None) if s[0] != "behaviour"] == ms.sites(source)
+
+
+def test_extra_faults_preserve_the_builtin_miss_limit_on_a_diff(project):
+    fault = dict(
+        file="src/shop/pricing.py", original="total * 0.9", replacement="total", why="no discount"
+    )
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(
+        project,
+        *SCORE,
+        "--changed-since",
+        "main",
+        "--extra-faults",
+        "faults.jsonl",
+        "--json",
+        "--max-missed",
+        "0",
+    )
+    assert done.returncode == 3, done.stderr
+    out = json.loads(done.stdout)
+    assert out["missed"] > 0 and out["planted"] == out["possible"]
+    assert out["extra"]["caught"][0]["why"] == "no discount"
+    assert "built-in faults" in out["comment"]
 
 
 def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):
@@ -789,3 +849,26 @@ def test_the_json_lists_the_counts_per_file():
 def test_the_json_has_no_files_when_nothing_was_scored():
     document = so.build({"result": {}, "command": None, "report": None}, 1, None, None, ".")
     assert document["files"] == []
+
+
+def test_an_extra_fault_outside_the_diff_does_not_stop_the_built_in_score(project):
+    fault = dict(file="src/shop/pricing.py", original="return 5", replacement="return 6", why="old")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(
+        project, *SCORE, "--changed-since", "main", "--extra-faults", "faults.jsonl", "--json"
+    )
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["status"] == "scored" and out["planted"] > 0
+    assert out["extra"]["refused"] == [[1, "does not touch a changed line"]]
+    assert not out["extra"]["missed"] and not out["extra"]["caught"]
+
+
+def test_a_diff_with_nothing_plantable_and_no_extra_fault_on_it_is_not_an_error(project):
+    pricing = project / "src/shop/pricing.py"
+    put(project, "src/shop/pricing.py", pricing.read_text() + "# a note\n")
+    fault = dict(file="src/shop/pricing.py", original="return 5", replacement="return 6", why="old")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(project, *SCORE, "--changed-since", "HEAD", "--extra-faults", "faults.jsonl")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "nothing to score" in done.stdout
