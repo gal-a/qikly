@@ -343,7 +343,7 @@ SKILL_BODY_HASHES = {
     # 0.4.0 routes unit drafts to the generation guide. Unreleased, so updated in place.
     "0.4.0": "0ecc1bb278073dacc48a0350c95d3488a361f44d9af72166a4861188349072b2",
     # 0.4.1 adds the miss-to-bug steps to the scoring guide.
-    "0.4.1": "20e93e0cd62eeabfdcc4ebff8239da5f3606167c6c14724b630cd61daca0d789",
+    "0.4.1": "7bae47e04b9ad49aef22e9f444c30934dbef79b3897649305cfcc808921ef46c",
 }
 
 

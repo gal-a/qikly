@@ -1309,10 +1309,10 @@ def report_lines(questions, misses, advice_lines):
         f"will not guess, because tests written from the code can only "
         f"agree with it. Some changes make no difference a test could ever "
         f"see; skip a question with no sensible answer. If the "
-        f"documentation says what the answer is, a test written from it "
-        f"that fails on your current code points to a bug: check it by "
-        f"hand, look for an existing report, and have someone else confirm "
-        f"it before you report it.",
+        f"documentation answers one, and a test written from that answer "
+        f"fails on your current code, it may be a bug: check it by hand, "
+        f"look for an existing report, and have someone else confirm it "
+        f"before you report it.",
         "",
     ]
     lines += [line for line in advice_lines] + [""]
