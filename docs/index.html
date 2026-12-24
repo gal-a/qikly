@@ -1239,11 +1239,17 @@ footer {
 .alarm .modes legend { float: left; margin-right: 8px; color: #c7f0ef; font-weight: 600; padding: 0; }
 .alarm .modes label { position: relative; cursor: pointer; }
 .alarm .modes input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.alarm .modes span { display: inline-block; padding: 6px 14px; border: 1px solid #3d4a4a; border-radius: 999px; color: #e6efee; }
+.alarm .modes span { display: inline-flex; align-items: center; gap: 8px; padding: 7px 16px 7px 12px; background: #12302f; border: 1.5px solid #3f7f83; border-radius: 999px; color: #e6efee; box-shadow: 0 2px 0 #0a1718; transition: background .15s, border-color .15s, transform .1s; }
+.alarm .modes span::before { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #6fb9bd; box-sizing: border-box; flex: 0 0 auto; }
+.alarm .modes label:hover span { background: #1a4244; border-color: #57b8bd; transform: translateY(-1px); }
+.alarm .modes label:active span { transform: translateY(1px); box-shadow: none; }
 .alarm .modes input:disabled + span { opacity: .45; cursor: default; }
-.alarm .modes.locked input:checked + span { background: transparent; border-color: #3d4a4a; color: #e6efee; font-weight: 400; }
+.alarm .modes.locked input:checked + span { background: #12302f; border-color: #3f7f83; color: #e6efee; font-weight: 400; }
+.alarm .modes.locked input:checked + span::before { background: transparent; border-color: #6fb9bd; box-shadow: none; }
+.alarm .modes.locked label:hover span { transform: none; background: #12302f; border-color: #3f7f83; }
 .alarm .modes input:disabled { cursor: default; }
 .alarm .modes input:checked + span { background: #57b8bd; border-color: #57b8bd; color: #0b0f10; font-weight: 600; }
+.alarm .modes input:checked + span::before { border-color: #0b0f10; background: #0b0f10; box-shadow: inset 0 0 0 2px #57b8bd; }
 .alarm .modes input:focus-visible + span { outline: 2px solid #e6efee; outline-offset: 2px; }
 
 .alarm .puff circle { fill: #c3d0cf; opacity: 0; transform-box: fill-box; transform-origin: center; }
@@ -1622,7 +1628,7 @@ def test_label():
       </svg>
       </div>
       <div class="tools" hidden>
-        <fieldset class="modes" id="alarm-modes"><legend>Your tests passed. What could still be wrong?</legend>
+        <fieldset class="modes" id="alarm-modes"><legend>Your tests passed. What could still be wrong? Pick one:</legend>
           <label><input type="radio" name="alarm-mode" value="blind"><span>Blind</span></label>
           <label><input type="radio" name="alarm-mode" value="missing"><span>Missing</span></label>
           <label><input type="radio" name="alarm-mode" value="unplugged"><span>Switched off</span></label>
