@@ -2636,7 +2636,7 @@ from your criteria:
   var items = Array.prototype.slice.call(box.querySelectorAll(".callouts li"));
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var HOME = "translate(66px, 386px)";
-  var timers = [], running = false, mode = "none", pinned = 0, hover = 0, silenced = false, cleared = false;
+  var timers = [], running = false, mode = "none", pinned = 0, hover = 0, silenced = false, cleared = false, busy = false;
   var modeInputs = Array.prototype.slice.call(box.querySelectorAll('input[name="alarm-mode"]'));
   function lockModes(on) {
     modeInputs.forEach(function (i) { i.disabled = on; });
@@ -2747,7 +2747,9 @@ from your criteria:
       setRunLabel("Run it again", true);
     }
   }
+  function clearTags() { rooms.forEach(function (r) { r.classList.remove("affected", "flash"); }); }
   function inspect(r, done) {
+    clearTags();
     goto(pos(r));
     later(function () {
       prowSet(r, "testing", "TESTING");
@@ -2769,7 +2771,7 @@ from your criteria:
     reset(true);
     modeInputs.forEach(function (i) { i.checked = false; });
     cleared = true;
-    rooms.forEach(function (r) { r.classList.remove("affected", "flash"); });
+    clearTags();
     running = true; runBtn.setAttribute("aria-disabled", "true"); lockModes(true);
     tally(false);
     var i = 0;
@@ -2780,7 +2782,7 @@ from your criteria:
     })();
   }
   function reset(keepText) {
-    timers.forEach(clearTimeout); timers = [];
+    timers.forEach(clearTimeout); timers = []; busy = false;
     running = false; runBtn.removeAttribute("aria-disabled"); lockModes(false);
     if (!keepText) { setRunLabel("Run the inspection", false); }
     rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); preRow(r); });
@@ -2813,15 +2815,15 @@ from your criteria:
     $("alarm-pill-c").textContent = cfg.cap || "What your test run says";
     updatePill();
     reset(false);
+    light();
   }
   rooms.forEach(function (r) {
     r.setAttribute("role", "button"); r.setAttribute("tabindex", "0");
     hint(r);
     function one() {
-      if (running) { return; }
-      timers.forEach(clearTimeout); timers = [];
-      rooms.forEach(function (rr) { if (prow[rr.getAttribute("data-i")].classList.contains("testing")) { preRow(rr); } });
-      inspect(r, function () { goto(HOME); tally(counts().done === rooms.length); });
+      if (running || busy) { return; }
+      busy = true;
+      inspect(r, function () { busy = false; goto(HOME); tally(counts().done === rooms.length); });
     }
     r.addEventListener("click", one);
     r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); one(); } });
@@ -2847,6 +2849,7 @@ from your criteria:
       if (r.classList.contains("puffed")) { paint(r); }
     });
     tally(counts().done === rooms.length);
+    light();
     if (!quiet) {
       if (on) { sayBubble("Silenced, not fixed", "Muting a test that would sound keeps your tests green. The smoke is still there, so qikly shows that room as MISSED on the panel.", true); }
       else { sayBubble(MODES[mode].title, MODES[mode].body); }
@@ -2856,8 +2859,8 @@ from your criteria:
   function doReset() {
     if (running) { return; }
     setSilence(false, true);
-    applyMode(mode);
-    sayBubble("Panel re-armed", "Reset clears the results, not the faults. With the same --score-seed the same faults stay missed; without one, each run draws a new sample.", true);
+    applyMode("none");
+    sayBubble("Panel reset", "Reset clears the results, not the faults. With the same --score-seed the same faults stay missed; without one, each run draws a new sample.", true);
   }
   press(runBtn, run);
   press(silBtn, doSilence);
