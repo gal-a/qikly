@@ -51,7 +51,10 @@ It comments on the pull request and updates that comment on each push.
 
 To act on a question, run the same score on your own machine, then
 `qikly --scaffold` as the comment says. `--scaffold` does not rewrite a task
-file that already exists: add new questions to it by hand.
+file that already exists: add new questions to it by hand. When there are
+questions, the comment also says what to do if a test written from the
+documentation fails on your current code: it may be a bug, so check it before
+you report it.
 
 ## Who controls the check
 

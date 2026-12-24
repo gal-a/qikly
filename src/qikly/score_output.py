@@ -340,6 +340,10 @@ def comment(document):
             for number, step in enumerate(document["next"], 2 if document["command"] else 1):
                 step = step[len("Next: ") :] if step.startswith("Next: ") else step
                 lines.append(f"{number}. {_plain(step)}")
+        if document["questions"]:
+            from qikly.score_questions import BUG_CHECK
+
+            lines += ["", BUG_CHECK]
     if document["status"] == "scored":
         # Near the top: the lists below quote names the pull request chose, and a cut takes the end.
         notes = []

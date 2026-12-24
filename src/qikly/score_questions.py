@@ -1297,6 +1297,15 @@ def _inline(code):
     return f"{fence}{pad}{code}{pad}{fence}"
 
 
+# Said under the questions in the report and in the pull request comment.
+BUG_CHECK = (
+    "If the documentation answers a question, and a test written from that "
+    "answer fails on your current code, it may be a bug: check it by hand, "
+    "look for an existing report, and have someone else confirm it before "
+    "you report it."
+)
+
+
 def report_lines(questions, misses, advice_lines):
     """The questions section of the `--score-code` report, grouped by line."""
     count = len(questions)
@@ -1308,11 +1317,7 @@ def report_lines(questions, misses, advice_lines):
         f"behaviour nothing checks yet, so each is yours to answer: qikly "
         f"will not guess, because tests written from the code can only "
         f"agree with it. Some changes make no difference a test could ever "
-        f"see; skip a question with no sensible answer. If the "
-        f"documentation answers one, and a test written from that answer "
-        f"fails on your current code, it may be a bug: check it by hand, "
-        f"look for an existing report, and have someone else confirm it "
-        f"before you report it.",
+        f"see; skip a question with no sensible answer. {BUG_CHECK}",
         "",
     ]
     lines += [line for line in advice_lines] + [""]
