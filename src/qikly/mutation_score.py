@@ -32,6 +32,7 @@ Your implementation, your suite and your fixtures are read and never written.
 """
 
 import ast
+import json
 import os
 import random
 import re
@@ -679,13 +680,36 @@ class _Stuck(Exception):
     """The untouched suite did not finish within its time limit."""
 
 
-def _suite_passes(workspace, target, env=None, timeout=None):
+def _baseline_verdict(workspace, target, env, timeout, baseline_tests):
+    """Record one untouched run for --score, even when several copies run."""
+    if baseline_tests is None:
+        return _suite_verdict(workspace, target, env, timeout=timeout)
+
+    # Importing qikly in pytest would interfere with a suite testing qikly
+    # itself. As with the watching run, put just the plugin on PYTHONPATH.
+    baseline_tests.clear()  # A serial retry replaces the parallel control.
+    with tempfile.TemporaryDirectory() as folder:
+        source = os.path.join(os.path.dirname(__file__), "_pytest_baseline.py")
+        shutil.copyfile(source, os.path.join(folder, "_qikly_baseline.py"))
+        env = dict(os.environ if env is None else env)
+        env["PYTHONPATH"] = os.pathsep.join(p for p in (folder, env.get("PYTHONPATH")) if p)
+        verdict = _suite_verdict(workspace, target, env, plugin="_qikly_baseline", timeout=timeout)
+        if verdict == "pass":
+            try:
+                with open(os.path.join(folder, "_qikly_baseline.json"), encoding="utf-8") as handle:
+                    baseline_tests.update(json.load(handle))
+            except (OSError, ValueError):
+                pass
+        return verdict
+
+
+def _suite_passes(workspace, target, env=None, timeout=None, baseline_tests=None):
     """
     True only when every stage of the suite passes in this workspace. Raises
     _Stuck when it runs past `timeout`, which is not the same answer as a
     failing suite and gets its own message.
     """
-    verdict = _suite_verdict(workspace, target, env, timeout=timeout)
+    verdict = _baseline_verdict(workspace, target, env, timeout, baseline_tests)
     if verdict == "timeout":
         raise _Stuck()
     return verdict == "pass"
@@ -1360,7 +1384,12 @@ def _score_once(
         import time
 
         workers = max(1, min(int(workers or 1), len(candidates)))
-        early = _check_together(workspace, tmp, target, env, workers) if workers > 1 else None
+        baseline_tests = {} if target.task_id is None else None
+        early = (
+            _check_together(workspace, tmp, target, env, workers, baseline_tests)
+            if workers > 1
+            else None
+        )
         if early is not None:
             baseline_passed, stuck = True, False
             fault_timeout = max(FAULT_TIMEOUT_FLOOR, 10 * early[2])
@@ -1368,7 +1397,11 @@ def _score_once(
             baseline_began = time.monotonic()
             try:
                 baseline_passed = _suite_passes(
-                    workspace, target, env, timeout=suite_limit(BASELINE_TIMEOUT)
+                    workspace,
+                    target,
+                    env,
+                    timeout=suite_limit(BASELINE_TIMEOUT),
+                    baseline_tests=baseline_tests,
                 )
                 stuck = False
             except _Stuck:
@@ -1507,6 +1540,7 @@ def _score_once(
     return {
         "task": target.label,
         "baseline": True,
+        "baseline_tests": baseline_tests or None,
         "caught": caught,
         "missed": missed,
         "unscorable": unscorable,
@@ -1673,7 +1707,7 @@ def _make_copies(workspace, tmp, env, workers):
     return copies, envs
 
 
-def _check_together(workspace, tmp, target, env, workers):
+def _check_together(workspace, tmp, target, env, workers, baseline_tests=None):
     """
     The suite's control runs and the watching run, all at once.
 
@@ -1702,8 +1736,12 @@ def _check_together(workspace, tmp, target, env, workers):
         watching = pool.submit(_unreached, watch, target, watch_env, suite_limit(BASELINE_TIMEOUT))
         together = list(
             pool.map(
-                lambda i: _suite_verdict(
-                    copies[i], target, envs[i], timeout=suite_limit(BASELINE_TIMEOUT)
+                lambda i: _baseline_verdict(
+                    copies[i],
+                    target,
+                    envs[i],
+                    suite_limit(BASELINE_TIMEOUT),
+                    baseline_tests if i == 0 else None,
                 ),
                 range(workers),
             )

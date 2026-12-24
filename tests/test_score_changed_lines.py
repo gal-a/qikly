@@ -298,6 +298,7 @@ def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):
     assert done.returncode == 0, done.stderr
     out = json.loads(done.stdout)
     assert out["status"] == "scored" and out["missed"] > 0
+    assert out["baseline_tests"] == {"passed": 2, "skipped": 0, "skip_reasons": []}
     assert out["planted"] == out["possible"]
     assert {m["file"] for m in out["misses"]} == {"src/shop/pricing.py"}
     assert min(m["line"] for m in out["misses"]) > 4
@@ -307,6 +308,47 @@ def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):
     assert "Only faults on lines changed since `main`" in (project / out["report"]).read_text(
         encoding="utf-8"
     )
+
+
+@pytest.mark.parametrize("workers", ["1", "2"])
+def test_json_counts_skips_in_the_untouched_scoring_copy_once(project, workers):
+    # These two tests pass in the checkout. The scoring copy has no .git.
+    put(
+        project,
+        "tests/test_checkout.py",
+        """from pathlib import Path
+import pytest
+
+@pytest.mark.skipif(not Path('.git').exists(), reason='needs a Git checkout')
+def test_branch():
+    pass
+
+def test_commit():
+    if not Path('.git').exists():
+        pytest.skip('needs a Git checkout')
+
+@pytest.mark.xfail
+def test_known_failure():
+    assert False
+""",
+    )
+    put(
+        project,
+        "tests/test_optional.py",
+        "import pytest\npytest.skip('optional', allow_module_level=True)\n",
+    )
+    done = qikly(project, *SCORE, "--score-workers", workers, "--score-mutants", "2", "--json")
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["skipped"] == 0
+    assert out["baseline_tests"] == {
+        "passed": 2,
+        "skipped": 3,
+        "skip_reasons": [
+            {"reason": "needs a Git checkout", "count": 2},
+            {"reason": "optional", "count": 1},
+        ],
+    }
 
 
 def test_max_missed_gates_and_is_off_without_it(project):
@@ -323,6 +365,7 @@ def test_max_missed_does_not_pass_when_nothing_could_be_scored(project):
     out = json.loads(done.stdout)
     assert done.returncode == 1
     assert out["status"] == "not_scored" and "do not pass" in out["reason"]
+    assert out["baseline_tests"] is None
 
 
 def test_nothing_changed_runs_no_tests(project):
@@ -330,7 +373,9 @@ def test_nothing_changed_runs_no_tests(project):
     put(project, "tests/test_pricing.py", "def test_broken():\n    assert False\n")
     done = qikly(project, *SCORE, "--changed-since", "HEAD", "--max-missed", "0", "--json")
     assert done.returncode == 0, done.stderr
-    assert json.loads(done.stdout)["status"] == "nothing_changed"
+    out = json.loads(done.stdout)
+    assert out["status"] == "nothing_changed"
+    assert out["baseline_tests"] is None
     assert not (project / "qikly-suite-score").exists()
 
 
