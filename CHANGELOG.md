@@ -6,6 +6,9 @@ packaging tools would read as `1.1`.
 
 ## Unreleased
 
+### Added
+- **`--score --json` reports what pytest ran on the untouched copy.** The new `baseline_tests` block gives the tests passed and skipped, with the skip reasons grouped, so a score taken on a reduced suite is not mistaken for a score on all your tests. It is `null` for a task or when no baseline was recorded, and `schema` stays `1`. Contributed by @Dev-iL in #200. Thank you!
+
 ### Changed
 - **`--extra-faults` works with `--changed-since` and `--json`.** A pull request score can now include faults of your own, and `--json` returns them in a separate `extra` block, with the faults it refused and why. The top-level counts and `--max-missed` still cover the built-in faults only. A fault outside the diff is refused, and the built-in faults on the diff are still scored. Contributed by @Dev-iL in #196. Thank you!
 - **The Skill is split into a standalone guide and a scoring guide.** `SKILL.md` now points to `references/STANDALONE.md` for writing tests from a spec and `references/SCORE.md` for scoring, and the Skill reached version 0.3.22. When scaffolding it sets `QIKLY_NO_DRAFT=1` unless you authorize model drafting, and it asks you to confirm the provider, inputs and cost before any separate model call. The task file reference now says what scaffold drafting reads, what the `CHECK` marks mean, that drafting is a paid call and how to skip it, and shows `qikly --install-skill` with host detection. Contributed by @Dev-iL in #173. Thank you!

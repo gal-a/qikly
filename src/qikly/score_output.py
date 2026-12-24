@@ -140,6 +140,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "timed_out": result.get("timed_out", 0),
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
+        "baseline_tests": result.get("baseline_tests"),
         "skipped": (
             result.get("skipped", 0)
             if scored

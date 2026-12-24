@@ -198,6 +198,7 @@ def test_a_suite_that_cannot_run_beside_itself_falls_back(tmp_path, monkeypatch,
     result = ms.score(target, mutants=3, seed=0, workers=3)
     out = capsys.readouterr().out
     assert result["parallel_fallback"] is True
+    assert result["baseline_tests"] == {"passed": 1, "skipped": 0, "skip_reasons": []}
     assert result["workers"] == 1
     assert "one fault at a time" in out
     # The file holds two sites, so asking for three plants both.
