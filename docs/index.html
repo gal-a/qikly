@@ -1183,12 +1183,14 @@ footer {
 }
 /* Smoke alarm explainer (section #how-it-scores). Colours come from the page tokens. */
 .alarm { margin: 26px 0 8px; }
-.alarm svg { width: 100%; max-width: 720px; height: auto; display: block; }
+.alarm .stage { overflow-x: auto; }
+.alarm svg { width: 100%; min-width: 520px; max-width: 720px; height: auto; display: block; }
 .alarm .bld { fill: var(--surface); stroke: var(--rule); stroke-width: 2; }
 .alarm .roof { fill: var(--surface-2); stroke: var(--rule); stroke-width: 2; }
 .alarm .room { cursor: pointer; transition: opacity .2s; }
-.alarm .room rect.rm { fill: var(--surface-2); stroke: var(--rule); stroke-width: 1.5; }
-.alarm .room:focus-visible rect.rm, .alarm .room:hover rect.rm { stroke: var(--accent); stroke-width: 2.5; }
+.alarm .room rect.rm { fill: var(--surface-2); stroke: var(--ink-faint); stroke-width: 1.5; }
+.alarm .room:hover rect.rm { stroke: var(--accent); stroke-width: 2.5; }
+.alarm .room:focus { outline: none; }
 .alarm .room text { fill: var(--ink); font-family: "IBM Plex Mono", monospace; font-size: 15px; }
 .alarm .room .st { fill: var(--ink-soft); font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
 .alarm .det { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 2; }
@@ -1201,23 +1203,27 @@ footer {
 .alarm .room.caught .det { fill: var(--accent); stroke: var(--accent); }
 .alarm .room.caught .st { fill: var(--ink); font-weight: 600; }
 .alarm .room.missed rect.rm { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: 6 4; }
-.alarm .room.missed .st { fill: var(--warn); font-weight: 600; }
+.alarm .room.missed .st { fill: var(--ink); font-weight: 600; }
+.alarm .room:focus-visible rect.rm { stroke: var(--ink); stroke-width: 4; stroke-dasharray: none; }
 .alarm.hl-caught .room:not(.caught), .alarm.hl-missed .room:not(.missed),
-.alarm.hl-gap .room:not(.nodet) { opacity: .3; }
+.alarm.hl-gap .room:not(.missed) { opacity: .3; }
 .alarm .tools { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 14px 0 6px; }
+.alarm .tools[hidden] { display: none; }
 .alarm .tools button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--rule);
   background: var(--surface); color: var(--ink); cursor: pointer; }
-.alarm .tools button:hover, .alarm .tools button:focus-visible { border-color: var(--accent); }
+.alarm .tools button:hover { border-color: var(--accent); }
+.alarm .tools button:focus-visible, .alarm-map .rowbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .alarm .tools label { color: var(--ink-soft); cursor: pointer; }
 .alarm .score { color: var(--ink); font-weight: 600; margin: 4px 0 0; min-height: 1.5em; }
 .alarm-map { width: 100%; border-collapse: collapse; margin: 22px 0 8px; }
 .alarm-map th, .alarm-map td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
 .alarm-map th { color: var(--ink-soft); font-weight: 600; font-size: .9rem; }
-.alarm-map tbody tr { cursor: pointer; }
-.alarm-map tbody tr:hover, .alarm-map tbody tr:focus-visible, .alarm-map tbody tr.on { background: var(--accent-soft); outline: none; }
+.alarm-map tbody tr.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.alarm-map tbody tr.act:hover { background: var(--accent-soft); }
+.alarm-map .rowbtn { font: inherit; color: inherit; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .alarm-map code { font-family: "IBM Plex Mono", monospace; font-size: .92em; }
 @media (prefers-reduced-motion: reduce) { .alarm .room.puffing .smoke { animation: none; } .alarm .room { transition: none; } }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1348,19 +1354,19 @@ def test_label():
     <h2>What <code>--score</code> does, as a smoke alarm check</h2>
     <p class="lede">Think of your code as a building and your tests as its smoke detectors. qikly is the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.</p>
     <div class="alarm" id="alarm">
-      <svg viewBox="0 0 640 320" role="group" aria-labelledby="alarm-t alarm-d">
+      <div class="stage"><svg viewBox="0 0 640 320" role="group" aria-labelledby="alarm-t alarm-d">
         <title id="alarm-t">A building with six rooms, each a function in your code</title>
-        <desc id="alarm-d">Four rooms have a smoke detector, which stands for a test. Two rooms have none. Puffing smoke into a room shows whether a detector noticed it.</desc>
+        <desc id="alarm-d">Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Puffing smoke into a room shows whether a detector noticed it.</desc>
         <path class="roof" d="M30 78 L320 14 L610 78 Z"/>
         <rect class="bld" x="38" y="72" width="564" height="244" rx="6"/>
-        <g class="room" data-i="0" data-det="1" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in login()"><rect class="rm" x="50" y="82" width="175" height="105" rx="8"/><text x="64" y="112">login()</text><circle class="det" cx="198" cy="108" r="11"/><circle class="smoke" cx="138" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="176">click to puff smoke</text></g>
-        <g class="room" data-i="1" data-det="1" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in tax()"><rect class="rm" x="235" y="82" width="175" height="105" rx="8"/><text x="249" y="112">tax()</text><circle class="det" cx="383" cy="108" r="11"/><circle class="smoke" cx="323" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="176">click to puff smoke</text></g>
-        <g class="room nodet" data-i="2" data-det="0" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in discount()"><rect class="rm" x="420" y="82" width="175" height="105" rx="8"/><text x="434" y="112">discount()</text><circle class="smoke" cx="508" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="176">click to puff smoke</text></g>
-        <g class="room" data-i="3" data-det="1" data-quiet="1" role="button" tabindex="0" aria-label="Puff smoke in parse()"><rect class="rm" x="50" y="197" width="175" height="105" rx="8"/><text x="64" y="227">parse()</text><circle class="det" cx="198" cy="223" r="11"/><circle class="smoke" cx="138" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="291">click to puff smoke</text></g>
-        <g class="room nodet" data-i="4" data-det="0" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in export()"><rect class="rm" x="235" y="197" width="175" height="105" rx="8"/><text x="249" y="227">export()</text><circle class="smoke" cx="323" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="291">click to puff smoke</text></g>
-        <g class="room" data-i="5" data-det="1" data-quiet="1" role="button" tabindex="0" aria-label="Puff smoke in retry()"><rect class="rm" x="420" y="197" width="175" height="105" rx="8"/><text x="434" y="227">retry()</text><circle class="det" cx="568" cy="223" r="11"/><circle class="smoke" cx="508" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="291">click to puff smoke</text></g>
-      </svg>
-      <div class="tools">
+        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="login()" role="button" tabindex="0" aria-label="Puff smoke in login()"><rect class="rm" x="50" y="82" width="175" height="105" rx="8"/><text x="64" y="112">login()</text><circle class="det" cx="198" cy="108" r="11"/><circle class="smoke" cx="138" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="176"></text></g>
+        <g class="room" data-i="1" data-det="1" data-quiet="0" data-weak="0" data-name="tax()" role="button" tabindex="0" aria-label="Puff smoke in tax()"><rect class="rm" x="235" y="82" width="175" height="105" rx="8"/><text x="249" y="112">tax()</text><circle class="det" cx="383" cy="108" r="11"/><circle class="smoke" cx="323" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="176"></text></g>
+        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="discount()" role="button" tabindex="0" aria-label="Puff smoke in discount()"><rect class="rm" x="420" y="82" width="175" height="105" rx="8"/><text x="434" y="112">discount()</text><circle class="det" cx="568" cy="108" r="11"/><circle class="smoke" cx="508" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="176"></text></g>
+        <g class="room" data-i="3" data-det="1" data-quiet="1" data-weak="0" data-name="parse()" role="button" tabindex="0" aria-label="Puff smoke in parse()"><rect class="rm" x="50" y="197" width="175" height="105" rx="8"/><text x="64" y="227">parse()</text><circle class="det" cx="198" cy="223" r="11"/><circle class="smoke" cx="138" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="291"></text></g>
+        <g class="room nodet" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="export()" role="button" tabindex="0" aria-label="Puff smoke in export()"><rect class="rm" x="235" y="197" width="175" height="105" rx="8"/><text x="249" y="227">export()</text><circle class="smoke" cx="323" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="291"></text></g>
+        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="retry()" role="button" tabindex="0" aria-label="Puff smoke in retry()"><rect class="rm" x="420" y="197" width="175" height="105" rx="8"/><text x="434" y="227">retry()</text><circle class="det" cx="568" cy="223" r="11"/><circle class="smoke" cx="508" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="291"></text></g>
+      </svg></div>
+      <div class="tools" hidden>
         <button type="button" id="alarm-all">Puff smoke in every room</button>
         <button type="button" id="alarm-reset">Start again</button>
         <label><input type="checkbox" id="alarm-fewer"> Leave some of your tests out</label>
@@ -1371,11 +1377,11 @@ def test_label():
       <caption class="sr-only">How the picture maps to qikly. Select a row to highlight it in the building.</caption>
       <thead><tr><th scope="col">In the building</th><th scope="col">In your code</th><th scope="col">Flag</th></tr></thead>
       <tbody>
-        <tr tabindex="0" data-hl="all"><td>The inspector walks in with a floor plan</td><td>You name the code; qikly finds the tests that import it</td><td><code>--score</code></td></tr>
-        <tr tabindex="0" data-hl="all"><td>Smoke goes into a copy of the building</td><td>Faults go into a copy; your files are never changed</td><td></td></tr>
-        <tr tabindex="0" data-hl="caught"><td>A detector sounded: caught</td><td>A failing test noticed the fault</td><td></td></tr>
-        <tr tabindex="0" data-hl="missed"><td>Smoke no detector sensed: a survivor</td><td>A fault your tests did not notice, asked as a question</td><td><code>--json</code></td></tr>
-        <tr tabindex="0" data-hl="gap"><td>Install a detector where it stayed quiet</td><td>Write a test for the behaviour nothing checks</td><td><code>--scaffold</code>, <code>--tasks</code></td></tr>
+        <tr data-hl="all"><td>The inspector walks in with a floor plan</td><td>You name the code; qikly finds the tests that import it unless you name them</td><td><code>--score</code>, <code>--with-tests</code></td></tr>
+        <tr data-hl="all"><td>Smoke goes into a copy of the building</td><td>Faults go into a copy; your files are never changed</td><td></td></tr>
+        <tr class="act" data-hl="caught"><td><button type="button" class="rowbtn" aria-pressed="false">A detector sounded: caught</button></td><td>A failing test noticed the fault</td><td></td></tr>
+        <tr class="act" data-hl="missed"><td><button type="button" class="rowbtn" aria-pressed="false">Smoke no detector sensed: a survivor</button></td><td>A fault your tests did not notice, asked as a question</td><td></td></tr>
+        <tr class="act" data-hl="gap"><td><button type="button" class="rowbtn" aria-pressed="false">Install a detector where it stayed quiet</button></td><td>Write a test for the behaviour nothing checks (<code>--tasks</code> needs an API key)</td><td><code>--scaffold</code>, <code>--tasks</code>, <code>--take-tests</code></td></tr>
       </tbody>
     </table>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2351,10 +2357,19 @@ from your criteria:
   var rooms = Array.prototype.slice.call(box.querySelectorAll(".room"));
   var score = document.getElementById("alarm-score");
   var fewer = document.getElementById("alarm-fewer");
+  var allBtn = document.getElementById("alarm-all");
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var timers = [];
-  function listening(r) { return r.getAttribute("data-det") === "1" && !(fewer.checked && r.getAttribute("data-quiet") === "1"); }
-  function say(r, text) { r.querySelector(".st").textContent = text; }
+  box.querySelector(".tools").hidden = false;
+  function listening(r) {
+    return r.getAttribute("data-det") === "1" && r.getAttribute("data-weak") !== "1" &&
+      !(fewer.checked && r.getAttribute("data-quiet") === "1");
+  }
+  function say(r, label, aria) {
+    r.querySelector(".st").textContent = label;
+    r.setAttribute("aria-label", r.getAttribute("data-name") + ": " + aria);
+  }
+  function hint(r) { say(r, "click to puff smoke", "puff smoke here"); }
   function tally() {
     var done = rooms.filter(function (r) { return r.classList.contains("puffed"); });
     if (!done.length) { score.textContent = "Click a room to puff fake smoke into it."; return; }
@@ -2368,12 +2383,20 @@ from your criteria:
     var ok = listening(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
-    say(r, ok ? "caught: a detector sounded" : (r.getAttribute("data-det") === "1" ? "missed: that test was left out" : "missed: no detector here"));
+    if (ok) { say(r, "caught", "caught, a detector sounded"); }
+    else if (r.getAttribute("data-det") !== "1") { say(r, "missed: no test", "missed, no detector here"); }
+    else if (r.getAttribute("data-weak") === "1") { say(r, "missed: not noticed", "missed, a detector is here but did not notice"); }
+    else { say(r, "missed: test left out", "missed, that test was left out"); }
   }
-  function puff(r, instant) {
+  function puff(r, instant, hold) {
+    if (r.classList.contains("puffed") && hold) { return; }
     r.classList.add("puffed");
-    if (!instant && !still) { r.classList.add("puffing"); setTimeout(function () { r.classList.remove("puffing"); }, 950); }
-    paint(r); tally();
+    if (!instant && !still) {
+      r.classList.add("puffing");
+      setTimeout(function () { r.classList.remove("puffing"); }, 950);
+    }
+    paint(r);
+    if (!hold) { tally(); }
   }
   function setOff() {
     rooms.forEach(function (r) {
@@ -2382,40 +2405,52 @@ from your criteria:
     });
     tally();
   }
+  function clearRows() {
+    box.className = "alarm";
+    Array.prototype.forEach.call(document.querySelectorAll(".alarm-map tr.on"), function (t) {
+      t.classList.remove("on");
+      var b = t.querySelector(".rowbtn");
+      if (b) { b.setAttribute("aria-pressed", "false"); }
+    });
+  }
   function reset() {
     timers.forEach(clearTimeout); timers = [];
-    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); say(r, "click to puff smoke"); });
-    box.className = "alarm";
-    Array.prototype.forEach.call(document.querySelectorAll(".alarm-map tr.on"), function (t) { t.classList.remove("on"); });
-    tally();
+    allBtn.disabled = false;
+    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); });
+    clearRows(); tally();
   }
   function all(instant) {
-    rooms.forEach(function (r, i) {
-      if (r.classList.contains("puffed")) { return; }
-      if (instant || still) { puff(r, true); } else { timers.push(setTimeout(function () { puff(r, false); }, i * 300)); }
+    var todo = rooms.filter(function (r) { return !r.classList.contains("puffed"); });
+    if (!todo.length) { return; }
+    if (instant || still) { todo.forEach(function (r) { puff(r, true, true); }); tally(); return; }
+    allBtn.disabled = true;
+    todo.forEach(function (r, i) {
+      timers.push(setTimeout(function () {
+        puff(r, false, true);
+        if (i === todo.length - 1) { allBtn.disabled = false; tally(); }
+      }, i * 300));
     });
   }
   rooms.forEach(function (r) {
-    r.addEventListener("click", function () { puff(r, false); });
-    r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); puff(r, false); } });
+    hint(r);
+    r.addEventListener("click", function () { puff(r, false, false); });
+    r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); puff(r, false, false); } });
   });
-  document.getElementById("alarm-all").addEventListener("click", function () { all(false); });
+  allBtn.addEventListener("click", function () { all(false); });
   document.getElementById("alarm-reset").addEventListener("click", reset);
   fewer.addEventListener("change", setOff);
-  var rows = Array.prototype.slice.call(document.querySelectorAll(".alarm-map tbody tr"));
-  function pick(tr) {
-    var key = tr.getAttribute("data-hl"), was = tr.classList.contains("on");
-    rows.forEach(function (t) { t.classList.remove("on"); });
-    box.className = "alarm";
-    if (was || key === "all") { return; }
-    if (key === "caught" || key === "missed") { all(true); }
-    tr.classList.add("on");
-    box.classList.add("hl-" + key);
-  }
-  rows.forEach(function (tr) {
-    tr.addEventListener("click", function () { pick(tr); });
-    tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(tr); } });
+  Array.prototype.forEach.call(document.querySelectorAll(".alarm-map .rowbtn"), function (b) {
+    b.addEventListener("click", function () {
+      var tr = b.closest("tr"), key = tr.getAttribute("data-hl"), was = tr.classList.contains("on");
+      clearRows();
+      if (was) { return; }
+      all(true);
+      tr.classList.add("on");
+      b.setAttribute("aria-pressed", "true");
+      box.classList.add("hl-" + key);
+    });
   });
+  setOff();
 })();
 </script>
 </body>
