@@ -2637,13 +2637,13 @@ from your criteria:
   var MODES = {
     none: { states: ["ok", "ok", "ok", "ok", "ok", "ok"], tag: "", sub: "SCENARIO: SOLID TESTS", title: "A solid test suite", body: "Every detector sounds. Pick a case above to see how green can still be wrong.",
       post: function () { return "ALL CAUGHT"; } },
-    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "They run the code but do not notice a change.",
+    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "A test runs this code, but its checks are too weak to notice a change.",
       post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
-    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test ever runs these rooms.",
+    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test runs these rooms, so a fault there cannot fail anything.",
       post: function () { return count("none") + " FILES NEVER RAN"; } },
-    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
+    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: some tests are switched off", body: "Skipped or left-out tests never run, so they cannot fail. Faults in those rooms go unnoticed.",
       post: function () { return count("unplugged") + " TESTS SKIPPED (IN JSON)"; } },
-    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
+    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong answer", body: "qikly counts the fault as caught, but it cannot tell whether the test expects the right answer. Tests written from your spec check that.",
       post: function () { return "ALL CAUGHT. CHECK THE SPEC"; } }
   };
   function goto(t) { insp.style.transform = t; box.classList.toggle("away", t !== HOME); }
