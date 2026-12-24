@@ -1181,6 +1181,43 @@ footer {
     color: var(--accent);
   }
 }
+/* Smoke alarm explainer (section #how-it-scores). Colours come from the page tokens. */
+.alarm { margin: 26px 0 8px; }
+.alarm svg { width: 100%; max-width: 720px; height: auto; display: block; }
+.alarm .bld { fill: var(--surface); stroke: var(--rule); stroke-width: 2; }
+.alarm .roof { fill: var(--surface-2); stroke: var(--rule); stroke-width: 2; }
+.alarm .room { cursor: pointer; transition: opacity .2s; }
+.alarm .room rect.rm { fill: var(--surface-2); stroke: var(--rule); stroke-width: 1.5; }
+.alarm .room:focus-visible rect.rm, .alarm .room:hover rect.rm { stroke: var(--accent); stroke-width: 2.5; }
+.alarm .room text { fill: var(--ink); font-family: "IBM Plex Mono", monospace; font-size: 15px; }
+.alarm .room .st { fill: var(--ink-soft); font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
+.alarm .det { fill: var(--surface); stroke: var(--ink-soft); stroke-width: 2; }
+.alarm .room.off .det { stroke-dasharray: 3 3; stroke: var(--ink-faint); fill: var(--surface-2); }
+.alarm .smoke { fill: var(--ink-faint); opacity: 0; }
+.alarm .room.puffed .smoke { opacity: .35; }
+.alarm .room.puffing .smoke { animation: alarm-puff .9s ease-out; }
+@keyframes alarm-puff { 0% { transform: scale(.2); opacity: .7; } 100% { transform: scale(1); opacity: .35; } }
+.alarm .room.caught rect.rm { stroke: var(--accent); stroke-width: 2.5; fill: var(--accent-soft); }
+.alarm .room.caught .det { fill: var(--accent); stroke: var(--accent); }
+.alarm .room.caught .st { fill: var(--ink); font-weight: 600; }
+.alarm .room.missed rect.rm { stroke: var(--warn); stroke-width: 2.5; stroke-dasharray: 6 4; }
+.alarm .room.missed .st { fill: var(--warn); font-weight: 600; }
+.alarm.hl-caught .room:not(.caught), .alarm.hl-missed .room:not(.missed),
+.alarm.hl-gap .room:not(.nodet) { opacity: .3; }
+.alarm .tools { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 14px 0 6px; }
+.alarm .tools button { font: inherit; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--rule);
+  background: var(--surface); color: var(--ink); cursor: pointer; }
+.alarm .tools button:hover, .alarm .tools button:focus-visible { border-color: var(--accent); }
+.alarm .tools label { color: var(--ink-soft); cursor: pointer; }
+.alarm .score { color: var(--ink); font-weight: 600; margin: 4px 0 0; min-height: 1.5em; }
+.alarm-map { width: 100%; border-collapse: collapse; margin: 22px 0 8px; }
+.alarm-map th, .alarm-map td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+.alarm-map th { color: var(--ink-soft); font-weight: 600; font-size: .9rem; }
+.alarm-map tbody tr { cursor: pointer; }
+.alarm-map tbody tr:hover, .alarm-map tbody tr:focus-visible, .alarm-map tbody tr.on { background: var(--accent-soft); outline: none; }
+.alarm-map code { font-family: "IBM Plex Mono", monospace; font-size: .92em; }
+@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .smoke { animation: none; } .alarm .room { transition: none; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -1305,6 +1342,44 @@ def test_label():
     <span class="chip">GitHub Actions</span>
     <span class="chip">any terminal</span>
   </p>
+
+  <section class="band" id="how-it-scores">
+    <p class="eyebrow">In plain terms</p>
+    <h2>What <code>--score</code> does, as a smoke alarm check</h2>
+    <p class="lede">Think of your code as a building and your tests as its smoke detectors. qikly is the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.</p>
+    <div class="alarm" id="alarm">
+      <svg viewBox="0 0 640 320" role="group" aria-labelledby="alarm-t alarm-d">
+        <title id="alarm-t">A building with six rooms, each a function in your code</title>
+        <desc id="alarm-d">Four rooms have a smoke detector, which stands for a test. Two rooms have none. Puffing smoke into a room shows whether a detector noticed it.</desc>
+        <path class="roof" d="M30 78 L320 14 L610 78 Z"/>
+        <rect class="bld" x="38" y="72" width="564" height="244" rx="6"/>
+        <g class="room" data-i="0" data-det="1" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in login()"><rect class="rm" x="50" y="82" width="175" height="105" rx="8"/><text x="64" y="112">login()</text><circle class="det" cx="198" cy="108" r="11"/><circle class="smoke" cx="138" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="176">click to puff smoke</text></g>
+        <g class="room" data-i="1" data-det="1" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in tax()"><rect class="rm" x="235" y="82" width="175" height="105" rx="8"/><text x="249" y="112">tax()</text><circle class="det" cx="383" cy="108" r="11"/><circle class="smoke" cx="323" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="176">click to puff smoke</text></g>
+        <g class="room nodet" data-i="2" data-det="0" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in discount()"><rect class="rm" x="420" y="82" width="175" height="105" rx="8"/><text x="434" y="112">discount()</text><circle class="smoke" cx="508" cy="144" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="176">click to puff smoke</text></g>
+        <g class="room" data-i="3" data-det="1" data-quiet="1" role="button" tabindex="0" aria-label="Puff smoke in parse()"><rect class="rm" x="50" y="197" width="175" height="105" rx="8"/><text x="64" y="227">parse()</text><circle class="det" cx="198" cy="223" r="11"/><circle class="smoke" cx="138" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="64" y="291">click to puff smoke</text></g>
+        <g class="room nodet" data-i="4" data-det="0" data-quiet="0" role="button" tabindex="0" aria-label="Puff smoke in export()"><rect class="rm" x="235" y="197" width="175" height="105" rx="8"/><text x="249" y="227">export()</text><circle class="smoke" cx="323" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="249" y="291">click to puff smoke</text></g>
+        <g class="room" data-i="5" data-det="1" data-quiet="1" role="button" tabindex="0" aria-label="Puff smoke in retry()"><rect class="rm" x="420" y="197" width="175" height="105" rx="8"/><text x="434" y="227">retry()</text><circle class="det" cx="568" cy="223" r="11"/><circle class="smoke" cx="508" cy="259" r="30" style="transform-box:fill-box;transform-origin:center"/><text class="st" x="434" y="291">click to puff smoke</text></g>
+      </svg>
+      <div class="tools">
+        <button type="button" id="alarm-all">Puff smoke in every room</button>
+        <button type="button" id="alarm-reset">Start again</button>
+        <label><input type="checkbox" id="alarm-fewer"> Leave some of your tests out</label>
+      </div>
+      <p class="score" id="alarm-score" role="status" aria-live="polite">Click a room to puff fake smoke into it.</p>
+    </div>
+    <table class="alarm-map">
+      <caption class="sr-only">How the picture maps to qikly. Select a row to highlight it in the building.</caption>
+      <thead><tr><th scope="col">In the building</th><th scope="col">In your code</th><th scope="col">Flag</th></tr></thead>
+      <tbody>
+        <tr tabindex="0" data-hl="all"><td>The inspector walks in with a floor plan</td><td>You name the code; qikly finds the tests that import it</td><td><code>--score</code></td></tr>
+        <tr tabindex="0" data-hl="all"><td>Smoke goes into a copy of the building</td><td>Faults go into a copy; your files are never changed</td><td></td></tr>
+        <tr tabindex="0" data-hl="caught"><td>A detector sounded: caught</td><td>A failing test noticed the fault</td><td></td></tr>
+        <tr tabindex="0" data-hl="missed"><td>Smoke no detector sensed: a survivor</td><td>A fault your tests did not notice, asked as a question</td><td><code>--json</code></td></tr>
+        <tr tabindex="0" data-hl="gap"><td>Install a detector where it stayed quiet</td><td>Write a test for the behaviour nothing checks</td><td><code>--scaffold</code>, <code>--tasks</code></td></tr>
+      </tbody>
+    </table>
+    <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
+  </section>
 
   <!-- The states go stale: check them with
        private_docs/research/check_upstream_reports.py (in the private repo)
@@ -2269,5 +2344,79 @@ from your criteria:
   });
 </script>
 
+<script>
+(function () {
+  var box = document.getElementById("alarm");
+  if (!box) { return; }
+  var rooms = Array.prototype.slice.call(box.querySelectorAll(".room"));
+  var score = document.getElementById("alarm-score");
+  var fewer = document.getElementById("alarm-fewer");
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var timers = [];
+  function listening(r) { return r.getAttribute("data-det") === "1" && !(fewer.checked && r.getAttribute("data-quiet") === "1"); }
+  function say(r, text) { r.querySelector(".st").textContent = text; }
+  function tally() {
+    var done = rooms.filter(function (r) { return r.classList.contains("puffed"); });
+    if (!done.length) { score.textContent = "Click a room to puff fake smoke into it."; return; }
+    var caught = done.filter(function (r) { return r.classList.contains("caught"); }).length;
+    var text = caught + " of " + done.length + " smoke puffs caught.";
+    if (done.length === rooms.length) { text += " The rooms that stayed quiet are the questions qikly would ask you."; }
+    if (fewer.checked) { text += " With some tests left out, the score is a lower bound."; }
+    score.textContent = text;
+  }
+  function paint(r) {
+    var ok = listening(r);
+    r.classList.toggle("caught", ok);
+    r.classList.toggle("missed", !ok);
+    say(r, ok ? "caught: a detector sounded" : (r.getAttribute("data-det") === "1" ? "missed: that test was left out" : "missed: no detector here"));
+  }
+  function puff(r, instant) {
+    r.classList.add("puffed");
+    if (!instant && !still) { r.classList.add("puffing"); setTimeout(function () { r.classList.remove("puffing"); }, 950); }
+    paint(r); tally();
+  }
+  function setOff() {
+    rooms.forEach(function (r) {
+      r.classList.toggle("off", fewer.checked && r.getAttribute("data-quiet") === "1");
+      if (r.classList.contains("puffed")) { paint(r); }
+    });
+    tally();
+  }
+  function reset() {
+    timers.forEach(clearTimeout); timers = [];
+    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); say(r, "click to puff smoke"); });
+    box.className = "alarm";
+    Array.prototype.forEach.call(document.querySelectorAll(".alarm-map tr.on"), function (t) { t.classList.remove("on"); });
+    tally();
+  }
+  function all(instant) {
+    rooms.forEach(function (r, i) {
+      if (r.classList.contains("puffed")) { return; }
+      if (instant || still) { puff(r, true); } else { timers.push(setTimeout(function () { puff(r, false); }, i * 300)); }
+    });
+  }
+  rooms.forEach(function (r) {
+    r.addEventListener("click", function () { puff(r, false); });
+    r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); puff(r, false); } });
+  });
+  document.getElementById("alarm-all").addEventListener("click", function () { all(false); });
+  document.getElementById("alarm-reset").addEventListener("click", reset);
+  fewer.addEventListener("change", setOff);
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".alarm-map tbody tr"));
+  function pick(tr) {
+    var key = tr.getAttribute("data-hl"), was = tr.classList.contains("on");
+    rows.forEach(function (t) { t.classList.remove("on"); });
+    box.className = "alarm";
+    if (was || key === "all") { return; }
+    if (key === "caught" || key === "missed") { all(true); }
+    tr.classList.add("on");
+    box.classList.add("hl-" + key);
+  }
+  rows.forEach(function (tr) {
+    tr.addEventListener("click", function () { pick(tr); });
+    tr.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(tr); } });
+  });
+})();
+</script>
 </body>
 </html>
