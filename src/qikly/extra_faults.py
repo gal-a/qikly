@@ -262,7 +262,7 @@ def report_lines(block, never_ran=()):
         "",
         headline(block),
         "",
-        "These came from your file, and are not part of the score above. A miss may "
+        "These came from your file, and are scored apart from the built-in faults. A miss may "
         "be a fault that changes nothing a test could see.",
         "",
     ]

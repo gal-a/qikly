@@ -849,3 +849,26 @@ def test_the_json_lists_the_counts_per_file():
 def test_the_json_has_no_files_when_nothing_was_scored():
     document = so.build({"result": {}, "command": None, "report": None}, 1, None, None, ".")
     assert document["files"] == []
+
+
+def test_an_extra_fault_outside_the_diff_does_not_stop_the_built_in_score(project):
+    fault = dict(file="src/shop/pricing.py", original="return 5", replacement="return 6", why="old")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(
+        project, *SCORE, "--changed-since", "main", "--extra-faults", "faults.jsonl", "--json"
+    )
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["status"] == "scored" and out["planted"] > 0
+    assert out["extra"]["refused"] == [[1, "does not touch a changed line"]]
+    assert not out["extra"]["missed"] and not out["extra"]["caught"]
+
+
+def test_a_diff_with_nothing_plantable_and_no_extra_fault_on_it_is_not_an_error(project):
+    pricing = project / "src/shop/pricing.py"
+    put(project, "src/shop/pricing.py", pricing.read_text() + "# a note\n")
+    fault = dict(file="src/shop/pricing.py", original="return 5", replacement="return 6", why="old")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(project, *SCORE, "--changed-since", "HEAD", "--extra-faults", "faults.jsonl")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "nothing to score" in done.stdout

@@ -2446,10 +2446,11 @@ def _do_score_suite(
                 # Every fault on the new lines: a sample would leave a pull
                 # request half asked about.
                 mutants = on_changes if exhaustive else min(on_changes, start.SCORE_CAP_MANY)
-                print(
-                    f"Planting {mutants} of {on_changes} possible faults on the "
-                    f"lines changed since {since}."
-                )
+                if on_changes:
+                    print(
+                        f"Planting {mutants} of {on_changes} possible faults on the "
+                        f"lines changed since {since}."
+                    )
             if seed is None:
                 seed = 0
         if extra:
@@ -2463,7 +2464,17 @@ def _do_score_suite(
                 record["extra"] = extra_faults.tally([], [], refused)
             for line in extra_faults.refusal_lines(refused):
                 print(line, flush=True)
-            if not theirs:
+            if not theirs and changed is not None:
+                # On a pull request a fault outside the diff is refused, not
+                # fatal: the built-in faults on the diff are still scored.
+                if not on_changes:
+                    return unchanged(
+                        f"There is nothing to score on the lines changed since "
+                        f"{since}: no built-in fault fits them, and no fault in "
+                        f"--extra-faults touches them."
+                    )
+                extra = None
+            elif not theirs:
                 message = "None of the faults in --extra-faults could be planted."
                 print(message, file=sys.stderr)
                 record["reason"] = message
