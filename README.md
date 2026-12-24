@@ -56,7 +56,7 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | **The result** | A detector sounded: caught | The fault was noticed by a failing test | |
 | | Smoke that no detector sensed: a survivor | A fault your tests did not notice, asked as a question | |
 | | A "room" where nothing could change | Some misses are equivalent changes no test could notice; qikly cannot tell which, so skip those questions | |
-| | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
+| **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
 | | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | |
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
 | **Next** | Install a detector where it was quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
