@@ -1182,6 +1182,7 @@ footer {
   }
 }
 /* Smoke alarm explainer (section #how-it-scores). Dark panel in the hero's colours. */
+@media (min-width: 980px) { .alarm { width: min(1160px, calc(100vw - 48px)); position: relative; left: 50%; transform: translateX(-50%); } }
 .alarm { margin: 26px 0 8px; padding: 20px; border: 1px solid #1e2b2c; border-radius: 20px; color: #e6efee;
   background: radial-gradient(circle, rgba(87,184,189,.10) 1.6px, transparent 1.8px) 0 0 / 26px 26px,
     radial-gradient(ellipse 45% 55% at 76% 42%, rgba(14,106,112,.32), transparent 70%),
@@ -1199,15 +1200,15 @@ footer {
 .alarm .wall { fill: #131219; stroke: #6e6390; stroke-width: 3; }
 .alarm .room { cursor: pointer; }
 .alarm .room rect.rm { fill: #1a1824; stroke: #3a3550; stroke-width: 2; transition: fill .25s, stroke .25s; }
-.alarm .room .nm { fill: #ddd6ee; font-family: "IBM Plex Mono", monospace; font-size: 14px; font-weight: 500; }
+.alarm .room .nm { fill: #ddd6ee; font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 500; }
 .alarm .room .st { fill: #b9a7d6; font-family: "IBM Plex Sans", sans-serif; font-size: 14px; font-weight: 600; }
 .alarm .ic { fill: none; stroke: #9dc7c8; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .alarm .ic .fillw { fill: rgba(242,214,117,.9); stroke: #f2d675; }
-.alarm .ic .glow { fill: rgba(217,167,67,.4); stroke: #d9a743; }
-.alarm .ic .grass { stroke: #4ade80; }
-.alarm .ic .drop { fill: #57b8bd; stroke: none; }
-.alarm .ic .dial { fill: #0f2224; }
-.alarm .ic text { fill: #c7f0ef; stroke: none; font-family: "IBM Plex Mono", monospace; font-size: 10px; text-anchor: middle; }
+.alarm .ic .glow { fill: rgba(245,158,66,.45); stroke: #f59e42; }
+.alarm .ic .heat { stroke: #f59e42; }
+.alarm .ic .coil { fill: #f59e42; stroke: #f59e42; }
+.alarm .ic .flame { fill: #f59e42; stroke: #d9a743; stroke-width: 1.5; }
+.alarm .ic .bolt { fill: #f2d675; stroke: #d9a743; stroke-width: 1.5; }
 .alarm .sd .body { fill: #e8efee; stroke: #a9b6b5; stroke-width: 1.5; }
 .alarm .sd .rim { fill: none; stroke: #c6d1d0; stroke-width: 1.2; }
 .alarm .sd .vent { fill: #9aa6a5; }
@@ -1239,28 +1240,47 @@ footer {
 .alarm .room:focus { outline: none; }
 .alarm .room:focus-visible rect.rm { stroke: #e6efee; stroke-width: 4; stroke-dasharray: none; }
 .alarm .insp { transition: transform .6s ease-in-out; pointer-events: none; }
-.alarm .insp .hat { fill: #d9a743; }
-.alarm .insp .body { fill: #57b8bd; }
-.alarm .insp .head { fill: #e6efee; stroke: #0b0f10; stroke-width: 2; }
-.alarm .insp .lens { fill: rgba(230,239,238,.15); stroke: #e6efee; stroke-width: 3; }
-.alarm .insp .handle { stroke: #e6efee; stroke-width: 4; stroke-linecap: round; }
+.alarm .insp .hat { fill: #1b1b24; stroke: #0b0f10; stroke-width: 2; }
+.alarm .insp .band { fill: #57b8bd; }
+.alarm .insp .coat { fill: #c9a66b; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
+.alarm .insp .belt { fill: #6b4f2b; }
+.alarm .insp .collar { fill: #e0c48e; stroke: #0b0f10; stroke-width: 1.5; stroke-linejoin: round; }
+.alarm .insp .skin { fill: #f0d5b8; stroke: #0b0f10; stroke-width: 2; }
+.alarm .insp .leg { fill: #2a2540; stroke: #0b0f10; stroke-width: 1.5; }
+.alarm .insp .arm { stroke: #c9a66b; stroke-width: 6; stroke-linecap: round; }
+.alarm .insp .lens { fill: rgba(230,239,238,.16); stroke: #e6efee; stroke-width: 3.5; }
+.alarm .insp .glint { fill: none; stroke: #e6efee; stroke-width: 2; stroke-linecap: round; }
+.alarm .insp .handle { stroke: #8a6f4d; stroke-width: 5; stroke-linecap: round; }
 .alarm .badge circle { fill: #e6efee; stroke: #0d1a1b; stroke-width: 2.5; transition: fill .2s; }
 .alarm .badge text { fill: #0b0f10; font-family: "IBM Plex Sans", sans-serif; font-size: 15px; font-weight: 600; }
 .alarm .lead { stroke: #98a5a3; stroke-width: 2; }
 .alarm .badge.lit circle { fill: #57b8bd; }
 .alarm .dim { opacity: .28; }
 .alarm .copy.on .ghost { stroke: #57b8bd; stroke-width: 3.5; opacity: 1; }
-.alarm .insp.on .body { fill: #a78bda; }
+.alarm .insp.on .band { fill: #a78bda; }
 .alarm .insp.on { filter: drop-shadow(0 0 5px #57b8bd); }
 .alarm .wire { fill: none; stroke: #3d4a4a; stroke-width: 4; stroke-linecap: round; }
 .alarm .pole { fill: #3d4a4a; }
 .alarm .panel-body { fill: #0f2224; stroke: #2b8f95; stroke-width: 2.5; }
 .alarm .panel.on .panel-body { stroke: #57b8bd; stroke-width: 4; }
-.alarm .p-title { fill: #6fb9bd; font-family: "IBM Plex Mono", monospace; font-size: 12px; letter-spacing: .12em; }
-.alarm .p-count { fill: #4ade80; font-family: "IBM Plex Mono", monospace; font-size: 34px; font-weight: 500; }
-.alarm .p-unit { fill: #9dc7c8; font-family: "IBM Plex Sans", sans-serif; font-size: 13px; }
-.alarm .p-row .p-name { fill: #c7f0ef; font-family: "IBM Plex Mono", monospace; font-size: 13px; }
-.alarm .p-row .p-state { fill: #6d7b79; font-family: "IBM Plex Sans", sans-serif; font-size: 13px; text-anchor: end; }
+.alarm .p-title { fill: #6fb9bd; font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .1em; }
+.alarm .p-sub { fill: #6d7b79; font-family: "IBM Plex Mono", monospace; font-size: 9px; letter-spacing: .1em; }
+.alarm .dome { fill: #3a2a12; stroke: #6d7b79; stroke-width: 2; }
+.alarm .panel.sound .dome { fill: #f59e42; stroke: #f59e42; animation: alarm-beacon .5s steps(2, start) 6; filter: drop-shadow(0 0 6px #f59e42); }
+@keyframes alarm-beacon { 50% { opacity: .35; } }
+.alarm .lcd { fill: #06120f; stroke: #1e4144; stroke-width: 2; }
+.alarm .lcd1 { fill: #4ade80; font-family: "IBM Plex Mono", monospace; font-size: 14px; font-weight: 500; }
+.alarm .lcd1.testing { fill: #f2d675; }
+.alarm .lcd1.bad { fill: #f4a4a4; }
+.alarm .lcd2 { fill: #9dc7c8; font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.alarm .gauge-bg { fill: #14292b; }
+.alarm .gauge-ok { fill: #4ade80; transition: width .4s; }
+.alarm .gauge-bad { fill: #f4a4a4; transition: width .4s; }
+.alarm .grille { stroke: #1e4144; stroke-width: 2; stroke-linecap: round; }
+.alarm .pbtn { fill: #14292b; stroke: #2b8f95; stroke-width: 1.5; }
+.alarm .pbtn-t { fill: #9dc7c8; font-family: "IBM Plex Sans", sans-serif; font-size: 9px; text-anchor: middle; letter-spacing: .06em; }
+.alarm .p-row .p-name { fill: #c7f0ef; font-family: "IBM Plex Mono", monospace; font-size: 10.5px; }
+.alarm .p-row .p-state { fill: #6d7b79; font-family: "IBM Plex Sans", sans-serif; font-size: 10.5px; letter-spacing: .04em; text-anchor: end; }
 .alarm .p-row .lamp { fill: #14292b; stroke: #1e4144; stroke-width: 1.5; }
 .alarm .p-row.caught .lamp { fill: #4ade80; stroke: #15803d; filter: drop-shadow(0 0 4px #4ade80); }
 .alarm .p-row.caught .p-state { fill: #4ade80; font-weight: 600; }
@@ -1289,7 +1309,7 @@ footer {
 .alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: #0a1112; color: #e6efee; border: 1px solid #1e4144; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
 .alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .alarm .callouts .auto { font-style: normal; font-size: .8em; color: #98a5a3; border: 1px dashed #3d4a4a; border-radius: 5px; padding: 1px 7px; }
-@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led { animation: none; } .alarm .insp { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .insp { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
 </head>
@@ -1419,38 +1439,44 @@ def test_label():
   <section class="band" id="how-it-scores">
     <p class="eyebrow">In plain terms</p>
     <h2>What <code>--score</code> does, as a smoke alarm check</h2>
-    <p class="lede">Think of your code as a house and your tests as its smoke detectors. qikly is the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.</p>
+    <p class="lede">Think of your code as a house whose functions switch on things that could start a fire, and your tests as its smoke detectors. qikly is the detective: it puffs fake smoke into one room at a time and notes which detectors stayed quiet.</p>
     <div class="alarm" id="alarm">
       <div class="stage">
-      <svg viewBox="0 0 960 440" role="group" aria-labelledby="alarm-t alarm-d">
-        <title id="alarm-t">A house with six rooms, each a function in your code</title>
-        <desc id="alarm-d">Each room is a function with a small drawing of what it does. Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
-        <rect class="ground" x="14" y="390" width="932" height="40" rx="10"/>
-<g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V270 H716"/><rect class="pole" x="823" y="386" width="10" height="4"/><rect class="panel-body" x="716" y="150" width="224" height="236" rx="12"/><text class="p-title" x="732" y="176">ALARM PANEL</text><text class="p-count" id="alarm-count" x="732" y="216">0 / 6</text><text class="p-unit" x="852" y="216">caught</text><g class="p-row" data-i="0"><circle class="lamp" cx="740" cy="254" r="6.5"/><text class="p-name" x="756" y="258">lock_door()</text><text class="p-state" x="924" y="258">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="740" cy="275" r="6.5"/><text class="p-name" x="756" y="279">lights_on()</text><text class="p-state" x="924" y="279">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="740" cy="296" r="6.5"/><text class="p-name" x="756" y="300">set_temp()</text><text class="p-state" x="924" y="300">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="740" cy="317" r="6.5"/><text class="p-name" x="756" y="321">start_oven()</text><text class="p-state" x="924" y="321">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="740" cy="338" r="6.5"/><text class="p-name" x="756" y="342">water_lawn()</text><text class="p-state" x="924" y="342">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="740" cy="359" r="6.5"/><text class="p-name" x="756" y="363">open_gate()</text><text class="p-state" x="924" y="363">--</text></g></g>
+      <svg viewBox="0 0 960 470" role="group" aria-labelledby="alarm-t alarm-d">
+        <title id="alarm-t">A house with six rooms, each a function in your code that switches on something that could start a fire</title>
+        <desc id="alarm-d">Each room is a function with a drawing of the hazard it switches on. Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
+        <rect class="ground" x="14" y="418" width="932" height="40" rx="10"/>
+<g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="196" width="196" height="50" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="218">READY</text><text class="lcd2" id="alarm-lcd2" x="740" y="236">CAUGHT 0   MISSED 0</text><rect class="gauge-bg" x="730" y="254" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="254" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="254" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="275" r="5.5"/><text class="p-name" x="750" y="278">kitchen_oven_on()</text><text class="p-state" x="926" y="278">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="292" r="5.5"/><text class="p-name" x="750" y="295">bathroom_heater_on()</text><text class="p-state" x="926" y="295">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="309" r="5.5"/><text class="p-name" x="750" y="312">bedroom_lights_on()</text><text class="p-state" x="926" y="312">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="326" r="5.5"/><text class="p-name" x="750" y="329">garage_charger_on()</text><text class="p-state" x="926" y="329">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="343" r="5.5"/><text class="p-name" x="750" y="346">patio_stove_on()</text><text class="p-state" x="926" y="346">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="360" r="5.5"/><text class="p-name" x="750" y="363">den_fireplace_on()</text><text class="p-state" x="926" y="363">--</text></g><rect class="pbtn" x="730" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="761" y="395">SILENCE</text><rect class="pbtn" x="800" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="831" y="395">RESET</text><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
           <path class="ghost" d="M104 160 L398 38 L692 160 Z"/>
-          <rect class="ghost" x="146" y="146" width="528" height="232" rx="6"/>
+          <rect class="ghost" x="146" y="146" width="528" height="272" rx="6"/>
           <text class="cap" x="412" y="28">a copy</text>
         </g>
         <path class="roof" d="M100 168 L380 56 L662 168 Z"/>
         <path class="shingle" d="M180 140 L380 78 L580 140 M240 158 L380 112 L520 158"/>
         <rect class="chimney" x="520" y="62" width="30" height="62"/>
         <text class="sign" x="380" y="150" text-anchor="middle">your code</text>
-        <rect class="wall" x="128" y="160" width="528" height="232" rx="6"/>
-        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="lock_door()"><rect class="rm" x="140" y="170" width="163" height="104" rx="9"/><text class="nm" x="154" y="196">lock_door()</text><g class="ic" transform="translate(154 208)"><rect x="4" y="0" width="24" height="40" rx="3"/><circle cx="22" cy="22" r="2.5"/><rect x="34" y="20" width="14" height="11" rx="2"/><path d="M37 20 v-4 a4 4 0 0 1 8 0 v4"/></g><circle class="ring" cx="274" cy="194" r="16"/><g class="sd" transform="translate(274 194)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="240" cy="232" r="16"/><circle cx="256" cy="224" r="13"/><circle cx="228" cy="220" r="11"/></g><text class="st" x="154" y="262"></text><g class="add"><circle cx="281" cy="234" r="11"/><path d="M276 234 h10 M281 229 v10"/></g></g>
-        <g class="room" data-i="1" data-det="1" data-quiet="0" data-weak="0" data-name="lights_on()"><rect class="rm" x="311" y="170" width="163" height="104" rx="9"/><text class="nm" x="325" y="196">lights_on()</text><g class="ic" transform="translate(325 208)"><circle class="fillw" cx="25" cy="15" r="10"/><path d="M21 27 h8 M22 31 h6"/><path d="M25 0 v-2 M10 5 l-2 -2 M40 5 l2 -2 M6 15 h-3 M44 15 h3"/></g><circle class="ring" cx="445" cy="194" r="16"/><g class="sd" transform="translate(445 194)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="411" cy="232" r="16"/><circle cx="427" cy="224" r="13"/><circle cx="399" cy="220" r="11"/></g><text class="st" x="325" y="262"></text><g class="add"><circle cx="452" cy="234" r="11"/><path d="M447 234 h10 M452 229 v10"/></g></g>
-        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="set_temp()"><rect class="rm" x="482" y="170" width="163" height="104" rx="9"/><text class="nm" x="496" y="196">set_temp()</text><g class="ic" transform="translate(496 208)"><rect x="6" y="2" width="38" height="36" rx="7"/><circle class="dial" cx="25" cy="20" r="12"/><text x="25" y="24">21&#176;</text></g><circle class="ring" cx="616" cy="194" r="16"/><g class="sd" transform="translate(616 194)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="582" cy="232" r="16"/><circle cx="598" cy="224" r="13"/><circle cx="570" cy="220" r="11"/></g><text class="st" x="496" y="262"></text><g class="add"><circle cx="623" cy="234" r="11"/><path d="M618 234 h10 M623 229 v10"/></g></g>
-        <g class="room" data-i="3" data-det="1" data-quiet="1" data-weak="0" data-name="start_oven()"><rect class="rm" x="140" y="280" width="163" height="104" rx="9"/><text class="nm" x="154" y="306">start_oven()</text><g class="ic" transform="translate(154 318)"><rect x="2" y="8" width="46" height="31" rx="4"/><rect class="glow" x="9" y="19" width="32" height="15" rx="2"/><circle cx="12" cy="13" r="2"/><circle cx="25" cy="13" r="2"/><circle cx="38" cy="13" r="2"/></g><circle class="ring" cx="274" cy="304" r="16"/><g class="sd" transform="translate(274 304)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="240" cy="342" r="16"/><circle cx="256" cy="334" r="13"/><circle cx="228" cy="330" r="11"/></g><text class="st" x="154" y="372"></text><g class="add"><circle cx="281" cy="344" r="11"/><path d="M276 344 h10 M281 339 v10"/></g></g>
-        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="water_lawn()"><rect class="rm" x="311" y="280" width="163" height="104" rx="9"/><text class="nm" x="325" y="306">water_lawn()</text><g class="ic" transform="translate(325 318)"><path d="M25 38 V25"/><circle cx="25" cy="22" r="3"/><path d="M25 22 q10 -16 21 0 M25 22 q-10 -16 -21 0"/><circle class="drop" cx="14" cy="9" r="2"/><circle class="drop" cx="36" cy="9" r="2"/><circle class="drop" cx="25" cy="4" r="2"/><path class="grass" d="M2 38 l3 -9 l3 9 M12 38 l3 -7 l3 7 M34 38 l3 -7 l3 7 M43 38 l3 -9 l3 9"/></g><circle class="nodet-spot" cx="445" cy="304" r="14"/><text class="nodet-q" x="445" y="309">?</text><g class="puff"><circle cx="411" cy="342" r="16"/><circle cx="427" cy="334" r="13"/><circle cx="399" cy="330" r="11"/></g><text class="st" x="325" y="372"></text><g class="add"><circle cx="452" cy="344" r="11"/><path d="M447 344 h10 M452 339 v10"/></g></g>
-        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="open_gate()"><rect class="rm" x="482" y="280" width="163" height="104" rx="9"/><text class="nm" x="496" y="306">open_gate()</text><g class="ic" transform="translate(496 318)"><rect x="2" y="2" width="6" height="36" rx="1"/><rect x="42" y="2" width="6" height="36" rx="1"/><path d="M8 9 L30 3 M8 19 L30 13 M8 29 L30 23 M42 10 H34 M42 20 H34 M42 30 H34"/></g><circle class="ring" cx="616" cy="304" r="16"/><g class="sd" transform="translate(616 304)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="582" cy="342" r="16"/><circle cx="598" cy="334" r="13"/><circle cx="570" cy="330" r="11"/></g><text class="st" x="496" y="372"></text><g class="add"><circle cx="623" cy="344" r="11"/><path d="M618 344 h10 M623 339 v10"/></g></g>
-        <g class="insp" id="alarm-insp" style="transform: translate(66px, 352px)" aria-hidden="true">
-          <circle class="head" cx="0" cy="-30" r="10"/>
-          <path class="hat" d="M-12 -34 Q0 -50 12 -34 Z"/>
-          <rect class="body" x="-11" y="-19" width="22" height="30" rx="7"/>
-          <circle class="lens" cx="22" cy="-6" r="9"/><path class="handle" d="M28 0 L38 11"/>
+        <rect class="wall" x="128" y="160" width="528" height="258" rx="6"/>
+        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="kitchen_oven_on()"><rect class="rm" x="140" y="170" width="163" height="116" rx="9"/><text class="nm" x="154" y="218">kitchen_oven_on()</text><g class="ic" transform="translate(154 228) scale(.82)"><rect x="2" y="12" width="46" height="27" rx="4"/><rect class="glow" x="9" y="21" width="32" height="13" rx="2"/><circle cx="12" cy="16" r="1.8"/><circle cx="25" cy="16" r="1.8"/><circle cx="38" cy="16" r="1.8"/><path class="heat" d="M14 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M36 8 q-3 -3 0 -6"/></g><circle class="ring" cx="279" cy="190" r="15"/><g class="sd" transform="translate(279 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="252" cy="248" r="16"/><circle cx="266" cy="240" r="13"/><circle cx="240" cy="236" r="11"/></g><text class="st" x="154" y="277"></text><g class="add"><circle cx="281" cy="248" r="11"/><path d="M276 248 h10 M281 243 v10"/></g></g>
+        <g class="room" data-i="1" data-det="1" data-quiet="0" data-weak="1" data-name="bathroom_heater_on()"><rect class="rm" x="311" y="170" width="163" height="116" rx="9"/><text class="nm" x="325" y="218">bathroom_heater_on()</text><g class="ic" transform="translate(325 228) scale(.82)"><rect x="2" y="12" width="46" height="26" rx="4"/><path d="M9 18 H41 M9 32 H41"/><rect class="coil" x="9" y="23" width="32" height="4" rx="2"/><path class="heat" d="M15 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M35 8 q-3 -3 0 -6"/></g><circle class="ring" cx="450" cy="190" r="15"/><g class="sd" transform="translate(450 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="423" cy="248" r="16"/><circle cx="437" cy="240" r="13"/><circle cx="411" cy="236" r="11"/></g><text class="st" x="325" y="277"></text><g class="add"><circle cx="452" cy="248" r="11"/><path d="M447 248 h10 M452 243 v10"/></g></g>
+        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="0" data-name="bedroom_lights_on()"><rect class="rm" x="482" y="170" width="163" height="116" rx="9"/><text class="nm" x="496" y="218">bedroom_lights_on()</text><g class="ic" transform="translate(496 228) scale(.82)"><path class="glow" d="M13 3 H37 L43 21 H7 Z"/><path d="M25 21 V33"/><rect x="15" y="33" width="20" height="6" rx="2"/><path class="heat" d="M3 11 l-3 -3 M47 11 l3 -3 M25 0 v-2"/></g><circle class="ring" cx="621" cy="190" r="15"/><g class="sd" transform="translate(621 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="594" cy="248" r="16"/><circle cx="608" cy="240" r="13"/><circle cx="582" cy="236" r="11"/></g><text class="st" x="496" y="277"></text><g class="add"><circle cx="623" cy="248" r="11"/><path d="M618 248 h10 M623 243 v10"/></g></g>
+        <g class="room" data-i="3" data-det="1" data-quiet="1" data-weak="0" data-name="garage_charger_on()"><rect class="rm" x="140" y="292" width="163" height="116" rx="9"/><text class="nm" x="154" y="340">garage_charger_on()</text><g class="ic" transform="translate(154 350) scale(.82)"><rect x="2" y="12" width="34" height="26" rx="4"/><path d="M8 12 v-4 h6 v4 M24 12 v-4 h6 v4"/><path class="bolt" d="M20 16 L12 27 H19 L16 35 L26 23 H19 Z"/><path d="M36 25 H42 M42 20 v10 M47 21 v8"/></g><circle class="ring" cx="279" cy="312" r="15"/><g class="sd" transform="translate(279 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="252" cy="370" r="16"/><circle cx="266" cy="362" r="13"/><circle cx="240" cy="358" r="11"/></g><text class="st" x="154" y="399"></text><g class="add"><circle cx="281" cy="370" r="11"/><path d="M276 370 h10 M281 365 v10"/></g></g>
+        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="patio_stove_on()"><rect class="rm" x="311" y="292" width="163" height="116" rx="9"/><text class="nm" x="325" y="340">patio_stove_on()</text><g class="ic" transform="translate(325 350) scale(.82)"><path d="M4 20 H46 Q44 35 25 35 Q6 35 4 20 Z"/><path d="M14 35 L10 40 M36 35 L40 40"/><path class="flame" d="M14 18 q-4 -6 0 -10 q2 4 4 3 q-1 4 -4 7 Z M26 18 q-4 -7 0 -12 q3 5 5 4 q-1 5 -5 8 Z M36 18 q-3 -5 0 -8 q2 3 3 3 q0 3 -3 5 Z"/></g><circle class="nodet-spot" cx="450" cy="312" r="13"/><text class="nodet-q" x="450" y="317">?</text><g class="puff"><circle cx="423" cy="370" r="16"/><circle cx="437" cy="362" r="13"/><circle cx="411" cy="358" r="11"/></g><text class="st" x="325" y="399"></text><g class="add"><circle cx="452" cy="370" r="11"/><path d="M447 370 h10 M452 365 v10"/></g></g>
+        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="den_fireplace_on()"><rect class="rm" x="482" y="292" width="163" height="116" rx="9"/><text class="nm" x="496" y="340">den_fireplace_on()</text><g class="ic" transform="translate(496 350) scale(.82)"><path d="M4 38 V17 Q4 4 25 4 Q46 4 46 17 V38 Z"/><path d="M0 39 H50"/><path class="flame" d="M14 36 q-5 -10 3 -18 q1 6 5 6 q0 -6 5 -10 q3 8 8 11 q4 3 -1 11 Z"/></g><circle class="ring" cx="621" cy="312" r="15"/><g class="sd" transform="translate(621 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/></g><g class="puff"><circle cx="594" cy="370" r="16"/><circle cx="608" cy="362" r="13"/><circle cx="582" cy="358" r="11"/></g><text class="st" x="496" y="399"></text><g class="add"><circle cx="623" cy="370" r="11"/><path d="M618 370 h10 M623 365 v10"/></g></g>
+        <g class="insp" id="alarm-insp" style="transform: translate(66px, 386px)" aria-hidden="true">
+          <rect class="leg" x="-9" y="16" width="7" height="14" rx="2"/><rect class="leg" x="2" y="16" width="7" height="14" rx="2"/>
+          <path class="coat" d="M-14 -16 L14 -16 L17 18 L-17 18 Z"/>
+          <rect class="belt" x="-15" y="2" width="30" height="4"/>
+          <path class="collar" d="M-10 -17 L0 -4 L-12 -9 Z M10 -17 L0 -4 L12 -9 Z"/>
+          <circle class="skin" cx="0" cy="-27" r="9"/>
+          <path class="hat" d="M-18 -32 Q0 -27 18 -32 Q0 -38 -18 -32 Z"/>
+          <path class="hat" d="M-9 -33 Q-9 -47 0 -47 Q9 -47 9 -33 Z"/>
+          <path class="band" d="M-9 -36 H9 V-33 H-9 Z"/>
+          <path class="arm" d="M10 -10 L26 -14"/>
+          <circle class="lens" cx="36" cy="-16" r="11"/><path class="glint" d="M30 -20 q3 -4 7 -4"/><path class="handle" d="M44 -8 L53 3"/>
         </g>
-        <text class="cap" x="66" y="414" text-anchor="middle">qikly</text>
-        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 278 L66 300"/><circle cx="66" cy="278" r="14"/><text x="66" y="283" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M702 92 L646 140"/><circle cx="702" cy="92" r="14"/><text x="702" y="97" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M100 212 L142 212"/><circle cx="100" cy="212" r="14"/><text x="100" y="217" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M692 212 L650 212"/><circle cx="692" cy="212" r="14"/><text x="692" y="217" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M396 424 L396 394"/><circle cx="396" cy="424" r="14"/><text x="396" y="429" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M926 124 L906 152"/><circle cx="926" cy="124" r="14"/><text x="926" y="129" text-anchor="middle">6</text></g>
+        <text class="cap" x="66" y="446" text-anchor="middle">qikly</text>
+        <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M702 92 L646 140"/><circle cx="702" cy="92" r="14"/><text x="702" y="97" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M100 228 L142 228"/><circle cx="100" cy="228" r="14"/><text x="100" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M926 124 L906 152"/><circle cx="926" cy="124" r="14"/><text x="926" y="129" text-anchor="middle">6</text></g>
       </svg>
       </div>
       <div class="tools" hidden>
@@ -1460,7 +1486,7 @@ def test_label():
       </div>
       <p class="score" id="alarm-score" role="status" aria-live="polite"></p>
       <ol class="callouts" role="list" aria-label="What each numbered step means">
-        <li tabindex="0" data-n="1"><b>The inspector walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
+        <li tabindex="0" data-n="1"><b>The detective walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
         <li tabindex="0" data-n="2"><b>Smoke goes into a copy of the house</b><span>Faults go into a copy; your files are never changed.</span><span class="fl"><i class="auto">automatic</i></span></li>
         <li tabindex="0" data-n="3"><b>A detector sounded: caught</b><span>A failing test noticed the fault.</span><span class="fl"><i class="auto">automatic</i></span></li>
         <li tabindex="0" data-n="4"><b>Smoke no detector sensed: a survivor</b><span>A fault your tests did not notice, asked as a question.</span><span class="fl"><code>--json</code></span></li>
@@ -2442,7 +2468,10 @@ from your criteria:
   var insp = document.getElementById("alarm-insp");
   var copy = document.getElementById("alarm-copy");
   var panel = document.getElementById("alarm-panel");
-  var pcount = document.getElementById("alarm-count");
+  var lcd1 = document.getElementById("alarm-lcd1");
+  var lcd2 = document.getElementById("alarm-lcd2");
+  var gOk = document.getElementById("alarm-g-ok");
+  var gBad = document.getElementById("alarm-g-bad");
   var prow = {};
   Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
   function pset(r, state, text) {
@@ -2457,14 +2486,14 @@ from your criteria:
   var badges = Array.prototype.slice.call(box.querySelectorAll(".badge"));
   var items = Array.prototype.slice.call(box.querySelectorAll(".callouts li"));
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var HOME = "translate(66px, 352px)";
+  var HOME = "translate(66px, 386px)";
   var timers = [];
   var running = false;
   box.querySelector(".tools").hidden = false;
   function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function pos(r) {
     var i = +r.getAttribute("data-i");
-    return "translate(" + (172 + (i % 3) * 171) + "px, " + (258 + Math.floor(i / 3) * 110) + "px)";
+    return "translate(" + (200 + (i % 3) * 171) + "px, " + (244 + Math.floor(i / 3) * 122) + "px)";
   }
   function listening(r) {
     return r.getAttribute("data-det") === "1" && r.getAttribute("data-weak") !== "1" &&
@@ -2479,7 +2508,8 @@ from your criteria:
     var ok = listening(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
-    pset(r, ok ? "caught" : "missed", ok ? "caught" : "missed");
+    pset(r, ok ? "caught" : "missed", ok ? "CAUGHT" : "MISSED");
+    if (ok) { panel.classList.remove("sound"); void panel.getBoundingClientRect(); panel.classList.add("sound"); }
     if (ok) { say(r, "\u2713 caught", "caught, a detector sounded"); }
     else if (r.getAttribute("data-det") !== "1") { say(r, "\u2717 no test", "missed, no detector here"); }
     else if (r.getAttribute("data-weak") === "1") { say(r, "\u2717 not noticed", "missed, a detector is here but did not notice"); }
@@ -2492,7 +2522,15 @@ from your criteria:
   }
   function tally(final) {
     var c = counts();
-    pcount.textContent = c.caught + " / " + rooms.length;
+    lcd2.textContent = "CAUGHT " + c.caught + "   MISSED " + (c.done - c.caught);
+    var full = 196;
+    gOk.setAttribute("width", Math.round(full * c.caught / rooms.length));
+    gBad.setAttribute("x", 730 + Math.round(full * c.caught / rooms.length));
+    gBad.setAttribute("width", Math.round(full * (c.done - c.caught) / rooms.length));
+    if (!running) {
+      lcd1.setAttribute("class", "lcd1" + (c.done && c.caught < c.done ? " bad" : ""));
+      lcd1.textContent = !c.done ? "READY" : (c.done === rooms.length ? "TEST DONE" : "PARTIAL TEST");
+    }
     if (!c.done) { score.textContent = "Run the inspection, or click a room to puff smoke into it."; return; }
     var text = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught.";
     if (final && c.done === rooms.length) { text += " The rooms that stayed quiet are the questions qikly would ask you."; }
@@ -2503,7 +2541,9 @@ from your criteria:
     insp.style.transform = pos(r);
     var wait = still ? 0 : 650;
     later(function () {
-      pset(r, "testing", "testing");
+      pset(r, "testing", "TESTING");
+      lcd1.setAttribute("class", "lcd1 testing");
+      lcd1.textContent = "TESTING ZONE " + (+r.getAttribute("data-i") + 1);
       if (!still) { r.classList.remove("puffing"); void r.getBoundingClientRect(); r.classList.add("puffing"); }
       later(function () { r.classList.add("puffed"); paint(r); if (done) { done(); } }, still ? 0 : 750);
     }, wait);
@@ -2531,6 +2571,7 @@ from your criteria:
     running = false; runBtn.removeAttribute("aria-disabled");
     if (!keepText) { runBtn.textContent = "Run the inspection"; }
     rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); pset(r, "", "--"); });
+    panel.classList.remove("sound");
     insp.style.transform = HOME;
     if (!keepText) { tally(false); }
   }
