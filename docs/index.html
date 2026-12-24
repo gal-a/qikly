@@ -2635,7 +2635,7 @@ from your criteria:
   var items = Array.prototype.slice.call(box.querySelectorAll(".callouts li"));
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var HOME = "translate(66px, 386px)";
-  var timers = [], running = false, mode = "none", pinned = 0, hover = 0, silenced = false;
+  var timers = [], running = false, mode = "none", pinned = 0, hover = 0, silenced = false, cleared = false;
   var modeInputs = Array.prototype.slice.call(box.querySelectorAll('input[name="alarm-mode"]'));
   function lockModes(on) {
     modeInputs.forEach(function (i) { i.disabled = on; });
@@ -2764,6 +2764,8 @@ from your criteria:
   function run() {
     if (running) { return; }
     reset(true);
+    modeInputs.forEach(function (i) { i.checked = false; });
+    cleared = true;
     running = true; runBtn.setAttribute("aria-disabled", "true"); lockModes(true);
     tally(false);
     var i = 0;
@@ -2784,6 +2786,8 @@ from your criteria:
   }
   function applyMode(name) {
     mode = name;
+    cleared = false;
+    modeInputs.forEach(function (i) { i.checked = i.value === name; });
     var cfg = MODES[name];
     rooms.forEach(function (r, i) {
       ["ok", "blind", "none", "unplugged", "wrong", "equiv"].forEach(function (k) { r.classList.remove("st-" + k); });
@@ -2855,7 +2859,7 @@ from your criteria:
   press(rstBtn, doReset);
   Array.prototype.forEach.call(box.querySelectorAll('input[name="alarm-mode"]'), function (inp) {
     inp.addEventListener("click", function () {
-      if (mode === inp.value) { inp.checked = false; applyMode("none"); }
+      if (!cleared && mode === inp.value) { inp.checked = false; applyMode("none"); }
     });
     inp.addEventListener("change", function () { if (inp.checked) { applyMode(inp.value); } });
   });
