@@ -2766,6 +2766,7 @@ from your criteria:
     reset(true);
     modeInputs.forEach(function (i) { i.checked = false; });
     cleared = true;
+    rooms.forEach(function (r) { r.classList.remove("affected", "flash"); });
     running = true; runBtn.setAttribute("aria-disabled", "true"); lockModes(true);
     tally(false);
     var i = 0;
