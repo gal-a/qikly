@@ -2703,12 +2703,12 @@ from your criteria:
     var ok = listening(r), st = stateOf(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
-    if (silenced && (st === "ok" || st === "wrong")) { prowSet(r, "missed", "MUTED"); say(r, "\u2717 test muted", "missed, the test was muted but the smoke is still there"); }
+    if (silenced && (st === "ok" || st === "wrong")) { prowSet(r, "missed", "MISSED"); say(r, "\u2717 test muted", "missed, the test was muted but the smoke is still there"); }
     else if (st === "ok") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, a detector sounded"); }
     else if (st === "wrong") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, but this test may expect the wrong thing"); }
     else if (st === "equiv") { prowSet(r, "missed", "MISSED"); say(r, "\u2717 maybe no change", "missed, and this change may make no difference a test could notice"); }
-    else if (st === "none") { prowSet(r, "missed", "NO TEST"); say(r, "\u2717 no test", "missed, no test runs this code"); }
-    else if (st === "unplugged") { prowSet(r, "missed", "TEST OFF"); say(r, "\u2717 test off", "missed, the test is switched off"); }
+    else if (st === "none") { prowSet(r, "missed", "MISSED"); say(r, "\u2717 no test", "missed, no test runs this code"); }
+    else if (st === "unplugged") { prowSet(r, "missed", "MISSED"); say(r, "\u2717 test off", "missed, the test is switched off"); }
     else { prowSet(r, "missed", "MISSED"); say(r, "\u2717 not noticed", "missed, a test runs this code but did not notice"); }
     if (ok && !silenced) { panel.classList.remove("sound"); void panel.getBoundingClientRect(); panel.classList.add("sound"); }
   }
@@ -2738,7 +2738,7 @@ from your criteria:
     if (!running) {
       lcd1.setAttribute("class", "lcd1" + (c.caught < c.done ? " bad" : ""));
       lcd1.textContent = c.done === rooms.length ? "TEST DONE" : "PARTIAL TEST";
-      if (c.done === rooms.length) { lcd3.textContent = silenced ? "MUTED: SMOKE REMAINS" : cfg.post(); }
+      if (c.done === rooms.length) { lcd3.textContent = silenced ? "MUTED TESTS COUNT AS MISSED" : cfg.post(); }
     }
     if (c.done < rooms.length) {
       score.textContent = c.caught + " of " + c.done + " caught so far (" + c.done + " of " + rooms.length + " rooms inspected).";
@@ -2848,7 +2848,7 @@ from your criteria:
     });
     tally(counts().done === rooms.length);
     if (!quiet) {
-      if (on) { sayBubble("Silenced, not fixed", "Muting a test that would sound keeps your tests green. The smoke is still there, and qikly counts that room as missed.", true); }
+      if (on) { sayBubble("Silenced, not fixed", "Muting a test that would sound keeps your tests green. The smoke is still there, so qikly shows that room as MISSED on the panel.", true); }
       else { sayBubble(MODES[mode].title, MODES[mode].body); }
     }
   }
