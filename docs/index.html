@@ -2641,7 +2641,7 @@ from your criteria:
       post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
     missing: { states: ["ok", "none", "ok", "ok", "none", "none"], pill: "\u2713 3/3 tests passed", lcd: "TESTS: 3/3 PASSED", tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test ever runs these rooms.",
       post: function () { return count("none") + " FILES NEVER RAN"; } },
-    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4 passed, 2 skipped", lcd: "4 PASSED, 2 SKIPPED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
+    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], pill: "\u2713 4/4 tests passed", lcd: "TESTS: 4/4 PASSED", tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
       post: function () { return count("unplugged") + " TESTS SKIPPED (IN JSON)"; } },
     wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], pill: "\u2713 6/6 tests passed", lcd: "TESTS: 6/6 PASSED", tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
       post: function () { return "ALL CAUGHT. CHECK THE SPEC"; } }
