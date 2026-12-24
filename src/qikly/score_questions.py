@@ -1308,7 +1308,11 @@ def report_lines(questions, misses, advice_lines):
         f"behaviour nothing checks yet, so each is yours to answer: qikly "
         f"will not guess, because tests written from the code can only "
         f"agree with it. Some changes make no difference a test could ever "
-        f"see; skip a question with no sensible answer.",
+        f"see; skip a question with no sensible answer. If the "
+        f"documentation says what the answer is, a test written from it "
+        f"that fails on your current code points to a bug: check it by "
+        f"hand, look for an existing report, and have someone else confirm "
+        f"it before you report it.",
         "",
     ]
     lines += [line for line in advice_lines] + [""]
