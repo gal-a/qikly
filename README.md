@@ -50,7 +50,7 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | Which kinds of smoke to use | Extra kinds of planted fault: arguments, None, strings, loops | `--score-kinds` |
 | | Smoke in every room, not a sample | Plant every fault qikly can find | `--score-exhaustive` |
 | | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
-| **The test** | Smoke goes into a copy of the building | Faults go into a copy; your files are never changed | |
+| **The test** | Smoke goes into a practice copy of the house | Faults go into a copy; your files are never changed | |
 | | Detectors sound or stay quiet | Your tests run against each fault | |
 | | A detector already sounding before any smoke | A test that fails on untouched code: qikly scores nothing and exits 1 | |
 | **The result** | A detector sounded: caught | The fault was noticed by a failing test | |
@@ -61,6 +61,7 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
 | **Next** | Install a detector where it was quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
 | | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises a possible real bug, to check by hand | `--take-tests` |
+| **A second check** | A frayed cable plugged into a socket: does the breaker trip? | `--bad-inputs` edits valid inputs in small ways and lists the broken ones your code still accepts. It runs on its own, and accepting a broken input is not a bug by itself | `--bad-inputs` |
 
 <details>
 <summary>Five more rows: repeatability and sampling</summary>
