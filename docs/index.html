@@ -1234,7 +1234,7 @@ footer {
 .alarm .wrongtag circle { fill: #2a2112; stroke: #d9a743; stroke-width: 1.8; }
 .alarm .wrongtag text { fill: #f2d675; font-family: "IBM Plex Mono", monospace; font-size: 11px; font-weight: 600; text-anchor: middle; }
 .alarm .tpill-h { display: inline-block; background: #0f2a18; border: 2px solid #15803d; color: #4ade80; border-radius: 999px; padding: 4px 14px; font-family: "IBM Plex Mono", monospace; font-size: 14px; white-space: nowrap; transition: opacity .2s; }
-.alarm .tpill-h[hidden] { display: none; }
+.alarm .tpill-g.off { display: none; }
 .alarm .tpill { fill: #0f2a18; stroke: #15803d; stroke-width: 2; }
 .alarm .tpill-t { fill: #4ade80; font-family: "IBM Plex Mono", monospace; font-size: 15px; font-weight: 500; }
 .alarm .tpill-c { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 12px; letter-spacing: .04em; }
@@ -1564,6 +1564,7 @@ def test_label():
         <title id="alarm-t">A house with six rooms, each a function in your code that switches on something that could start a fire</title>
         <desc id="alarm-d">Each room is a function with a drawing of the hazard it switches on. Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
         <path class="ground" d="M14 418 H946"/>
+        <g class="tpill-g off" id="alarm-pill" aria-hidden="true"><text class="tpill-c" x="24" y="30">WHAT YOUR TEST RUN SAYS</text><rect class="tpill" x="22" y="40" width="190" height="36" rx="18"/><text class="tpill-t" id="alarm-pill-t" x="117" y="63" text-anchor="middle">✓ 6/6 tests passed</text></g>
 <g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="194" width="196" height="62" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="214">NOT INSPECTED</text><text class="lcd2" id="alarm-lcd2" x="740" y="230"></text><text class="lcd3" id="alarm-lcd3" x="740" y="245"></text><rect class="gauge-bg" x="730" y="264" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="264" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="264" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="285" r="5"/><text class="p-name" x="750" y="288">bedroom_lights_on()</text><text class="p-state" x="926" y="288">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="301" r="5"/><text class="p-name" x="750" y="304">laundry_dryer_on()</text><text class="p-state" x="926" y="304">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="317" r="5"/><text class="p-name" x="750" y="320">bathroom_heater_on()</text><text class="p-state" x="926" y="320">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="333" r="5"/><text class="p-name" x="750" y="336">kitchen_oven_on()</text><text class="p-state" x="926" y="336">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="349" r="5"/><text class="p-name" x="750" y="352">patio_stove_on()</text><text class="p-state" x="926" y="352">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="365" r="5"/><text class="p-name" x="750" y="368">garage_charger_on()</text><text class="p-state" x="926" y="368">--</text></g><g class="pbtn-g" id="alarm-silence" role="button" tabindex="0" aria-pressed="false" aria-label="Silence the beacon"><rect class="pbtn" x="730" y="383" width="68" height="18" rx="9"/><text class="pbtn-t" x="764" y="395">SILENCE</text></g><g class="pbtn-g" id="alarm-resetp" role="button" tabindex="0" aria-label="Reset the panel and start again"><rect class="pbtn" x="806" y="383" width="68" height="18" rx="9"/><text class="pbtn-t" x="840" y="395">RESET</text></g><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
           <path class="twin twin-roof" d="M772 84 L830 40 L888 84 Z"/>
@@ -1624,7 +1625,6 @@ def test_label():
       </svg>
       </div>
       <div class="tools" hidden>
-        <span class="tpill-h" id="alarm-pill" hidden>✓ 6/6 tests passed</span>
         <fieldset class="modes" id="alarm-modes"><legend>Your tests passed. What could still be wrong?</legend>
           <label><input type="radio" name="alarm-mode" value="blind"><span>Blind</span></label>
           <label><input type="radio" name="alarm-mode" value="missing"><span>Missing</span></label>
@@ -2769,8 +2769,8 @@ from your criteria:
     rooms.forEach(function (r) { r.classList.remove("muted"); });
     bT.textContent = cfg.title; bB.textContent = cfg.body; bubble.classList.remove("up");
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
-    pill.hidden = name === "none";
-    if (cfg.pill) { pill.textContent = cfg.pill; }
+    pill.classList.toggle("off", name === "none");
+    if (cfg.pill) { $("alarm-pill-t").textContent = cfg.pill; }
     reset(false);
   }
   rooms.forEach(function (r) {
