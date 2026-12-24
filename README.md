@@ -38,6 +38,46 @@ miss into a question about behaviour nothing checks. Nothing of yours is changed
 below writes tests for those gaps from acceptance criteria the coding agent never sees.
 [Watch a 10-minute walkthrough](https://www.youtube.com/watch?v=paNIbTQPkmk), with English subtitles.
 
+## What --score does, in plain terms
+
+Think of your code as a building and your tests as its smoke detectors. qikly is the
+inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
+
+| Block | In the building | In your code | Flag |
+|---|---|---|---|
+| **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it unless you name them | `--score`, `--with-tests` |
+| | Only the rooms rebuilt this week | Only the lines a change touched | `--changed-since REF` |
+| | Which kinds of smoke to use | Extra kinds of planted fault: arguments, None, strings, loops | `--score-kinds` |
+| | Smoke in every room, not a sample | Plant every fault qikly can find | `--score-exhaustive` |
+| | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
+| **The test** | Smoke goes into a copy of the building | Faults go into a copy; your files are never changed | |
+| | Detectors sound or stay quiet | Your tests run against each fault | |
+| | A detector already sounding before any smoke | A test that fails on untouched code: qikly scores nothing and exits 1 | |
+| **The result** | A detector sounded: caught | The fault was noticed by a failing test | |
+| | Smoke that no detector sensed: a survivor | A fault your tests did not notice, asked as a question | |
+| | A "room" where nothing could change | Some misses are equivalent changes no test could notice; qikly cannot tell which, so skip those questions | |
+| | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
+| | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | |
+| | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
+| **Next** | Install a detector where it was quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
+| | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises a possible real bug, to check by hand | `--take-tests` |
+
+<details>
+<summary>Five more rows: repeatability and sampling</summary>
+
+| Block | In the building | In your code | Flag |
+|---|---|---|---|
+| **Setup** | The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
+| | A smaller or larger sample | How many faults are planted (not with `--score-exhaustive`) | `--score-mutants N` |
+| | Several inspectors at once, each with a copy | How many faults run at once, each in its own copy; 1 plants one at a time | `--score-workers N` |
+| **The result** | Rooms no detector was ever wired to | Scored files your tests never ran are named in `never_ran`; faults there still count as missed | |
+| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence | |
+
+</details>
+
+The inspector checks only the kinds of change qikly plants, and a good score does not show
+the code is correct.
+
 ## Why use qikly?
 
 Tests written from the same context as the code, or from the code itself, can
