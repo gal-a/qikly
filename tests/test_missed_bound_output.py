@@ -95,3 +95,20 @@ def test_the_headline_pattern_the_mcp_reads_ignores_the_bound_line():
     assert runs._HEADLINE_RE.search(headline)
     assert not runs._HEADLINE_RE.search(f"[mod.py] {sentence}")
     assert not re.search(r"planted faults\s+missed", sentence)
+
+
+def test_the_json_carries_the_escape_rate_beside_the_bound_and_the_bound_is_one_sentence():
+    document = _document(_result(16, 14, 90))
+    rate = document["escape_rate"]
+    assert rate["planted"] == 30 and rate["missed"] == 14 and rate["possible"] == 90
+    assert rate["rate"] == 14 / 30
+    assert rate["low"] < rate["rate"] < rate["high"]
+    assert rate["sided"] == "two" and rate["method"] == "exact (hypergeometric)"
+    assert document["missed_bound"]["method"] == "exact (hypergeometric)"
+    assert document["schema"] == 1
+    # The console, report and comment still carry one sentence, never the two-sided numbers.
+    assert "two-sided" not in document["comment"] and "escape_rate" not in document["comment"]
+
+
+def test_no_escape_rate_when_there_is_no_bound():
+    assert _document(_result(16, 14, 30))["escape_rate"] is None

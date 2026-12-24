@@ -2056,7 +2056,7 @@ def missed_share(result):
     so they do not count against this. Extra faults of the user's own are not
     in the totals and play no part.
     """
-    from qikly.bounds import CONFIDENCE, upper_bound
+    from qikly.bounds import CONFIDENCE, hypergeom_upper
 
     total = result.get("total") or 0
     planted, possible = result.get("attempted"), result.get("sites")
@@ -2079,10 +2079,39 @@ def missed_share(result):
         "planted": total,
         "missed": missed,
         "possible": possible,
-        "upper": upper_bound(missed, total),
+        "upper": hypergeom_upper(missed, total, possible),
         "confidence": CONFIDENCE,
         "sided": "one",
-        "method": "exact (Clopper-Pearson)",
+        "method": "exact (hypergeometric)",
+    }
+
+
+def escape_rate(result):
+    """
+    The share of the faults qikly planted that the tests missed, with a
+    two-sided 95% interval for the share of ALL possible faults, or None when
+    `missed_share` has nothing to say (same conditions: a random sample it can
+    speak for). The interval is exact for a draw without replacement from the
+    `possible` fault sites, so it does not assume the faults are independent;
+    what it cannot cover is faults qikly does not plant, a timeout that counts
+    as caught, or a flaky test.
+    """
+    from qikly.bounds import hypergeom_interval
+
+    share = missed_share(result)
+    if not share:
+        return None
+    low, high = hypergeom_interval(share["missed"], share["planted"], share["possible"])
+    return {
+        "planted": share["planted"],
+        "missed": share["missed"],
+        "possible": share["possible"],
+        "rate": share["missed"] / share["planted"],
+        "low": low,
+        "high": high,
+        "confidence": share["confidence"],
+        "sided": "two",
+        "method": share["method"],
     }
 
 

@@ -100,9 +100,12 @@ they rest on.
 
 Zero missed faults in a sample is not zero risk. When `--score` plants a random
 sample, it says how much the tests could still miss of all the possible faults,
-for example "at most 4.9%, at 95% confidence" for 0 missed of 60. That is the
-exact upper bound for a share (Clopper and Pearson), and it holds only for faults
-of the kinds planted, drawn the same way. After you write tests for the missed
+for example "at most 3.9%, at 95% confidence" for 0 missed of 60 drawn from 180.
+That is the exact upper bound for a share, for a draw without replacement from
+the possible faults, and it holds only for faults of the kinds planted, drawn the
+same way. Timeouts and import breaks count as caught, flaky tests can move the
+count, and a change no test could notice counts as missed, which pushes the
+share up. After you write tests for the missed
 faults, score again with a new `--score-seed`, because the first sample is no
 longer a fair one.
 
