@@ -1308,6 +1308,7 @@ footer {
 .alarm .room.hot .sd .body { stroke: #57b8bd; stroke-width: 2.5; }
 .alarm .modebubble { position: relative; flex: 1 1 250px; min-width: 230px; margin-left: 10px; background: #0f2224; border: 2px solid #57b8bd; border-radius: 10px; padding: 6px 12px; }
 .alarm .modebubble::before { content: ""; position: absolute; left: -10px; top: 50%; margin-top: -8px; border: 8px solid transparent; border-left: 0; border-right: 8px solid #57b8bd; }
+.alarm .modebubble.up::before { left: 72%; top: -10px; margin-top: 0; border: 8px solid transparent; border-top: 0; border-bottom: 8px solid #57b8bd; }
 .alarm .modebubble b { display: block; color: #c7f0ef; font-size: .9rem; font-weight: 600; }
 .alarm .modebubble span { color: #9dc7c8; font-size: .85rem; }
 .alarm .modebubble.pop { animation: alarm-pop .3s ease-out; }
@@ -2758,7 +2759,7 @@ from your criteria:
     });
     silenced = false; silBtn.setAttribute("aria-pressed", "false");
     rooms.forEach(function (r) { r.classList.remove("muted"); });
-    bT.textContent = cfg.title; bB.textContent = cfg.body;
+    bT.textContent = cfg.title; bB.textContent = cfg.body; bubble.classList.remove("up");
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
     reset(false);
   }
@@ -2778,8 +2779,9 @@ from your criteria:
     el.addEventListener("click", fn);
     el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } });
   }
-  function sayBubble(title, body) {
+  function sayBubble(title, body, up) {
     bT.textContent = title; bB.textContent = body;
+    bubble.classList.toggle("up", !!up);
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
   }
   function setSilence(on, quiet) {
@@ -2793,7 +2795,7 @@ from your criteria:
     });
     tally(counts().done === rooms.length);
     if (!quiet) {
-      if (on) { sayBubble("Silenced, not fixed", "Muting a failing test turns the suite green. The smoke is still there, and qikly counts that room as missed."); }
+      if (on) { sayBubble("Silenced, not fixed", "Muting a failing test turns the suite green. The smoke is still there, and qikly counts that room as missed.", true); }
       else { sayBubble(MODES[mode].title, MODES[mode].body); }
     }
   }
@@ -2802,7 +2804,7 @@ from your criteria:
     if (running) { return; }
     setSilence(false, true);
     reset(false);
-    sayBubble("Panel re-armed", "Reset clears the results, not the faults. Run again and the same rooms stay quiet; a new seed would draw a different sample.");
+    sayBubble("Panel re-armed", "Reset clears the results, not the faults. Run again and the same rooms stay quiet; a new seed would draw a different sample.", true);
   }
   press(runBtn, run);
   press(silBtn, doSilence);
