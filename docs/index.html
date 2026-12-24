@@ -1183,7 +1183,7 @@ footer {
 }
 /* Smoke alarm explainer (section #how-it-scores). Dark panel in the hero's colours. */
 @media (min-width: 980px) { .alarm { width: min(1160px, calc(100vw - 48px)); position: relative; left: 50%; transform: translateX(-50%); } }
-.alarm { margin: 26px 0 8px; padding: 20px; border: 1px solid #1e2b2c; border-radius: 20px; color: #e6efee;
+.alarm { margin: 22px 0 8px; padding: 14px 18px 16px; border: 1px solid #1e2b2c; border-radius: 20px; color: #e6efee;
   background: radial-gradient(circle, rgba(87,184,189,.10) 1.6px, transparent 1.8px) 0 0 / 26px 26px,
     radial-gradient(ellipse 45% 55% at 76% 42%, rgba(14,106,112,.32), transparent 70%),
     radial-gradient(ellipse 40% 45% at 16% 92%, rgba(168,85,247,.20), transparent 70%),
@@ -1193,7 +1193,7 @@ footer {
 .alarm .ground { fill: #0d1a1b; stroke: #1e2b2c; stroke-width: 1.5; }
 .alarm .ghost { fill: none; stroke: #6e6390; stroke-width: 2; stroke-dasharray: 7 6; opacity: .8; }
 .alarm .cap { fill: #98a5a3; font-family: "IBM Plex Sans", sans-serif; font-size: 14px; }
-.alarm .sign { fill: #ddd6ee; font-family: "IBM Plex Mono", monospace; font-size: 17px; font-weight: 500; }
+.alarm .sign { fill: #ddd6ee; font-family: "IBM Plex Mono", monospace; font-size: 14px; font-weight: 500; }
 .alarm .roof { fill: #2a2540; stroke: #6e6390; stroke-width: 3; stroke-linejoin: round; }
 .alarm .shingle { fill: none; stroke: #a78bda; stroke-opacity: .28; stroke-width: 2; }
 .alarm .chimney { fill: #3a3354; stroke: #6e6390; stroke-width: 2; }
@@ -1243,18 +1243,25 @@ footer {
 .alarm .modes span { display: inline-block; padding: 6px 14px; border: 1px solid #3d4a4a; border-radius: 999px; color: #e6efee; }
 .alarm .modes input:checked + span { background: #57b8bd; border-color: #57b8bd; color: #0b0f10; font-weight: 600; }
 .alarm .modes input:focus-visible + span { outline: 2px solid #e6efee; outline-offset: 2px; }
-.alarm .modenote { color: #9dc7c8; margin: 8px 0 0; min-height: 3em; max-width: 70ch; }
+
 .alarm .puff circle { fill: #c3d0cf; opacity: 0; transform-box: fill-box; transform-origin: center; }
-.alarm .room.puffing .puff circle { animation: alarm-puff 1.1s ease-out forwards; }
-.alarm .room.puffing .puff circle:nth-child(2) { animation-delay: .12s; }
-.alarm .room.puffing .puff circle:nth-child(3) { animation-delay: .24s; }
+.alarm .room.puffing .puff circle { animation: alarm-puff .6s ease-out forwards; }
+.alarm .room.puffing .puff circle:nth-child(2) { animation-delay: .06s; }
+.alarm .room.puffing .puff circle:nth-child(3) { animation-delay: .12s; }
 @keyframes alarm-puff { 0% { transform: translateY(8px) scale(.3); opacity: .75; } 70% { opacity: .45; } 100% { transform: translateY(-14px) scale(1.25); opacity: 0; } }
 @keyframes alarm-ring { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 @keyframes alarm-monitor { 0%, 88% { opacity: .25; } 90%, 100% { opacity: 1; } }
+.alarm .rtag { display: none; }
+.alarm .room.affected .rtag { display: inline; }
+.alarm .rtag rect { fill: #2a2112; stroke: #d9a743; stroke-width: 1.5; }
+.alarm .rtag text { fill: #f2d675; font-family: "IBM Plex Sans", sans-serif; font-size: 9.5px; font-weight: 600; letter-spacing: .06em; }
+.alarm .room.affected rect.rm { stroke: #d9a743; }
+.alarm .room.flash { animation: alarm-flash .5s ease-out 2; }
+@keyframes alarm-flash { 50% { filter: drop-shadow(0 0 9px #d9a743); } }
 .alarm .room.caught rect.rm { fill: #0f2224; stroke: #2b8f95; }
 .alarm .room.caught .nm { fill: #c7f0ef; }
 .alarm .room.caught .sd .led { animation: none; fill: #57b8bd; opacity: 1; }
-.alarm .room.caught .ring { animation: alarm-ring .9s ease-out 2; }
+.alarm .room.caught .ring { animation: alarm-ring .6s ease-out 1; }
 .alarm .room.caught .st { fill: #4ade80; }
 .alarm .room.missed rect.rm { fill: #1f1417; stroke: #a34848; stroke-dasharray: 8 5; }
 .alarm .room.missed .st { fill: #f4a4a4; }
@@ -1265,11 +1272,11 @@ footer {
 .alarm .room:hover rect.rm { stroke: #57b8bd; }
 .alarm .room:focus { outline: none; }
 .alarm .room:focus-visible rect.rm { stroke: #e6efee; stroke-width: 4; stroke-dasharray: none; }
-.alarm .insp { transition: transform .6s ease-in-out; pointer-events: none; }
+.alarm .insp { transition: transform .25s ease-in-out; pointer-events: none; }
 .alarm .insp .helmet { fill: #e6efee; stroke: #0b0f10; stroke-width: 2; }
 .alarm .insp .stripe { fill: #57b8bd; }
 .alarm .insp .shirt { fill: #57b8bd; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
-.alarm .insp .vest { fill: #d7f23a; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
+.alarm .insp .vest { fill: #f97316; stroke: #0b0f10; stroke-width: 2; stroke-linejoin: round; }
 .alarm .insp .refl { fill: #e6efee; }
 .alarm .insp .skin { fill: #f0d5b8; stroke: #0b0f10; stroke-width: 2; }
 .alarm .insp .leg { fill: #2a2540; stroke: #0b0f10; stroke-width: 1.5; }
@@ -1284,6 +1291,13 @@ footer {
 .alarm .lead { stroke: #98a5a3; stroke-width: 2; }
 .alarm .badge.lit circle { fill: #57b8bd; }
 .alarm .dim { opacity: .28; }
+.alarm .room.hot .sd { filter: drop-shadow(0 0 6px #57b8bd); }
+.alarm .room.hot .sd .body { stroke: #57b8bd; stroke-width: 2.5; }
+.alarm .bubble-body { fill: #0f2224; stroke: #57b8bd; stroke-width: 2; }
+.alarm .bubble-t { fill: #c7f0ef; font-family: "IBM Plex Sans", sans-serif; font-size: 14px; font-weight: 600; }
+.alarm .bubble-b { fill: #9dc7c8; font-family: "IBM Plex Sans", sans-serif; font-size: 12.5px; }
+.alarm .bubble.pop { animation: alarm-pop .3s ease-out; }
+@keyframes alarm-pop { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: none; } }
 .alarm .twin { fill: #131219; stroke: #6e6390; stroke-width: 2.5; stroke-linejoin: round; }
 .alarm .twin-roof { fill: #2a2540; }
 .alarm .twin-door { fill: #1a1824; stroke: #3a3550; stroke-width: 1.5; }
@@ -1316,6 +1330,7 @@ footer {
 .alarm .lcd1.testing { fill: #f2d675; }
 .alarm .lcd1.bad { fill: #f4a4a4; }
 .alarm .lcd2 { fill: #9dc7c8; font-family: "IBM Plex Mono", monospace; font-size: 11px; }
+.alarm .lcd3 { fill: #f2d675; font-family: "IBM Plex Mono", monospace; font-size: 10px; }
 .alarm .gauge-bg { fill: #14292b; }
 .alarm .gauge-ok { fill: #4ade80; transition: width .4s; }
 .alarm .gauge-bad { fill: #f4a4a4; transition: width .4s; }
@@ -1329,29 +1344,38 @@ footer {
 .alarm .p-row.caught .p-state { fill: #4ade80; font-weight: 600; }
 .alarm .p-row.missed .lamp { fill: #f4a4a4; stroke: #a34848; }
 .alarm .p-row.missed .p-state { fill: #f4a4a4; font-weight: 600; }
+.alarm .p-row.warn .lamp { stroke: #d9a743; stroke-width: 2.5; }
+.alarm .p-row.warn .p-state { fill: #d9a743; }
+.alarm .p-row.skipped .lamp { fill: #d9a743; stroke: #d9a743; }
+.alarm .p-row.skipped .p-state { fill: #d9a743; font-weight: 600; }
+.alarm .p-row.q .lamp { stroke: #d9a743; stroke-width: 3; }
+.alarm .p-row.q .p-state { fill: #d9a743; }
 .alarm .p-row.testing .lamp { fill: #d9a743; stroke: #d9a743; animation: alarm-blink .45s steps(2, start) infinite; }
 .alarm .p-row.testing .p-state { fill: #e6efee; }
 @keyframes alarm-blink { 50% { opacity: .25; } }
-.alarm .tools { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; margin: 16px 0 6px; }
+.alarm .tools { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 10px 0 4px; }
 .alarm .tools[hidden] { display: none; }
 .alarm .tools button { font: inherit; padding: 8px 16px; border-radius: 8px; border: 1px solid #3d4a4a; background: transparent; color: #e6efee; cursor: pointer; }
 .alarm .tools button.primary { background: #57b8bd; border-color: #57b8bd; color: #0b0f10; font-weight: 600; }
 .alarm .tools button[aria-disabled="true"] { opacity: .55; cursor: default; }
 .alarm .tools button:hover:not([aria-disabled="true"]) { border-color: #57b8bd; }
 .alarm .tools button.primary:hover:not([aria-disabled="true"]) { background: #7fd0d4; border-color: #7fd0d4; }
-.alarm .tools button:focus-visible, .alarm .callouts li:focus-visible { outline: 2px solid #57b8bd; outline-offset: 2px; }
+.alarm .tools button:focus-visible, 
 .alarm .tools label { color: #98a5a3; cursor: pointer; }
-.alarm .score { color: #e6efee; font-weight: 600; margin: 4px 0 0; min-height: 1.5em; }
-.alarm .callouts { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; counter-reset: c; }
-.alarm .callouts li { position: relative; border: 1px solid #1e4144; border-radius: 12px; background: #0f2224; padding: 14px 14px 12px 50px; transition: border-color .2s, background .2s; cursor: default; }
-.alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 12px; top: 13px; width: 26px; height: 26px; border-radius: 50%; background: #e6efee; color: #0b0f10; font-weight: 600; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
+.alarm .score { color: #e6efee; font-weight: 600; margin: 2px 0 0; min-height: 1.4em; font-size: .95rem; }
+.alarm .callouts { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; counter-reset: c; }
+.alarm .callouts li { position: relative; border: 1px solid #1e4144; border-radius: 12px; background: #0f2224; padding: 10px 12px 10px 46px; transition: border-color .2s, background .2s; cursor: pointer; }
+.alarm .callouts li::before { counter-increment: c; content: counter(c); position: absolute; left: 11px; top: 10px; width: 25px; height: 25px; border-radius: 50%; background: #e6efee; color: #0b0f10; font-weight: 600; font-size: 14px; display: grid; place-items: center; transition: background .2s; }
 .alarm .callouts li.extra { border-style: dashed; }
 .alarm .callouts li.lit { border-color: #57b8bd; background: #12302f; }
+.alarm .callouts li.pin { box-shadow: 0 0 0 2px #57b8bd; }
+.alarm .cardbtn { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; display: block; width: 100%; }
+.alarm .cardbtn:focus-visible { outline: 2px solid #57b8bd; outline-offset: 4px; border-radius: 4px; }
 .alarm .callouts li.lit::before { background: #57b8bd; }
-.alarm .callouts b { display: block; color: #c7f0ef; font-weight: 600; margin-bottom: 4px; }
-.alarm .callouts span { display: block; color: #9dc7c8; font-size: .94rem; }
+.alarm .callouts b { display: block; color: #c7f0ef; font-weight: 600; margin-bottom: 2px; font-size: .95rem; }
+.alarm .callouts span { display: block; color: #9dc7c8; font-size: .88rem; line-height: 1.35; }
 .alarm .callouts code { font-family: "IBM Plex Mono", monospace; font-size: .86em; background: #0a1112; color: #e6efee; border: 1px solid #1e4144; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
-.alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.alarm .callouts .fl { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
 .alarm .callouts .auto { font-style: normal; font-size: .8em; color: #98a5a3; border: 1px dashed #3d4a4a; border-radius: 5px; padding: 1px 7px; }
 @media (prefers-reduced-motion: reduce) { .alarm .spark { animation: none; } .alarm .room.puffing .puff circle, .alarm .room.caught .ring, .alarm .p-row.testing .lamp, .alarm .sd .led, .alarm .panel.sound .dome { animation: none; } .alarm .insp { transition: none; } }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -1490,8 +1514,8 @@ def test_label():
         <title id="alarm-t">A house with six rooms, each a function in your code that switches on something that could start a fire</title>
         <desc id="alarm-d">Each room is a function with a drawing of the hazard it switches on. Five rooms have a smoke detector, which stands for a test, and one has none. A detector can still miss a particular puff of smoke. Running the inspection puffs fake smoke into each room, and the alarm panel beside the house keeps the score.</desc>
         <rect class="ground" x="14" y="418" width="932" height="40" rx="10"/>
-        <g class="tpill-g" aria-hidden="true"><text class="tpill-c" x="24" y="30">WHAT YOUR TEST RUN SAYS</text><rect class="tpill" x="22" y="40" width="190" height="36" rx="18"/><text class="tpill-t" x="117" y="63" text-anchor="middle">✓ 6/6 tests passed</text></g>
-<g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="196" width="196" height="50" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="218">READY</text><text class="lcd2" id="alarm-lcd2" x="740" y="236">CAUGHT 0   MISSED 0</text><rect class="gauge-bg" x="730" y="254" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="254" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="254" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="275" r="5.5"/><text class="p-name" x="750" y="278">bedroom_lights_on()</text><text class="p-state" x="926" y="278">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="292" r="5.5"/><text class="p-name" x="750" y="295">laundry_dryer_on()</text><text class="p-state" x="926" y="295">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="309" r="5.5"/><text class="p-name" x="750" y="312">bathroom_heater_on()</text><text class="p-state" x="926" y="312">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="326" r="5.5"/><text class="p-name" x="750" y="329">kitchen_oven_on()</text><text class="p-state" x="926" y="329">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="343" r="5.5"/><text class="p-name" x="750" y="346">patio_stove_on()</text><text class="p-state" x="926" y="346">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="360" r="5.5"/><text class="p-name" x="750" y="363">garage_charger_on()</text><text class="p-state" x="926" y="363">--</text></g><rect class="pbtn" x="730" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="761" y="395">SILENCE</text><rect class="pbtn" x="800" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="831" y="395">RESET</text><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
+        <g class="tpill-g" id="alarm-pill" aria-hidden="true"><text class="tpill-c" x="24" y="30">WHAT YOUR TEST RUN SAYS</text><rect class="tpill" x="22" y="40" width="190" height="36" rx="18"/><text class="tpill-t" x="117" y="63" text-anchor="middle">✓ 6/6 tests passed</text></g>
+<g class="panel" id="alarm-panel" aria-hidden="true"><path class="wire" d="M656 300 H690 V300 H716"/><rect class="pole" x="823" y="410" width="10" height="8"/><rect class="panel-body" x="716" y="150" width="224" height="260" rx="12"/><circle class="dome" cx="914" cy="172" r="9"/><text class="p-title" x="732" y="172">ALARM PANEL</text><text class="p-sub" x="732" y="185">SMOKE DETECTION</text><rect class="lcd" x="730" y="194" width="196" height="62" rx="5"/><text class="lcd1" id="alarm-lcd1" x="740" y="214">NOT INSPECTED</text><text class="lcd2" id="alarm-lcd2" x="740" y="230"></text><text class="lcd3" id="alarm-lcd3" x="740" y="245"></text><rect class="gauge-bg" x="730" y="264" width="196" height="7" rx="3.5"/><rect class="gauge-ok" id="alarm-g-ok" x="730" y="264" width="0" height="7" rx="3.5"/><rect class="gauge-bad" id="alarm-g-bad" x="730" y="264" width="0" height="7" rx="3.5"/><g class="p-row" data-i="0"><circle class="lamp" cx="738" cy="285" r="5"/><text class="p-name" x="750" y="288">bedroom_lights_on()</text><text class="p-state" x="926" y="288">--</text></g><g class="p-row" data-i="1"><circle class="lamp" cx="738" cy="301" r="5"/><text class="p-name" x="750" y="304">laundry_dryer_on()</text><text class="p-state" x="926" y="304">--</text></g><g class="p-row" data-i="2"><circle class="lamp" cx="738" cy="317" r="5"/><text class="p-name" x="750" y="320">bathroom_heater_on()</text><text class="p-state" x="926" y="320">--</text></g><g class="p-row" data-i="3"><circle class="lamp" cx="738" cy="333" r="5"/><text class="p-name" x="750" y="336">kitchen_oven_on()</text><text class="p-state" x="926" y="336">--</text></g><g class="p-row" data-i="4"><circle class="lamp" cx="738" cy="349" r="5"/><text class="p-name" x="750" y="352">patio_stove_on()</text><text class="p-state" x="926" y="352">--</text></g><g class="p-row" data-i="5"><circle class="lamp" cx="738" cy="365" r="5"/><text class="p-name" x="750" y="368">garage_charger_on()</text><text class="p-state" x="926" y="368">--</text></g><rect class="pbtn" x="730" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="761" y="395">SILENCE</text><rect class="pbtn" x="800" y="384" width="62" height="16" rx="8"/><text class="pbtn-t" x="831" y="395">RESET</text><path class="grille" d="M898 385 h28"/><path class="grille" d="M898 389 h28"/><path class="grille" d="M898 393 h28"/><path class="grille" d="M898 397 h28"/></g>
         <g class="copy" id="alarm-copy" aria-hidden="true">
           <path class="twin twin-roof" d="M772 84 L830 40 L888 84 Z"/>
           <rect class="twin" x="780" y="84" width="100" height="62" rx="3"/>
@@ -1499,10 +1523,11 @@ def test_label():
           <path class="twin-check" d="M800 118 l8 8 l14 -16" transform="translate(40 -2)"/>
           <text class="cap" x="830" y="30" text-anchor="middle">your code, untouched</text>
         </g>
+        <g id="alarm-house">
         <path class="roof" d="M100 168 L380 56 L662 168 Z"/>
         <path class="shingle" d="M180 140 L380 78 L580 140 M240 158 L380 112 L520 158"/>
         <rect class="chimney" x="520" y="62" width="30" height="62"/>
-        <text class="sign" x="380" y="150" text-anchor="middle">practice copy</text>
+        <text class="sign" x="380" y="150" text-anchor="middle">house simulation = a copy of your code</text>
         <g class="cable" id="alarm-cable" aria-hidden="true">
           <rect class="breaker" x="92" y="236" width="26" height="24" rx="4"/><rect class="lever" x="102" y="241" width="6" height="9" rx="1"/>
           <rect class="plate" x="104" y="196" width="24" height="30" rx="4"/><rect class="plate-h" x="112" y="204" width="3" height="7"/><rect class="plate-h" x="118" y="204" width="3" height="7"/><rect class="plate-h" x="114" y="214" width="5" height="3"/>
@@ -1512,12 +1537,13 @@ def test_label():
         </g>
         <rect class="wall" x="128" y="160" width="528" height="258" rx="6"/>
         <path class="slab" d="M128 289 H656"/>
-        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="bedroom_lights_on()"><rect class="rm" x="140" y="170" width="163" height="116" rx="9"/><text class="nm" x="154" y="218">bedroom_lights_on()</text><g class="ic" transform="translate(154 228) scale(.82)"><path class="glow" d="M13 3 H37 L43 21 H7 Z"/><path d="M25 21 V33"/><rect x="15" y="33" width="20" height="6" rx="2"/><path class="heat" d="M3 11 l-3 -3 M47 11 l3 -3 M25 0 v-2"/></g><circle class="ring" cx="279" cy="190" r="15"/><g class="sd" transform="translate(279 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="279" cy="190" r="13"/><text class="nodet-q" x="279" y="195">?</text><g class="cordg"><path class="cord2" d="M279 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="268" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="293" y="234">skipped</text><g class="wrongtag"><circle cx="259" cy="206" r="8"/><text x="259" y="210">?</text></g><g class="puff"><circle cx="252" cy="248" r="16"/><circle cx="266" cy="240" r="13"/><circle cx="240" cy="236" r="11"/></g><text class="st" x="154" y="277"></text><g class="add"><circle cx="281" cy="248" r="11"/><path d="M276 248 h10 M281 243 v10"/></g></g>
-        <g class="room" data-i="1" data-det="1" data-quiet="1" data-weak="0" data-name="laundry_dryer_on()"><rect class="rm" x="311" y="170" width="163" height="116" rx="9"/><text class="nm" x="325" y="218">laundry_dryer_on()</text><g class="ic" transform="translate(325 228) scale(.82)"><rect x="4" y="2" width="42" height="37" rx="5"/><circle cx="25" cy="23" r="12"/><circle class="glow" cx="25" cy="23" r="7"/><circle cx="12" cy="9" r="1.8"/><circle cx="19" cy="9" r="1.8"/><path class="heat" d="M33 9 h8"/></g><circle class="ring" cx="450" cy="190" r="15"/><g class="sd" transform="translate(450 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="450" cy="190" r="13"/><text class="nodet-q" x="450" y="195">?</text><g class="cordg"><path class="cord2" d="M450 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="439" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="464" y="234">skipped</text><g class="wrongtag"><circle cx="430" cy="206" r="8"/><text x="430" y="210">?</text></g><g class="puff"><circle cx="423" cy="248" r="16"/><circle cx="437" cy="240" r="13"/><circle cx="411" cy="236" r="11"/></g><text class="st" x="325" y="277"></text><g class="add"><circle cx="452" cy="248" r="11"/><path d="M447 248 h10 M452 243 v10"/></g></g>
-        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="bathroom_heater_on()"><rect class="rm" x="482" y="170" width="163" height="116" rx="9"/><text class="nm" x="496" y="218">bathroom_heater_on()</text><g class="ic" transform="translate(496 228) scale(.82)"><rect x="2" y="12" width="46" height="26" rx="4"/><path d="M9 18 H41 M9 32 H41"/><rect class="coil" x="9" y="23" width="32" height="4" rx="2"/><path class="heat" d="M15 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M35 8 q-3 -3 0 -6"/></g><circle class="ring" cx="621" cy="190" r="15"/><g class="sd" transform="translate(621 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="621" cy="190" r="13"/><text class="nodet-q" x="621" y="195">?</text><g class="cordg"><path class="cord2" d="M621 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="610" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="635" y="234">skipped</text><g class="wrongtag"><circle cx="601" cy="206" r="8"/><text x="601" y="210">?</text></g><g class="puff"><circle cx="594" cy="248" r="16"/><circle cx="608" cy="240" r="13"/><circle cx="582" cy="236" r="11"/></g><text class="st" x="496" y="277"></text><g class="add"><circle cx="623" cy="248" r="11"/><path d="M618 248 h10 M623 243 v10"/></g></g>
-        <g class="room" data-i="3" data-det="1" data-quiet="0" data-weak="0" data-name="kitchen_oven_on()"><rect class="rm" x="140" y="292" width="163" height="116" rx="9"/><text class="nm" x="154" y="340">kitchen_oven_on()</text><g class="ic" transform="translate(154 350) scale(.82)"><rect x="2" y="12" width="46" height="27" rx="4"/><rect class="glow" x="9" y="21" width="32" height="13" rx="2"/><circle cx="12" cy="16" r="1.8"/><circle cx="25" cy="16" r="1.8"/><circle cx="38" cy="16" r="1.8"/><path class="heat" d="M14 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M36 8 q-3 -3 0 -6"/></g><circle class="ring" cx="279" cy="312" r="15"/><g class="sd" transform="translate(279 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="279" cy="312" r="13"/><text class="nodet-q" x="279" y="317">?</text><g class="cordg"><path class="cord2" d="M279 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="268" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="293" y="356">skipped</text><g class="wrongtag"><circle cx="259" cy="328" r="8"/><text x="259" y="332">?</text></g><g class="puff"><circle cx="252" cy="370" r="16"/><circle cx="266" cy="362" r="13"/><circle cx="240" cy="358" r="11"/></g><text class="st" x="154" y="399"></text><g class="add"><circle cx="281" cy="370" r="11"/><path d="M276 370 h10 M281 365 v10"/></g></g>
-        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="patio_stove_on()"><rect class="rm" x="311" y="292" width="163" height="116" rx="9"/><text class="nm" x="325" y="340">patio_stove_on()</text><g class="ic" transform="translate(325 350) scale(.82)"><path d="M4 20 H46 Q44 35 25 35 Q6 35 4 20 Z"/><path d="M14 35 L10 40 M36 35 L40 40"/><path class="flame" d="M14 18 q-4 -6 0 -10 q2 4 4 3 q-1 4 -4 7 Z M26 18 q-4 -7 0 -12 q3 5 5 4 q-1 5 -5 8 Z M36 18 q-3 -5 0 -8 q2 3 3 3 q0 3 -3 5 Z"/></g><circle class="ring" cx="450" cy="312" r="15"/><g class="sd" transform="translate(450 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="450" cy="312" r="13"/><text class="nodet-q" x="450" y="317">?</text><g class="cordg"><path class="cord2" d="M450 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="439" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="464" y="356">skipped</text><g class="wrongtag"><circle cx="430" cy="328" r="8"/><text x="430" y="332">?</text></g><g class="puff"><circle cx="423" cy="370" r="16"/><circle cx="437" cy="362" r="13"/><circle cx="411" cy="358" r="11"/></g><text class="st" x="325" y="399"></text><g class="add"><circle cx="452" cy="370" r="11"/><path d="M447 370 h10 M452 365 v10"/></g></g>
-        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="garage_charger_on()"><rect class="rm" x="482" y="292" width="163" height="116" rx="9"/><text class="nm" x="496" y="340">garage_charger_on()</text><g class="ic" transform="translate(496 350) scale(.82)"><rect x="2" y="12" width="34" height="26" rx="4"/><path d="M8 12 v-4 h6 v4 M24 12 v-4 h6 v4"/><path class="bolt" d="M20 16 L12 27 H19 L16 35 L26 23 H19 Z"/><path d="M36 25 H42 M42 20 v10 M47 21 v8"/></g><circle class="ring" cx="621" cy="312" r="15"/><g class="sd" transform="translate(621 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="621" cy="312" r="13"/><text class="nodet-q" x="621" y="317">?</text><g class="cordg"><path class="cord2" d="M621 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="610" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="635" y="356">skipped</text><g class="wrongtag"><circle cx="601" cy="328" r="8"/><text x="601" y="332">?</text></g><g class="puff"><circle cx="594" cy="370" r="16"/><circle cx="608" cy="362" r="13"/><circle cx="582" cy="358" r="11"/></g><text class="st" x="496" y="399"></text><g class="add"><circle cx="623" cy="370" r="11"/><path d="M618 370 h10 M623 365 v10"/></g></g>
+        </g>
+        <g class="room" data-i="0" data-det="1" data-quiet="0" data-weak="0" data-name="bedroom_lights_on()"><rect class="rm" x="140" y="170" width="163" height="116" rx="9"/><text class="nm" x="154" y="218">bedroom_lights_on()</text><g class="ic" transform="translate(154 228) scale(.82)"><path class="glow" d="M13 3 H37 L43 21 H7 Z"/><path d="M25 21 V33"/><rect x="15" y="33" width="20" height="6" rx="2"/><path class="heat" d="M3 11 l-3 -3 M47 11 l3 -3 M25 0 v-2"/></g><circle class="ring" cx="279" cy="190" r="15"/><g class="sd" transform="translate(279 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="279" cy="190" r="13"/><text class="nodet-q" x="279" y="195">?</text><g class="cordg"><path class="cord2" d="M279 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="268" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="293" y="234">skipped</text><g class="wrongtag"><circle cx="259" cy="206" r="8"/><text x="259" y="210">?</text></g><g class="puff"><circle cx="252" cy="248" r="16"/><circle cx="266" cy="240" r="13"/><circle cx="240" cy="236" r="11"/></g><g class="rtag"><rect x="152" y="179" width="60" height="16" rx="8"/><text x="160" y="190"></text></g><text class="st" x="154" y="277"></text><g class="add"><circle cx="281" cy="248" r="11"/><path d="M276 248 h10 M281 243 v10"/></g></g>
+        <g class="room" data-i="1" data-det="1" data-quiet="1" data-weak="0" data-name="laundry_dryer_on()"><rect class="rm" x="311" y="170" width="163" height="116" rx="9"/><text class="nm" x="325" y="218">laundry_dryer_on()</text><g class="ic" transform="translate(325 228) scale(.82)"><rect x="4" y="2" width="42" height="37" rx="5"/><circle cx="25" cy="23" r="12"/><circle class="glow" cx="25" cy="23" r="7"/><circle cx="12" cy="9" r="1.8"/><circle cx="19" cy="9" r="1.8"/><path class="heat" d="M33 9 h8"/></g><circle class="ring" cx="450" cy="190" r="15"/><g class="sd" transform="translate(450 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="450" cy="190" r="13"/><text class="nodet-q" x="450" y="195">?</text><g class="cordg"><path class="cord2" d="M450 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="439" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="464" y="234">skipped</text><g class="wrongtag"><circle cx="430" cy="206" r="8"/><text x="430" y="210">?</text></g><g class="puff"><circle cx="423" cy="248" r="16"/><circle cx="437" cy="240" r="13"/><circle cx="411" cy="236" r="11"/></g><g class="rtag"><rect x="323" y="179" width="60" height="16" rx="8"/><text x="331" y="190"></text></g><text class="st" x="325" y="277"></text><g class="add"><circle cx="452" cy="248" r="11"/><path d="M447 248 h10 M452 243 v10"/></g></g>
+        <g class="room" data-i="2" data-det="1" data-quiet="0" data-weak="1" data-name="bathroom_heater_on()"><rect class="rm" x="482" y="170" width="163" height="116" rx="9"/><text class="nm" x="496" y="218">bathroom_heater_on()</text><g class="ic" transform="translate(496 228) scale(.82)"><rect x="2" y="12" width="46" height="26" rx="4"/><path d="M9 18 H41 M9 32 H41"/><rect class="coil" x="9" y="23" width="32" height="4" rx="2"/><path class="heat" d="M15 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M35 8 q-3 -3 0 -6"/></g><circle class="ring" cx="621" cy="190" r="15"/><g class="sd" transform="translate(621 190) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="621" cy="190" r="13"/><text class="nodet-q" x="621" y="195">?</text><g class="cordg"><path class="cord2" d="M621 204 c 0 8 -7 8 -7 15"/><rect class="plug" x="610" y="219" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="635" y="234">skipped</text><g class="wrongtag"><circle cx="601" cy="206" r="8"/><text x="601" y="210">?</text></g><g class="puff"><circle cx="594" cy="248" r="16"/><circle cx="608" cy="240" r="13"/><circle cx="582" cy="236" r="11"/></g><g class="rtag"><rect x="494" y="179" width="60" height="16" rx="8"/><text x="502" y="190"></text></g><text class="st" x="496" y="277"></text><g class="add"><circle cx="623" cy="248" r="11"/><path d="M618 248 h10 M623 243 v10"/></g></g>
+        <g class="room" data-i="3" data-det="1" data-quiet="0" data-weak="0" data-name="kitchen_oven_on()"><rect class="rm" x="140" y="292" width="163" height="116" rx="9"/><text class="nm" x="154" y="340">kitchen_oven_on()</text><g class="ic" transform="translate(154 350) scale(.82)"><rect x="2" y="12" width="46" height="27" rx="4"/><rect class="glow" x="9" y="21" width="32" height="13" rx="2"/><circle cx="12" cy="16" r="1.8"/><circle cx="25" cy="16" r="1.8"/><circle cx="38" cy="16" r="1.8"/><path class="heat" d="M14 8 q-3 -3 0 -6 M25 8 q-3 -3 0 -6 M36 8 q-3 -3 0 -6"/></g><circle class="ring" cx="279" cy="312" r="15"/><g class="sd" transform="translate(279 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="279" cy="312" r="13"/><text class="nodet-q" x="279" y="317">?</text><g class="cordg"><path class="cord2" d="M279 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="268" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="293" y="356">skipped</text><g class="wrongtag"><circle cx="259" cy="328" r="8"/><text x="259" y="332">?</text></g><g class="puff"><circle cx="252" cy="370" r="16"/><circle cx="266" cy="362" r="13"/><circle cx="240" cy="358" r="11"/></g><g class="rtag"><rect x="152" y="301" width="60" height="16" rx="8"/><text x="160" y="312"></text></g><text class="st" x="154" y="399"></text><g class="add"><circle cx="281" cy="370" r="11"/><path d="M276 370 h10 M281 365 v10"/></g></g>
+        <g class="room" data-i="4" data-det="0" data-quiet="0" data-weak="0" data-name="patio_stove_on()"><rect class="rm" x="311" y="292" width="163" height="116" rx="9"/><text class="nm" x="325" y="340">patio_stove_on()</text><g class="ic" transform="translate(325 350) scale(.82)"><path d="M4 20 H46 Q44 35 25 35 Q6 35 4 20 Z"/><path d="M14 35 L10 40 M36 35 L40 40"/><path class="flame" d="M14 18 q-4 -6 0 -10 q2 4 4 3 q-1 4 -4 7 Z M26 18 q-4 -7 0 -12 q3 5 5 4 q-1 5 -5 8 Z M36 18 q-3 -5 0 -8 q2 3 3 3 q0 3 -3 5 Z"/></g><circle class="ring" cx="450" cy="312" r="15"/><g class="sd" transform="translate(450 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="450" cy="312" r="13"/><text class="nodet-q" x="450" y="317">?</text><g class="cordg"><path class="cord2" d="M450 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="439" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="464" y="356">skipped</text><g class="wrongtag"><circle cx="430" cy="328" r="8"/><text x="430" y="332">?</text></g><g class="puff"><circle cx="423" cy="370" r="16"/><circle cx="437" cy="362" r="13"/><circle cx="411" cy="358" r="11"/></g><g class="rtag"><rect x="323" y="301" width="60" height="16" rx="8"/><text x="331" y="312"></text></g><text class="st" x="325" y="399"></text><g class="add"><circle cx="452" cy="370" r="11"/><path d="M447 370 h10 M452 365 v10"/></g></g>
+        <g class="room" data-i="5" data-det="1" data-quiet="1" data-weak="0" data-name="garage_charger_on()"><rect class="rm" x="482" y="292" width="163" height="116" rx="9"/><text class="nm" x="496" y="340">garage_charger_on()</text><g class="ic" transform="translate(496 350) scale(.82)"><rect x="2" y="12" width="34" height="26" rx="4"/><path d="M8 12 v-4 h6 v4 M24 12 v-4 h6 v4"/><path class="bolt" d="M20 16 L12 27 H19 L16 35 L26 23 H19 Z"/><path d="M36 25 H42 M42 20 v10 M47 21 v8"/></g><circle class="ring" cx="621" cy="312" r="15"/><g class="sd" transform="translate(621 312) scale(.88)"><circle class="body" r="15"/><circle class="rim" r="11"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(0)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(45)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(90)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(135)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(180)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(225)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(270)"/><rect class="vent" x="-1.2" y="-9.5" width="2.4" height="4.2" rx="1.2" transform="rotate(315)"/><circle class="btn" r="3.8"/><circle class="led" cx="9" cy="-9" r="2.2"/><g class="cover"><circle r="16"/><path d="M-7 1 q7 5 14 0 M-6 3 l-2 3 M0 5 v4 M6 3 l2 3"/></g></g><circle class="nodet-spot" cx="621" cy="312" r="13"/><text class="nodet-q" x="621" y="317">?</text><g class="cordg"><path class="cord2" d="M621 326 c 0 8 -7 8 -7 15"/><rect class="plug" x="610" y="341" width="7" height="6" rx="1.5"/></g><text class="skiptag" x="635" y="356">skipped</text><g class="wrongtag"><circle cx="601" cy="328" r="8"/><text x="601" y="332">?</text></g><g class="puff"><circle cx="594" cy="370" r="16"/><circle cx="608" cy="362" r="13"/><circle cx="582" cy="358" r="11"/></g><g class="rtag"><rect x="494" y="301" width="60" height="16" rx="8"/><text x="502" y="312"></text></g><text class="st" x="496" y="399"></text><g class="add"><circle cx="623" cy="370" r="11"/><path d="M618 370 h10 M623 365 v10"/></g></g>
         <g class="insp" id="alarm-insp" style="transform: translate(66px, 386px)" aria-hidden="true">
           <rect class="leg" x="-9" y="16" width="7" height="14" rx="2"/><rect class="leg" x="2" y="16" width="7" height="14" rx="2"/>
           <path class="shirt" d="M-14 -16 L14 -16 L16 18 L-16 18 Z"/>
@@ -1532,6 +1558,11 @@ def test_label():
           <rect class="can" x="56" y="-70" width="13" height="18" rx="3" transform="rotate(42 62 -56)"/><rect class="can-l" x="57" y="-64" width="11" height="6" transform="rotate(42 62 -56)"/>
         </g>
         <text class="cap" x="66" y="446" text-anchor="middle">qikly</text>
+        <g class="bubble" id="alarm-bubble" aria-hidden="true">
+          <path class="bubble-body" d="M240 12 H700 a8 8 0 0 1 8 8 V50 a8 8 0 0 1 -8 8 H306 l-12 11 l-2 -11 H248 a8 8 0 0 1 -8 -8 V20 a8 8 0 0 1 8 -8 Z"/>
+          <text class="bubble-t" id="alarm-bt" x="256" y="31"></text>
+          <text class="bubble-b" id="alarm-bb" x="256" y="49"></text>
+        </g>
         <g class="badge" data-n="1" aria-hidden="true"><path class="lead" d="M66 296 L66 336"/><circle cx="66" cy="296" r="14"/><text x="66" y="301" text-anchor="middle">1</text></g><g class="badge" data-n="2" aria-hidden="true"><path class="lead" d="M748 70 L776 74"/><circle cx="748" cy="70" r="14"/><text x="748" y="75" text-anchor="middle">2</text></g><g class="badge" data-n="3" aria-hidden="true"><path class="lead" d="M692 228 L650 228"/><circle cx="692" cy="228" r="14"/><text x="692" y="233" text-anchor="middle">3</text></g><g class="badge" data-n="4" aria-hidden="true"><path class="lead" d="M396 444 L396 412"/><circle cx="396" cy="444" r="14"/><text x="396" y="449" text-anchor="middle">4</text></g><g class="badge" data-n="5" aria-hidden="true"><path class="lead" d="M700 130 L722 152"/><circle cx="700" cy="130" r="14"/><text x="700" y="135" text-anchor="middle">5</text></g><g class="badge" data-n="6" aria-hidden="true"><path class="lead" d="M76 180 L98 206"/><circle cx="76" cy="180" r="14"/><text x="76" y="185" text-anchor="middle">6</text></g>
       </svg>
       </div>
@@ -1546,14 +1577,13 @@ def test_label():
         <button type="button" id="alarm-reset">Start again</button>
       </div>
       <p class="score" id="alarm-score" role="status" aria-live="polite"></p>
-      <p class="modenote" id="alarm-note"></p>
-      <ol class="callouts" role="list" aria-label="What each numbered step means">
-        <li tabindex="0" data-n="1"><b>The inspector walks in with a floor plan</b><span>You name the code; qikly finds the tests that import it unless you name them.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
-        <li tabindex="0" data-n="2"><b>Smoke goes into a practice copy; a detector that sounds is a catch</b><span>Faults go into a copy, so your files are never changed. A failing test that notices the fault means it is caught.</span><span class="fl"><i class="auto">automatic</i></span></li>
-        <li tabindex="0" data-n="3"><b>Smoke no detector sensed: survivor faults</b><span>Faults your tests did not notice, each asked as a question.</span><span class="fl"><code>--json</code></span></li>
-        <li tabindex="0" data-n="4"><b>Add or strengthen a test where it stayed quiet</b><span>Write a test for the behaviour nothing checks. Writing the tests needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
-        <li tabindex="0" data-n="5"><b>The panel keeps the score</b><span>The report shows on screen, as JSON, or as a PR comment. A limit can fail the run when more built-in faults survive than you allow.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
-        <li class="extra" tabindex="0" data-n="6"><b>A second check: a frayed cable</b><span>Plug a frayed cable into a socket: does the breaker trip? qikly edits valid inputs in small ways and lists the broken ones your code still accepts. Accepting one is not a bug by itself.</span><span class="fl"><code>--bad-inputs</code><i class="auto">runs on its own</i></span></li>
+      <ol class="callouts" role="list" aria-label="What each numbered step means. Select one to highlight it in the house.">
+        <li data-n="1"><button type="button" class="cardbtn" aria-pressed="false"><b>The inspector walks in</b></button><span>Name the code; qikly finds the tests that import it.</span><span class="fl"><code>--score</code><code>--with-tests</code></span></li>
+        <li data-n="2"><button type="button" class="cardbtn" aria-pressed="false"><b>Smoke goes into a copy</b></button><span>Your files are never changed. A failing test that notices the smoke means caught.</span><span class="fl"><i class="auto">automatic</i></span></li>
+        <li data-n="3"><button type="button" class="cardbtn" aria-pressed="false"><b>Survivor faults</b></button><span>Smoke no detector sensed, each asked as a question.</span><span class="fl"><code>--json</code></span></li>
+        <li data-n="4"><button type="button" class="cardbtn" aria-pressed="false"><b>Add a test where it stayed quiet</b></button><span>Write a test for what nothing checks. Needs an API key.</span><span class="fl"><code>--scaffold</code><code>--tasks</code><code>--take-tests</code></span></li>
+        <li data-n="5"><button type="button" class="cardbtn" aria-pressed="false"><b>The panel keeps the score</b></button><span>On screen, as JSON, or as a PR comment. A limit can fail the run.</span><span class="fl"><code>--json</code><code>--max-missed</code></span></li>
+        <li class="extra" data-n="6"><button type="button" class="cardbtn" aria-pressed="false"><b>A second check: a frayed cable</b></button><span>Does the breaker trip? qikly edits valid inputs and lists the broken ones your code still accepts. Not a bug by itself.</span><span class="fl"><code>--bad-inputs</code><i class="auto">runs on its own</i></span></li>
       </ol>
     </div>
     <p class="audit-note">qikly checks only the kinds of change it plants, and a good score does not show the code is correct. A survivor fault can also be a change no test could notice, so it is a question and not a verdict. <a href="https://github.com/gal-a/qikly#what---score-does-in-plain-terms" data-goatcounter-click="alarm-readme">The full table is in the README.</a></p>
@@ -2526,65 +2556,65 @@ from your criteria:
 (function () {
   var box = document.getElementById("alarm");
   if (!box) { return; }
+  function $(id) { return document.getElementById(id); }
   var rooms = Array.prototype.slice.call(box.querySelectorAll(".room"));
-  var insp = document.getElementById("alarm-insp");
-  var copy = document.getElementById("alarm-copy");
-  var panel = document.getElementById("alarm-panel");
-  var lcd1 = document.getElementById("alarm-lcd1");
-  var lcd2 = document.getElementById("alarm-lcd2");
-  var gOk = document.getElementById("alarm-g-ok");
-  var gBad = document.getElementById("alarm-g-bad");
-  var prow = {};
-  Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
-  function pset(r, state, text) {
-    var g = prow[r.getAttribute("data-i")];
-    g.classList.remove("testing", "caught", "missed");
-    if (state) { g.classList.add(state); }
-    g.querySelector(".p-state").textContent = text;
-  }
-  var score = document.getElementById("alarm-score");
-  var noteEl = document.getElementById("alarm-note");
-  var MODES = {
-    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], note: "A test runs this code but did not notice the change. Green means the checks passed, not that they would notice a change." },
-    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], note: "No test ran these rooms, so smoke there goes unnoticed. qikly names the files your tests never ran, and their faults count as missed." },
-    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], note: "Skipped tests count as passed, but they notice nothing. qikly counts pytest skips in its JSON, and does not flag a test you left out of --with-tests." },
-    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], note: "Every planted fault was caught, but planted smoke cannot show that a test expects the right thing. Tests written from your spec, the step after the score, look at that." }
-  };
-  var mode = "blind";
-  var runBtn = document.getElementById("alarm-run");
+  var insp = $("alarm-insp"), copy = $("alarm-copy"), panel = $("alarm-panel"), cable = $("alarm-cable");
+  var house = $("alarm-house"), pill = $("alarm-pill"), bubble = $("alarm-bubble");
+  var lcd1 = $("alarm-lcd1"), lcd2 = $("alarm-lcd2"), lcd3 = $("alarm-lcd3");
+  var gOk = $("alarm-g-ok"), gBad = $("alarm-g-bad");
+  var bT = $("alarm-bt"), bB = $("alarm-bb");
+  var score = $("alarm-score"), runBtn = $("alarm-run");
   var badges = Array.prototype.slice.call(box.querySelectorAll(".badge"));
   var items = Array.prototype.slice.call(box.querySelectorAll(".callouts li"));
   var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   var HOME = "translate(66px, 386px)";
-  var timers = [];
-  var running = false;
+  var timers = [], running = false, mode = "blind", pinned = 0, hover = 0;
   box.querySelector(".tools").hidden = false;
-  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
-  function pos(r) {
-    var i = +r.getAttribute("data-i");
-    return "translate(" + (196 + (i % 3) * 171) + "px, " + (244 + Math.floor(i / 3) * 122) + "px)";
+  var prow = {};
+  Array.prototype.forEach.call(panel.querySelectorAll(".p-row"), function (g) { prow[g.getAttribute("data-i")] = g; });
+  var MODES = {
+    blind: { states: ["ok", "ok", "blind", "ok", "blind", "ok"], tag: "BLIND", sub: "SCENARIO: BLIND TESTS", title: "All green, but: blind tests", body: "They run the code but do not notice a change.",
+      post: function () { return "TESTS RAN, DID NOT NOTICE"; } },
+    missing: { states: ["ok", "none", "ok", "ok", "none", "none"], tag: "NO TEST", sub: "SCENARIO: MISSING TESTS", title: "All green, but: missing tests", body: "No test ever runs these rooms.",
+      post: function () { return count("none") + " FILES NEVER RAN"; } },
+    unplugged: { states: ["ok", "unplugged", "ok", "ok", "ok", "unplugged"], tag: "SWITCHED OFF", sub: "SCENARIO: SWITCHED-OFF TESTS", title: "All green, but: switched-off tests", body: "Skipped tests pass, but they notice nothing.",
+      post: function () { return count("unplugged") + " TESTS SKIPPED (IN JSON)"; } },
+    wrong: { states: ["ok", "ok", "ok", "wrong", "ok", "ok"], tag: "EXPECTS WRONG", sub: "SCENARIO: WRONG EXPECTATION", title: "All green, but: a test expects the wrong thing", body: "It sounds, but planted smoke cannot tell what is right.",
+      post: function () { return "ALL CAUGHT. CHECK THE SPEC"; } }
+  };
+  function stateOf(r) { return r.getAttribute("data-state"); }
+  function count(st) { return rooms.filter(function (r) { return stateOf(r) === st; }).length; }
+  function listening(r) { var st = stateOf(r); return st === "ok" || st === "wrong"; }
+  var PRE = { ok: "READY", blind: "BLIND", none: "NO TEST", unplugged: "SKIPPED", wrong: "WRONG?" };
+  function prowSet(r, cls, text) {
+    var g = prow[r.getAttribute("data-i")];
+    g.classList.remove("testing", "caught", "missed", "skipped", "warn", "q");
+    if (cls) { cls.split(" ").forEach(function (c) { g.classList.add(c); }); }
+    g.querySelector(".p-state").textContent = text;
   }
-  function listening(r) {
-    var st = r.getAttribute("data-state");
-    return st === "ok" || st === "wrong";
+  function preRow(r) {
+    var st = stateOf(r);
+    prowSet(r, st === "ok" ? "" : "warn", PRE[st]);
   }
   function say(r, label, aria) {
     r.querySelector(".st").textContent = label;
     r.setAttribute("aria-label", r.getAttribute("data-name") + ": " + aria);
   }
   function hint(r) { say(r, "", "puff smoke here"); }
+  function pos(r) {
+    var i = +r.getAttribute("data-i");
+    return "translate(" + (196 + (i % 3) * 171) + "px, " + (244 + Math.floor(i / 3) * 122) + "px)";
+  }
   function paint(r) {
-    var ok = listening(r);
+    var ok = listening(r), st = stateOf(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
-    pset(r, ok ? "caught" : "missed", ok ? "CAUGHT" : "MISSED");
+    if (st === "ok") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, a detector sounded"); }
+    else if (st === "wrong") { prowSet(r, "caught q", "CAUGHT ?"); say(r, "\u2713 caught", "caught, but this test may expect the wrong thing"); }
+    else if (st === "none") { prowSet(r, "missed", "NEVER RAN"); say(r, "\u2717 no test", "missed, no test runs this code"); }
+    else if (st === "unplugged") { prowSet(r, "skipped", "SKIPPED"); say(r, "\u2717 test skipped", "missed, the test is switched off"); }
+    else { prowSet(r, "missed", "MISSED"); say(r, "\u2717 not noticed", "missed, a test runs this code but did not notice"); }
     if (ok) { panel.classList.remove("sound"); void panel.getBoundingClientRect(); panel.classList.add("sound"); }
-    var st = r.getAttribute("data-state");
-    if (st === "ok") { say(r, "\u2713 caught", "caught, a detector sounded"); }
-    else if (st === "wrong") { say(r, "\u2713 caught", "caught, but this test may expect the wrong thing"); }
-    else if (st === "none") { say(r, "\u2717 no test", "missed, no test runs this code"); }
-    else if (st === "unplugged") { say(r, "\u2717 test skipped", "missed, the test is switched off"); }
-    else { say(r, "\u2717 not noticed", "missed, a test runs this code but did not notice"); }
   }
   function counts() {
     var done = rooms.filter(function (r) { return r.classList.contains("puffed"); });
@@ -2592,32 +2622,35 @@ from your criteria:
     return { done: done.length, caught: caught };
   }
   function tally(final) {
-    var c = counts();
-    lcd2.textContent = "CAUGHT " + c.caught + "   MISSED " + (c.done - c.caught);
-    var full = 196;
+    var c = counts(), cfg = MODES[mode], full = 196;
     gOk.setAttribute("width", Math.round(full * c.caught / rooms.length));
     gBad.setAttribute("x", 730 + Math.round(full * c.caught / rooms.length));
     gBad.setAttribute("width", Math.round(full * (c.done - c.caught) / rooms.length));
-    if (!running) {
-      lcd1.setAttribute("class", "lcd1" + (c.done && c.caught < c.done ? " bad" : ""));
-      lcd1.textContent = !c.done ? "NOT INSPECTED" : (c.done === rooms.length ? "TEST DONE" : "PARTIAL TEST");
+    if (!c.done) {
+      lcd1.setAttribute("class", "lcd1"); lcd1.textContent = "NOT INSPECTED";
+      lcd2.textContent = cfg.sub; lcd3.textContent = "TESTS: 6/6 PASSED";
+      score.textContent = running ? "Inspecting..." : "Run the inspection to see what qikly would report.";
+      return;
     }
-    if (!c.done) { score.textContent = "Run the inspection, or click a room to puff smoke into it."; return; }
-    var text = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught.";
-    if (final && c.done === rooms.length) { text += " The rooms that stayed quiet are the questions qikly would ask you."; }
-    score.textContent = text;
+    lcd2.textContent = "CAUGHT " + c.caught + "   MISSED " + (c.done - c.caught);
+    if (!running) {
+      lcd1.setAttribute("class", "lcd1" + (c.caught < c.done || mode === "wrong" ? " bad" : ""));
+      lcd1.textContent = c.done === rooms.length ? "TEST DONE" : "PARTIAL TEST";
+      if (c.done === rooms.length) { lcd3.textContent = cfg.post(); }
+    }
+    score.textContent = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught." + (final && c.done === rooms.length ? " The quiet rooms are the questions qikly asks." : "");
   }
   function inspect(r, done) {
     insp.style.transform = pos(r);
-    var wait = still ? 0 : 650;
     later(function () {
-      pset(r, "testing", "TESTING");
+      prowSet(r, "testing", "TESTING");
       lcd1.setAttribute("class", "lcd1 testing");
       lcd1.textContent = "TESTING ZONE " + (+r.getAttribute("data-i") + 1);
       if (!still) { r.classList.remove("puffing"); void r.getBoundingClientRect(); r.classList.add("puffing"); }
-      later(function () { r.classList.add("puffed"); paint(r); if (done) { done(); } }, still ? 0 : 750);
-    }, wait);
+      later(function () { r.classList.add("puffed"); paint(r); tally(false); if (done) { done(); } }, still ? 0 : 300);
+    }, still ? 0 : 250);
   }
+  function later(fn, ms) { timers.push(setTimeout(fn, ms)); }
   function finish() {
     running = false; runBtn.removeAttribute("aria-disabled");
     runBtn.textContent = "Run it again";
@@ -2627,34 +2660,43 @@ from your criteria:
   function run() {
     if (running) { return; }
     reset(true);
-    score.textContent = "Inspecting...";
     running = true; runBtn.setAttribute("aria-disabled", "true");
+    tally(false);
     var i = 0;
     (function next() {
-      if (i >= rooms.length) { later(finish, still ? 0 : 400); return; }
+      if (i >= rooms.length) { later(finish, still ? 0 : 150); return; }
       var r = rooms[i++];
-      inspect(r, function () { later(next, still ? 0 : 450); });
+      inspect(r, function () { later(next, still ? 0 : 80); });
     })();
   }
   function reset(keepText) {
     timers.forEach(clearTimeout); timers = [];
     running = false; runBtn.removeAttribute("aria-disabled");
     if (!keepText) { runBtn.textContent = "Run the inspection"; }
-    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); pset(r, "", "--"); });
+    rooms.forEach(function (r) { r.classList.remove("puffed", "puffing", "caught", "missed"); hint(r); preRow(r); });
     panel.classList.remove("sound");
     insp.style.transform = HOME;
-    if (!keepText) { tally(false); }
+    tally(false);
   }
   function applyMode(name) {
     mode = name;
     var cfg = MODES[name];
     rooms.forEach(function (r, i) {
       ["ok", "blind", "none", "unplugged", "wrong"].forEach(function (k) { r.classList.remove("st-" + k); });
-      r.classList.add("st-" + cfg.states[i]);
-      r.setAttribute("data-state", cfg.states[i]);
+      var st = cfg.states[i];
+      r.classList.add("st-" + st);
+      r.setAttribute("data-state", st);
+      var aff = st !== "ok";
+      r.classList.toggle("affected", aff);
+      var g = r.querySelector(".rtag"), t = g.querySelector("text");
+      t.textContent = cfg.tag;
+      g.querySelector("rect").setAttribute("width", cfg.tag.length * 6.2 + 14);
+      r.classList.remove("flash");
+      if (aff && !still) { void r.getBoundingClientRect(); r.classList.add("flash"); }
     });
+    bT.textContent = cfg.title; bB.textContent = cfg.body;
+    if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
     reset(false);
-    noteEl.textContent = cfg.note;
   }
   rooms.forEach(function (r) {
     r.setAttribute("role", "button"); r.setAttribute("tabindex", "0");
@@ -2668,37 +2710,48 @@ from your criteria:
     r.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); one(); } });
   });
   runBtn.addEventListener("click", run);
-  document.getElementById("alarm-reset").addEventListener("click", function () { reset(false); });
+  $("alarm-reset").addEventListener("click", function () { reset(false); });
   Array.prototype.forEach.call(box.querySelectorAll('input[name="alarm-mode"]'), function (inp) {
     inp.addEventListener("change", function () { if (inp.checked) { applyMode(inp.value); } });
   });
-  var cable = document.getElementById("alarm-cable");
-  function light(n, on) {
-    badges.forEach(function (b) { b.classList.toggle("lit", on && +b.getAttribute("data-n") === n); });
-    items.forEach(function (li) { li.classList.toggle("lit", on && +li.getAttribute("data-n") === n); });
-    var focus = [];
-    if (on && n === 2) { focus = rooms.filter(function (r) { return r.classList.contains("caught"); }); }
-    if (on && (n === 3 || n === 4)) { focus = rooms.filter(function (r) { return r.classList.contains("missed"); }); }
+  function light() {
+    var n = hover || pinned;
+    var keepRooms = [], keepRoots = [], missedSet = rooms.filter(function (r) { return !listening(r); });
+    if (n === 1) { keepRooms = rooms; keepRoots = [insp, pill]; }
+    if (n === 2) { keepRooms = rooms.filter(listening); keepRoots = [house, copy]; }
+    if (n === 3) { keepRooms = missedSet; keepRoots = [panel]; }
+    if (n === 4) { keepRooms = missedSet; keepRoots = []; }
+    if (n === 5) { keepRoots = [panel]; }
+    if (n === 6) { keepRoots = [cable]; }
+    [house, copy, insp, panel, cable, pill].forEach(function (el) { el.classList.toggle("dim", n > 0 && keepRoots.indexOf(el) < 0); });
     rooms.forEach(function (r) {
-      r.classList.toggle("dim", focus.length > 0 && focus.indexOf(r) < 0);
-      var a = r.querySelector(".add");
-      a.style.opacity = on && n === 4 && r.classList.contains("missed") ? "1" : "";
+      r.classList.toggle("dim", n > 0 && keepRooms.indexOf(r) < 0);
+      r.classList.toggle("hot", n === 1 && stateOf(r) !== "none");
+      r.querySelector(".add").style.opacity = n === 4 && keepRooms.indexOf(r) >= 0 ? "1" : "";
+      prow[r.getAttribute("data-i")].style.opacity = n === 3 && missedSet.indexOf(r) < 0 ? ".3" : "";
     });
-    insp.classList.toggle("on", on && n === 1);
-    copy.classList.toggle("on", on && n === 2);
-    box.classList.toggle("hl-2", on && n === 2);
-    panel.classList.toggle("on", on && n === 5);
-    cable.classList.toggle("on", on && n === 6);
+    badges.forEach(function (b) { b.classList.toggle("lit", n > 0 && +b.getAttribute("data-n") === n); });
+    items.forEach(function (li) {
+      var k = +li.getAttribute("data-n");
+      li.classList.toggle("lit", n > 0 && k === n);
+      li.classList.toggle("pin", pinned > 0 && k === pinned);
+      li.querySelector(".cardbtn").setAttribute("aria-pressed", pinned === k ? "true" : "false");
+    });
+    insp.classList.toggle("on", n === 1);
+    copy.classList.toggle("on", n === 2);
+    box.classList.toggle("hl-2", n === 2);
+    panel.classList.toggle("on", n === 5);
+    cable.classList.toggle("on", n === 6);
   }
   function wire(el) {
     var n = +el.getAttribute("data-n");
-    el.addEventListener("mouseenter", function () { light(n, true); });
-    el.addEventListener("mouseleave", function () { light(n, false); });
-    el.addEventListener("focus", function () { light(n, true); });
-    el.addEventListener("blur", function () { light(n, false); });
+    el.addEventListener("mouseenter", function () { hover = n; light(); });
+    el.addEventListener("mouseleave", function () { hover = 0; light(); });
+    el.addEventListener("click", function () { pinned = pinned === n ? 0 : n; light(); });
   }
   items.forEach(wire);
-  badges.forEach(wire);
+  badges.forEach(function (b) { wire(b); b.style.cursor = "pointer"; });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && pinned) { pinned = 0; light(); } });
   applyMode("blind");
 })();
 </script>
