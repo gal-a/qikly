@@ -1051,8 +1051,8 @@ def _parse_args():
         "original (text found exactly once), replacement and why. They are "
         "scored apart from the built-in faults, and --max-missed does not "
         "count them. qikly calls no model for this. The replacements are code "
-        "that gets run, so read a file you did not write. Not with "
-        "--changed-since or --json.",
+        "that gets run, so read a file you did not write. With --changed-since, "
+        "the original must span a changed line. --json lists these faults under extra.",
     )
     parser.add_argument(
         "--score-exhaustive",
@@ -2155,10 +2155,6 @@ def _do_score(args: argparse.Namespace) -> int:
     if args.extra_faults is not None:
         from qikly import extra_faults
 
-        clash = "--changed-since" if args.changed_since else "--json" if args.json else None
-        if clash:
-            print(f"--extra-faults does not work with {clash} yet.", file=sys.stderr)
-            return 2
         where = args.extra_faults
         if not os.path.isabs(where):
             where = os.path.join(INVOKED_FROM, where)
@@ -2175,6 +2171,7 @@ def _do_score(args: argparse.Namespace) -> int:
     for flag, value in (
         ("--score", args.score_code),
         ("--with-tests", args.score_tests),
+        ("--extra-faults", args.extra_faults),
         ("--changed-since", args.changed_since),
     ):
         if value:
@@ -2433,7 +2430,7 @@ def _do_score_suite(
                         f"score again.",
                         1,
                     )
-            if not on_changes:
+            if not on_changes and not extra:
                 if dropped:
                     return unchanged(
                         f"There is nothing to score on the lines changed since "
@@ -2461,7 +2458,9 @@ def _do_score_suite(
             from qikly import extra_faults
 
             print("Checking the faults in --extra-faults.", flush=True)
-            theirs, refused = extra_faults.candidates(extra, target.files, INVOKED_FROM)
+            theirs, refused = extra_faults.candidates(extra, target.files, INVOKED_FROM, changed)
+            if refused:
+                record["extra"] = extra_faults.tally([], [], refused)
             for line in extra_faults.refusal_lines(refused):
                 print(line, flush=True)
             if not theirs:
@@ -2469,7 +2468,7 @@ def _do_score_suite(
                 print(message, file=sys.stderr)
                 record["reason"] = message
                 return 1
-        if not mutants:
+        if not mutants and changed is None:
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
             from qikly import start

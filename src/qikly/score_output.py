@@ -23,7 +23,14 @@ def measured(record):
     if record.get("nothing_changed"):
         return True
     result = record.get("result")
-    return bool(result and result.get("baseline") and result.get("total"))
+    if not result or not result.get("baseline"):
+        return False
+    # Extra results cannot rescue a built-in score whose every attempt failed.
+    extra = result.get("extra") or {}
+    return bool(
+        result.get("total")
+        or (not result.get("attempted") and (extra.get("caught") or extra.get("missed")))
+    )
 
 
 def over_limit(record, limit):
@@ -150,6 +157,9 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "next": (result.get("questions_advice") or []) if scored else [],
         "report": (_shown_path(record["report"], here) if record.get("report") else None),
     }
+    extra = result.get("extra") or record.get("extra")
+    if extra:
+        document["extra"] = extra
     document["comment"] = comment(document)
     return document
 
@@ -293,23 +303,27 @@ def comment(document):
         + "</sub>",
     ]
     lines = [MARKER]
+    fault = "built-in fault" if document.get("extra") else "planted fault"
     if document["status"] == "nothing_changed":
         lines += ["### qikly: nothing to score", "", _plain(document["reason"])]
     elif document["status"] == "not_scored":
         reason = str(document["reason"])[:1500].replace("```", "'''")
         lines += ["### qikly: could not score", "", "```text", reason, "```"]
+    elif not document["planted"]:
+        lines += ["### qikly: no built-in faults planted"]
     elif not document["missed"]:
+        change = "built-in fault" if document.get("extra") else "change planted"
         lines += [
-            f"### qikly: the tests noticed all {_count(document['planted'], 'planted fault')}",
+            f"### qikly: the tests noticed all {_count(document['planted'], fault)}",
             "",
-            f"Every change planted {where} made a test fail. That says "
+            f"Every {change} {where} made a test fail. That says "
             f"nothing about a rule the code does not implement.",
         ]
         lines += _sample_lines(document)
     else:
         lines += [
             f"### qikly: the tests missed {document['missed']} of "
-            f"{_count(document['planted'], 'planted fault')}",
+            f"{_count(document['planted'], fault)}",
             "",
             f"Each was a small change {where} that the tests still passed. "
             f"Some cannot be caught by any test.",
@@ -344,6 +358,10 @@ def comment(document):
             from qikly.score_questions import BUG_CHECK
 
             lines += ["", BUG_CHECK]
+    if document.get("extra"):
+        from qikly.extra_faults import headline
+
+        lines[2:2] = ["", headline(document["extra"])]
     if document["status"] == "scored":
         # Near the top: the lists below quote names the pull request chose, and a cut takes the end.
         notes = []

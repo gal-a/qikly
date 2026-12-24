@@ -26,10 +26,14 @@ qikly --score src --with-tests tests --changed-since origin/main
   bytes, list or tuple literals, f-strings or list comprehensions), and a
   `return` value replaced by `None` (a bare `return`, or one of a constant or a
   name, is left alone). A whole-module `--score` leaves this family out.
-- If no Python line under the path changed, or the changed lines hold nothing
-  qikly can change, it says so and runs no tests. When every fault on them is
+- If no Python line under the path changed, or the changed lines have no
+  eligible built-in or extra faults, qikly runs no tests. When every fault is
   marked to skip, it says how many were left out.
 - Lines you only deleted hold nothing to plant a fault in.
+- To test specific regressions alongside the built-in faults, add
+  [`--extra-faults faults.jsonl`](EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults).
+  The original text for each fault must overlap a changed line. Check the
+  replacements before running them, since they execute as code.
 
 ## On GitHub
 
@@ -93,8 +97,9 @@ settings from the base branch.
 | 3 | More faults were missed than `--max-missed N` allows |
 | 130 | Stopped from the keyboard before anything was planted |
 
-`--max-missed 0` fails on any miss. Some planted faults behave exactly like the
-original code, so no test can catch them. Run it as advice first.
+`--max-missed 0` fails on any built-in miss. If only extra faults were
+eligible, their misses do not fail the check. Some planted faults behave
+exactly like the original code, so no test can catch them. Run it as advice first.
 
 On GitHub a failed check does not block a merge by itself. To block one, require
 the `score` check in your branch rules, and delete the `paths` filter from the
@@ -112,7 +117,8 @@ prints a `not_scored` document with the reason.
 |---|---|
 | `status` | `scored`, `nothing_changed` or `not_scored` |
 | `reason` | Why there is no score, otherwise `null` |
-| `planted`, `caught`, `missed` | Counts of faults |
+| `planted`, `caught`, `missed` | Counts of built-in faults. Only these misses count toward `--max-missed` |
+| `extra` | Results from `--extra-faults`, when available. `caught`, `missed` and `unrelated` list faults with their source file, line and reason (`why`). `no_import` lists the caught faults that stopped the tests from loading. `timed_out` counts caught timeouts. `refused` lists pairs of fault-file line number and reason. If only extra faults were scored, `status` is `scored` and `planted` is zero |
 | `import_broken` | How many of the caught faults stopped pytest from collecting the tests, so no assertion noticed them. They count as caught. qikly counts a fault here when pytest's output names the planted file, or when pytest ended in an error with the fault in and passed on the untouched code |
 | `unrelated_failures`, `unrelated_exit_codes` | How many faults were left out of `caught` and `missed` because pytest ended in an error (any exit code but 0 or 1, or a signal kill) that the output did not tie to the planted file and that the untouched code showed too (qikly runs the suite once more on the untouched file), and the exit codes seen. Added later; `schema` stays `1`. They are not in `unscorable`, which still means a fault that could not be written |
 | `kinds` | The extra kinds of fault chosen with `--score-kinds`: `arguments`, `none`, `strings` and `loops`, in that order (`all` chooses all four); empty without it. Compare only scores taken with the same kinds |
