@@ -1,6 +1,11 @@
 """
 An upper bound on a share, from a count, with the standard library only.
 
+There are two families. `upper_bound` and `interval` treat every planted fault as an
+independent draw (binomial, Clopper-Pearson). `hypergeom_upper` and
+`hypergeom_interval` are exact for a draw WITHOUT replacement from a known number of
+possible faults, which is how `--score` samples; they are what the score reports.
+
 `--score` plants a random sample of the faults it could plant. When the tests
 missed `k` of the `n` it planted, the exact one-sided Clopper-Pearson limit is
 the largest share of all possible faults for which a sample like this one would
@@ -143,13 +148,13 @@ def hypergeom_upper(k, n, big_n, confidence=CONFIDENCE):
     unseen ones, and this limit is the smaller, exact one. It is the largest
     number of missed faults in all `big_n` for which a sample like this still
     turns up as few as `k` at least 5% of the time, divided by `big_n`. At
-    `n = big_n` it is exactly `k / big_n`, and it is never above `upper_bound`.
+    `n = big_n` it is exactly `k / big_n`. It is never more than one fault above
+    `upper_bound` (a whole number of faults cannot split the difference), and it
+    is lower when the sample is a large part of the possible faults.
     """
     _check_draw(k, n, big_n)
-    alpha = 1.0 - confidence
-    if k == n and big_n > n:
-        # Every draw was a miss: no count of misses is ruled out above k + (big_n - n).
-        return 1.0
+    # A tail that equals alpha exactly counts as inside, whatever float rounding says.
+    alpha = (1.0 - confidence) * (1 - 1e-12)
     lo, hi = k, big_n - (n - k)  # fewest and most missed faults the draw allows
     while lo < hi:
         mid = (lo + hi + 1) // 2
@@ -168,7 +173,7 @@ def hypergeom_interval(k, n, big_n, confidence=CONFIDENCE):
     the `k` already seen, so `low` is never below `k / big_n`.
     """
     _check_draw(k, n, big_n)
-    half = (1.0 - confidence) / 2
+    half = (1.0 - confidence) / 2 * (1 - 1e-12)  # a tie counts as inside
     first, last = k, big_n - (n - k)
     # Smallest number of missed faults the sample does not rule out.
     lo, hi = first, last

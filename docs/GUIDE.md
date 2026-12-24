@@ -30,8 +30,9 @@ detail, the data, running, output, configuration, CI and the feature list. The
   tests miss at most 3.9%, at 95% confidence." It is an exact one-sided upper
   bound on a share, from the count of planted and missed faults, worked out for
   a draw without replacement from the possible faults (a hypergeometric limit,
-  never above the Clopper and Pearson one). With `--json` the same sample also
-  gives `escape_rate`: the share missed with a two-sided 95% interval. Read it as a statement about faults drawn the same way: it says
+  at most one fault above the Clopper and Pearson one and lower for a large
+  sample). With `--json` the same sample also gives `escape_rate`: the share
+  missed with a two-sided 95% interval. Read it as a statement about faults drawn the same way: it says
   nothing about other kinds of fault or bugs in general, and it is a 95%
   confidence level, not a 95% chance. It stops being true once you write tests
   against the sample, so after adding tests for the missed faults score again with
