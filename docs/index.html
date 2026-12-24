@@ -1301,6 +1301,9 @@ footer {
 .alarm .lead { stroke: #98a5a3; stroke-width: 2; }
 .alarm .badge.lit circle { fill: #57b8bd; }
 .alarm .dim { opacity: .28; }
+.alarm .room.muted .sd { opacity: .5; }
+.alarm .room.muted .sd .led { animation: none; opacity: .15; }
+.alarm .room.muted.puffed .puff circle { opacity: .45; }
 .alarm .room.hot .sd { filter: drop-shadow(0 0 6px #57b8bd); }
 .alarm .room.hot .sd .body { stroke: #57b8bd; stroke-width: 2.5; }
 .alarm .modebubble { position: relative; flex: 1 1 250px; min-width: 230px; margin-left: 10px; background: #0f2224; border: 2px solid #57b8bd; border-radius: 10px; padding: 6px 12px; }
@@ -2641,7 +2644,7 @@ from your criteria:
   }
   function stateOf(r) { return r.getAttribute("data-state"); }
   function count(st) { return rooms.filter(function (r) { return stateOf(r) === st; }).length; }
-  function listening(r) { var st = stateOf(r); return st === "ok" || st === "wrong"; }
+  function listening(r) { var st = stateOf(r); return !(silenced && (st === "ok" || st === "wrong")) && (st === "ok" || st === "wrong"); }
   var PRE = { ok: "READY", blind: "BLIND", none: "NO TEST", unplugged: "SKIPPED", wrong: "WRONG?" };
   function prowSet(r, cls, text) {
     var g = prow[r.getAttribute("data-i")];
@@ -2666,7 +2669,8 @@ from your criteria:
     var ok = listening(r), st = stateOf(r);
     r.classList.toggle("caught", ok);
     r.classList.toggle("missed", !ok);
-    if (st === "ok") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, a detector sounded"); }
+    if (silenced && (st === "ok" || st === "wrong")) { prowSet(r, "skipped", "MUTED"); say(r, "\u2717 test muted", "missed, the test was muted but the smoke is still there"); }
+    else if (st === "ok") { prowSet(r, "caught", "CAUGHT"); say(r, "\u2713 caught", "caught, a detector sounded"); }
     else if (st === "wrong") { prowSet(r, "caught q", "CAUGHT ?"); say(r, "\u2713 caught", "caught, but this test may expect the wrong thing"); }
     else if (st === "none") { prowSet(r, "missed", "NEVER RAN"); say(r, "\u2717 no test", "missed, no test runs this code"); }
     else if (st === "unplugged") { prowSet(r, "skipped", "SKIPPED"); say(r, "\u2717 test skipped", "missed, the test is switched off"); }
@@ -2693,7 +2697,7 @@ from your criteria:
     if (!running) {
       lcd1.setAttribute("class", "lcd1" + (c.caught < c.done || mode === "wrong" ? " bad" : ""));
       lcd1.textContent = c.done === rooms.length ? "TEST DONE" : "PARTIAL TEST";
-      if (c.done === rooms.length) { lcd3.textContent = cfg.post(); }
+      if (c.done === rooms.length) { lcd3.textContent = silenced ? "MUTED: SMOKE REMAINS" : cfg.post(); }
     }
     score.textContent = c.caught + " of " + c.done + (c.done === 1 ? " smoke puff" : " smoke puffs") + " caught." + (final && c.done === rooms.length ? " The quiet rooms are the questions qikly asks." : "");
   }
@@ -2751,6 +2755,8 @@ from your criteria:
       r.classList.remove("flash");
       if (aff && !still) { void r.getBoundingClientRect(); r.classList.add("flash"); }
     });
+    silenced = false; silBtn.setAttribute("aria-pressed", "false");
+    rooms.forEach(function (r) { r.classList.remove("muted"); });
     bT.textContent = cfg.title; bB.textContent = cfg.body;
     if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
     reset(false);
@@ -2771,14 +2777,35 @@ from your criteria:
     el.addEventListener("click", fn);
     el.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn(); } });
   }
-  function setSilence(on) {
+  function sayBubble(title, body) {
+    bT.textContent = title; bB.textContent = body;
+    if (!still) { bubble.classList.remove("pop"); void bubble.getBoundingClientRect(); bubble.classList.add("pop"); }
+  }
+  function setSilence(on, quiet) {
     silenced = on;
     silBtn.setAttribute("aria-pressed", on ? "true" : "false");
     if (on) { panel.classList.remove("sound"); }
+    rooms.forEach(function (r) {
+      var st = stateOf(r);
+      r.classList.toggle("muted", on && (st === "ok" || st === "wrong"));
+      if (r.classList.contains("puffed")) { paint(r); }
+    });
+    tally(counts().done === rooms.length);
+    if (!quiet) {
+      if (on) { sayBubble("Silenced, not fixed", "Muting a failing test turns the suite green. The smoke is still there, and qikly counts that room as missed."); }
+      else { sayBubble(MODES[mode].title, MODES[mode].body); }
+    }
+  }
+  function doSilence() { if (running) { return; } setSilence(!silenced); }
+  function doReset() {
+    if (running) { return; }
+    setSilence(false, true);
+    reset(false);
+    sayBubble("Panel re-armed", "Reset clears the results, not the faults. Run again and the same rooms stay quiet; a new seed would draw a different sample.");
   }
   press(runBtn, run);
-  press(silBtn, function () { setSilence(!silenced); });
-  press(rstBtn, function () { setSilence(false); reset(false); });
+  press(silBtn, doSilence);
+  press(rstBtn, doReset);
   Array.prototype.forEach.call(box.querySelectorAll('input[name="alarm-mode"]'), function (inp) {
     inp.addEventListener("change", function () { if (inp.checked) { applyMode(inp.value); } });
   });
