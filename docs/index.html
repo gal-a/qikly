@@ -2688,7 +2688,7 @@ from your criteria:
   }
   function preRow(r) {
     var st = stateOf(r);
-    prowSet(r, st === "ok" || st === "equiv" ? "" : "warn", PRE[st]);
+    prowSet(r, silenced || st === "ok" || st === "equiv" ? "" : "warn", silenced ? PRE.ok : PRE[st]);
   }
   function say(r, label, aria) {
     r.querySelector(".st").textContent = label;
@@ -2846,7 +2846,7 @@ from your criteria:
     rooms.forEach(function (r) {
       var st = stateOf(r);
       r.classList.toggle("muted", on && (st === "ok" || st === "wrong"));
-      if (r.classList.contains("puffed")) { paint(r); }
+      if (r.classList.contains("puffed")) { paint(r); } else { preRow(r); }
     });
     tally(counts().done === rooms.length);
     light();
