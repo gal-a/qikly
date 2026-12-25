@@ -22,6 +22,10 @@ pip install qikly
 qikly --score your_module.py
 ```
 
+If your tests already run in a uv project, you can skip the install step.
+Run `uv run --no-sync --with qikly qikly --score your_module.py`.
+[More ways to run qikly with uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv).
+
 qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introduced in
 [this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
 written from the spec, and the coding agent never sees the acceptance checks.
@@ -120,7 +124,8 @@ It also surfaced 4 real problems; 2 are fixed so far.
 
 **Before you start**, three things:
 
-1. **Install qikly**: `pip install --upgrade qikly`.
+1. **Install qikly** in your test environment with `pip install --upgrade qikly`
+   or [run it with uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv).
    [What it installs](https://github.com/gal-a/qikly/blob/main/docs/DEPENDENCIES.md): four packages.
 2. **Set one API key**, for steps 2 and 3: Google Gemini (free tier, no card),
    Anthropic or OpenAI. In the terminal you will run qikly from:
@@ -233,7 +238,8 @@ In VS Code: [Install qikly MCP](https://vscode.dev/redirect/mcp/install?name=qik
 **No qikly tool returns your acceptance criteria**, on success or on failure.
 [`docs/mcp.md`](https://github.com/gal-a/qikly/blob/main/docs/mcp.md) has the tools, other hosts and troubleshooting.
 
-The qikly Skill tells your agent when and how to use qikly.
+The qikly Skill tells your agent when and how to use qikly. The marketplace
+installs the Skill. To run commands, the agent needs the CLI or uv.
 [Install it from the marketplace in Codex or Claude Code](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-marketplace),
 or use [`qikly --install-skill` for a project-local copy](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-qikly-package).
 [Where the Skill has been seen to load](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-skill-where-it-has-been-seen-to-load).

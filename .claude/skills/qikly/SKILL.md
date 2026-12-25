@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.1
+  version: 0.4.2
   requires: qikly >= 0.6.8
 ---
 
@@ -24,6 +24,10 @@ inputs and cost.
 
 Do not read these by default. Resolve paths relative to this skill folder.
 
+- Before running qikly in a shell, check `qikly --version` in the target
+  project. Keep the user's chosen checkout. Read `references/INVOCATION.md`
+  when selecting a checkout, or if the CLI is missing, too old or uses a
+  different Python from the tests.
 - Read `references/GENERATE.md` for reviewable unit tests from agreed
   requirements. Draft in the current agent unless the caller selects
   qikly's direct generator.

@@ -100,28 +100,40 @@ example, checks following distance from forward-radar samples. See [What it is f
 
 ## Installing with uv
 
-`pip install qikly` is the simplest way, and it is what to use inside a project's
-own environment. If you use [uv](https://docs.astral.sh/uv/), these work too:
+If your tests already pass in a [uv](https://docs.astral.sh/uv/) project,
+run this from its root to score them without adding qikly to the project:
+
+```bash
+uv run --no-sync --with qikly qikly --score pricing.py --with-tests tests
+```
+
+`--no-sync` keeps the existing environment as it is, so set up your test
+dependencies first. `--with qikly` makes the package available for this run.
+The second `qikly` is the command. Replace the scoring arguments with
+`--version` to see the package path and Python interpreter.
+
+For a shared command or a one-off run on self-contained code:
 
 ```
 uv tool install qikly          # the qikly command on your PATH
 uv tool upgrade qikly          # later, to update it
-uvx qikly --score pricing.py   # a one-off run, nothing installed
+uvx qikly --score pricing.py   # a one-off run (uv tool run)
 ```
 
-qikly runs your tests with the Python it is installed in. A `uv tool install` lives
-in its own environment, so if your project needs its own packages, `--score`
-stops with `No module named ...` even though the tests pass in your project's
-environment. Either install qikly into the project (`pip install qikly`, or
-`uv pip install qikly`), or add what the project needs to the tool:
+qikly runs pytest with its own Python. Both `uvx` and `uv tool install` use
+an isolated environment, so `--score` can stop with `No module named ...`
+even when your tests pass in the project. Use the project command above,
+install qikly in the test environment (`python -m pip install qikly` or
+`uv pip install qikly`), or include a missing dependency with the tool:
 
 ```
-uv tool install --force --with tabulate qikly
-uvx --with tabulate qikly --score fmt.py
+uv tool install --with tabulate qikly    # for a new tool installation
+uvx --with tabulate qikly --score fmt.py  # for one run
 ```
 
-`uvx` keeps the version it first fetched. To get a newer release, run it with
-`--refresh`, for example `uvx --refresh qikly --version`.
+To try the latest release, run `uvx qikly@latest --version`. To follow your
+local source edits across projects, see
+[Use your checkout in other projects](https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md#use-your-checkout-in-other-projects).
 
 ## "Why not just use two different models?"
 
