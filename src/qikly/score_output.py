@@ -141,6 +141,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
         "baseline_tests": result.get("baseline_tests"),
+        "pytest_addopts_set": result.get("pytest_addopts_set"),
         "skipped": (
             result.get("skipped", 0)
             if scored
@@ -383,6 +384,10 @@ def comment(document):
                     shown += f" and {len(names) - 5} more"
                 notes += ["", sentence.format(shown)]
         lines[4:4] = notes
+    if document.get("pytest_addopts_set"):
+        from qikly.mutation_score import PYTEST_ADDOPTS_NOTE
+
+        lines[2:2] = ["", PYTEST_ADDOPTS_NOTE]
     if document["status"] == "scored" and document["never_ran"]:
         lines += [
             "",

@@ -56,6 +56,11 @@ STAGES = ("integration", "system")
 # than the minutes: each mutant is a full pytest run of two stages.
 DEFAULT_MUTANTS = 12
 
+PYTEST_ADDOPTS_NOTE = (
+    "PYTEST_ADDOPTS was set and may have changed which tests ran. "
+    "Use the same environment options to repeat this score."
+)
+
 # The families in the words a user reads. The two "nothing to score" messages
 # used to say what qikly had not found and stop there; a user asked what it does
 # change, so both now name these. Examples, not the full set: a float, a chained
@@ -1381,6 +1386,7 @@ def _score_once(
         for path, relative in files:
             shutil.copy2(path, os.path.join(workspace, relative))
         env = _suite_env(workspace, target)
+        pytest_addopts_set = bool(env.get("PYTEST_ADDOPTS", "").strip())
         import time
 
         workers = max(1, min(int(workers or 1), len(candidates)))
@@ -1414,6 +1420,7 @@ def _score_once(
             return {
                 "task": target.label,
                 "baseline": False,
+                "pytest_addopts_set": pytest_addopts_set,
                 "caught": [],
                 "missed": [],
                 "unscorable": 0,
@@ -1541,6 +1548,7 @@ def _score_once(
         "task": target.label,
         "baseline": True,
         "baseline_tests": baseline_tests or None,
+        "pytest_addopts_set": pytest_addopts_set,
         "caught": caught,
         "missed": missed,
         "unscorable": unscorable,
@@ -2183,6 +2191,8 @@ def render(result, gaps):
         f"No model calls, and nothing of yours was modified.",
         "",
     ]
+    if result.get("pytest_addopts_set"):
+        lines += [PYTEST_ADDOPTS_NOTE, ""]
     if result.get("changed_since"):
         lines += [
             f"Only faults on lines changed since `{result['changed_since']}` "
@@ -2733,6 +2743,8 @@ def run(
         return None
 
     gaps = unreachable_criteria(target.task_id)
+    if result.get("pytest_addopts_set"):
+        print(f"[{task_id}] {PYTEST_ADDOPTS_NOTE}")
     if (
         not result["baseline"]
         and not result.get("baseline_timeout")
