@@ -1,5 +1,6 @@
 """The exact bounds on a share, against values worked out by hand and by simulation."""
 
+import math
 import random
 
 import pytest
@@ -139,5 +140,94 @@ def test_coverage_is_at_least_the_stated_confidence(true_share):
         (low, high), upper = cache[k]
         inside += low <= true_share <= high
         under += true_share <= upper
+    assert inside / runs >= 0.94
+    assert under / runs >= 0.94
+
+
+def _exact_hyper_upper(k, n, big_n, alpha=0.05):
+    """Brute force from math.comb: the largest M for which P(X <= k) is still above alpha."""
+    best = k
+    for m in range(k, big_n - (n - k) + 1):
+        tail = sum(
+            math.comb(m, i) * math.comb(big_n - m, n - i) for i in range(0, k + 1)
+        ) / math.comb(big_n, n)
+        if tail > alpha:
+            best = m
+    return best / big_n
+
+
+@pytest.mark.parametrize(
+    "k, n, big_n",
+    [
+        (0, 10, 12),
+        (0, 60, 180),
+        (3, 60, 180),
+        (21, 60, 180),
+        (9, 40, 200),
+        (1, 5, 9),
+        (5, 5, 50),
+        (0, 1, 2),
+    ],
+)
+def test_the_hypergeometric_upper_bound_matches_a_brute_force_count(k, n, big_n):
+    assert bounds.hypergeom_upper(k, n, big_n) == pytest.approx(_exact_hyper_upper(k, n, big_n))
+
+
+def test_planting_every_fault_leaves_no_room_for_unseen_misses():
+    assert bounds.hypergeom_upper(7, 60, 60) == pytest.approx(7 / 60)
+    assert bounds.hypergeom_interval(7, 60, 60) == (pytest.approx(7 / 60), pytest.approx(7 / 60))
+
+
+def test_the_published_numbers_the_change_moves():
+    # 0 of 60 from 180 and 21 of 60 from 180 were 4.9% and 47% with replacement.
+    assert bounds.hypergeom_upper(0, 60, 180) == pytest.approx(7 / 180)
+    assert bounds.hypergeom_upper(21, 60, 180) == pytest.approx(79 / 180)
+
+
+def test_the_hypergeometric_bound_is_checked_against_the_binomial_one_on_a_grid():
+    """Checked, not a theorem after rounding to whole faults: allow one fault of slack."""
+    for big_n in (30, 60, 180, 400):
+        for n in (5, 20, big_n // 2):
+            for k in range(0, n, max(1, n // 6)):
+                assert bounds.hypergeom_upper(k, n, big_n) <= bounds.upper_bound(k, n) + 1 / big_n
+
+
+def test_with_a_huge_supply_of_faults_it_agrees_with_the_binomial_bound():
+    assert bounds.hypergeom_upper(3, 60, 200000) == pytest.approx(
+        bounds.upper_bound(3, 60), abs=2e-3
+    )
+
+
+def test_the_hypergeometric_interval_never_starts_below_what_was_already_seen():
+    low, high = bounds.hypergeom_interval(9, 40, 200)
+    assert 9 / 200 <= low < 9 / 40 < high <= 1
+    assert bounds.hypergeom_interval(0, 40, 200)[0] == 0.0
+    assert bounds.hypergeom_interval(40, 40, 200)[1] == 1.0
+
+
+@pytest.mark.parametrize("args", [(0, 0, 10), (1, 5, 3), (-1, 5, 10), (6, 5, 10), (0, 5, 0)])
+def test_a_draw_that_is_not_a_draw_is_refused(args):
+    with pytest.raises(ValueError):
+        bounds.hypergeom_upper(*args)
+    with pytest.raises(ValueError):
+        bounds.hypergeom_interval(*args)
+
+
+@pytest.mark.parametrize("missed_in_all", [4, 20, 60])
+def test_coverage_without_replacement_is_at_least_the_stated_confidence(missed_in_all):
+    """Draw 40 of 180 faults, `missed_in_all` of them missed, many times; each statement must hold at least 94% of the time."""
+    rng = random.Random(20261225)
+    big_n, n, runs = 180, 40, 3000
+    marked = set(range(missed_in_all))
+    cache = {}
+    inside = under = 0
+    truth = missed_in_all / big_n
+    for _ in range(runs):
+        k = len(marked.intersection(rng.sample(range(big_n), n)))
+        if k not in cache:
+            cache[k] = (bounds.hypergeom_interval(k, n, big_n), bounds.hypergeom_upper(k, n, big_n))
+        (low, high), upper = cache[k]
+        inside += low <= truth <= high
+        under += truth <= upper
     assert inside / runs >= 0.94
     assert under / runs >= 0.94

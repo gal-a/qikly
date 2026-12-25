@@ -111,7 +111,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         }
         for q in (result.get("questions") or [] if scored else [])
     ]
-    from qikly.mutation_score import bound_sentence, missed_share
+    from qikly.mutation_score import bound_sentence, escape_rate, missed_share
 
     bound = missed_share(result) if scored else None
     if bound:
@@ -152,6 +152,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "never_ran": [p.replace("\\", "/") for p in result.get("unreached", [])],
         "unverified": bool(result.get("unverified")),
         "missed_bound": bound,
+        "escape_rate": escape_rate(result) if scored else None,
         "misses": misses,
         "questions": questions,
         "command": record.get("command"),

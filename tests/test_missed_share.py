@@ -1,5 +1,7 @@
 """When a score may speak about the share of all possible faults, and when it must stay silent."""
 
+import math
+
 import pytest
 
 from qikly import mutation_score
@@ -31,9 +33,16 @@ def test_a_random_sample_gets_a_one_sided_upper_bound():
     assert share["sided"] == "one"
 
 
-def test_no_misses_gives_the_closed_form_bound():
+def test_no_misses_gives_the_exact_bound_for_a_draw_without_replacement():
+    """60 planted of 400 possible, none missed: the largest M whose chance of drawing no miss is above 5%."""
     share = mutation_score.missed_share(_result(caught=60, missed=0))
-    assert share["upper"] == pytest.approx(0.0487, abs=5e-5)
+    big_n, n = 400, 60
+    largest = max(
+        m for m in range(big_n + 1) if math.comb(big_n - m, n) / math.comb(big_n, n) > 0.05
+    )
+    assert share["upper"] == pytest.approx(largest / big_n)
+    assert share["upper"] < 1 - 0.05 ** (1 / n)  # below the with-replacement closed form
+    assert share["method"] == "exact (hypergeometric)"
 
 
 def test_every_fault_missed_gives_no_bound_because_it_would_say_nothing():
@@ -82,7 +91,7 @@ def test_the_sentence_names_the_population_the_bound_and_what_it_does_not_cover(
     result["caught"] = [{"path": "/p/parser.py"}] * 60
     sentence = mutation_score.bound_sentence(result)
     assert "Of all 180 possible faults of these kinds in parser.py" in sentence
-    assert "miss at most 4.9%, at 95% confidence" in sentence
+    assert "miss at most 3.9%, at 95% confidence" in sentence
     assert "not bugs in general" in sentence
     assert "only until tests are written against this sample" in sentence
     assert "--score-seed" in sentence
@@ -91,7 +100,7 @@ def test_the_sentence_names_the_population_the_bound_and_what_it_does_not_cover(
 def test_the_place_is_the_changed_lines_when_there_is_a_tag():
     sentence = mutation_score.bound_sentence(_sample(21, changed_since="v0.6.4"))
     assert "on the lines changed since v0.6.4" in sentence
-    assert "miss at most 47%" in sentence
+    assert "miss at most 44%" in sentence
 
 
 def test_the_place_is_the_file_count_for_a_folder():
@@ -152,3 +161,19 @@ def test_the_percentage_is_rounded_up_and_loses_its_decimal_from_ten_percent(sha
     from qikly import bounds
 
     assert bounds.percent_text(share) == text
+
+
+def test_the_escape_rate_is_the_rate_with_a_two_sided_interval_for_all_faults():
+    rate = mutation_score.escape_rate(_sample(9, planted=40, possible=200))
+    assert rate["planted"] == 40 and rate["missed"] == 9 and rate["possible"] == 200
+    assert rate["rate"] == pytest.approx(9 / 40)
+    assert rate["low"] < rate["rate"] < rate["high"]
+    assert rate["low"] >= 9 / 200  # the nine already seen are part of all faults
+    assert rate["sided"] == "two" and rate["confidence"] == 0.95
+    assert rate["method"] == "exact (hypergeometric)"
+
+
+def test_the_escape_rate_stays_silent_whenever_the_bound_does():
+    for over in ({"sites": 60}, {"unscorable": 2}, {"unverified": True}, {"baseline": False}):
+        assert mutation_score.escape_rate(_result(**over)) is None
+    assert mutation_score.escape_rate(_result(caught=0, missed=60)) is None
