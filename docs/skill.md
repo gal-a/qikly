@@ -27,9 +27,18 @@ In a Claude Code session, run:
 /plugin install qikly@qikly
 ```
 
-Start a new agent session and ask it to use the qikly skill on a Python module.
+The marketplace installs the instructions. To run commands, the agent can
+use an existing qikly CLI or [run it with uv](GUIDE.md#installing-with-uv).
+For example, if your tests already run in a uv project, the agent can use
+`uv run --no-sync --with qikly qikly --score your_module.py` without a
+persistent install. If you use pip, run `python -m pip install qikly` in
+the environment where your tests pass.
+
+Start a new agent session in your project and ask it to use the qikly Skill
+on a Python module. To check which copy it runs, ask it to run `--version`
+with the same command it uses for scoring.
+
 To install from a local checkout, use its absolute path in place of `gal-a/qikly`.
-To run qikly commands, install the Python package with `pip install --upgrade qikly`.
 Claude Code lists a marketplace copy as `qikly:qikly`. If you also made a copy
 with `qikly --install-skill`, you will see both, so keep one.
 
@@ -385,5 +394,5 @@ carrying.
 
 Tests keep the bundled task reference and troubleshooting guide in sync with
 the docs. The version check covers the instructions in `SKILL.md`,
-`STANDALONE.md` and `SCORE.md`, so an edit to one of those guides requires
-a new skill version.
+`INVOCATION.md`, `GENERATE.md`, `STANDALONE.md` and `SCORE.md`, so an edit
+to one of those guides requires a new skill version.

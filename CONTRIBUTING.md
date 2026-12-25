@@ -226,6 +226,21 @@ Running the tests needs no API key and no network: the suite is offline. A key
 is only needed for a real run (`qikly --demo`), see
 [provider key setup](docs/PROVIDER_KEY_SETUP.md).
 
+### Use your checkout in other projects
+
+From the qikly checkout, run `uv tool install --editable .` once. In another
+project, run `qikly --version` and check that the package path points to
+your checkout's `src/qikly`. A project-local command can take precedence on
+PATH. Python source edits and branch switches take effect on the next run.
+If dependencies or entry points change, reinstall the tool from the checkout.
+
+The tool has its own Python. To score tests that need another uv project's
+installed dependencies, run this from that project with your checkout path:
+
+```bash
+uv run --no-sync --with-editable /path/to/qikly qikly --score pricing.py --with-tests tests
+```
+
 ### Run the tests the way CI does
 
 ```bash

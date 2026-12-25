@@ -122,20 +122,12 @@ checked they could fail by planting faults, and only then said "I wrote these
 by reading your code, so where the code made a choice, the tests assume that
 choice was right". The saying so was correct. The order was backwards.
 
-## Install
+## Before running commands
 
-```bash
-pip install qikly
-qikly --version          # version, package directory and interpreter
-```
-
-**Scoring needs qikly 0.5.4 or later**, which is where `--score-code`
-arrives (called `--score` from 0.6.0, and `--score-code` still works), alongside `--score-suite` and the reachability warning in `--validate`
-from 0.5.3. Against an older install an
-agent following this page will recommend a flag that does not exist, so check
-`qikly --version` before trusting the command table below. The Skill's own
-version is separate from the tool's: it changes when these instructions
-change, not when qikly releases.
+Check the CLI against the minimum version in `SKILL.md` with
+`qikly --version`. The Skill and CLI have separate versions. If the CLI is
+missing, too old or uses a different Python from the tests, see
+[Choose how to run qikly](INVOCATION.md).
 
 Commands that call a model directly through qikly need a provider key such
 as `GEMINI_API_KEY`, `OPENAI_API_KEY` or `ANTHROPIC_API_KEY`. The table
@@ -292,7 +284,7 @@ qikly --tasks MY_METRICS_VERIFY               # direct model calls
 ```
 
 **Before that last line, check which provider key is set.** It decides the
-model, and therefore the wait and the bill; see Install above. On
+model, and therefore the wait and the bill; see [Before running commands](#before-running-commands). On
 `ANTHROPIC_API_KEY` every call thinks before it answers, and a run of ten calls
 is minutes rather than seconds. Tell the user which one they are about to spend
 on before they spend it.
