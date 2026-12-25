@@ -37,7 +37,9 @@ def test_the_skill_exists_where_an_agent_looks_for_it():
     assert os.path.isfile(os.path.join(SKILL_DIR, "SKILL.md"))
 
 
-def test_the_marketplace_installs_the_packaged_skill():
+def test_the_marketplace_installs_both_packaged_skills():
+    import yaml
+
     marketplace = json.loads(_read(os.path.join(ROOT, ".claude-plugin", "marketplace.json")))
     assert marketplace["name"] == "qikly"
     entry = next(plugin for plugin in marketplace["plugins"] if plugin["name"] == "qikly")
@@ -45,7 +47,12 @@ def test_the_marketplace_installs_the_packaged_skill():
     plugin = json.loads(_read(os.path.join(plugin_dir, ".claude-plugin", "plugin.json")))
 
     assert plugin["name"] == entry["name"]
-    assert os.path.samefile(os.path.join(plugin_dir, plugin["skills"]), SKILL_DIR)
+    assert sorted(plugin["skills"]) == ["./qikly", "./usage-report"]
+    for path in plugin["skills"]:
+        skill = Path(plugin_dir) / path
+        front = yaml.safe_load(_read(skill / "SKILL.md").split("---", 2)[1])
+        assert front["name"] == skill.name
+        assert front["description"]
     assert marketplace["owner"]["name"]
     assert entry["source"].startswith("./") and ".." not in entry["source"]
     # A version would hold installed users back until someone bumped it.
@@ -74,6 +81,7 @@ def test_the_plugin_ships_only_the_skill_text():
         "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
         "qikly/references/TROUBLESHOOTING.md",
+        "usage-report/SKILL.md",
     ]
 
 
