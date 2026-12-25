@@ -94,6 +94,38 @@ miss is a question.
 
 </details>
 
+<details>
+<summary>Using --score in CI: the flags, exit codes and statuses</summary>
+
+`--score` needs no model and no key, so it can run on every pull request. The example workflow is
+`docs/examples/qikly-score-pr.yml`, and [Score the tests on a pull request](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) has the full detail.
+
+| Flag | What it does in CI |
+|---|---|
+| `--changed-since REF` | Plants faults only on the lines this branch changed since `REF` (for example `origin/main`), including work not yet committed |
+| `--json` | Prints one JSON document instead of the report: `status`, `planted`, `caught`, `missed`, `files`, and a `comment` ready to post |
+| `--max-missed N` | Exits 3 when more built-in faults are missed than `N`; `0` fails on any miss. Run it as advice first, because some misses are equivalent mutants |
+| `--score-seed N` | The same seed plants the same faults, so two runs compare |
+| `--score-kinds all` | Also plants argument, `None`, string and loop faults. Off by default so scores stay comparable; the report says when they are on |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Scored, or nothing to score. Misses do not change this |
+| 1 | Could not score, for example the tests fail before any fault is planted |
+| 2 | The command needs correcting |
+| 3 | More faults were missed than `--max-missed N` allows |
+| 130 | Stopped from the keyboard before anything was planted |
+
+| `status` in the JSON | Meaning |
+|---|---|
+| `scored` | Faults were planted and your tests were run against each one |
+| `nothing_changed` | The changed lines hold nothing the chosen kinds of fault change. Exit 0. `--score-kinds all` may find something to plant |
+| `not_scored` | qikly could not score; `reason` says why |
+
+A failed check does not block a merge by itself. To block one, require the `score` check in your branch rules, and delete the `paths` filter from the workflow: a pull request the filter skips never reports the check.
+
+</details>
+
 The inspector checks only the kinds of change qikly plants, and a good score does not show
 the code is correct.
 
