@@ -33,6 +33,13 @@ To run qikly commands, install the Python package with `pip install --upgrade qi
 Claude Code lists a marketplace copy as `qikly:qikly`. If you also made a copy
 with `qikly --install-skill`, you will see both, so keep one.
 
+The plugin also includes `qikly:usage-report`. Ask it to draft a
+[Usage report](https://github.com/gal-a/qikly/discussions/categories/usage-reports)
+from a run or tell it where you got stuck. It can offer to run qikly on a
+target you choose. It asks for your assessment and prepares the form fields,
+including a summary and expandable output when available. Check the draft
+for private details before you post it yourself.
+
 A marketplace install follows this repository's `main` branch, not the latest
 release on PyPI, so the Skill can describe something your installed qikly does
 not have yet. Compare the `requires:` line in the Skill with `qikly --version`.
