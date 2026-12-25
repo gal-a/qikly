@@ -47,15 +47,16 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 |---|---|---|---|
 | **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it unless you name them | `--score`, `--with-tests` |
 | | Only the rooms rebuilt this week | Only the lines a change touched | `--changed-since REF` |
-| | Which kinds of smoke to use | Extra kinds of planted fault: arguments, None, strings, loops | `--score-kinds` |
-| | Smoke in every room, not a sample | Plant every fault qikly can find | `--score-exhaustive` |
+| | Which kinds of smoke to use | Extra kinds of planted fault (**mutants**): arguments, None, strings, loops | `--score-kinds` |
+| | Smoke in every room, not a sample | Plant every **mutant** qikly can find | `--score-exhaustive` |
 | | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
-| **The test** | Smoke goes into a practice copy of the house | Faults go into a copy; your files are never changed | |
-| | Detectors sound or stay quiet | Your tests run against each fault | |
-| | A detector already sounding before any smoke | A test that fails on untouched code: qikly scores nothing and exits 1 | |
-| **The result** | A detector sounded: caught | The fault was noticed by a failing test | |
-| | Smoke that no detector sensed: survivor faults | Faults your tests did not notice, each asked as a question | |
-| | A "room" where nothing could change | Some misses are equivalent changes no test could notice; qikly cannot tell which, so skip those questions | |
+| **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | |
+| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | |
+| | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | |
+| **The result** | A detector sounded: caught | The mutant was caught (**killed**): a failing test noticed the fault | |
+| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a fault your tests did not notice, asked as a question | |
+| | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions | |
+| | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | |
 | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
 | | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | |
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
