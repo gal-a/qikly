@@ -50,17 +50,35 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | Which kinds of smoke to use | Extra kinds of planted fault: arguments, None, strings, loops | `--score-kinds` |
 | | Smoke in every room, not a sample | Plant every fault qikly can find | `--score-exhaustive` |
 | | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
-| **The test** | Smoke goes into a copy of the building | Faults go into a copy; your files are never changed | |
+| **The test** | Smoke goes into a practice copy of the house | Faults go into a copy; your files are never changed | |
 | | Detectors sound or stay quiet | Your tests run against each fault | |
 | | A detector already sounding before any smoke | A test that fails on untouched code: qikly scores nothing and exits 1 | |
 | **The result** | A detector sounded: caught | The fault was noticed by a failing test | |
-| | Smoke that no detector sensed: a survivor | A fault your tests did not notice, asked as a question | |
+| | Smoke that no detector sensed: survivor faults | Faults your tests did not notice, each asked as a question | |
 | | A "room" where nothing could change | Some misses are equivalent changes no test could notice; qikly cannot tell which, so skip those questions | |
-| | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
+| **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
 | | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | |
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
-| **Next** | Install a detector where it was quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
-| | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises a possible real bug, to check by hand | `--take-tests` |
+| **Next** | Add tests where it stayed quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
+| | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises that it may be a bug, to check by hand | `--take-tests` |
+| **A second check** | A frayed cable plugged into a socket: does the breaker trip? | `--bad-inputs` edits valid inputs in small ways and lists the broken ones your code still accepts. It runs on its own, and accepting a broken input is not a bug by itself | `--bad-inputs` |
+
+### How passing tests can still miss a change
+
+All your tests can pass and still miss a change. Here are four common ways. qikly shows the first
+three as misses, each asked as a question; the fourth needs a test written from your spec.
+
+| Case | In the building | What qikly shows | What it means |
+|---|---|---|---|
+| Blind | A test runs this code, but its checks are too weak to notice a change | The faults are missed, each asked as a question | A pass is not the same as noticing a change |
+| Missing | No test runs these rooms | Those faults count as missed, and any scored file no test imports is named in `never_ran`; if no scored file is reached, qikly gives no score | Code nothing runs cannot fail |
+| Switched off | Skipped or left-out tests never run | Those faults count as missed unless another test notices them; `--score --json` gives the number of skipped tests and their reasons under `baseline_tests` (in the next release) | A skipped test passes and notices nothing |
+| Wrong expectation | A test and the code agree on a wrong answer | Usually scored as caught: a planted fault still changes the output the test checks | Scoring cannot see this. A test written from your spec can: one that fails on your untouched code is listed for you to check by hand, and it may be a real bug |
+
+Muting or deleting a test that would sound keeps your tests green. The smoke is still there, so
+qikly counts that room as missed unless another test notices it. Some misses are changes no test
+could notice, so even good tests rarely score a perfect 100%; qikly cannot tell those from real misses, which is why each
+miss is a question.
 
 <details>
 <summary>Five more rows: repeatability and sampling</summary>
