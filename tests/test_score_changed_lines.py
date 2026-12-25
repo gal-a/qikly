@@ -293,12 +293,28 @@ def test_extra_faults_preserve_the_builtin_miss_limit_on_a_diff(project):
     assert "built-in faults" in out["comment"]
 
 
-def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project):
+def test_score_flags_pytest_options_without_printing_them(project, monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k 'test_ship and not private_marker'")
+    done = qikly(project, *SCORE, "--changed-since", "main", "--json")
+    assert done.returncode == 0, done.stderr
+    out = json.loads(done.stdout)
+    assert out["baseline_tests"]["passed"] == 1
+    assert out["pytest_addopts_set"] is True
+    report = (project / out["report"]).read_text(encoding="utf-8")
+    for text in (done.stderr, report, out["comment"]):
+        assert "PYTEST_ADDOPTS" in text
+    assert "private_marker" not in done.stdout + done.stderr + report
+
+
+def test_only_the_new_lines_are_scored_and_the_output_is_pure_json(project, monkeypatch):
+    monkeypatch.delenv("PYTEST_ADDOPTS", raising=False)
     done = qikly(project, *SCORE, "--changed-since", "main", "--json")
     assert done.returncode == 0, done.stderr
     out = json.loads(done.stdout)
     assert out["status"] == "scored" and out["missed"] > 0
     assert out["baseline_tests"] == {"passed": 2, "skipped": 0, "skip_reasons": []}
+    assert out["pytest_addopts_set"] is False
+    assert "PYTEST_ADDOPTS" not in out["comment"]
     assert out["planted"] == out["possible"]
     assert {m["file"] for m in out["misses"]} == {"src/shop/pricing.py"}
     assert min(m["line"] for m in out["misses"]) > 4
@@ -359,13 +375,16 @@ def test_max_missed_gates_and_is_off_without_it(project):
     assert qikly(project, *run, "--max-missed", "-1").returncode == 2
 
 
-def test_max_missed_does_not_pass_when_nothing_could_be_scored(project):
+def test_max_missed_does_not_pass_when_nothing_could_be_scored(project, monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k test_broken")
     put(project, "tests/test_pricing.py", "def test_broken():\n    assert False\n")
     done = qikly(project, *SCORE, "--changed-since", "main", "--max-missed", "100", "--json")
     out = json.loads(done.stdout)
     assert done.returncode == 1
     assert out["status"] == "not_scored" and "do not pass" in out["reason"]
     assert out["baseline_tests"] is None
+    assert out["pytest_addopts_set"] is True
+    assert "PYTEST_ADDOPTS" in out["comment"]
 
 
 def test_nothing_changed_runs_no_tests(project):
@@ -376,6 +395,7 @@ def test_nothing_changed_runs_no_tests(project):
     out = json.loads(done.stdout)
     assert out["status"] == "nothing_changed"
     assert out["baseline_tests"] is None
+    assert out["pytest_addopts_set"] is None
     assert not (project / "qikly-suite-score").exists()
 
 
