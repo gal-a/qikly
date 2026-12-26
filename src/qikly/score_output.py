@@ -140,7 +140,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "missed": len(misses),
         "unscorable": result.get("unscorable", 0),
         "import_broken": result.get("import_broken", 0),
-        "unstable": len(result.get("unstable") or []) if scored else 0,
+        "unstable": len(result.get("unstable") or []),
         "recheck": bool(result.get("recheck")),
         "unrelated_failures": len(result.get("unrelated") or []),
         "unrelated_exit_codes": sorted({u["exit_code"] for u in result.get("unrelated") or []}),
@@ -338,8 +338,7 @@ def comment(document):
                 f"### qikly: the tests noticed {scored_count} of "
                 f"{_count(document['planted'], fault)}, and missed none",
                 "",
-                f"The other {shaky} did not repeat on a second run. That says "
-                f"nothing about a rule the code does not implement.",
+                "That says nothing about a rule the code does not implement.",
             ]
         else:
             lines += [

@@ -280,3 +280,88 @@ def test_the_flag_needs_score():
     )
     assert done.returncode == 2
     assert "--score-recheck" in done.stderr and "--score" in done.stderr
+
+
+# Eight fault sites, five planted: a real sample, so the bound is reached.
+EIGHT = "".join(f"def f{i}(x):\n    return x + {i}\n\n\n" for i in range(1, 9)).rstrip() + "\n"
+
+SAMPLED = """
+import hashlib
+import os
+
+from calc import f1, f2
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SOURCE = open(os.path.join(HERE, "..", "calc.py"), encoding="utf-8").read()
+
+
+def _first_time():
+    flag = os.path.join(os.environ["QIKLY_FLAKE_DIR"], hashlib.md5(SOURCE.encode()).hexdigest())
+    if os.path.exists(flag):
+        return False
+    open(flag, "w").close()
+    return True
+
+
+def test_f1():
+    if f1(0) != 1 and _first_time():
+        assert False, "fails once"
+
+
+def test_f2():
+    assert f2(0) == 2
+"""
+
+
+def _sampled(tmp_path, monkeypatch, name):
+    root = tmp_path / name
+    root.mkdir()
+    (root / "flags").mkdir()
+    monkeypatch.setenv("QIKLY_FLAKE_DIR", str(root / "flags"))
+    (root / "pyproject.toml").write_text("", encoding="utf-8")
+    (root / "calc.py").write_text(EIGHT, encoding="utf-8")
+    (root / "tests").mkdir()
+    (root / "tests" / "test_calc.py").write_text(SAMPLED, encoding="utf-8")
+    return ms.from_paths(str(root / "calc.py"), str(root / "tests"))
+
+
+def _five(target, workers=1):
+    # Seed 0 plants 5 of the 8 sites: f2 caught for good, f1 caught once, three
+    # not tested. If the sampler changes, this fails here, not somewhere vague.
+    return ms.score(target, mutants=5, seed=0, workers=workers, recheck=True)
+
+
+def test_a_sample_with_misses_and_an_unstable_catch_still_has_a_bound(tmp_path, monkeypatch):
+    result = _five(_sampled(tmp_path, monkeypatch, "sample"))
+    assert (len(result["caught"]), len(result["missed"]), len(result["unstable"])) == (1, 3, 1)
+    assert result["attempted"] == 5 and result["sites"] == 8
+    share = ms.missed_share(result)
+    assert share["planted"] == 5 and share["possible"] == 8
+    assert share["missed"] == 4 and share["unstable"] == 1
+    rate = ms.escape_rate(result)
+    assert rate["basis"] == "missed_or_unstable" and rate["rate"] == 0.8
+    document = score_output.build({"result": result}, 0, None, None, str(tmp_path))
+    assert document["planted"] == 5 and document["missed"] == 3 and document["unstable"] == 1
+    assert document["missed_bound"]["unstable"] == 1
+    # The missed heading counts the faults that have a verdict, and says the rest.
+    assert "missed 3 of 4 planted faults" in document["comment"]
+    assert "1 catch that did not repeat is counted as missed here" in document["comment"]
+    assert document["comment"].count("did not repeat on a second run") == 1
+
+
+def test_the_failing_test_is_rerun_alone_and_two_workers_agree(tmp_path, monkeypatch):
+    runs = []
+    real = ms.subprocess.run
+
+    def spy(command, *args, **kwargs):
+        runs.append(command)
+        return real(command, *args, **kwargs)
+
+    monkeypatch.setattr(ms.subprocess, "run", spy)
+    one = _five(_sampled(tmp_path, monkeypatch, "one"))
+    alone = [c for c in runs if any("::" in str(a) for a in c)]
+    # f2 and f1 each failed a test, so each had that one test rerun by its id.
+    assert len(alone) == 2 and all("test_calc.py::" in str(c) for c in alone)
+    two = _five(_sampled(tmp_path, monkeypatch, "two"), workers=2)
+    for key in ("caught", "missed", "unstable"):
+        assert len(one[key]) == len(two[key])

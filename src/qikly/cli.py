@@ -1079,9 +1079,10 @@ def _parse_args():
         "caught by failing a test, with the same fault still planted. A "
         "catch that does not repeat (a test failed once and then passed) is "
         "left out of the caught count, not listed as missed, and counted as "
-        "missed in the limit on what the tests miss. It roughly doubles the "
-        "time, and faults you supply with --extra-faults are not rechecked. "
-        "Not repeating can also mean a real fault that only shows sometimes.",
+        "missed in the limit on what the tests miss. It adds up to two more "
+        "runs of the tests for each caught fault, and faults you supply with "
+        "--extra-faults are not rechecked. Not repeating can also mean a real "
+        "fault that only shows sometimes.",
     )
     parser.add_argument(
         "--score-workers",

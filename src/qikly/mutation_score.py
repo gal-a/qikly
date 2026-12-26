@@ -950,7 +950,7 @@ def _repeats(workspace, target, env, output, timeout):
 
     1. The one failing test alone, when its id can be read and found. Failing
        again settles it. A hang counts as failing, as it does for the fault.
-    2. Otherwise, or when it passed alone, the whole suite once more. A test
+    2. Otherwise, or when it passed alone, all the tests once more. A test
        that fails only after the tests before it, or only with the others
        around it, fails here again, so such a catch is never dropped. The suite
        passing now is the only way to be called unstable.
@@ -2303,9 +2303,16 @@ def bound_note(share, since=None, site_files=1, file=None):
         where = f"in {site_files} files"
     else:
         where = "in this code"
+    shaky = share.get("unstable") or 0
+    counted = (
+        f" {shaky} {'catch that did not repeat is' if shaky == 1 else 'catches that did not repeat are'}"
+        f" counted as missed here."
+        if shaky
+        else ""
+    )
     return (
         f"Of all {share['possible']} possible faults of these kinds {where}, these tests "
-        f"miss at most {percent_text(share['upper'])}, at 95% confidence. This covers these "
+        f"miss at most {percent_text(share['upper'])}, at 95% confidence.{counted} This covers these "
         f"kinds of fault, not bugs in general, and only until tests are written against "
         f"this sample: after adding tests for the missed faults, score again with a new "
         f"`--score-seed` before quoting it."
