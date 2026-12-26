@@ -741,6 +741,35 @@ def _drop_bytecode(workspace):
 _OUTPUT_KEPT = 20000
 
 
+def _pytest_command(where, plugin, leave_out):
+    """The pytest command for one path: what every scoring run uses."""
+    return (
+        [
+            sys.executable,
+            "-m",
+            "pytest",
+            where,
+            "-q",
+            "--tb=no",
+            # Stop at the first failing test: one is enough for "fail", and
+            # the verdict reads nothing else. packaging's selected suite is
+            # 118 seconds of tests, and a fault that broke Version failed
+            # thousands of them, each reported, before the run could end;
+            # a sample estimated at 24 minutes ran past an hour.
+            "-x",
+            # The project's own addopts already carry -q, and -qq suppresses
+            # the count line entirely, so every parsed count reads as zero,
+            # which looks exactly like a suite that ran and passed.
+            "-o",
+            "addopts=",
+            "-p",
+            "no:cacheprovider",
+        ]
+        + (["-p", plugin] if plugin else [])
+        + leave_out
+    )
+
+
 def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, detail=None):
     """
     "pass", "fail", "error" or "timeout" for the suite in this workspace.
@@ -753,8 +782,8 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, detai
     a fault caught, when no assertion ever ran. "error" is only a report that
     pytest did not finish; `_plant_one` decides whose doing that was.
 
-    For "error", a `detail` dict is given the exit code and the tail of the
-    output, so that decision can read them.
+    For "error" and "fail", a `detail` dict is given the exit code and the tail
+    of the output, so that decision (and `_repeats`) can read them.
     """
     _drop_bytecode(workspace)
     env, leave_out = pytest_options(env, target.skip)
@@ -764,29 +793,7 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, detai
             continue
         try:
             result = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "pytest",
-                    where,
-                    "-q",
-                    "--tb=no",
-                    # Stop at the first failing test: one is enough for "fail", and
-                    # the verdict reads nothing else. packaging's selected suite is
-                    # 118 seconds of tests, and a fault that broke Version failed
-                    # thousands of them, each reported, before the run could end;
-                    # a sample estimated at 24 minutes ran past an hour.
-                    "-x",
-                    # The project's own addopts already carry -q, and -qq suppresses
-                    # the count line entirely, so every parsed count reads as zero,
-                    # which looks exactly like a suite that ran and passed.
-                    "-o",
-                    "addopts=",
-                    "-p",
-                    "no:cacheprovider",
-                ]
-                + (["-p", plugin] if plugin else [])
-                + leave_out,
+                _pytest_command(where, plugin, leave_out),
                 cwd=workspace,
                 capture_output=True,
                 text=True,
@@ -798,15 +805,13 @@ def _suite_verdict(workspace, target, env=None, plugin=None, timeout=None, detai
             # A fault that makes the code loop forever. cachetools' scoring
             # stopped for good on one, with no time limit and no heartbeat.
             return "timeout"
-        if result.returncode == 1:
-            return "fail"
         if result.returncode != 0:
             tail = (
                 (result.stdout or "")[-_OUTPUT_KEPT:] + "\n" + (result.stderr or "")[-_OUTPUT_KEPT:]
             )
             if detail is not None:
                 detail.update(code=result.returncode, output=tail)
-            return "error"
+            return "fail" if result.returncode == 1 else "error"
     return "pass"
 
 
@@ -892,6 +897,86 @@ _CODE_MEANING = {
     4: "pytest was used wrongly or a conftest failed to load",
     5: "no tests collected",
 }
+
+
+# The line pytest prints for a failed test in its short summary, which it
+# prints by default and `-o addopts=` does not remove: "FAILED path::name - msg".
+# A setup or teardown error prints "ERROR path::name". The id ends at " - ".
+_FAILED_LINE = re.compile(r"^(?:FAILED|ERROR) (.+)$", re.MULTILINE)
+
+
+def _failed_test_id(output):
+    """The id of the first test pytest reported as failed or errored, or None."""
+    found = _FAILED_LINE.search(output or "")
+    if not found:
+        return None
+    return found.group(1).split(" - ", 1)[0].strip() or None
+
+
+def _resolve_test_id(workspace, target, test_id):
+    """
+    An argument pytest can run for a test id taken from its summary, or None.
+
+    The id is relative to pytest's rootdir, which is the workspace, the suite's
+    folder or one between, and a path given to pytest is read from the working
+    directory, not the rootdir. So the id's path is looked for upwards from
+    each suite path to the workspace, and the first folder that holds it makes
+    an absolute path. Not found means None, and the caller reruns the whole
+    suite instead, which does not need the id.
+    """
+    where, sep, rest = test_id.partition("::")
+    root = os.path.realpath(workspace)
+    for directory in target.suites:
+        folder = os.path.realpath(os.path.join(workspace, directory))
+        if not os.path.isdir(folder):
+            folder = os.path.dirname(folder)
+        while True:
+            candidate = os.path.join(folder, where)
+            if os.path.isfile(candidate):
+                return candidate + sep + rest
+            if folder == root or os.path.dirname(folder) == folder:
+                break
+            folder = os.path.dirname(folder)
+    return None
+
+
+def _repeats(workspace, target, env, output, timeout):
+    """
+    Whether a fault the suite caught is caught again, as a real catch is.
+
+    A test that fails by chance on the broken code reads as a catch, and a
+    second run of that test passes. Two stages, both on the file still
+    planted, in the same copy:
+
+    1. The one failing test alone, when its id can be read and found. Failing
+       again settles it. A hang counts as failing, as it does for the fault.
+    2. Otherwise, or when it passed alone, the whole suite once more. A test
+       that fails only after the tests before it, or only with the others
+       around it, fails here again, so such a catch is never dropped. The suite
+       passing now is the only way to be called unstable.
+
+    Never called for a hang, an import break or a fault of the user's own.
+    """
+    test_id = _failed_test_id(output)
+    argument = _resolve_test_id(workspace, target, test_id) if test_id else None
+    if argument:
+        _drop_bytecode(workspace)
+        run_env, leave_out = pytest_options(env, target.skip)
+        try:
+            result = subprocess.run(
+                _pytest_command(argument, None, leave_out),
+                cwd=workspace,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                env=run_env,
+                timeout=timeout,
+            )
+        except subprocess.TimeoutExpired:
+            return True
+        if result.returncode == 1:
+            return True
+    return _suite_verdict(workspace, target, env, timeout=timeout) != "pass"
 
 
 def _unrelated(code, untouched):
@@ -1180,6 +1265,7 @@ def score(
     kinds=(),
     extra=None,
     invoked_from=None,
+    recheck=False,
 ):
     """
     Plant faults one at a time and report which the suite caught.
@@ -1207,17 +1293,24 @@ def score(
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     more = (extra, invoked_from)
+    again = {"recheck": recheck}
     try:
-        result = _score_once(target, mutants, seed, code_root, workers, changed, kinds, *more)
+        result = _score_once(
+            target, mutants, seed, code_root, workers, changed, kinds, *more, **again
+        )
     except ValueError:
         # NeverRan, or the wider copy tripping the file-count limit. Either
         # way the plain root is still worth trying, and if it fails too its
         # own error is the one the reader needs.
         if fallback is None:
             raise
-        return _score_once(fallback, mutants, seed, code_root, workers, changed, kinds, *more)
+        return _score_once(
+            fallback, mutants, seed, code_root, workers, changed, kinds, *more, **again
+        )
     if result is not None and not result["baseline"] and fallback is not None:
-        wider = _score_once(fallback, mutants, seed, code_root, workers, changed, kinds, *more)
+        wider = _score_once(
+            fallback, mutants, seed, code_root, workers, changed, kinds, *more, **again
+        )
         if wider is not None and wider["baseline"]:
             return wider
     # Tests that read something beside the folder that was copied, such as a
@@ -1230,7 +1323,7 @@ def score(
         if project is not None and passes_in_place(project):
             try:
                 whole = _score_once(
-                    project, mutants, seed, code_root, workers, changed, kinds, *more
+                    project, mutants, seed, code_root, workers, changed, kinds, *more, **again
                 )
             except ValueError:
                 # Too many files to copy, or the copy never ran the code: the
@@ -1334,6 +1427,7 @@ def _score_once(
     kinds=(),
     extra=None,
     invoked_from=None,
+    recheck=False,
 ):
     files = target.files
     if not target:
@@ -1377,6 +1471,7 @@ def _score_once(
 
     caught, missed, unscorable, import_broken = [], [], 0, 0
     unrelated = []
+    unstable = []
     with tempfile.TemporaryDirectory() as tmp:
         workspace = _workspace(target, tmp, code_root)
 
@@ -1466,7 +1561,15 @@ def _score_once(
         verdicts = None
         if workers > 1:
             verdicts, fault_timeout = _plant_in_parallel(
-                workspace, tmp, target, env, candidates, fault_timeout, workers, ready=early
+                workspace,
+                tmp,
+                target,
+                env,
+                candidates,
+                fault_timeout,
+                workers,
+                ready=early,
+                recheck=recheck,
             )
             if verdicts is None:
                 fell_back = True
@@ -1480,7 +1583,7 @@ def _score_once(
                 )
         if verdicts is None:
             workers = 1
-            verdicts = _plant_in_turn(workspace, target, env, candidates, fault_timeout)
+            verdicts = _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck)
 
         # Tallied in the sampled order whatever order the runs finished in,
         # so a parallel score and a sequential one list the same faults the
@@ -1500,6 +1603,19 @@ def _score_once(
                         "path": path,
                         "exit_code": verdict.code,
                         "reason": verdict.reason,
+                    }
+                )
+                continue
+            if verdict == "unstable":
+                # The suite failed once and then passed on a second run with the
+                # same change in: a catch that did not repeat. Out of the caught
+                # count and not a miss either; the bound counts it as missed.
+                unstable.append(
+                    {
+                        "file": os.path.basename(path),
+                        "family": family,
+                        "change": described,
+                        "path": path,
                     }
                 )
                 continue
@@ -1554,6 +1670,8 @@ def _score_once(
         "unscorable": unscorable,
         "import_broken": import_broken,
         "unrelated": unrelated,
+        "unstable": unstable,
+        "recheck": bool(recheck),
         "total": len(caught) + len(missed),
         "generated": target.task_id is not None,
         "unreached": never_ran,
@@ -1579,13 +1697,18 @@ def default_workers():
     return max(1, min(4, os.cpu_count() or 1))
 
 
-def _plant_one(workspace, target, env, candidate, fault_timeout):
+def _plant_one(workspace, target, env, candidate, fault_timeout, recheck=False):
     """
     Plant one fault in this workspace, run the suite, put the original back.
 
     Returns the verdict, or None when the fault cannot be written. The suite
     run goes through _suite_verdict, which deletes every __pycache__ in this
     workspace first, so the bytecode rule holds in each copy on its own.
+
+    With `recheck`, a built-in fault the suite caught by failing a test is
+    checked again before the original goes back (see `_repeats`), and the
+    verdict is "unstable" when it did not repeat. A fault of the user's own is
+    not rechecked.
     """
     path, relative, source, family, index, described = candidate
     # A built-in fault regenerates the module, coding line and all, so it is
@@ -1607,6 +1730,13 @@ def _plant_one(workspace, target, env, candidate, fault_timeout):
             handle.write(mutant)
         detail = {}
         verdict = _suite_verdict(workspace, target, env, timeout=fault_timeout, detail=detail)
+        if (
+            recheck
+            and verdict == "fail"
+            and family != extra_faults.FAMILY
+            and not _repeats(workspace, target, env, detail.get("output"), fault_timeout)
+        ):
+            return "unstable"
         if verdict != "error" or _caused_by(
             planted, relative, detail.get("code"), detail.get("output")
         ):
@@ -1650,10 +1780,10 @@ def _yours(candidates):
 
 
 def _caught(verdict):
-    return verdict is not None and verdict not in ("pass", "unrelated")
+    return verdict is not None and verdict not in ("pass", "unrelated", "unstable")
 
 
-def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
+def _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck=False):
     """
     One fault at a time, in one workspace: the verdict for each candidate.
 
@@ -1671,7 +1801,7 @@ def _plant_in_turn(workspace, target, env, candidates, fault_timeout):
         if done_count and now - last_beat >= HEARTBEAT_SECONDS:
             last_beat = now
             _heartbeat(done_count, len(candidates), caught, began, now, _yours(candidates))
-        verdict = _plant_one(workspace, target, env, candidate, fault_timeout)
+        verdict = _plant_one(workspace, target, env, candidate, fault_timeout, recheck)
         caught += _caught(verdict)
         verdicts.append(verdict)
     return verdicts
@@ -1770,7 +1900,9 @@ def _check_together(workspace, tmp, target, env, workers, baseline_tests=None):
     return copies, envs, seconds, unreached
 
 
-def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None):
+def _plant_in_parallel(
+    workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None, recheck=False
+):
     """
     Several faults at once, each in its own copy of the workspace.
 
@@ -1823,7 +1955,9 @@ def _plant_in_parallel(workspace, tmp, target, env, candidates, fault_timeout, w
         def job(candidate):
             slot = free.get()
             try:
-                return _plant_one(copies[slot], target, envs[slot], candidate, fault_timeout)
+                return _plant_one(
+                    copies[slot], target, envs[slot], candidate, fault_timeout, recheck
+                )
             finally:
                 free.put(slot)
 
@@ -2011,6 +2145,21 @@ def unrelated_note(count, codes):
     )
 
 
+def unstable_note(count):
+    """
+    One sentence for catches that did not repeat on a second run, or "" when
+    there were none. They are in neither the caught nor the missed count; the
+    limit on what the tests miss counts them as missed.
+    """
+    if not count:
+        return ""
+    return (
+        f"{count} {'catch' if count == 1 else 'catches'} did not repeat on a second run "
+        f"(a test failed once and then passed with the same change in): left out of the "
+        f"caught count and not listed as missed, and counted as missed in any limit on what the tests miss."
+    )
+
+
 def unscorable_note(unscorable, attempted):
     """One sentence for faults that could not be written or run, in neither count."""
     if not unscorable or not attempted:
@@ -2057,7 +2206,9 @@ def missed_share(result):
     That stops holding, and None is returned, when:
     - every possible fault was planted: nothing was sampled;
     - a fault was dropped after the draw (could not be run, or failed for a
-      reason the change did not cause): what is left is no longer the draw;
+      reason the change did not cause): what is left is no longer the draw.
+      A catch that did not repeat on a second run (`unstable`) is not dropped:
+      it is counted as missed here, which can only raise the limit;
     - the run could not confirm it ran the code, or nothing was scored;
     - every planted fault was missed: the bound would be 100% and say nothing.
     Faults the code marks to skip are out of the population before the draw,
@@ -2067,6 +2218,7 @@ def missed_share(result):
     from qikly.bounds import CONFIDENCE, hypergeom_upper
 
     total = result.get("total") or 0
+    unstable = len(result.get("unstable") or [])
     planted, possible = result.get("attempted"), result.get("sites")
     if (
         not result.get("baseline")
@@ -2077,17 +2229,20 @@ def missed_share(result):
         or not planted
         or not possible
         or planted >= possible
-        or total != planted
+        or total + unstable != planted
     ):
         return None
-    missed = len(result["missed"])
-    if missed >= total:
+    # A catch that did not repeat stays in the drawn sample, so it is counted as
+    # missed here: that can only raise the limit, never lower it.
+    missed = len(result["missed"]) + unstable
+    if missed >= planted:
         return None
     return {
-        "planted": total,
+        "planted": planted,
         "missed": missed,
+        "unstable": unstable,
         "possible": possible,
-        "upper": hypergeom_upper(missed, total, possible),
+        "upper": hypergeom_upper(missed, planted, possible),
         "confidence": CONFIDENCE,
         "sided": "one",
         "method": "exact (hypergeometric)",
@@ -2120,6 +2275,10 @@ def escape_rate(result):
         "confidence": share["confidence"],
         "sided": "two",
         "method": share["method"],
+        # With unstable catches counted as missed, the rate and both ends speak
+        # for "missed or unstable", not for the strict miss share.
+        "unstable": share["unstable"],
+        "basis": "missed_or_unstable" if share["unstable"] else "missed",
     }
 
 
@@ -2269,6 +2428,8 @@ def render(result, gaps):
             lines += [unscorable_note(result["unscorable"], result.get("attempted")), ""]
         if result.get("unrelated"):
             lines += [unrelated_note(*_unrelated_summary(result)), ""]
+        if result.get("unstable"):
+            lines += [unstable_note(len(result["unstable"])), ""]
         if result.get("skipped"):
             lines += [skip_note(result["skipped"]), ""]
         if result.get("timed_out"):
@@ -2289,6 +2450,9 @@ def render(result, gaps):
                 "or a database.",
                 "",
             ]
+
+    elif result.get("unstable"):
+        lines += [unstable_note(len(result["unstable"])), ""]
 
     if gaps is None:
         lines += [
@@ -2707,6 +2871,7 @@ def run(
     record=None,
     kinds=(),
     extra=None,
+    recheck=False,
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -2727,6 +2892,7 @@ def run(
         kinds=kinds,
         extra=extra,
         invoked_from=invoked_from,
+        recheck=recheck,
     )
     if result is not None and kinds:
         result["kinds"] = list(kinds)
@@ -2849,6 +3015,8 @@ def run(
         print(f"[{task_id}] {unscorable_note(result['unscorable'], result.get('attempted'))}")
     if result.get("unrelated"):
         print(f"[{task_id}] {unrelated_note(*_unrelated_summary(result))}")
+    if result.get("unstable"):
+        print(f"[{task_id}] {unstable_note(len(result['unstable']))}")
     bound = bound_sentence(result) if total else ""
     if bound:
         print(f"[{task_id}] {bound}")
