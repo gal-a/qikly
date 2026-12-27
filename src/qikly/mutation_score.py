@@ -2562,7 +2562,8 @@ def setup_advice(said, target):
         package = missing.group(1).split(".")[0]
         lines = [
             f"Your tests failed under qikly's Python ({sys.executable}) before any fault "
-            f"was planted. It could not import {missing.group(1)}."
+            f"was planted, so this is a setup problem, not a fault in qikly. "
+            f"It could not import {missing.group(1)}."
         ]
         if _has_pip():
             lines.append(

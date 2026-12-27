@@ -298,6 +298,7 @@ def test_missing_import_advice_uses_the_python_running_qikly(monkeypatch):
     lines = ms.setup_advice(["E   ModuleNotFoundError: No module named 'click'"], target)
     text = "\n".join(lines)
     assert f"{sys.executable} -m pip install click" in text
+    assert "a setup problem, not a fault in qikly" in text
     assert "python -m pytest tests" in text
 
 
@@ -314,6 +315,7 @@ def test_with_no_pip_the_advice_is_a_command_that_can_work():
     finally:
         ms._has_pip = ms_has
     assert sys.executable in text and "has no pip" in text
+    assert "a setup problem, not a fault in qikly" in text
     assert "problem in your project's environment" not in text
     assert "-m pip install" not in text
     assert "uv run --no-sync --with qikly qikly" in text
