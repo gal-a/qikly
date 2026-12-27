@@ -31,7 +31,7 @@ def observe(trace, channels, calls, expected):
 
 
 def test_interop_shares_the_marketplace_and_loads_only_its_harness():
-    catalog = json.loads((ROOT.parent / ".claude-plugin/marketplace.json").read_text())
+    catalog = json.loads((ROOT.parent / ".claude-plugin/marketplace.json").read_bytes())
     assert catalog["name"] == "qikly"
     sources = {entry["name"]: entry["source"] for entry in catalog["plugins"]}
     assert sources["qikly"] == "./src/qikly/skills"
@@ -40,21 +40,22 @@ def test_interop_shares_the_marketplace_and_loads_only_its_harness():
     assert not list(ROOT.rglob("marketplace.json"))
     versions = set()
     for host in ("claude", "codex"):
-        metadata = json.loads((plugin / f".{host}-plugin/plugin.json").read_text())
+        metadata = json.loads((plugin / f".{host}-plugin/plugin.json").read_bytes())
         assert metadata["name"] == "qikly-interop"
         versions.add(metadata["version"])
     assert len(versions) == 1
-    guide = (ROOT / "README.md").read_text()
+    guide = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "qikly-interop@qikly" in guide and "gal-a/qikly" in guide
     assert "(manifest-dev.md)" in guide and "/define" not in guide
-    assert "/define" in (ROOT / "manifest-dev.md").read_text()
-    shared = (plugin / "skills/BASELINE.md").read_text()
-    target = (plugin / "skills/manifest/SKILL.md").read_text()
+    assert "/define" in (ROOT / "manifest-dev.md").read_text(encoding="utf-8")
+    shared = (plugin / "skills/BASELINE.md").read_text(encoding="utf-8")
+    target = (plugin / "skills/manifest/SKILL.md").read_text(encoding="utf-8")
     assert "manifest-dev" not in shared and "usage report" in shared
     assert "../BASELINE.md" in target and "manifest-dev" in target
     for file in ROOT.rglob("*"):
         if file.suffix in {".md", ".json", ".py"}:
-            assert set(re.findall(r"\bqikly\b", file.read_text(), re.I)) <= {"qikly"}, file
+            text = file.read_text(encoding="utf-8")
+            assert set(re.findall(r"\bqikly\b", text, re.I)) <= {"qikly"}, file
 
 
 def test_controls():
