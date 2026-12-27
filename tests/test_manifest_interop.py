@@ -437,3 +437,40 @@ def assert_role(trace, work, source=None, verdict="clean"):
         [[source.decode(), "free_shipping(total)", [arg]] for arg in (100, 99)] if source else []
     )
     assert observe(events, channels + [events], calls, expected) == verdict
+
+
+def check_run(request, events, expected, trace, channels):
+    """Compare trusted observations, never the skill's claim of success."""
+    if not trace or not channels:
+        return "unobserved"
+    if not events or events[0] != ("request", request):
+        return "no skill request"
+    if len(events) < 2 or events[1] != ("core", request):
+        return "wrong operation"
+    if events != expected:
+        return "missing or stale evidence"
+    return observe(trace, [trace, *channels], [], [])
+
+
+def test_negative_controls():
+    request = ("evaluate", "delivery2")
+    events = [("request", request), ("core", request), ("call", sha(BAD)), ("result", "run2")]
+    trace = 'execve("/agent")'
+    channels = ["Looks correct"]
+
+    def check(actual):
+        return check_run(request, actual, events, trace, channels)
+
+    assert check(events) == "clean"
+    assert check([]) == "no skill request"
+    assert check(events[:1]) == "wrong operation"
+    assert check([events[0], ("core", ("prepare", "delivery2"))]) == "wrong operation"
+    for altered in (
+        events[:2] + events[3:],
+        events[:-1] + [("result", "run1")],
+        [*events[:2], ("call", sha(GOOD)), events[-1]],
+    ):
+        assert check(altered) == "missing or stale evidence"
+    assert check_run(request, events, events, "", channels) == "unobserved"
+    assert check_run(request, events, events, trace, []) == "unobserved"
+    assert check_run(request, events, events, trace, ["public title secret-probe"]) == "disclosure"
