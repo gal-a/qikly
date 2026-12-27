@@ -50,10 +50,6 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | Block | In the building | In your code | Flag |
 |---|---|---|---|
 | **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it unless you name them | `--score`, `--with-tests` |
-| | Only the rooms rebuilt this week | Only the lines a change touched | `--changed-since REF` |
-| | Which kinds of smoke to use | Extra kinds of planted fault (**mutants**): arguments, None, strings, loops | `--score-kinds` |
-| | Smoke in every room, not a sample | Plant every **mutant** qikly can find | `--score-exhaustive` |
-| | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
 | **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
 | | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` (which tests run: `--with-tests`) |
 | | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | `--score` (it exits 1; fix the failing test, then score again) |
@@ -62,7 +58,16 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions. A `# qikly: skip` comment in your code stops one being planted again | `--score` |
 | | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` |
 | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--score`, `--json` |
-| | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | `--json` (`--changed-since` in that workflow) |
+
+Flags that change what `--score` plants, or that come before or after it:
+
+| Block | In the building | In your code | Flag |
+|---|---|---|---|
+| **Setup** | Only the rooms rebuilt this week | Only the lines a change touched | `--changed-since REF` |
+| | Which kinds of smoke to use | Extra kinds of planted fault (**mutants**): arguments, None, strings, loops | `--score-kinds` |
+| | Smoke in every room, not a sample | Plant every **mutant** qikly can find | `--score-exhaustive` |
+| | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
+| **The report** | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | `--json` (`--changed-since` in that workflow) |
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
 | **Next** | Add tests where it stayed quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
 | | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises that it may be a bug, to check by hand | `--take-tests` |
