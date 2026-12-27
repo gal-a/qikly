@@ -31,9 +31,9 @@ while True:
 """
 START = """
 set -eu
-/ollama serve >/dev/null 2>&1 &
+/runtime/bin/ollama serve >/dev/null 2>&1 &
 for i in $(seq 1 60); do
-    if /ollama list >/dev/null 2>&1; then exec "$@"; fi
+    if /runtime/bin/ollama list >/dev/null 2>&1; then exec "$@"; fi
     sleep 1
 done
 exit 1
@@ -84,6 +84,13 @@ def installed(host, name, market, version_pattern, skills):
     return path.resolve(strict=True)
 
 
+def host_binary(host):
+    binary = Path(shutil.which(host)).resolve(strict=True)
+    if host == "codex" and binary.suffix == ".js":
+        (binary,) = binary.parents[1].glob("node_modules/@openai/codex-linux-*/vendor/*/bin/codex")
+    return binary
+
+
 class Host:
     """Each invocation gets fresh processes, model context, home and working directory."""
 
@@ -91,11 +98,7 @@ class Host:
         self.host = host
         require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,120}", model))
         self.model = model
-        self.binary = Path(shutil.which(host)).resolve(strict=True)
-        if host == "codex" and self.binary.suffix == ".js":
-            (self.binary,) = self.binary.parents[1].glob(
-                "node_modules/@openai/codex-linux-*/vendor/*/bin/codex"
-            )
+        self.binary = host_binary(host)
         if host == "codex":
             try:
                 check_codex_tools(self.binary)
@@ -105,15 +108,21 @@ class Host:
                     "Continue with ordinary manifest-dev."
                 )
         self.ollama = Path(shutil.which("ollama")).resolve(strict=True)
+        self.ollama_lib = self.ollama.parent.parent / "lib/ollama"
+        require(self.ollama_lib.resolve(strict=True) == self.ollama_lib)
+        require(os.access(self.ollama_lib / "llama-server", os.X_OK))
         self.models = Path(os.environ.get("OLLAMA_MODELS", Path.home() / ".ollama/models")).resolve(
             strict=True
         )
         require((self.models / "blobs").is_dir() and (self.models / "manifests").is_dir())
         require(not Path.home().resolve().is_relative_to("/usr"))
-        directory = self.models
-        require(not Path.home().resolve().is_relative_to(directory))
-        require(not (Path.home() / ".manifest-dev").resolve().is_relative_to(directory))
-        require(not (Path.home() / ".qikly-manifest").resolve().is_relative_to(directory))
+        for directory in (self.models, self.ollama_lib):
+            require(not Path.home().resolve().is_relative_to(directory))
+            for name in (".manifest-dev", ".qikly-manifest"):
+                private = (Path.home() / name).resolve()
+                require(
+                    not private.is_relative_to(directory) and not directory.is_relative_to(private)
+                )
         self.stock = installed(
             host, "manifest-dev", "manifest-dev", r"16[.]0[.]0", ["do", "define", "figure-out"]
         )
@@ -134,7 +143,13 @@ class Host:
             "/" + self.host,
             "--ro-bind",
             str(self.ollama),
-            "/ollama",
+            "/runtime/bin/ollama",
+            "--ro-bind",
+            str(self.ollama_lib),
+            "/runtime/lib/ollama",
+            "--setenv",
+            "OLLAMA_CONTEXT_LENGTH",
+            "32768",
             "--ro-bind",
             str(self.models),
             "/models",
@@ -173,6 +188,7 @@ class Host:
                 args += ["--ro-bind", str(plugin), "/plugin"]
                 command += ["--plugin-dir", "/plugin"]
         else:
+            args += ["--setenv", "CODEX_OSS_BASE_URL", "http://127.0.0.1:11434/v1"]
             command = [
                 "/codex",
                 "exec",
@@ -194,7 +210,7 @@ class Host:
                 name = plugin.parent.name
                 cache = f"/home/agent/.codex/plugins/cache/{market}/{name}/{plugin.name}"
                 args += ["--ro-bind", str(plugin), cache]
-                command += ["-c", f'plugins."{name}@{market}".enabled=true']
+                command += ["-c", f"plugins.{name}@{market}.enabled=true"]
         return subprocess.Popen(
             args + ["/bin/sh", "-c", START, "session", *command],
             stdin=subprocess.DEVNULL,
@@ -237,7 +253,6 @@ def check_codex_tools(binary):
             + [
                 "/codex",
                 "sandbox",
-                "linux",
                 "-c",
                 'sandbox_mode="workspace-write"',
                 "--",

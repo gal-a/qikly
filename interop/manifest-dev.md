@@ -14,15 +14,18 @@ or prevent an earlier merge.
 Disposable profiles on Claude Code 2.1.358 and Codex 0.180.0 installed
 both plugins from a local copy of the marketplace. A companion-only test
 update and removal left the original skills intact. A clean wheel ran
-synthetic checks in Linux namespaces. **Neither host has completed the
-model-driven workflow below.** Use synthetic inputs for development.
+synthetic checks in Linux namespaces. On both CLIs the initial model
+request included the selected skill's instructions. Ordinary prompts and
+the retired dispatcher syntax included neither operation's instructions.
+
+**Neither host has completed the model-driven workflow below.** Use synthetic inputs for development.
 Do not rely on this integration for confidential work until the complete
 host isolation and disclosure checks pass. In particular, a fresh
 noninteractive Claude Code profile may decline shell or write access.
 Codex must be able to start its own workspace sandbox inside Bubblewrap.
-The development host denied this nested namespace even though the outer
-namespace worked. The console checks a temporary file write with the
-stock Codex sandbox before starting a model.
+The development host denied this nested namespace. A disposable Linux
+guest passed the same check with Codex 0.180.0. The console verifies a
+temporary file write with the stock sandbox before starting a model.
 A profile that cannot run the operation must stop. Do not relax access
 settings to force a result.
 
@@ -31,12 +34,17 @@ settings to force a result.
 Use a trusted Linux account with CPython 3.11 or later, Bubblewrap with
 user namespaces, system Python, prlimit, a native Claude Code or Codex
 executable and a local Ollama installation with a tool-capable model
-already available. Use a clean system image. The sandbox exposes system
-files under `/usr` except `/usr/local`, the selected binaries, a dedicated
-read-only Ollama model store and the plugin for that role. Keep private
-data out of these locations. A local model must have enough context to
-run the stock skills. No remote provider, automatic download or access
-change is part of setup.
+already available. Use the Linux distribution layout tested with Ollama
+0.40.26. The installation prefix must contain `bin/ollama` and the runtime
+directory `lib/ollama` with its executable `llama-server` and libraries.
+The console requests a 32,768-token context. Use a model and machine
+that can handle it. Longer agreements or skill instructions may exceed it.
+
+Use a clean system image. The sandbox exposes system files under `/usr`
+except `/usr/local`, the selected binaries, the read-only Ollama runtime
+directory, a dedicated read-only model store and the plugin for that role.
+Keep private data out of these locations. The console does not download
+a model, contact a remote provider or change access settings.
 
 Install the [companion](README.md) at version 0.3.x and stock manifest-dev
 16.0.0 in the chosen host's user profile. Enable the stock define, do and
@@ -171,6 +179,24 @@ establish coverage under the new evaluator. Start a new agreement before
 coding to obtain independent evidence. Testing an already known delivery
 cannot establish that its checks were frozen before implementation.
 
-Maintainers can run `python -m pytest -q -rs tests/test_manifest_interop.py`
-with the installed wheel, Bubblewrap and strace. A skipped namespace check
-leaves execution unverified. Synthetic agents cannot prove skill behavior.
+## Lightweight verification for maintainers
+
+Run these checks from the repository on Linux. They need no model weights,
+provider credentials or virtual machine.
+
+```sh
+python -m pytest -q -rs tests/test_manifest_host_loading.py
+python -m pytest -q -rs tests/test_manifest_interop.py
+```
+
+The first check uses each installed CLI inside Bubblewrap with a fresh
+profile and a loopback server. It checks the initial request for the
+selected skill, shared reference links and argument. The server returns
+an error before any inference. The second check uses synthetic callers
+and strace to verify the private operations and candidate execution.
+A skip leaves that capability unverified.
+
+Keep the full model-driven test on a separate machine that meets the
+private setup requirements. Only a continuous run can show that the agent
+follows the references, calls qikly and returns the chosen advice to
+stock `/define`.

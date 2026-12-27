@@ -268,7 +268,8 @@ def test_codex_needs_a_working_nested_sandbox(monkeypatch):
     def probe(args, **options):
         assert options["check"] and "--unshare-all" in args
         assert args[-3:] == ["--", "/usr/bin/touch", "/work/request"]
-        assert "/ollama" not in args
+        assert args[args.index("sandbox") + 1] == "-c"
+        assert "/runtime/bin/ollama" not in args
         if supported:
             Path(args[args.index("--bind") + 1], "request").touch()
 
@@ -281,6 +282,36 @@ def test_codex_needs_a_working_nested_sandbox(monkeypatch):
         session.Host("codex", "model")
     supported = True
     session.check_codex_tools("codex")
+
+
+def test_local_model_runtime_is_mounted_without_the_install_prefix(monkeypatch, tmp_path):
+    for name in ("bin/ollama", "lib/ollama/llama-server", "bin/claude"):
+        file = tmp_path / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.touch(mode=0o700)
+    for name in ("blobs", "manifests"):
+        (tmp_path / "models" / name).mkdir(parents=True)
+    monkeypatch.setenv("OLLAMA_MODELS", str(tmp_path / "models"))
+    monkeypatch.setattr(session.shutil, "which", lambda name: tmp_path / "bin" / name)
+    monkeypatch.setattr(session, "installed", lambda *args: ROOT / "plugin")
+    monkeypatch.setattr(subprocess, "Popen", lambda args, **kwargs: args)
+    host = session.Host("claude", "local")
+    args = host.launch(tmp_path / "work", "synthetic")
+    for name in ("bin/ollama", "lib/ollama"):
+        start = args.index(str(tmp_path / name))
+        assert args[start - 1] == "--ro-bind" and args[start + 1] == "/runtime/" + name
+    assert str(tmp_path) not in args
+    assert "/runtime/bin/ollama serve" in session.START
+    host.host = "codex"
+    args = host.launch(tmp_path / "work", "synthetic")
+    assert args[args.index("CODEX_OSS_BASE_URL") + 1] == "http://127.0.0.1:11434/v1"
+
+    home = tmp_path / "owner"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    (home / ".manifest-dev").symlink_to(tmp_path / "lib/ollama", target_is_directory=True)
+    with pytest.raises(ValueError):
+        session.Host("claude", "local")
 
 
 def test_structure_and_preservation():
