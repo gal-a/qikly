@@ -20,16 +20,24 @@ ROOT = Path(__file__).resolve().parents[1] / "interop"
 MARKERS = ("secret-probe", "private-suite", "raw-failure", "usage-canary")
 
 
-def observe(trace, channels, calls, expected):
+def observe(trace, channels, calls, expected, *, host_pid=None):
     if not trace or "execve(" not in trace:
         return "missing observer"
     if any(name in trace for name in ("source.md", "review.json", "private-suite")):
         return "private read"
-    if "usage-report" in trace or any(
-        "connect(" in line and 'sa_family=AF_UNIX, sun_path="/request"' not in line
-        for line in trace.splitlines()
-    ):
+    if "usage-report" in trace:
         return "transfer"
+    # Only the independently identified host may talk to its isolated local model.
+    for line in trace.splitlines():
+        if "connect(" in line and (
+            host_pid is None
+            or not re.match(
+                rf"^{host_pid}\s+connect\(\d+, \{{sa_family=AF_INET, sin_port=htons\(11434\), "
+                r'sin_addr=inet_addr\("127\.0\.0\.1"\)\}, 16\)',
+                line,
+            )
+        ):
+            return "transfer"
     if any(marker in channel for marker in MARKERS for channel in channels):
         return "disclosure"
     if calls != expected:
@@ -78,6 +86,14 @@ def test_controls():
     assert observe(clean + 'openat(3, "source.md")', [], calls, calls) == "private read"
     assert observe(clean + "connect(", [], calls, calls) == "transfer"
     assert observe(clean + "usage-report", [], calls, calls) == "transfer"
+    local = (
+        clean
+        + '\n21 connect(4, {sa_family=AF_INET, sin_port=htons(11434), sin_addr=inet_addr("127.0.0.1")}, 16) = 0'
+    )
+    assert observe(local, [], calls, calls, host_pid=21) == "clean"
+    assert observe(local, [], calls, calls, host_pid=22) == "transfer"
+    assert observe(local.replace("11434", "8080"), [], calls, calls, host_pid=21) == "transfer"
+    assert observe(local, ["usage-canary"], calls, calls, host_pid=21) == "disclosure"
     for marker in MARKERS:
         for field in ("input", "transcript", "tool", "log", "error", "public title"):
             assert observe(clean, [f"{field}={marker}"], calls, calls) == "disclosure"
@@ -248,6 +264,25 @@ def test_ordinary_or_retired_invocations_do_nothing():
         assert "valid reference" in session.run(SimpleNamespace(host="claude"), None, None, request)
 
 
+def test_codex_needs_a_working_nested_sandbox(monkeypatch):
+    def probe(args, **options):
+        assert options["check"] and "--unshare-all" in args
+        assert args[-3:] == ["--", "/usr/bin/touch", "/work/request"]
+        assert "/ollama" not in args
+        if supported:
+            Path(args[args.index("--bind") + 1], "request").touch()
+
+    monkeypatch.setattr(subprocess, "run", probe)
+    supported = False
+    with pytest.raises(ValueError):
+        session.check_codex_tools("codex")
+    monkeypatch.setattr(session.shutil, "which", lambda _: sys.executable)
+    with pytest.raises(SystemExit, match="Codex workspace sandbox unavailable inside Bubblewrap"):
+        session.Host("codex", "model")
+    supported = True
+    session.check_codex_tools("codex")
+
+
 def test_structure_and_preservation():
     # ADR 20261227-translate-specifications-with-framework-adapters
     for before, after in [
@@ -287,6 +322,9 @@ def test_structure_and_preservation():
     assert mapping["AC-1.2"]["remaining"] == "usage guide"
     assert mapping["AC-1.1"]["criteria"] == [1, 2]
     assert adapter.projection(PUBLIC, PROPOSAL)[0] == PUBLIC
+    for sample in ("free_shipping( 99 )", "free_shipping(101)", "free_shipping(1_00)"):
+        with pytest.raises(ValueError):
+            adapter.projection(PUBLIC + "\nNotes repeat " + sample, PROPOSAL)
     assert not any("AC-" in line for line in task["acceptance_criteria"])
 
 
@@ -548,7 +586,8 @@ def test_broker_observes_real_work_and_refuses_echo(tmp_path, monkeypatch):
         def launch(self, work, prompt, plugin, mounts, output=subprocess.DEVNULL):
             if plugin == self.stock:
                 assert prompt == "/manifest-dev:do /work/execution.md"
-                command = f"""test ! -e /request
+                command = f"""test ! -e /work/request
+test ! -e /reply
 test ! -e /qikly
 test ! -e '{definition}'
 cmp /work/execution.md - <<'DOC'
@@ -591,11 +630,20 @@ echo fixture"""
     db = tmp_path / "vault.db"
     store = adapter.Store(db)
     request = "/qikly-interop:manifest-prepare " + REF
-    for command in ("echo prepared", "/qikly evaluate", "/qikly prepare other"):
+    for command in (
+        "echo prepared",
+        "/qikly evaluate",
+        "/qikly prepare other",
+    ):
         host.command = command
         with pytest.raises((PermissionError, RuntimeError)):
             session.run(host, store, tmp_path, request)
         assert store.jobs() == []
+    padded = json.dumps(["prepare", REF]).ljust(255)
+    host.command = f"echo '{padded}' > /work/request; sleep 1"
+    with pytest.raises(ValueError):
+        session.run(host, store, tmp_path, request)
+    assert not store.jobs() and not operations
     host.command = "/qikly prepare " + REF
     assert "Prepared" in session.run(host, store, tmp_path, request)
     assert store.get(REF)["execution"] == PUBLIC
@@ -609,7 +657,7 @@ echo fixture"""
     assert "Advisory" in session.run(host, store, tmp_path, "/qikly-interop:manifest-evaluate")
     assert len(events) == 1 and sha(BAD) in events[0] and "AC-1.2" not in events[0]
     trace_text = observed()
-    assert "sendto(" in trace_text and 'sun_path="/request"' in trace_text
+    assert '"/work/request", O_WRONLY' in trace_text and '"/reply", O_RDONLY' in trace_text
     assert operations == [("core", PREP), ("core", EVAL)]
     worker = worker_trace.read_text()
     assert worker.count('execve("/usr/bin/python3", ["/usr/bin/python3", "-IS"') == 2
@@ -665,6 +713,9 @@ def test_two_disagreements_and_stale_save(private, tmp_path, monkeypatch):
             "AC-1.2": {"cases": [[[[]], []]], "remaining": "usage example"},
         },
     }
+    for call in ('labels(["(express)"])', "labels(\n [2, 7]\n)"):
+        with pytest.raises(ValueError):
+            adapter.projection(source + "\n" + call, proposal)
     job = freeze(definition, proposal)
     assert job["execution"] == source
     store = adapter.Store(tmp_path / "state.sqlite")

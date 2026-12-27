@@ -1,9 +1,12 @@
 """Manifest Dev 16 adapter. All documents and validation records stay private."""
 
+import ast
+import io
 import json
 from pathlib import Path
 import re
 import sqlite3
+import tokenize
 
 from qikly import private_checks as core
 from qikly.private_checks import digest, encode, read, require, unique
@@ -96,6 +99,25 @@ def projection(source, proposal):
     name = signature.split("(")[0]
     exposed = proposal["exposed"]
     require(isinstance(exposed, list) and all(isinstance(a, list) for a in exposed))
+    # Cross-check literal examples anywhere, including notes. Prose still needs owner review.
+    document = io.StringIO(public)
+    for call in re.finditer(rf"\b{name}\s*\(", public):
+        if public.startswith(signature, call.start()):
+            continue
+        document.seek(call.end() - 1)
+        arguments = []
+        try:
+            for token in tokenize.generate_tokens(document.readline):
+                if token.string == ")":
+                    break
+                if token.type != tokenize.NL:
+                    arguments.append((token.type, token.string))
+            else:
+                raise ValueError
+            example = ast.literal_eval("[" + tokenize.untokenize(arguments[1:]) + "]")
+        except (SyntaxError, tokenize.TokenError) as exc:
+            raise ValueError from exc
+        require(example in exposed)
     requirements, criteria, fixtures, mapping = [], [], [], {}
     for key, claim in claims.items():
         require(original[key][:2] == claim[:2])

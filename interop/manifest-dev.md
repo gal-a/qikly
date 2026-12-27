@@ -19,6 +19,10 @@ model-driven workflow below.** Use synthetic inputs for development.
 Do not rely on this integration for confidential work until the complete
 host isolation and disclosure checks pass. In particular, a fresh
 noninteractive Claude Code profile may decline shell or write access.
+Codex must be able to start its own workspace sandbox inside Bubblewrap.
+The development host denied this nested namespace even though the outer
+namespace worked. The console checks a temporary file write with the
+stock Codex sandbox before starting a model.
 A profile that cannot run the operation must stop. Do not relax access
 settings to force a result.
 
@@ -129,7 +133,9 @@ adopts tests, publishes or authorizes another execution.
 ## Limits and recovery
 
 - Use LF Markdown with standard numbered headings, single-line authority
-  declarations and explicit gate kinds. Unsupported structures stop preparation.
+  declarations and explicit gate kinds. Write public calls with positional
+  Python literals and use the exact agreed signature for declarations.
+  Unrecognized call expressions or missing public examples stop preparation.
 - The task supports positional JSON arguments and exact JSON results
   (numbers, strings, booleans, arrays and objects). The candidate can use
   helpers, loops and imports from math, statistics, itertools, collections,

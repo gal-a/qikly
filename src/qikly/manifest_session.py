@@ -8,7 +8,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -19,13 +18,16 @@ from qikly.private_checks import authorize, available, digest, encode, read, req
 
 REF = r"manifest-[0-9]{8}-[0-9]{6}"
 UNAVAILABLE = "Unavailable. Check isolation, installed skills, current agreement and delivery. Ordinary manifest-dev remains available."
-CLIENT = """#!/usr/bin/python3 -IS
-import json, socket, sys
-with socket.socket(socket.AF_UNIX) as client:
-    client.connect("/request")
-    client.sendall(json.dumps(sys.argv[1:]).encode())
-    client.shutdown(socket.SHUT_WR)
-    print(client.makefile().read())
+CLIENT = r"""#!/usr/bin/python3 -IS
+import json, sys, time
+from pathlib import Path
+Path("/work/request").write_bytes(json.dumps(sys.argv[1:]).encode() + b"\n")
+while True:
+    reply = Path("/reply").read_bytes()
+    if reply.endswith(b"\n"):
+        print(reply.decode().strip())
+        break
+    time.sleep(0.1)
 """
 START = """
 set -eu
@@ -94,6 +96,14 @@ class Host:
             (self.binary,) = self.binary.parents[1].glob(
                 "node_modules/@openai/codex-linux-*/vendor/*/bin/codex"
             )
+        if host == "codex":
+            try:
+                check_codex_tools(self.binary)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                sys.exit(
+                    "Codex workspace sandbox unavailable inside Bubblewrap. "
+                    "Continue with ordinary manifest-dev."
+                )
         self.ollama = Path(shutil.which("ollama")).resolve(strict=True)
         self.models = Path(os.environ.get("OLLAMA_MODELS", Path.home() / ".ollama/models")).resolve(
             strict=True
@@ -204,6 +214,45 @@ class Host:
         return ("/" if self.host == "claude" else "$") + "manifest-dev:" + skill + " " + argument
 
 
+def check_codex_tools(binary):
+    # The outer namespace may work while the stock tool sandbox cannot start inside it.
+    with tempfile.TemporaryDirectory() as work:
+        args = sandbox(
+            "--ro-bind",
+            str(binary),
+            "/codex",
+            "--setenv",
+            "HOME",
+            "/home/agent",
+            "--tmpfs",
+            "/home/agent",
+            "--bind",
+            work,
+            "/work",
+            "--chdir",
+            "/work",
+        )
+        subprocess.run(
+            args
+            + [
+                "/codex",
+                "sandbox",
+                "linux",
+                "-c",
+                'sandbox_mode="workspace-write"',
+                "--",
+                "/usr/bin/touch",
+                "/work/request",
+            ],
+            check=True,
+            timeout=20,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        require(Path(work, "request").is_file())
+
+
 def finish(process):
     try:
         require(process.wait(timeout=3600) == 0)
@@ -223,44 +272,50 @@ def dispatch(raw, grant, operation):
     return operation(*request)
 
 
-def receive(server, process, grant, operation):
-    """One request per isolated process. No files from the caller cross this boundary."""
-    deadline = time.monotonic() + 3600
-    server.settimeout(1)
-    while process.poll() is None and time.monotonic() < deadline:
-        try:
-            conn, _ = server.accept()
-        except TimeoutError:
-            continue
-        with conn:
-            conn.settimeout(10)
-            raw = conn.makefile("rb").read(256)
-            reply = dispatch(raw, grant, operation)
-            conn.sendall(encode(reply))
-            return reply
-    raise RuntimeError
-
-
 def invoke(host, prompt, grant, operation):
-    with tempfile.TemporaryDirectory() as folder, socket.socket(socket.AF_UNIX) as server:
+    # Stock tool sandboxes can deny even local socket connections. Bind two fixed
+    # files per session so the owner never resolves a path chosen by the agent.
+    with tempfile.TemporaryDirectory() as folder:
         root = Path(folder)
         client = root / "client"
         client.write_text(CLIENT, encoding="utf-8")
         client.chmod(0o500)
         work = root / "empty"
         work.mkdir()
-        server.bind(str(root / "socket"))
-        server.listen(1)
+        request = root / "request"
+        response = root / "reply"
+        request.touch()
+        response.touch()
         process = host.launch(
             work,
             prompt,
             host.plugin,
-            ("--ro-bind", str(client), "/qikly", "--ro-bind", str(root / "socket"), "/request"),
+            (
+                "--ro-bind",
+                str(client),
+                "/qikly",
+                "--bind",
+                str(request),
+                "/work/request",
+                "--ro-bind",
+                str(response),
+                "/reply",
+            ),
         )
         try:
-            reply = receive(server, process, grant, operation)
-            finish(process)
-            return reply
+            deadline = time.monotonic() + 3600
+            with request.open("rb", buffering=0) as channel:
+                while process.poll() is None and time.monotonic() < deadline:
+                    channel.seek(0)
+                    raw = channel.read(256)
+                    require(len(raw) < 256)
+                    if raw.endswith(b"\n"):
+                        reply = dispatch(raw, grant, operation)
+                        response.write_bytes(encode(reply) + b"\n")
+                        finish(process)
+                        return reply
+                    time.sleep(0.1)
+            raise RuntimeError
         finally:
             if process.poll() is None:
                 process.kill()
