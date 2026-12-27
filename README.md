@@ -77,14 +77,14 @@ Every row in this table is what `qikly --score` does. The flags that change it a
 | **The report** | 📝 The inspector's notes | The report on screen, with a question for each missed fault |
 | **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see "Using --score in CI" below |
 
-Other flags: what `--score` plants and runs, its report, and what comes next.
+Other flags and commands: what `--score` plants and runs, its report, what comes next, and the free checks.
 
 | Block | In the house | In your code | Flag |
 |---|---|---|---|
 | **Setup** | 📌 Naming the detectors yourself | The tests to run, instead of the ones qikly finds | `--with-tests PATH` |
 | | 🔨 Only the rooms rebuilt this week | Only the lines changed since `REF`; every fault there is planted, up to 150 | `--changed-since REF` |
 | | ➕ More kinds of smoke | Extra kinds of fault: arguments, None, strings, loops, or all. Off by default so scores compare | `--score-kinds KINDS` |
-| | 🧪 Your own smoke | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
+| | 🧪 Your own smoke | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` ([how](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults)) | `--extra-faults FILE` |
 | **Sample and speed** | 🔢 A smaller or larger sample | How many faults are planted | `--score-mutants N` |
 | | 🌫️ Smoke in every room, not a sample | Plant every fault qikly can find; it says how long first. Not with `--score-mutants` | `--score-exhaustive` |
 | | 🎲 The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
@@ -94,6 +94,9 @@ Other flags: what `--score` plants and runs, its report, and what comes next.
 | | 🛑 Fail the inspection above a limit | Exit 3 when more of the faults qikly planted (not `--extra-faults`) are missed than `N` | `--max-missed N` |
 | **Next** | 🛠️ Add detectors where it stayed quiet | `--scaffold` writes a task file from the questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in and runs them | `--scaffold`, `--tasks`, `--take-tests` |
 | | 🔥 A real fire, possibly | A new test written from the documentation (not one of your existing tests) that fails on your untouched code may be a bug: check it by hand | `--take-tests`; the `--score` report says when to check by hand |
+| **Other commands** | 🔎 What the coding agent is not shown | The withheld criteria, side by side. Free | `--explain TASK` |
+| | ✅ A check on the plans before a run | Problems in the task files, before any model is called. Free | `--validate FILE` |
+| | 📄 Test drafts to read and keep | Pytest drafts for one module, saved as `.py.txt` files from one paid call on your own key; it prints its provider, model and limits first | `--propose-unit-tests --tasks FILE` |
 | **A second check** | ⚡ A frayed cable in a socket: does the breaker trip? | A separate check, not part of the smoke picture: it edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself | `--bad-inputs` |
 
 ### How passing tests can still miss a change
@@ -256,21 +259,7 @@ validation. That is where a wrong answer looks like a right answer.
 [use cases, most valuable first](https://github.com/gal-a/qikly/blob/main/docs/design_3_mechanism.md#what-you-already-have-decides-how-you-use-it).
 It does not fit an existing large repository yet: see [Where it fits today](#where-it-fits-today).
 
-## The commands at a glance
-
-| You want to | Run | Needs a model key? | What you get |
-|---|---|---|---|
-| Know which of your tests would not notice a change | `qikly --score my_module.py` | No | A list of changes no test caught, each as a question about behaviour nothing checks |
-| Check just a pull request | `qikly --score src --with-tests tests --changed-since origin/main` | No | The same, on the changed lines only, and as a pull request comment through the [workflow](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) |
-| Try mistakes your coding agent thinks of | [`qikly --score my_module.py --extra-faults faults.jsonl`](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults) | No | Whether your tests notice faults written in that file, counted apart from the score |
-| See which broken inputs your parser still accepts | `qikly --bad-inputs catalog.yaml` | No | Inputs your code accepted that it may be wrong to accept |
-| See what the coding agent is not shown | `qikly --explain CALC_TAX` | No | The withheld criteria, side by side |
-| Check your task files | `qikly --validate my_module.py` | No | Problems in the spec, before any model is called |
-| Turn a missed change into a test | `qikly --scaffold my_module.py`, answer the questions, then `qikly --tasks my_module.py` | Yes | Tests written from your answers by an agent that does not see your code, and a repair loop for the code |
-| Get pytest drafts for one module, to read and keep | `qikly --scaffold my_module.py`, answer the questions, then `qikly --propose-unit-tests --tasks my_module.py` | Yes | Drafts saved as `.py.txt` files for you to review, from one paid call on your own key that prints its provider, model and limits first |
-
-The evidence so far is small and uneven: see [what it has caught](#examples-of-what-qikly-has-actually-caught)
-and [where it fits today](#where-it-fits-today).
+The steps to run, in order, are under [Start here](https://github.com/gal-a/qikly#start-here).
 
 ## Use it from your coding agent
 
@@ -389,6 +378,8 @@ still miss a criterion you wrote, so check with `--explain` and the generated su
 **[Every limit, stated plainly](https://github.com/gal-a/qikly/blob/main/docs/WHERE_IT_FITS.md)**.
 
 ## Examples of what qikly has actually caught
+
+The evidence so far is small and uneven; [where it fits today](https://github.com/gal-a/qikly#where-it-fits-today) says where it applies.
 
 Specific findings, each with what was run, what it found, and what the result
 does not show: money rounded half to even where the criteria said half up, a
