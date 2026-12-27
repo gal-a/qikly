@@ -438,6 +438,14 @@ Thank you to everyone who has had work merged:
 - [@jaden2dev](https://github.com/jaden2dev): types for the changed-lines helpers.
 - [@mir-ashiq](https://github.com/mir-ashiq): moved packaging, CI and the release to uv.
 - [@haseemajaz](https://github.com/haseemajaz): the `--validate` message for UTF-32 task files.
+- [@Dev-iL](https://github.com/Dev-iL): the plugin marketplace install, `--propose-unit-tests`, the Skill guides, `--extra-faults` with `--json`, `baseline_tests`, the `PYTEST_ADDOPTS` notice, the usage-report Skill and the uv guidance.
+- [@ziv-shapira](https://github.com/ziv-shapira): the `# qikly: skip` fix.
+- [@jay23606](https://github.com/jay23606): `min_python` in the try-it list and `--score-kinds loops`.
+- [@DevByPurva](https://github.com/DevByPurva): the line in the plain-text report on what the score does not show.
+- [@hunkyukang](https://github.com/hunkyukang), [@Vinianonymous](https://github.com/Vinianonymous) and [@Sang0424](https://github.com/Sang0424): tests for the bound maths, for `enrich` and for the two-sided interval.
+- [@Beehtrix](https://github.com/Beehtrix): six more typed modules, the standard error message, the duplicate-change wording and the first-run docs.
+- [@Souravpandere](https://github.com/Souravpandere): the pull request comment no longer says "Scored commit" when nothing was scored.
+- [@chithambarammaha8](https://github.com/chithambarammaha8): the `skipped` count for a whole module.
 
 Want to be on this list? See [`CONTRIBUTING.md`](https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md); the issues labelled [good first issue](https://github.com/gal-a/qikly/labels/good%20first%20issue) are small and self-contained.
 
