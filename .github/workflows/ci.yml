@@ -13,11 +13,14 @@ on:
     # never. This turns "eventually" into "within a week".
     - cron: "0 6 * * 1"
 
-# A newer push cancels the run it superseded. Without this, three pushes in a
-# minute pay for three full matrices and only the last result is ever read.
+# A newer push to a branch cancels the run it superseded. Without this, three
+# pushes in a minute pay for three full matrices and only the last result is
+# ever read. Runs on main are never cancelled: the macOS job runs only there,
+# so two merges in a row left it reported as cancelled instead of passed or
+# failed.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Least privilege. Nothing in this workflow writes to the repository, and the
 # default token can.
