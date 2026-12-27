@@ -55,9 +55,6 @@ Every row in this table is what `qikly --score` does. The flags that change it a
 | | 🔇 Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". [`--scaffold`](https://github.com/gal-a/qikly#start-here) (step 2 of Start here) starts from these questions. A question, not a bug |
 | | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so you decide: skip a question only when you judge the change could not be noticed. `# qikly: skip` on a line stops faults being planted there |
 | | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; every room in them counts as missed |
-| | 📋 The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14. A high score shows your tests noticed most changes, not that the code is correct |
-| | 📏 A reading with a margin | When only a sample is planted, the report may add an upper limit on the share of all possible faults your tests miss ("miss at most X%, at 95% confidence"). Not shown when every fault is planted |
-| **The report** | 📝 The inspector's notes | The report on screen, with a question for each missed fault |
 | **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see [Score the tests on a pull request](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) and "Using --score in CI" below |
 
 Other flags: what `--score` plants and runs, its report, and what comes next.
@@ -89,8 +86,7 @@ Commands outside the house picture:
 
 ### How passing tests can still miss a change
 
-All your tests can pass and still miss a change. Here are four common ways. qikly shows the first
-three as misses, each asked as a question; the fourth needs a test written from your spec.
+All your tests can pass and still miss a change. Four common ways (qikly shows the first three as questions; the fourth needs a test written from your spec):
 
 | Case | In the house | What qikly shows | What it means |
 |---|---|---|---|
@@ -98,11 +94,6 @@ three as misses, each asked as a question; the fourth needs a test written from 
 | Missing | No test runs these rooms | Those faults count as missed, and any scored file no test imports is named in `never_ran`; if no scored file is reached, qikly gives no score | Code nothing runs cannot fail |
 | Switched off | Skipped or left-out tests never run | Those faults count as missed unless another test notices them; `--score --json` gives the number of skipped tests and their reasons under `baseline_tests` | A skipped test passes and notices nothing |
 | Wrong expectation | A test and the code agree on a wrong answer | Usually scored as caught: a planted fault still changes the output the test checks | Scoring cannot see this. A test written from your spec can: one that fails on your untouched code is listed for you to check by hand, and it may be a real bug |
-
-Muting or deleting a test that would sound keeps your tests green. The smoke is still there, so
-qikly counts that room as missed unless another test notices it. Some misses are changes no test
-could notice, so even good tests rarely score a perfect 100%; qikly cannot tell those from real misses, which is why each
-miss is a question.
 
 <details>
 <summary>Using --score in CI: the flags, exit codes and statuses</summary>
