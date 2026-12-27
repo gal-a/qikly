@@ -58,6 +58,7 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions. A `# qikly: skip` comment in your code stops one being planted again | `--score` |
 | | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` |
 | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--score`, `--json` |
+| **In CI** | The inspector visits on every change to the building | `--score` needs no model and no key, so it can run on every pull request; the "Using --score in CI" block below lists the flags and exit codes | `--score` |
 
 Flags that change what `--score` plants, or that come before or after it:
 
