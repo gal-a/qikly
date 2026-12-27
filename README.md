@@ -54,15 +54,15 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | | Which kinds of smoke to use | Extra kinds of planted fault (**mutants**): arguments, None, strings, loops | `--score-kinds` |
 | | Smoke in every room, not a sample | Plant every **mutant** qikly can find | `--score-exhaustive` |
 | | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
-| **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | |
-| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | |
-| | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | |
-| **The result** | A detector sounded: caught | The mutant was caught (**killed**): a failing test noticed the fault | |
-| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a fault your tests did not notice, asked as a question | |
-| | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions | |
-| | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | |
-| **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--json` |
-| | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | |
+| **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
+| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` (which tests run: `--with-tests`) |
+| | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | `--score` (it exits 1; fix the failing test, then score again) |
+| **The result** | A detector sounded: caught | The mutant was caught (**killed**): a failing test noticed the fault | `--score` (the caught count) |
+| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a fault your tests did not notice, asked as a question | `--score` (lists them; `--json` has them under `misses`) |
+| | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions | not a flag: `# qikly: skip` in your code marks one so it is not planted again |
+| | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` (`--json` gives `caught` and `planted`) |
+| **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--score`, `--json` |
+| | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | `--json` (`--changed-since` in that workflow) |
 | | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
 | **Next** | Add tests where it stayed quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
 | | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises that it may be a bug, to check by hand | `--take-tests` |
@@ -94,8 +94,8 @@ miss is a question.
 | | A smaller or larger sample | How many faults are planted (not with `--score-exhaustive`) | `--score-mutants N` |
 | | Several inspectors at once, each with a copy | How many faults run at once, each in its own copy; 1 plants one at a time | `--score-workers N` |
 | | A detector that sounded by chance | Each fault your tests caught by failing a test is run again with the fault still in; a catch that does not repeat is listed as unstable, not caught, and counted as missed in the limit. Adds up to two more runs of the tests per caught fault (about twice the time when every fault is caught) | `--score-recheck` |
-| **The result** | Rooms no detector was ever wired to | Scored files your tests never ran are named in `never_ran`; faults there still count as missed | |
-| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence | |
+| **The result** | Rooms no detector was ever wired to | Scored files your tests never ran are named in `never_ran`; faults there still count as missed | `--json` (`never_ran`) |
+| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence | `--json` (`missed_bound`); not shown with `--score-exhaustive` |
 
 </details>
 
