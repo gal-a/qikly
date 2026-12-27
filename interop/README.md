@@ -1,20 +1,26 @@
 # qikly-interop
 
-Get an independent check on a delivery while your existing agent workflow
-continues to decide when the work is complete. Each supported harness has
-its own skill. Invoke it explicitly when you want feedback.
+Use this optional plugin to prepare independent checks before coding and
+review one delivery afterwards. Your usual workflow decides completion.
+You decide which findings to return.
 
-## Choose your harness
+## Choose a workflow
 
-| Harness | Skill | When to use it |
+| Harness | Before coding | After delivery |
 | --- | --- | --- |
-| [manifest-dev](manifest-dev.md) | `manifest` | Prepare private checks from a definition, then review a delivered Python function. |
+| [manifest-dev](manifest-dev.md) | [manifest-prepare](manifest-dev.md#prepare) | [manifest-evaluate](manifest-dev.md#evaluate) |
 
-## Enable the plugin
+The two skills share [privacy rules](plugin/skills/BASELINE.md). They send
+one request to the private qikly console. Each needs a fresh session.
+Installation alone gives neither skill access to a definition or delivery.
+Keep the planning session, private tests, diagnostics and usage reports
+out of the coding and companion sessions.
 
-Choose **qikly-interop** in the [qikly marketplace](https://github.com/gal-a/qikly).
-It updates independently of the original `qikly` plugin. If the marketplace
-is already registered, skip the first command for your host.
+## Install from the qikly marketplace
+
+Use the original [gal-a/qikly marketplace](https://github.com/gal-a/qikly).
+Skip registration if you already use it. The companion has its own version
+and works independently of the general qikly skill.
 
 **Claude Code**
 
@@ -30,23 +36,12 @@ codex plugin marketplace add gal-a/qikly
 codex plugin add qikly-interop@qikly
 ```
 
-If the marketplace lists only the original plugin, refresh the qikly
-marketplace in your host and retry. Start a fresh session after installation.
-When upgrading, refresh the private operator’s integration files and public
-runtime together. The operator checks that the installed skill and shared
-rules match its copy.
+Refresh the marketplace if the companion is missing. Start a new session
+after changes. Check that both skill names appear. A single `manifest`
+command belongs to an older version. Updating or removing the companion
+leaves your original skills and private jobs alone.
 
-The plugin supplies instructions. Check your harness guide for the required
-skills, private evaluator and isolation before handing work to a coder.
-Removing the plugin leaves the original skills and your jobs intact.
-
-## What every integration keeps private
-
-- The private author derives checks from agreed requirements before coding.
-  The owner resolves open questions. The coder gets the decisions needed
-  to implement the work.
-- The skill passes opaque IDs only. Keep private criteria, test source,
-  diagnostics and usage reports out of the routing and coding sessions.
-  If isolation is unavailable, continue with the original workflow alone.
-- Feedback applies to one revision. A missing check gives no evidence.
-  Only the owner selects comments to take back to the original workflow.
+**Development status.** These changes are local. A public installation
+needs a marketplace revision with both commands and a wheel containing
+the private console. The [harness guide](manifest-dev.md) separates tested
+installation and offline checks from the unverified model workflow.
