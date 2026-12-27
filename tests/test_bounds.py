@@ -26,6 +26,35 @@ def test_the_one_sided_bound_with_misses_matches_the_beta_quantile(k, n, expecte
     assert bounds.upper_bound(k, n) == pytest.approx(expected, abs=2e-6)
 
 
+def test_a_single_planted_fault_is_a_count_and_gives_the_exact_limits():
+    # One fault planted: not seen missed -> 1 - 0.05 = 0.95; seen missed -> 1.0.
+    assert bounds.upper_bound(0, 1) == pytest.approx(0.95)
+    assert bounds.upper_bound(1, 1) == 1.0
+
+
+@pytest.mark.parametrize(
+    "k, n, expected",
+    # The value of p where P(X <= k) = 0.05 for X ~ Binomial(n, p), found by hand
+    # from the binomial sum, so it does not come from the code under test:
+    # (1, 2): 1 - p**2 = 0.05; (1, 3): (1 - p)**3 + 3 * p * (1 - p)**2 = 0.05.
+    [
+        (1, 2, 0.974679),
+        (1, 3, 0.86465),
+        (2, 3, 0.983048),
+        (3, 4, 0.987259),
+        (1, 5, 0.657408),
+        (5, 6, 0.991488),
+    ],
+)
+def test_the_one_sided_bound_is_exact_for_small_counts(k, n, expected):
+    # These are the cases where the search starts from a high of 1.0 and has the
+    # most room to move, so a start that is too low or a loop that stops early shows.
+    assert bounds.upper_bound(k, n) == pytest.approx(expected, abs=2e-6)
+    # And at the answer the lower tail is the alpha asked for, which pins the
+    # direction of the comparison inside the search.
+    assert bounds._tail(k, n, bounds.upper_bound(k, n)) == pytest.approx(0.05, abs=1e-9)
+
+
 @pytest.mark.parametrize("n", [10, 20, 40, 60, 100, 400])
 def test_the_rule_of_three_is_never_below_the_exact_bound(n):
     assert bounds.upper_bound(0, n) < 3 / n
