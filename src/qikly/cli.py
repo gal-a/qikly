@@ -1080,8 +1080,9 @@ def _parse_args():
         "catch that does not repeat (a test failed once and then passed) is "
         "left out of the caught count, not listed as missed, and counted as "
         "missed in the limit on what the tests miss. It adds up to two more "
-        "runs of the tests for each caught fault, and faults you supply with "
-        "--extra-faults are not rechecked. Not repeating can also mean a real "
+        "runs of the tests for each caught fault (about twice the time when "
+        "every fault is caught), and faults you supply with --extra-faults "
+        "are not rechecked. Not repeating can also mean a real "
         "fault that only shows sometimes.",
     )
     parser.add_argument(

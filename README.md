@@ -93,7 +93,7 @@ miss is a question.
 | **Setup** | The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
 | | A smaller or larger sample | How many faults are planted (not with `--score-exhaustive`) | `--score-mutants N` |
 | | Several inspectors at once, each with a copy | How many faults run at once, each in its own copy; 1 plants one at a time | `--score-workers N` |
-| | A detector that sounded by chance | Each fault your tests caught by failing a test is run again with the fault still in; a catch that does not repeat is listed as unstable, not caught, and counted as missed in the limit. Adds up to two more runs of the tests per caught fault | `--score-recheck` |
+| | A detector that sounded by chance | Each fault your tests caught by failing a test is run again with the fault still in; a catch that does not repeat is listed as unstable, not caught, and counted as missed in the limit. Adds up to two more runs of the tests per caught fault (about twice the time when every fault is caught) | `--score-recheck` |
 | **The result** | Rooms no detector was ever wired to | Scored files your tests never ran are named in `never_ran`; faults there still count as missed | |
 | | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence | |
 
@@ -112,7 +112,7 @@ miss is a question.
 | `--max-missed N` | Exits 3 when more built-in faults are missed than `N`; `0` fails on any miss. Run it as advice first, because some misses are equivalent mutants |
 | `--score-seed N` | The same seed plants the same faults, so two runs compare |
 | `--score-kinds all` | Also plants argument, `None`, string and loop faults. Off by default so scores stay comparable; the report says when they are on |
-| `--score-recheck` | Runs the tests again for each fault they caught by failing a test. A catch that does not repeat is reported as unstable, left out of the caught count and counted as missed in the limit. Adds up to two more runs of the tests per caught fault |
+| `--score-recheck` | Runs the tests again for each fault they caught by failing a test. A catch that does not repeat is reported as unstable, left out of the caught count and counted as missed in the limit. Adds up to two more runs of the tests per caught fault (about twice the time when every fault is caught) |
 
 | Exit code | Meaning |
 |---|---|
