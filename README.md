@@ -44,29 +44,42 @@ below writes tests for those gaps from acceptance criteria the coding agent neve
 
 ## What --score does: your code is a house, your tests are its smoke detectors
 
-Think of your code as a building and your tests as its smoke detectors. qikly is the
+Think of your code as a house and your tests as its smoke detectors. qikly is the
 inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
+
+```text
+untouched code -> do your tests fail? -- yes --> stop, exit 1 (fix that test first)
+                         | no
+                         v
+copy + fault 1 -> your tests -> a test fails   -> caught  (a detector sounded)
+copy + fault 2 -> your tests -> all still pass -> missed  -> a question, not a bug
+...
+files your tests never ran -------------------> missed  (named in never_ran)
+                                                   |
+                                                   v
+                      tally: 13 of 14 caught, plus a question for each miss
+```
 
 Every row in this table is what `qikly --score` does. The flags that change it are in the table after it.
 
-| Block | In the building | In your code |
+| Block | In the house | In your code |
 |---|---|---|
 | **Setup** | 🏠 The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it |
-| **The test** | 💨 Smoke goes into a practice copy of the building, one room at a time | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed |
+| **The test** | 💨 Smoke goes into a practice copy of the house, one room at a time | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed |
 | | ▶️ Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it |
-| | 🚨 A detector already sounding before any smoke | The **baseline**: a test fails on untouched code, so qikly scores nothing and exits 1. Fix that test first |
+| | 🚨 A detector already sounding before any smoke | The **baseline**: one of your existing tests fails on untouched code, so qikly scores nothing and exits 1. Fix that test first |
 | **The result** | 🔔 A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted |
 | | 🔇 Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". `--scaffold` starts from these questions. A question, not a bug |
-| | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so skip those questions. `# qikly: skip` on a line stops faults being planted there |
+| | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so you decide: skip a question only when you judge the change could not be noticed. `# qikly: skip` on a line stops faults being planted there |
 | | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed |
-| | 📋 The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14 |
-| | 📏 A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence. Not shown when every fault is planted |
+| | 📋 The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14. A high score shows your tests noticed most changes, not that the code is correct |
+| | 📏 A reading with a margin | When only a sample is planted, the report may add an upper limit on the share of all possible faults your tests miss ("miss at most X%, at 95% confidence"). Not shown when every fault is planted |
 | **The report** | 📝 The inspector's notes | The report on screen, with a question for each missed fault |
-| **In CI** | 🔁 An inspection on every change to the building | No model and no key, so it can run on every pull request; see "Using --score in CI" below |
+| **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see "Using --score in CI" below |
 
 Other flags: what `--score` plants and runs, its report, and what comes next.
 
-| Block | In the building | In your code | Flag |
+| Block | In the house | In your code | Flag |
 |---|---|---|---|
 | **Setup** | 📌 Naming the detectors yourself | The tests to run, instead of the ones qikly finds | `--with-tests PATH` |
 | | 🔨 Only the rooms rebuilt this week | Only the lines changed since `REF`; every fault there is planted, up to 150 | `--changed-since REF` |
@@ -76,19 +89,19 @@ Other flags: what `--score` plants and runs, its report, and what comes next.
 | | 🌫️ Smoke in every room, not a sample | Plant every fault qikly can find; it says how long first. Not with `--score-mutants` | `--score-exhaustive` |
 | | 🎲 The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
 | | 👷 Several inspectors at once | How many faults run at once, each in its own copy; 1 runs one at a time | `--score-workers N` |
-| **The result** | 🔍 A detector that sounded by chance? | Each caught fault runs again; a catch that does not repeat is listed as unstable and counted as missed in the limit. About twice the time when every fault is caught | `--score-recheck` |
+| **The result** | 🔍 A detector that sounded by chance? | Each caught fault runs again; a catch that does not repeat is listed as unstable, left out of the caught count, and counted as missed in the upper limit on the margin row above. `--max-missed` does not count it. About twice the time when every fault is caught | `--score-recheck` |
 | **The report** | 🤖 The notes, for a machine | One JSON document instead of the report, with a `comment` ready to post on a pull request | `--json` |
-| | 🛑 Fail the inspection above a limit | Exit 3 when more built-in faults are missed than `N` | `--max-missed N` |
+| | 🛑 Fail the inspection above a limit | Exit 3 when more of the faults qikly planted (not `--extra-faults`) are missed than `N` | `--max-missed N` |
 | **Next** | 🛠️ Add detectors where it stayed quiet | `--scaffold` writes a task file from the questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in and runs them | `--scaffold`, `--tasks`, `--take-tests` |
-| | 🔥 A real fire, possibly | A test written from the documentation that fails on your untouched code may be a bug: check it by hand | `--take-tests` (indirect: the advice is in the `--score` report) |
-| **A second check** | ⚡ A frayed cable in a socket: does the breaker trip? | Edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself | `--bad-inputs` |
+| | 🔥 A real fire, possibly | A new test written from the documentation (not one of your existing tests) that fails on your untouched code may be a bug: check it by hand | `--take-tests`; the `--score` report says when to check by hand |
+| **A second check** | ⚡ A frayed cable in a socket: does the breaker trip? | A separate check, not part of the smoke picture: it edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself | `--bad-inputs` |
 
 ### How passing tests can still miss a change
 
 All your tests can pass and still miss a change. Here are four common ways. qikly shows the first
 three as misses, each asked as a question; the fourth needs a test written from your spec.
 
-| Case | In the building | What qikly shows | What it means |
+| Case | In the house | What qikly shows | What it means |
 |---|---|---|---|
 | Blind | A test runs this code, but its checks are too weak to notice a change | The faults are missed, each asked as a question | A pass is not the same as noticing a change |
 | Missing | No test runs these rooms | Those faults count as missed, and any scored file no test imports is named in `never_ran`; if no scored file is reached, qikly gives no score | Code nothing runs cannot fail |
