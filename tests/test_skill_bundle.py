@@ -77,6 +77,7 @@ def test_the_plugin_ships_only_the_skill_text():
         ".claude-plugin/plugin.json",
         "qikly/SKILL.md",
         "qikly/references/GENERATE.md",
+        "qikly/references/INVOCATION.md",
         "qikly/references/SCORE.md",
         "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
@@ -352,6 +353,8 @@ SKILL_BODY_HASHES = {
     "0.4.0": "0ecc1bb278073dacc48a0350c95d3488a361f44d9af72166a4861188349072b2",
     # 0.4.1 adds the miss-to-bug steps to the scoring guide.
     "0.4.1": "7bae47e04b9ad49aef22e9f444c30934dbef79b3897649305cfcc808921ef46c",
+    # 0.4.2 checks the chosen CLI and explains project environments and editable checkouts.
+    "0.4.2": "2f7912de598c35e51817575d9b17ecc0ac8dd8e248cea9ad855a4b30ddbb8bb6",
 }
 
 
@@ -369,7 +372,7 @@ def test_the_skill_version_moves_when_the_instructions_move():
     version = str((front.get("metadata") or {}).get("version"))
     instructions = text.split("---", 2)[2]
     # Older versions held these instructions in SKILL.md itself.
-    for name in ("STANDALONE.md", "SCORE.md", "GENERATE.md"):
+    for name in ("STANDALONE.md", "SCORE.md", "GENERATE.md", "INVOCATION.md"):
         reference = Path(SKILL_DIR) / "references" / name
         if reference.is_file():
             instructions += f"\n--- {name} ---\n{_read(reference)}"
@@ -1038,9 +1041,12 @@ def test_installed_routing_guides(tmp_path, host):
         relative = path.relative_to(SKILL_DIR)
         assert (root / relative).read_bytes() == (repo / relative).read_bytes() == path.read_bytes()
     entry = _read(root / "SKILL.md")
-    for route in ("GENERATE", "SCORE", "STANDALONE"):
+    for route in ("GENERATE", "INVOCATION", "SCORE", "STANDALONE"):
         assert f"references/{route}.md" in entry
     refs = root / "references"
+    invocation = _read(refs / "INVOCATION.md")
+    assert "uv run --no-sync --with qikly qikly" in invocation
+    assert "--with-editable" in invocation and "uvx qikly" in invocation
     generate = _read(refs / "GENERATE.md")
     harness, direct = generate.split("## Direct generation", 1)
     assert "current harness" in harness and "QIKLY_NO_DRAFT=1" in harness

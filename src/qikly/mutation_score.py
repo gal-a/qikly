@@ -2567,14 +2567,14 @@ def setup_advice(said, target):
 
     text = "\n".join(said or [])
     tests = " ".join(target.suites) or "your tests"
-    lines = [
-        "This is a problem in your project's environment (not a problem with "
-        "qikly): your tests fail on their own, before any fault is planted. "
-        "To fix it:"
-    ]
     missing = re.search(r"No module named '([\w.]+)'", text)
     if missing:
         package = missing.group(1).split(".")[0]
+        lines = [
+            f"Your tests failed under qikly's Python ({sys.executable}) before any fault "
+            f"was planted, so this is a setup problem, not a fault in qikly. "
+            f"It could not import {missing.group(1)}."
+        ]
         if _has_pip():
             lines.append(
                 f"  - install the missing package in the Python qikly runs in: "
@@ -2584,16 +2584,22 @@ def setup_advice(said, target):
                 "    (if it is your own package, install your project instead: pip install -e .)"
             )
         else:
-            # A uv tool install lives in its own environment with no pip, so
-            # the pip command above would fail with "No module named pip".
-            lines.append(
-                f"  - qikly runs in its own environment here, which has no pip. "
-                f"Give it the package:  uv tool install --force --with {package} "
-                f"qikly   (or run  uvx --with {package} qikly ...)"
+            lines.extend(
+                [
+                    "This Python has no pip.",
+                    "  - if your tests already pass in a uv project, run from its root: "
+                    "uv run --no-sync --with qikly qikly ...",
+                    f"  - for one run with the missing package: uvx --with {package} qikly ...",
+                    f"  - for a new tool installation: uv tool install --with {package} qikly",
+                    "  - or install qikly in your project's test environment: pip install qikly",
+                ]
             )
-            lines.append(
-                "    or install qikly into your project's environment instead:  pip install qikly"
-            )
+    else:
+        lines = [
+            "This is a problem in your project's environment (not a problem with "
+            "qikly): your tests fail on their own, before any fault is planted. "
+            "To fix it:"
+        ]
     if re.search(r"requires a different Python", text):
         lines.append(
             f"  - check the Python version: qikly runs Python "
