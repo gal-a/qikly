@@ -57,8 +57,8 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 | **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
 | | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` (which tests run: `--with-tests`) |
 | | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | `--score` (it exits 1; fix the failing test, then score again) |
-| **The result** | A detector sounded: caught | The mutant was caught (**killed**): a failing test noticed the fault | `--score` (the caught count) |
-| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a fault your tests did not notice, asked as a question | `--score` (lists them; `--json` has them under `misses`) |
+| **The result** | A detector sounded: caught | A test failed when the fault was planted, so your tests noticed it. This is a caught fault, a **killed** mutant in mutation-testing terms | `--score` (the caught count) |
+| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a planted fault no test failed on. qikly turns each one into a question about behaviour nothing checks, such as "what should happen at exactly 100?" | `--score` (lists them; `--json` has them under `misses`); the questions are what `--scaffold` starts from |
 | | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions | not a flag: `# qikly: skip` in your code marks one so it is not planted again |
 | | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` (`--json` gives `caught` and `planted`) |
 | **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--score`, `--json` |
