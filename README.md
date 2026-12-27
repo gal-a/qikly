@@ -49,30 +49,37 @@ inspector: it puffs fake smoke into one room at a time and notes which rooms sta
 
 | Block | In the building | In your code | Flag |
 |---|---|---|---|
-| **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it unless you name them | `--score`, `--with-tests` |
-| **The test** | Smoke goes into a practice copy of the house. A room is a function, or a changed line, of your code | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
-| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` (which tests run: `--with-tests`) |
-| | A detector already sounding before any smoke | The **baseline**: a test that fails on untouched code. qikly scores nothing and exits 1 | `--score` (it exits 1; fix the failing test, then score again) |
-| **The result** | A detector sounded: caught | A test failed when the fault was planted, so your tests noticed it. This is a caught fault, a **killed** mutant in mutation-testing terms | `--score` |
-| | Smoke that no detector sensed: survivor faults | A **surviving mutant**: a planted fault no test failed on. qikly turns each one into a question about behaviour nothing checks, such as "what should happen at exactly 100?". `--scaffold` starts from these questions | `--score` |
-| | A "room" where nothing could change | Some misses are **equivalent mutants**, changes no test could notice; qikly cannot tell which, so skip those questions. A `# qikly: skip` comment in your code stops one being planted again | `--score` |
-| | The tally on the inspector's notes | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` |
-| **The report** | The inspector's notes | The report on screen, or `--json` for a machine-readable one | `--score`, `--json` |
-| **In CI** | The inspector visits on every change to the building | `--score` needs no model and no key, so it can run on every pull request; the "Using --score in CI" block below lists the flags and exit codes | `--score` |
+| **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it | `--score` |
+| **The test** | Smoke goes into a practice copy of the building, one room at a time | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
+| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` |
+| | A detector already sounding before any smoke | The **baseline**: a test fails on untouched code, so qikly scores nothing and exits 1. Fix that test first | `--score` |
+| **The result** | A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted | `--score` |
+| | Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". `--scaffold` starts from these questions. A question, not a bug | `--score` |
+| | A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so skip those questions. `# qikly: skip` on a line stops faults being planted there | `--score` |
+| | Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed | `--score` |
+| | The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` |
+| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence. Not shown when every fault is planted | `--score` |
+| **The report** | The inspector's notes | The report on screen, with a question for each missed fault | `--score` |
+| **In CI** | An inspection on every change to the building | No model and no key, so it can run on every pull request; see "Using --score in CI" below | `--score` |
 
-Flags that change what `--score` plants, or that come before or after it:
+Other flags: what `--score` plants and runs, its report, and what comes next.
 
 | Block | In the building | In your code | Flag |
 |---|---|---|---|
-| **Setup** | Only the rooms rebuilt this week | Only the lines a change touched | `--changed-since REF` |
-| | Which kinds of smoke to use | Extra kinds of planted fault (**mutants**): arguments, None, strings, loops | `--score-kinds` |
-| | Smoke in every room, not a sample | Plant every **mutant** qikly can find | `--score-exhaustive` |
-| | Your own list of smoke for the inspector | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
-| **The report** | A note pinned on the door | The `comment` field of `--score --json`, posted by the example workflow `docs/examples/qikly-score-pr.yml` | `--json` (`--changed-since` in that workflow) |
-| | Fail the inspection above a limit | Exit 3 when more built-in faults survive than you allow | `--max-missed N` |
-| **Next** | Add tests where it stayed quiet | `--scaffold` writes a task file of questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in | `--scaffold`, `--tasks`, `--take-tests` |
-| | A real fire, possibly | A test written from the documentation that fails on unmodified code: the report advises that it may be a bug, to check by hand | `--take-tests` |
-| **A second check** | A frayed cable plugged into a socket: does the breaker trip? | `--bad-inputs` edits valid inputs in small ways and lists the broken ones your code still accepts. It runs on its own, and accepting a broken input is not a bug by itself | `--bad-inputs` |
+| **Setup** | Naming the detectors yourself | The tests to run, instead of the ones qikly finds | `--with-tests PATH` |
+| | Only the rooms rebuilt this week | Only the lines changed since `REF`; every fault there is planted, up to 150 | `--changed-since REF` |
+| | More kinds of smoke | Extra kinds of fault: arguments, None, strings, loops, or all. Off by default so scores compare | `--score-kinds KINDS` |
+| | Your own smoke | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` | `--extra-faults FILE` |
+| **Sample and speed** | A smaller or larger sample | How many faults are planted | `--score-mutants N` |
+| | Smoke in every room, not a sample | Plant every fault qikly can find; it says how long first. Not with `--score-mutants` | `--score-exhaustive` |
+| | The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
+| | Several inspectors at once | How many faults run at once, each in its own copy; 1 runs one at a time | `--score-workers N` |
+| **The result** | A detector that sounded by chance? | Each caught fault runs again; a catch that does not repeat is listed as unstable and counted as missed in the limit. About twice the time when every fault is caught | `--score-recheck` |
+| **The report** | The notes, for a machine | One JSON document instead of the report, with a `comment` ready to post on a pull request | `--json` |
+| | Fail the inspection above a limit | Exit 3 when more built-in faults are missed than `N` | `--max-missed N` |
+| **Next** | Add detectors where it stayed quiet | `--scaffold` writes a task file from the questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in and runs them | `--scaffold`, `--tasks`, `--take-tests` |
+| | A real fire, possibly | A test written from the documentation that fails on your untouched code may be a bug: check it by hand | `--take-tests` (indirect: the advice is in the `--score` report) |
+| **A second check** | A frayed cable in a socket: does the breaker trip? | Edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself | `--bad-inputs` |
 
 ### How passing tests can still miss a change
 
@@ -92,20 +99,6 @@ could notice, so even good tests rarely score a perfect 100%; qikly cannot tell 
 miss is a question.
 
 <details>
-<summary>Six more rows: repeatability and sampling</summary>
-
-| Block | In the building | In your code | Flag |
-|---|---|---|---|
-| **Setup** | The same dice every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
-| | A smaller or larger sample | How many faults are planted (not with `--score-exhaustive`) | `--score-mutants N` |
-| | Several inspectors at once, each with a copy | How many faults run at once, each in its own copy; 1 plants one at a time | `--score-workers N` |
-| | A detector that sounded by chance | Each fault your tests caught by failing a test is run again with the fault still in; a catch that does not repeat is listed as unstable, not caught, and counted as missed in the limit. Adds up to two more runs of the tests per caught fault (about twice the time when every fault is caught) | `--score-recheck` |
-| **The result** | Rooms no detector was ever wired to | Scored files your tests never ran are named in `never_ran`; faults there still count as missed | `--score` |
-| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence. It is not shown with `--score-exhaustive`, which plants every fault | `--score` |
-
-</details>
-
-<details>
 <summary>Using --score in CI: the flags, exit codes and statuses</summary>
 
 `--score` needs no model and no key, so it can run on every pull request. The example workflow is
@@ -116,9 +109,8 @@ miss is a question.
 | `--changed-since REF` | Plants faults only on the lines this branch changed since `REF` (for example `origin/main`), including work not yet committed |
 | `--json` | Prints one JSON document instead of the report: `status`, `planted`, `caught`, `missed`, `files`, and a `comment` ready to post |
 | `--max-missed N` | Exits 3 when more built-in faults are missed than `N`; `0` fails on any miss. Run it as advice first, because some misses are equivalent mutants |
-| `--score-seed N` | The same seed plants the same faults, so two runs compare |
-| `--score-kinds all` | Also plants argument, `None`, string and loop faults. Off by default so scores stay comparable; the report says when they are on |
-| `--score-recheck` | Runs the tests again for each fault they caught by failing a test. A catch that does not repeat is reported as unstable, left out of the caught count and counted as missed in the limit. Adds up to two more runs of the tests per caught fault (about twice the time when every fault is caught) |
+
+`--score-seed`, `--score-kinds` and `--score-recheck` work the same in CI; see the flags table above.
 
 | Exit code | Meaning |
 |---|---|
