@@ -4,7 +4,9 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
-## Unreleased
+## 0.7.3
+
+> New `--score-recheck` reports a catch that does not repeat as unstable, `--score --json` gains `escape_rate`, `baseline_tests` and `pytest_addopts_set`, the bound on a sampled score is now exact, and the qikly plugin has a second Skill for usage reports.
 
 ### Added
 - **A passing run says what a pass shows.** After "All tests passed." the console, and under the "ALL STAGES PASSED" banner the run report and the metrics report, add one line: the tests check chosen examples, so a pass shows the code passed those checks, does not bound the failure rate on other inputs, and does not show the code is correct. qikly prints no number, because it cannot know how a generated test chose its inputs. The FAQ has a new entry on what "N tests passed" proves, with the rule of three for readers who draw their own random inputs. Counts, exit codes and the JSON are unchanged.
