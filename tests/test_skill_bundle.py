@@ -355,6 +355,8 @@ SKILL_BODY_HASHES = {
     "0.4.1": "7bae47e04b9ad49aef22e9f444c30934dbef79b3897649305cfcc808921ef46c",
     # 0.4.2 checks the chosen CLI and explains project environments and editable checkouts.
     "0.4.2": "2f7912de598c35e51817575d9b17ecc0ac8dd8e248cea9ad855a4b30ddbb8bb6",
+    # 0.4.3 adds the --score-recheck row, which needs qikly 0.7.3.
+    "0.4.3": "306b162c9ee15d049da990898c321defd575eaeabae1310940e1e1fef77efce3",
 }
 
 
