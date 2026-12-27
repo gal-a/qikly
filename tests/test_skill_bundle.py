@@ -345,7 +345,8 @@ SKILL_BODY_HASHES = {
     "0.4.0": "0ecc1bb278073dacc48a0350c95d3488a361f44d9af72166a4861188349072b2",
     # 0.4.1 adds the miss-to-bug steps to the scoring guide.
     "0.4.1": "7bae47e04b9ad49aef22e9f444c30934dbef79b3897649305cfcc808921ef46c",
-    "0.4.2": "d2e2c85fda60f47aa8d19508e7d7e02a9c63c21b5a070ae2ae56ae4c888e4d46",
+    # 0.4.2 checks the chosen CLI and explains project environments and editable checkouts.
+    "0.4.2": "2f7912de598c35e51817575d9b17ecc0ac8dd8e248cea9ad855a4b30ddbb8bb6",
 }
 
 

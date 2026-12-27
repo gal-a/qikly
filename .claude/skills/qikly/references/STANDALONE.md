@@ -124,9 +124,9 @@ choice was right". The saying so was correct. The order was backwards.
 
 ## Before running commands
 
-Check the CLI against the minimum version in `SKILL.md` with
-`qikly --version`. The Skill and CLI have separate versions. If the CLI is
-missing, too old or uses a different Python from the tests, see
+Run your chosen qikly command with `--version` and compare the result with
+the minimum CLI version in `SKILL.md`. The Skill and CLI have separate
+versions. If you need help choosing a command, see
 [Choose how to run qikly](INVOCATION.md).
 
 Commands that call a model directly through qikly need a provider key such

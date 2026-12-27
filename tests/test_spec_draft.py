@@ -17,6 +17,7 @@ What these pin, in order of how much a failure would cost:
 import json
 import os
 import shutil
+import sys
 
 import pytest
 
@@ -285,7 +286,7 @@ def test_stopping_the_draft_still_writes_the_file(scored, monkeypatch, capsys):
     assert '- "TODO: ' in (scored / TASK).read_text(encoding="utf-8")
 
 
-def test_a_suite_failing_on_its_own_is_said_to_be_the_setup_not_qikly(monkeypatch):
+def test_missing_import_advice_uses_the_python_running_qikly(monkeypatch):
     from qikly import mutation_score as ms
 
     # The advice pinned here is the pip one, which only a Python that ships
@@ -296,8 +297,7 @@ def test_a_suite_failing_on_its_own_is_said_to_be_the_setup_not_qikly(monkeypatc
     target = ms.Target("x", [], ["tests"], ".")
     lines = ms.setup_advice(["E   ModuleNotFoundError: No module named 'click'"], target)
     text = "\n".join(lines)
-    assert "a problem in your project's environment (not a problem with qikly)" in text
-    assert "-m pip install click" in text
+    assert f"{sys.executable} -m pip install click" in text
     assert "python -m pytest tests" in text
 
 
@@ -313,8 +313,11 @@ def test_with_no_pip_the_advice_is_a_command_that_can_work():
         text = chr(10).join(ms.setup_advice(said, target))
     finally:
         ms._has_pip = ms_has
+    assert sys.executable in text and "has no pip" in text
+    assert "problem in your project's environment" not in text
     assert "-m pip install" not in text
-    assert "uv tool install --force --with click qikly" in text
+    assert "uv run --no-sync --with qikly qikly" in text
+    assert "uv tool install --with click qikly" in text
     assert "uvx --with click qikly" in text
     assert "python -m pytest tests" in text, "the rest of the advice stays"
 

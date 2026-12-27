@@ -1804,16 +1804,15 @@ from your criteria:
         <code>uv tool install qikly</code> puts the command on your PATH, and
         <code>uvx qikly --score your_module.py</code> runs it once without
         installing.</p>
-      <p>qikly runs your tests with the Python it is installed in. A uv tool has
-        its own environment, so if your project needs its own packages, the score
-        stops with <code>No module named ...</code> even though your tests pass
-        in your project. Install qikly into the project
-        (<code>pip install qikly</code> or <code>uv pip install qikly</code>), or
-        add what the project needs:
-        <code>uv tool install --force --with &lt;package&gt; qikly</code>.</p>
-      <p>To update, run <code>uv tool upgrade qikly</code>. <code>uvx</code> keeps
-        the version it first fetched, so use <code>uvx --refresh</code> to get a
-        newer one.</p>
+      <p><code>uvx</code> and <code>uv tool install</code> use isolated environments,
+        so they can miss packages your tests import.
+        If your tests already pass in a uv project, run
+        <code>uv run --no-sync --with qikly qikly --score your_module.py</code>
+        from its root. To include a dependency in a new tool installation, use
+        <code>uv tool install --with tabulate qikly</code>, replacing
+        <code>tabulate</code> with the package you need.</p>
+      <p>To update, run <code>uv tool upgrade qikly</code>. To try the latest
+        release once, run <code>uvx qikly@latest --version</code>.</p>
     </details>
     <details>
       <summary>Is it open source?</summary>

@@ -135,6 +135,11 @@ To try the latest release, run `uvx qikly@latest --version`. To follow your
 local source edits across projects, see
 [Use your checkout in other projects](https://github.com/gal-a/qikly/blob/main/CONTRIBUTING.md#use-your-checkout-in-other-projects).
 
+If your tests run in a container such as Airflow Breeze, run qikly inside
+that container too. Keep the same pytest settings (such as `PYTEST_ADDOPTS`)
+and check that the tests import the copy qikly scores. An absolute import
+path to the original module can bypass the planted faults.
+
 ## "Why not just use two different models?"
 
 It is the first thing most people ask, and it does help a little. It does not

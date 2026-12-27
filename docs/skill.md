@@ -44,7 +44,8 @@ with `qikly --install-skill`, you will see both, so keep one.
 
 A marketplace install follows this repository's `main` branch, not the latest
 release on PyPI, so the Skill can describe something your installed qikly does
-not have yet. Compare the `requires:` line in the Skill with `qikly --version`.
+not have yet. Compare the `requires:` line in the Skill with the version
+reported by the command you use for scoring.
 To stay on a release instead, add `gal-a/qikly#vX.Y.Z` in Claude Code, or use
 `--ref vX.Y.Z` in Codex, with a release from 0.7.2 on (older tags have no
 marketplace file).
