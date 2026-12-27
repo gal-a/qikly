@@ -47,18 +47,7 @@ below writes tests for those gaps from acceptance criteria the coding agent neve
 Think of your code as a house and your tests as its smoke detectors. qikly is the
 inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
 
-```text
-untouched code -> do your tests fail? -- yes --> stop, exit 1 (fix that test first)
-                         | no
-                         v
-copy + fault 1 -> your tests -> a test fails   -> caught  (a detector sounded)
-copy + fault 2 -> your tests -> all still pass -> missed  -> a question, not a bug
-...
-files your tests never ran -------------------> missed  (named in never_ran)
-                                                   |
-                                                   v
-                      tally: 13 of 14 caught, plus a question for each miss
-```
+![What --score does: your code is a house and your tests are its smoke detectors. Step 1: check the untouched code first; if one of your tests already fails, qikly stops and you fix that test first. Step 2: plant one fault in a copy, one small change per room, and your own files are never changed. Step 3: run your tests against it; a test that fails means caught, and all still passing means missed, which becomes a question, not a bug. Step 4: tally the rooms, for example 13 of 14 caught, and files your tests never ran count as missed. A good score shows your tests noticed the planted faults, not that the code is correct.](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/score_flow.png)
 
 Every row in this table is what `qikly --score` does. The flags that change it are in the table after it.
 
