@@ -30,18 +30,6 @@ qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introdu
 [this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
 written from the spec, and the coding agent never sees the acceptance checks.
 
-Install into a virtual environment when you can: qikly pulls in a provider SDK,
-so a bare install can upgrade a package your project pinned. The
-[quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md)
-has the two-line setup, and the second reason it matters here.
-
-[![qikly --score on the bundled pricing example: 10 of 13 planted faults missed, and three of the questions they leave open](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_score.gif)](#start-here)
-
-It plants faults in a copy of your code, one at a time, and turns each one your tests
-miss into a question about behaviour nothing checks. Nothing of yours is changed. Step 3
-below writes tests for those gaps from acceptance criteria the coding agent never sees.
-[Watch a 10-minute walkthrough](https://www.youtube.com/watch?v=paNIbTQPkmk), with English subtitles.
-
 ## What --score does: your code is a house, your tests are its smoke detectors
 
 Think of your code as a house and your tests as its smoke detectors. qikly is the
@@ -141,6 +129,18 @@ A failed check does not block a merge by itself. To block one, require the `scor
 
 The inspector checks only the kinds of change qikly plants, and a good score does not show
 the code is correct.
+
+Install into a virtual environment when you can: qikly pulls in a provider SDK,
+so a bare install can upgrade a package your project pinned. The
+[quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md)
+has the two-line setup, and the second reason it matters here.
+
+[![qikly --score on the bundled pricing example: 10 of 13 planted faults missed, and three of the questions they leave open](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_score.gif)](#start-here)
+
+It plants faults in a copy of your code, one at a time, and turns each one your tests
+miss into a question about behaviour nothing checks. Nothing of yours is changed. Step 3
+below writes tests for those gaps from acceptance criteria the coding agent never sees.
+[Watch a 10-minute walkthrough](https://www.youtube.com/watch?v=paNIbTQPkmk), with English subtitles.
 
 ## Why use qikly?
 
