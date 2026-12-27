@@ -66,6 +66,12 @@ def build(record, exit_code, since, limit, here, provenance=None):
             else "The tests do not pass on the untouched code. Run them with pytest "
             "to see what fails."
             if result and not result.get("baseline")
+            else "Every catch failed to repeat on a second run (a test failed once and then "
+            "passed with the same change in), so none could be scored."
+            if result
+            and result.get("unstable")
+            and not result.get("total")
+            and not result.get("unrelated")
             else "Every planted fault ended in a pytest error that the change did not cause "
             "(exit codes %s), so none could be scored."
             % ", ".join(str(c) for c in sorted({u["exit_code"] for u in result["unrelated"]}))
@@ -129,11 +135,13 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "tests_changed": (provenance or {}).get("tests_changed"),
         "tests_deleted": (provenance or {}).get("tests_deleted"),
         "max_missed": limit,
-        "planted": result.get("total", 0) if scored else 0,
+        "planted": (result.get("total", 0) + len(result.get("unstable") or [])) if scored else 0,
         "caught": len(result.get("caught", [])) if scored else 0,
         "missed": len(misses),
         "unscorable": result.get("unscorable", 0),
         "import_broken": result.get("import_broken", 0),
+        "unstable": len(result.get("unstable") or []),
+        "recheck": bool(result.get("recheck")),
         "unrelated_failures": len(result.get("unrelated") or []),
         "unrelated_exit_codes": sorted({u["exit_code"] for u in result.get("unrelated") or []}),
         "kinds": list(result.get("kinds") or []) if scored else [],
@@ -267,6 +275,11 @@ def _sample_lines(document):
         from qikly.mutation_score import unrelated_note
 
         out += ["", unrelated_note(lost, document.get("unrelated_exit_codes") or [])]
+    shaky = document.get("unstable") or 0
+    if shaky:
+        from qikly.mutation_score import unstable_note
+
+        out += ["", unstable_note(shaky)]
     if left_out:
         out += [
             "",
@@ -307,26 +320,37 @@ def comment(document):
     ]
     lines = [MARKER]
     fault = "built-in fault" if document.get("extra") else "planted fault"
+    # Catches that did not repeat are in `planted` but in neither count; the
+    # headline counts the faults that have a verdict, and a note says the rest.
+    scored_count = document["planted"] - (document.get("unstable") or 0)
     if document["status"] == "nothing_changed":
         lines += ["### qikly: nothing to score", "", _plain(document["reason"])]
     elif document["status"] == "not_scored":
         reason = str(document["reason"])[:1500].replace("```", "'''")
         lines += ["### qikly: could not score", "", "```text", reason, "```"]
-    elif not document["planted"]:
+    elif not scored_count:
         lines += ["### qikly: no built-in faults planted"]
     elif not document["missed"]:
         change = "built-in fault" if document.get("extra") else "change planted"
-        lines += [
-            f"### qikly: the tests noticed all {_count(document['planted'], fault)}",
-            "",
-            f"Every {change} {where} made a test fail. That says "
-            f"nothing about a rule the code does not implement.",
-        ]
+        shaky = document.get("unstable") or 0
+        if shaky:
+            lines += [
+                f"### qikly: the tests noticed {scored_count} of "
+                f"{_count(document['planted'], fault)}, and missed none",
+                "",
+                "That says nothing about a rule the code does not implement.",
+            ]
+        else:
+            lines += [
+                f"### qikly: the tests noticed all {_count(scored_count, fault)}",
+                "",
+                f"Every {change} {where} made a test fail. That says "
+                f"nothing about a rule the code does not implement.",
+            ]
         lines += _sample_lines(document)
     else:
         lines += [
-            f"### qikly: the tests missed {document['missed']} of "
-            f"{_count(document['planted'], fault)}",
+            f"### qikly: the tests missed {document['missed']} of {_count(scored_count, fault)}",
             "",
             f"Each was a small change {where} that the tests still passed. "
             f"Some cannot be caught by any test.",

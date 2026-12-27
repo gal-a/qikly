@@ -1073,6 +1073,19 @@ def _parse_args():
         "you took before you changed the suite.",
     )
     parser.add_argument(
+        "--score-recheck",
+        action="store_true",
+        help="With --score: run the tests a second time for every fault they "
+        "caught by failing a test, with the same fault still planted. A "
+        "catch that does not repeat (a test failed once and then passed) is "
+        "left out of the caught count, not listed as missed, and counted as "
+        "missed in the limit on what the tests miss. It adds up to two more "
+        "runs of the tests for each caught fault (about twice the time when "
+        "every fault is caught), and faults you supply with --extra-faults "
+        "are not rechecked. Not repeating can also mean a real "
+        "fault that only shows sometimes.",
+    )
+    parser.add_argument(
         "--score-workers",
         type=int,
         default=None,
@@ -2183,6 +2196,8 @@ def _do_score(args: argparse.Namespace) -> int:
         again += ["--score-kinds", ",".join(kinds)]
     if args.score_exhaustive:
         again += ["--score-exhaustive"]
+    if args.score_recheck:
+        again += ["--score-recheck"]
     record: dict[str, Any] = {"command": " ".join(again)}
     quiet = contextlib.redirect_stdout(sys.stderr) if args.json else contextlib.nullcontext()
     with quiet:
@@ -2198,6 +2213,7 @@ def _do_score(args: argparse.Namespace) -> int:
             exhaustive=args.score_exhaustive,
             kinds=kinds,
             extra=extra,
+            recheck=args.score_recheck,
         )
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
@@ -2241,6 +2257,7 @@ def _do_score_suite(
     exhaustive: bool = False,
     kinds: tuple[str, ...] = (),
     extra: list | None = None,
+    recheck: bool = False,
 ) -> int:
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2544,6 +2561,7 @@ def _do_score_suite(
                 record=record,
                 kinds=kinds,
                 extra=extra,
+                recheck=recheck,
             )
         except Exception as exc:
             message = (
@@ -4072,6 +4090,12 @@ def main() -> int | None:
             "qikly --score pricing.py --with-tests tests/ --score-exhaustive",
         ),
         (
+            "--score-recheck",
+            bool(args.score_recheck),
+            "--score",
+            "qikly --score pricing.py --with-tests tests/ --score-recheck",
+        ),
+        (
             "--score-seed",
             args.score_seed is not None,
             "--score-suite, or --score with --with-tests",
@@ -4150,6 +4174,7 @@ def main() -> int | None:
             "--score-seed": bool(args.score_suite or args.score_code or args.score_tests),
             "--extra-faults": bool(args.score_code),
             "--score-exhaustive": bool(args.score_code),
+            "--score-recheck": bool(args.score_code),
             "--score-kinds": bool(args.score_code),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
             "--changed-since": bool(args.score_code),
