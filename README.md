@@ -60,7 +60,7 @@ Other flags and commands: what `--score` plants and runs, its report, what comes
 
 | Block | In the house | In your code | Flag |
 |---|---|---|---|
-| **Setup** | 📌 Naming the detectors yourself | The tests to run, instead of the ones qikly finds | `--with-tests PATH` |
+| **Setup** | 📌 Choosing which detectors the inspector checks | You name the tests to run (your tests are the detectors), instead of letting qikly find the ones that import your code | `--with-tests PATH` |
 | | 🔨 Only the rooms rebuilt this week | Only the lines changed since `REF`; every fault there is planted, up to 150 | `--changed-since REF` |
 | | ➕ More kinds of smoke | Extra kinds of fault: arguments, None, strings, loops, or all. Off by default so scores compare | `--score-kinds KINDS` |
 | | 🧪 Your own smoke | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` ([how](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults)) | `--extra-faults FILE` |
