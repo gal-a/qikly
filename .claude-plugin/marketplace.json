@@ -1,6 +1,6 @@
 {
   "name": "qikly",
-  "description": "The qikly agent Skill: tests written from a specification the coder never sees.",
+  "description": "Agent skills for qikly testing and optional integrations.",
   "owner": {
     "name": "Gal Arav"
   },
@@ -8,6 +8,11 @@
     {
       "name": "qikly",
       "source": "./src/qikly/skills",
+      "category": "Developer Tools"
+    },
+    {
+      "name": "qikly-interop",
+      "source": "./interop/plugin",
       "category": "Developer Tools"
     }
   ]

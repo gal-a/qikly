@@ -281,6 +281,9 @@ installs the Skill. To run commands, the agent needs the CLI or uv.
 or use [`qikly --install-skill` for a project-local copy](https://github.com/gal-a/qikly/blob/main/docs/skill.md#from-the-qikly-package).
 [Where the Skill has been seen to load](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-skill-where-it-has-been-seen-to-load).
 
+The same marketplace offers [qikly-interop](https://github.com/gal-a/qikly/blob/main/interop/README.md).
+Choose the skill for your harness to get independent feedback on a delivery.
+
 ## The idea
 
 qikly takes the answer key away from the student. It writes a test suite from

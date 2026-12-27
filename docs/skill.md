@@ -27,6 +27,9 @@ In a Claude Code session, run:
 /plugin install qikly@qikly
 ```
 
+For independent feedback alongside another agent workflow, choose the separate
+[qikly-interop plugin](../interop/README.md) in this marketplace.
+
 The marketplace installs the instructions. To run commands, the agent can
 use an existing qikly CLI or [run it with uv](GUIDE.md#installing-with-uv).
 For example, if your tests already run in a uv project, the agent can use
@@ -143,11 +146,11 @@ is set and an earlier score raised questions.
 | Request | Result |
 | --- | --- |
 | “Use the qikly skill to check whether this rule is testable.” | Decisions still needed and examples that distinguish them |
-| “Have Qikly write the unit tests for this module.” | Candidate pytest files for review |
-| “Use Qikly to score shipping.py with tests/.” | Changes the passing suite missed, or why measurement was unavailable |
+| “Have qikly write the unit tests for this module.” | Candidate pytest files for review |
+| “Use qikly to score shipping.py with tests/.” | Changes the passing suite missed, or why measurement was unavailable |
 | “Generate and score.” | Review and run the generated tests in the project before scoring them |
 
-Standalone users can also ask for [the full Qikly run](design_3_mechanism.md).
+Standalone users can also ask for [the full qikly run](design_3_mechanism.md).
 It executes generated tests automatically and can repair a private copy. The [unit command](../src/qikly/generate_unit.py)
 uses one existing Python module with public functions or classes. It leaves
 the module and existing tests unchanged. Check the scaffold's
@@ -155,14 +158,14 @@ the module and existing tests unchanged. Check the scaffold's
 a package directory (for example, to support sibling imports) or
 `__init__.py`, generation is unsupported. Scoring can still cover packages.
 
-## Use Qikly from Codex or Claude Code
+## Use qikly from Codex or Claude Code
 
 Tell the agent which module to test and which requirements it must satisfy.
 The skill starts with local validation and scores an existing passing suite
 when that helps identify gaps. If tests are still needed, the coding agent
 drafts them through its own harness, reviews them and uses project pytest
 and local scoring to check them. An isolated test author can handle the
-drafts when a fresh context helps. This workflow requires no Qikly
+drafts when a fresh context helps. This workflow requires no qikly
 provider API key.
 
 Direct generation requires qikly 0.7.2 or later. Check that `qikly --help`
@@ -189,7 +192,7 @@ for orders of 50 or more” in `requirements` and the outcomes at 49, 50 and 51 
 receives the source and task, including criteria and fixture paths.
 Put needed values in the task. The generator does not load fixture rows.
 [Withholding](../tests/test_withholding.py) applies to the criteria
-section in Qikly's internal coding prompts.
+section in qikly's internal coding prompts.
 
 ```bash
 qikly --validate --tasks SHIPPING_VERIFY
@@ -200,7 +203,7 @@ provider, model, disclosed inputs including prompt overrides, and cost
 before any model call. A configured key alone grants nothing.
 `QIKLY_NO_DRAFT=1` disables [automatic drafting](../src/qikly/spec_draft.py).
 Direct generation uses a [provider API key](PROVIDER_KEY_SETUP.md) in the
-environment that runs Qikly. Check for role-specific overrides for `test_unit`.
+environment that runs qikly. Check for role-specific overrides for `test_unit`.
 Set `LLM_PROVIDER` and `LLM_MODEL` if you need to select a specific approved
 provider and model.
 
