@@ -48,13 +48,13 @@ Every row in this table is what `qikly --score` does. The flags that change it a
 | | ▶️ Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it |
 | | 🚨 A detector already sounding before any smoke | The **baseline**: one of your existing tests fails on untouched code, so qikly scores nothing and exits 1. Fix that test first |
 | **The result** | 🔔 A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted |
-| | 🔇 Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". `--scaffold` starts from these questions. A question, not a bug |
+| | 🔇 Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". [`--scaffold`](https://github.com/gal-a/qikly#start-here) (step 2 of Start here) starts from these questions. A question, not a bug |
 | | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so you decide: skip a question only when you judge the change could not be noticed. `# qikly: skip` on a line stops faults being planted there |
 | | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed |
 | | 📋 The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14. A high score shows your tests noticed most changes, not that the code is correct |
 | | 📏 A reading with a margin | When only a sample is planted, the report may add an upper limit on the share of all possible faults your tests miss ("miss at most X%, at 95% confidence"). Not shown when every fault is planted |
 | **The report** | 📝 The inspector's notes | The report on screen, with a question for each missed fault |
-| **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see "Using --score in CI" below |
+| **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see [Score the tests on a pull request](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) and "Using --score in CI" below |
 
 Other flags and commands: what `--score` plants and runs, its report, what comes next, and the free checks.
 
