@@ -32,8 +32,12 @@ written from the spec, and the coding agent never sees the acceptance checks.
 
 ## What --score does: your code is a house, your tests are its smoke detectors
 
-Think of your code as a house and your tests as its smoke detectors. qikly is the
-inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
+Think of your code as a house and your tests as its smoke detectors. The **house** is the code
+you point `--score` at (a file or a folder), a **room** is a function in it (or a changed line),
+a **detector** is one of your tests, and the **smoke** is a fault qikly plants on purpose. qikly is
+the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
+
+This is not smoke testing, the quick check that a build works at all: here the smoke is a planted fault.
 
 [![The smoke alarm house from qikly.com after an inspection. Each of six rooms is a function in your code, with a smoke detector standing for a test. Your tests say 6 of 6 passed, but qikly found 4 of 6 caught: bedroom_lights_on, laundry_dryer_on, bathroom_heater_on and kitchen_oven_on are caught, while patio_stove_on and garage_charger_on are missed, each a question about behaviour nothing checks. The alarm panel keeps the score.](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/score_flow.png)](https://qikly.com)
 
@@ -50,7 +54,7 @@ Every row in this table is what `qikly --score` does. The flags that change it a
 | **The result** | 🔔 A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted |
 | | 🔇 Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". [`--scaffold`](https://github.com/gal-a/qikly#start-here) (step 2 of Start here) starts from these questions. A question, not a bug |
 | | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so you decide: skip a question only when you judge the change could not be noticed. `# qikly: skip` on a line stops faults being planted there |
-| | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed |
+| | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; every room in them counts as missed |
 | | 📋 The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14. A high score shows your tests noticed most changes, not that the code is correct |
 | | 📏 A reading with a margin | When only a sample is planted, the report may add an upper limit on the share of all possible faults your tests miss ("miss at most X%, at 95% confidence"). Not shown when every fault is planted |
 | **The report** | 📝 The inspector's notes | The report on screen, with a question for each missed fault |
