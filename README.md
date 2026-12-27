@@ -47,20 +47,22 @@ below writes tests for those gaps from acceptance criteria the coding agent neve
 Think of your code as a building and your tests as its smoke detectors. qikly is the
 inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
 
-| Block | In the building | In your code | Flag |
-|---|---|---|---|
-| **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it | `--score` |
-| **The test** | Smoke goes into a practice copy of the building, one room at a time | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed | `--score` |
-| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it | `--score` |
-| | A detector already sounding before any smoke | The **baseline**: a test fails on untouched code, so qikly scores nothing and exits 1. Fix that test first | `--score` |
-| **The result** | A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted | `--score` |
-| | Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". `--scaffold` starts from these questions. A question, not a bug | `--score` |
-| | A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so skip those questions. `# qikly: skip` on a line stops faults being planted there | `--score` |
-| | Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed | `--score` |
-| | The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14 | `--score` |
-| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence. Not shown when every fault is planted | `--score` |
-| **The report** | The inspector's notes | The report on screen, with a question for each missed fault | `--score` |
-| **In CI** | An inspection on every change to the building | No model and no key, so it can run on every pull request; see "Using --score in CI" below | `--score` |
+Every row in this table is what `qikly --score` does. The flags that change it are in the table after it.
+
+| Block | In the building | In your code |
+|---|---|---|
+| **Setup** | The inspector walks in with a floor plan | You name the code; qikly finds the tests that import it |
+| **The test** | Smoke goes into a practice copy of the building, one room at a time | **Mutation testing**: each **mutant** (a small planted fault) goes into a copy; your files are never changed |
+| | Detectors sound or stay quiet | Your tests run against each mutant; a failing or timed-out test **kills** it |
+| | A detector already sounding before any smoke | The **baseline**: a test fails on untouched code, so qikly scores nothing and exits 1. Fix that test first |
+| **The result** | A detector sounded | A **caught** fault, a **killed** mutant: a test failed or timed out with the fault planted |
+| | Smoke no detector noticed | A **missed** fault, a **surviving mutant**, turned into a question such as "what should happen at exactly 100?". `--scaffold` starts from these questions. A question, not a bug |
+| | A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so skip those questions. `# qikly: skip` on a line stops faults being planted there |
+| | Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; their faults count as missed |
+| | The tally | The **mutation score**: faults caught out of faults planted, for example 13 of 14 |
+| | A reading with a margin | When only a sample is planted, the report may add the most your tests could miss, at 95% confidence. Not shown when every fault is planted |
+| **The report** | The inspector's notes | The report on screen, with a question for each missed fault |
+| **In CI** | An inspection on every change to the building | No model and no key, so it can run on every pull request; see "Using --score in CI" below |
 
 Other flags: what `--score` plants and runs, its report, and what comes next.
 
