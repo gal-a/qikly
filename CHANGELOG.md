@@ -4,6 +4,11 @@ Versions follow [semantic versioning](https://semver.org). Version strings are
 PEP 440 normalised, so they are written `1.0.1` rather than `1.01`, which
 packaging tools would read as `1.1`.
 
+## Unreleased
+
+### Added
+- **`--score-recheck` names the catches that did not repeat.** Until now the console, the report and `--json` gave only a count, so finding the flaky test meant running the score again. The report has a "Catches that did not repeat" section with the file, the change and the test that failed the first time, and `--score --json` has a new `unstable_catches` list in the same shape as `misses`, plus `test`. The console line says the report names them. The pull request comment is unchanged. Suggested by a reader in a LinkedIn comment.
+
 ## 0.7.3
 
 > New `--score-recheck` reports a catch that does not repeat as unstable, `--score --json` gains `escape_rate`, `baseline_tests` and `pytest_addopts_set`, the bound on a sampled score is now exact, and the qikly plugin has a second Skill for usage reports.

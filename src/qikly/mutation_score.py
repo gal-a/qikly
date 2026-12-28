@@ -891,6 +891,19 @@ class _Unrelated(str):
         return self
 
 
+class _Unstable(str):
+    """
+    The verdict for a catch that did not repeat. It carries the id of the test
+    that failed the first time, when pytest's summary named one, so the report
+    can say which test to look at.
+    """
+
+    def __new__(cls, test=None):
+        self = super().__new__(cls, "unstable")
+        self.test = test
+        return self
+
+
 _CODE_MEANING = {
     2: "collection was interrupted",
     3: "pytest hit an internal error",
@@ -1616,6 +1629,7 @@ def _score_once(
                         "family": family,
                         "change": described,
                         "path": path,
+                        "test": getattr(verdict, "test", None),
                     }
                 )
                 continue
@@ -1736,7 +1750,7 @@ def _plant_one(workspace, target, env, candidate, fault_timeout, recheck=False):
             and family != extra_faults.FAMILY
             and not _repeats(workspace, target, env, detail.get("output"), fault_timeout)
         ):
-            return "unstable"
+            return _Unstable(_failed_test_id(detail.get("output")))
         if verdict != "error" or _caused_by(
             planted, relative, detail.get("code"), detail.get("output")
         ):
@@ -2160,6 +2174,17 @@ def unstable_note(count):
     )
 
 
+def unstable_line(item):
+    """
+    One catch that did not repeat, in the report's style: the file, the change
+    and its family, then the test that failed the first time when one is known.
+    """
+    line = f"`{item.get('file')}`: {item.get('change')} ({item.get('family')})"
+    if item.get("test"):
+        line += f", failed once in `{item['test']}`"
+    return line
+
+
 def unscorable_note(unscorable, attempted):
     """One sentence for faults that could not be written or run, in neither count."""
     if not unscorable or not attempted:
@@ -2524,6 +2549,20 @@ def render(result, gaps):
             f"Their misses are counted, so the score stays a floor.",
             "",
         ]
+
+    if result.get("unstable"):
+        lines += [
+            "## Catches that did not repeat",
+            "",
+            "Each line is a change that a test failed on once and that the tests "
+            "then passed with the same change in. Look at the test named first: "
+            "one that depends on timing, order, randomness or shared state "
+            "can fail on its own and pass on a second run.",
+            "",
+        ]
+        for number, item in enumerate(result["unstable"], 1):
+            lines.append(f"{number}. {unstable_line(item)}")
+        lines.append("")
 
     if result["missed"]:
         lines += [
@@ -3023,7 +3062,7 @@ def run(
     if result.get("unrelated"):
         print(f"[{task_id}] {unrelated_note(*_unrelated_summary(result))}")
     if result.get("unstable"):
-        print(f"[{task_id}] {unstable_note(len(result['unstable']))}")
+        print(f"[{task_id}] {unstable_note(len(result['unstable']))} The report names them.")
     bound = bound_sentence(result) if total else ""
     if bound:
         print(f"[{task_id}] {bound}")
