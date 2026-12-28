@@ -261,12 +261,24 @@ def test_the_report_names_each_catch_that_did_not_repeat(tmp_path, monkeypatch):
     assert "Catches that did not repeat" not in ms.render(plain, [])
 
 
-def test_a_catch_with_no_known_test_is_still_listed():
-    line = ms.unstable_line(
-        {"file": "calc.py", "change": "+ became -, line 2", "family": "operator"}
-    )
-    assert line == "`calc.py`: + became -, line 2 (operator)"
-    assert ms.unstable_line({}) == "`None`: None (None)"
+def test_a_catch_with_no_known_test_is_still_listed(tmp_path):
+    item = {"file": "calc.py", "change": "+ became -, line 2", "family": "operator"}
+    assert ms.unstable_line(item) == "`calc.py`: + became -, line 2 (operator)"
+    assert "failed once in" in ms.unstable_line({**item, "test": "tests/t.py::test_a"})
+    result = {
+        "task": "calc.py",
+        "total": 0,
+        "attempted": 1,
+        "caught": [],
+        "missed": [],
+        "unstable": [item],
+        "recheck": True,
+        "baseline": True,
+    }
+    document = score_output.build({"result": result}, 0, None, None, str(tmp_path))
+    assert document["unstable_catches"][0]["test"] is None
+    assert document["unstable_catches"][0]["line"] == 2
+    assert "failed once in" not in ms.render(result, [])
 
 
 def _synthetic(missed, unstable, total, attempted, sites):

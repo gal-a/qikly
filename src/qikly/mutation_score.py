@@ -2554,10 +2554,10 @@ def render(result, gaps):
         lines += [
             "## Catches that did not repeat",
             "",
-            "Each line is a change that a test failed on once and that the tests "
-            "then passed with the same change in. Look at the test named first: "
-            "one that depends on timing, order, randomness or shared state "
-            "can fail on its own and pass on a second run.",
+            "Each line is a change that a test failed on once, and that the tests "
+            "passed when run again with the change still in. The test named is the "
+            "first that failed on the first run. It, or a test that ran before it, "
+            "may depend on timing, randomness or state left by the first run.",
             "",
         ]
         for number, item in enumerate(result["unstable"], 1):

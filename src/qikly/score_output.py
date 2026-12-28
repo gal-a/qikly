@@ -99,15 +99,19 @@ def build(record, exit_code, since, limit, here, provenance=None):
     for item in result.get("unstable") or []:
         change, line = split_change(item.get("change"))
         path = item.get("path")
-        unstable_catches.append(
-            {
-                "file": _shown_path(path, here) if path else item.get("file"),
-                "line": line,
-                "change": change,
-                "family": item.get("family"),
-                "test": item.get("test"),
-            }
-        )
+        catch = {
+            "file": _shown_path(path, here) if path else item.get("file"),
+            "line": line,
+            "change": change,
+            "family": item.get("family"),
+            "test": item.get("test"),
+        }
+        column, column_line = split_column(item.get("change"))
+        if column:
+            catch["column"] = column
+            if column_line != line:
+                catch["column_line"] = column_line
+        unstable_catches.append(catch)
     from qikly.mutation_score import per_file
 
     files = (
