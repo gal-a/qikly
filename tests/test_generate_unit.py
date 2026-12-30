@@ -75,7 +75,8 @@ def test_candidates_exercise_checkout(project, capsys):
     assert run("bad python!", DRAFT, second) == 0
     report = capsys.readouterr().out
     assert TASK in report and "shipping.py" in report and "2/2" in report
-    first_draft = OUT / "test_shipping_verify_1.py.txt"
+    first_draft = (OUT / "test_shipping_verify_1.py.txt").resolve()
+    assert first_draft.is_absolute()
     assert f'qikly --check-draft "{first_draft}"' in report
     assert "python -m pytest tests/" in report and f"Move {OUT} aside" in report
     assert [mode for mode, _, _ in calls] == ["test_unit"] * 3

@@ -90,3 +90,18 @@ def test_checks_refuse_invalid_source_before_ty(draft, monkeypatch, capsys):
     assert "Cannot read" in capsys.readouterr().err
     path.unlink()
     assert run() == 2
+
+
+def test_an_absolute_path_works_from_another_folder(draft, tmp_path, monkeypatch, capsys):
+    """
+    The command printed after `--propose-unit-tests` names the draft by its
+    absolute path, because qikly runs from the project root while --check-draft
+    reads a relative name from the folder the user is in.
+    """
+    path, _ = draft
+    elsewhere = tmp_path / "docs" / "notes"
+    elsewhere.mkdir(parents=True)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(elsewhere))
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", str(path)])
+    assert cli.main() == 0
+    assert "No tests ran" in capsys.readouterr().out
