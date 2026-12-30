@@ -8,27 +8,26 @@
 
 [![3,600+ tests](https://img.shields.io/github/actions/workflow/status/gal-a/qikly/ci.yml?branch=main&event=push&label=3%2C600%2B%20tests)](https://github.com/gal-a/qikly/actions/workflows/ci.yml)
 [![pypi](https://img.shields.io/pypi/v/qikly?color=blue)](https://pypi.org/project/qikly/)
-[![python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13-blue)](https://pypi.org/project/qikly/)
 [![license](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/gal-a/qikly/blob/main/LICENSE)
-[![gal-a/qikly MCP server](https://glama.ai/mcp/servers/gal-a/qikly/badges/score.svg)](https://glama.ai/mcp/servers/gal-a/qikly)
 
-[Website](https://qikly.com) · [Start here](https://github.com/gal-a/qikly#start-here) · [Use it from your agent](https://github.com/gal-a/qikly#use-it-from-your-coding-agent) · [What it has caught](https://github.com/gal-a/qikly#examples-of-what-qikly-has-actually-caught) · [Where it fits today](https://github.com/gal-a/qikly#where-it-fits-today) · [Full guide](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/gal-a/qikly#privacy)
-
-**Find out what your tests miss.** Free, no key, about 30 seconds, from your
-project's root folder, pointed at any module of yours that has tests:
+**qikly plants small faults in your code and shows which ones your tests miss.**
+Free, no key, about 30 seconds. From your project's root folder, point it at any
+module that has tests:
 
 ```
 pip install qikly
 qikly --score your_module.py
 ```
 
-If your tests already run in a uv project, you can skip the install step.
-Run `uv run --no-sync --with qikly qikly --score your_module.py`.
-[More ways to run qikly with uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv).
+It can also write tests from your spec, with criteria the coding agent never sees ([start here](https://github.com/gal-a/qikly#start-here)).
 
-qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introduced in
-[this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
-written from the spec, and the coding agent never sees the acceptance checks.
+[![The smoke alarm house from qikly.com after an inspection. Each of six rooms is a function in your code, with a smoke detector standing for a test. Your tests say 6 of 6 passed, but qikly found 4 of 6 caught: bedroom_lights_on, laundry_dryer_on, bathroom_heater_on and kitchen_oven_on are caught, while patio_stove_on and garage_charger_on are missed, each a question about behaviour nothing checks. The alarm panel keeps the score.](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/score_flow.png)](https://qikly.com)
+
+*Each room is a function and each detector a test: your tests passed 6 of 6, and qikly caught 4 of 6 planted faults. [Play the house on qikly.com.](https://qikly.com)*
+
+[Start here](https://github.com/gal-a/qikly#start-here) · [Use it from your agent](https://github.com/gal-a/qikly#use-it-from-your-coding-agent) · [What it has caught](https://github.com/gal-a/qikly#examples-of-what-qikly-has-actually-caught) · [Full guide](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/gal-a/qikly#privacy)
+
+Already in a uv project? Skip the install: `uv run --no-sync --with qikly qikly --score your_module.py` ([more on uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv)).
 
 ## What --score does: your code is a house, your tests are its smoke detectors
 
@@ -38,10 +37,6 @@ a **detector** is one of your tests, and the **smoke** is a fault qikly plants o
 the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
 
 This is not smoke testing, the quick check that a build works at all: here the smoke is a planted fault.
-
-[![The smoke alarm house from qikly.com after an inspection. Each of six rooms is a function in your code, with a smoke detector standing for a test. Your tests say 6 of 6 passed, but qikly found 4 of 6 caught: bedroom_lights_on, laundry_dryer_on, bathroom_heater_on and kitchen_oven_on are caught, while patio_stove_on and garage_charger_on are missed, each a question about behaviour nothing checks. The alarm panel keeps the score.](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/score_flow.png)](https://qikly.com)
-
-*The house from the [qikly.com](https://qikly.com) page, after an inspection: your tests passed 6 of 6, and qikly found 4 of 6 caught. Play it there.*
 
 Every row in this table is what `qikly --score` does. The flags that change it are in the table after it.
 
@@ -151,6 +146,10 @@ the acceptance criteria and asked to produce both the implementation and the
 suite that checks it. Everything goes green, and the green can mean nothing.
 **qikly takes the answer key away from the student: the tests come from
 acceptance criteria the coding agent never sees, and they run on your code.**
+
+qikly is built on **Independent Spec-Driven Development (ISDD)**, a term introduced in
+[this article](https://towardsdatascience.com/a-google-team-measured-half-of-my-argument-and-left-the-other-half-open/): the tests are
+written from the spec, and the coding agent never sees the acceptance checks.
 
 [![qikly: the coder never sees the answer key, because its tests come from criteria it was never shown](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/qikly_hero.png)](https://qikly.com)
 
