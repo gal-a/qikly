@@ -26,6 +26,13 @@ exit status and report path. Check JSON and the report together.
   establishes no coverage. Exit 3 can still carry a score over a caller's
   missed-fault limit.
 
+If the CLI lists `--score-coverage` and another suite run is permitted, add
+it to see which tests reached the original lines of each missed change.
+This requires coverage.py in Qikly's environment. Inspect named tests for
+inputs and assertions. For unattributed execution, check imports and fixture
+setup. For no observed execution, check subprocesses and the selected suite
+before proposing a new test. Missing trace data leaves reachability unknown.
+
 For each survivor compare the changed behavior to the requirement. Explain an
 equivalent or irrelevant change. Return a real gap for a focused test and
 an ambiguous rule to the caller. Never weaken criteria, add skips to raise
