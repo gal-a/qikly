@@ -13,6 +13,7 @@ tests pin the guard that turns it into an error.
 """
 
 import os
+import shlex
 import tempfile
 
 import pytest
@@ -634,10 +635,10 @@ def _config_project(tmp_path, config=None, snapshot=False):
 def _aimed_at_the_original(src):
     """
     A pytest.ini whose pythonpath puts the original checkout first, as Airflow's
-    did. Forward slashes, because pytest splits the value like a shell command
-    line and would eat the backslashes of a Windows path.
+    did. pytest uses shlex.split, so quote the path to preserve spaces and
+    Windows backslashes.
     """
-    return ("pytest.ini", "[pytest]\npythonpath = %s\n" % src.replace(os.sep, "/"))
+    return ("pytest.ini", "[pytest]\npythonpath = %s\n" % shlex.quote(src))
 
 
 def test_a_pythonpath_that_hides_the_copy_is_named_and_clearing_it_restores_the_score(
@@ -649,7 +650,7 @@ def test_a_pythonpath_that_hides_the_copy_is_named_and_clearing_it_restores_the_
     installed package. Here the setting really is the cause: without it the
     project scores, and with it the suite imports the original.
     """
-    root, where, tests, src = _config_project(tmp_path)
+    root, where, tests, src = _config_project(tmp_path / "original checkout")
     _write(os.path.join(root, "pytest.ini"), _aimed_at_the_original(src)[1])
     target = mutation_score.from_paths(where, tests)
 
