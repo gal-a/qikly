@@ -12,7 +12,7 @@
 
 **qikly plants small faults in your code and shows which ones your tests miss.**
 Free, no key, about 30 seconds. From your project's root folder, point it at any
-module that has tests:
+module or folder that has tests:
 
 ```
 pip install qikly
