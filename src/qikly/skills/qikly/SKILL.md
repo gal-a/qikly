@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.3
+  version: 0.4.4
   requires: qikly >= 0.6.8
 ---
 
@@ -28,9 +28,9 @@ Do not read these by default. Resolve paths relative to this skill folder.
   use to run qikly. Keep the user's chosen checkout. Read
   `references/INVOCATION.md` to choose a command or if the CLI is missing,
   too old or uses a different Python from the tests.
-- Read `references/GENERATE.md` for reviewable unit tests from agreed
-  requirements. Draft in the current agent unless the caller selects
-  qikly's direct generator.
+- Read `references/GENERATE.md` when drafting tests from agreed requirements,
+  including integration and smoke tests. Draft in the current agent unless
+  the caller selects qikly's direct generator.
 - Read `references/SCORE.md` when scoring an existing passing pytest suite.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.

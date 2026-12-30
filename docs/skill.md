@@ -129,7 +129,7 @@ Claude's.
 - **What to do when a run does not converge**, and the one thing never to do,
   which is loosen a criterion to get green.
 - **The honest limit**, so an agent does not oversell it on your behalf.
-- **Guidance loaded as needed** for unit drafts, scoring or a standalone run.
+- **Guidance loaded as needed** for test drafts, scoring or a standalone run.
   The bundle also includes the task file reference and troubleshooting guide.
 
 When the skill scaffolds a task, it sets `QIKLY_NO_DRAFT=1` unless you
@@ -144,6 +144,7 @@ is set and an earlier score raised questions.
 | --- | --- |
 | “Use the qikly skill to check whether this rule is testable.” | Decisions still needed and examples that distinguish them |
 | “Have Qikly write the unit tests for this module.” | Candidate pytest files for review |
+| “Test the import through the CLI.” | A test that runs the command on sample input and checks the saved result |
 | “Use Qikly to score shipping.py with tests/.” | Changes the passing suite missed, or why measurement was unavailable |
 | “Generate and score.” | Review and run the generated tests in the project before scoring them |
 
@@ -164,6 +165,14 @@ drafts them through its own harness, reviews them and uses project pytest
 and local scoring to check them. An isolated test author can handle the
 drafts when a fresh context helps. This workflow requires no Qikly
 provider API key.
+
+For a general test request, the agent starts with the smallest real workflow
+that exercises the rule. If an importer should exclude invalid rows, for
+example, the test can send one valid and one invalid row through the command
+and check the saved report. A focused unit test still fits a local rule or
+an explicit request for unit tests. The agent can see the module while
+drafting these tests. In a `--tasks` run, the integration and system test
+authors work from the specification with the implementation withheld.
 
 Direct generation requires qikly 0.7.2 or later. Check that `qikly --help`
 lists `--propose-unit-tests`. Older versions can still support agent drafting.
