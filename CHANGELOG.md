@@ -7,6 +7,7 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Added
+- **Check a test draft locally.** `--check-draft FILE` runs Qikly's generated-test checks and offers advisory findings when ty is installed. For ambiguous rejections, the test prompts ask for a working control before changing the input that should trigger the error.
 - **`--score-recheck` names the catches that did not repeat.** Until now the console, the report and `--json` gave only a count, so finding the flaky test meant running the score again. The report has a "Catches that did not repeat" section with the file, the change and the test that failed the first time, and `--score --json` has a new `unstable_catches` list in the same shape as `misses`, plus `test`. The console line says the report names them. The pull request comment is unchanged. Suggested by a reader in a LinkedIn comment.
 
 ### Changed
