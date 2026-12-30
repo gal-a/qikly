@@ -25,7 +25,16 @@ def pytest_runtest_protocol(item):
         yield
         return
     # Parameter IDs can contain user data. Group the cases by test function.
-    _trace.switch_context(item.nodeid.partition("[")[0])
+    # pytest roots can differ by stage. Name the file from the workspace
+    # that launched pytest so identical node IDs do not collapse together.
+    _, sep, name = item.nodeid.partition("::")
+    try:
+        path = item.path.resolve().relative_to(item.config.invocation_params.dir.resolve())
+    except ValueError:
+        context = ""  # Leave files outside the workspace unattributed.
+    else:
+        context = path.as_posix() + sep + name.partition("[")[0]
+    _trace.switch_context(context)
     try:
         yield
     finally:

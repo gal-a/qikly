@@ -55,6 +55,8 @@ def cli(folder, *args):
 def test_observations_follow_the_original_lines_and_the_score_still_gates(tmp_path):
     pytest.importorskip("coverage")
     project(tmp_path)
+    # pytest can choose the test directory as its root, omitting it from node IDs.
+    (tmp_path / "tests" / "pytest.ini").write_text("[pytest]\n")
     args = [
         "--score",
         "calc.py",
@@ -166,6 +168,8 @@ def test_generated_suite_merges_test_contexts_from_both_stages(tmp_path, monkeyp
     for stage in ("system", "integration"):
         tests = tmp_path / scoring.TEST_ROOT / "DOUBLE" / stage
         tests.mkdir(parents=True)
+        # Identical node IDs in separate pytest roots must stay distinct.
+        (tests / "pytest.ini").write_text("[pytest]\n")
         (tests / "test_calc.py").write_text(
             "from outputs.agent_src.code.DOUBLE.calc import double\n"
             "def test_zero(): assert double(0) == 0\n"

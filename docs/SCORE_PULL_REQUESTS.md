@@ -135,6 +135,8 @@ or incomplete trace leaves reachability unknown. When measured, each
 
 `span` gives the inclusive first and last lines when available. A hit on any
 line counts. The `tests` array groups parameter cases by function name.
+Paths are relative to the scoring workspace, so tests with the same name
+in different stages stay distinct.
 `outside_test` flags execution outside test contexts, even when a test also
 reached the span. These observations cannot establish which branch ran or
 whether an assertion would detect an incorrect result. User-supplied extra
