@@ -9,6 +9,9 @@ packaging tools would read as `1.1`.
 ### Added
 - **`--score-recheck` names the catches that did not repeat.** Until now the console, the report and `--json` gave only a count, so finding the flaky test meant running the score again. The report has a "Catches that did not repeat" section with the file, the change and the test that failed the first time, and `--score --json` has a new `unstable_catches` list in the same shape as `misses`, plus `test`. The console line says the report names them. The pull request comment is unchanged. Suggested by a reader in a LinkedIn comment.
 
+### Changed
+- **The "suite never ran the code being scored" message names a `pythonpath` setting in your pytest configuration.** On a large project the original folders can come ahead of the copy qikly scores through `pythonpath` in `pytest.ini`, `tox.ini`, `setup.cfg` or `pyproject.toml`, and the message used to talk only about an installed copy. When the pytest configuration that pytest reads in qikly's copy of your project (the first file with a pytest section, as pytest picks it) sets `pythonpath`, both versions of the message now add one sentence: clear it for the score by setting `PYTEST_ADDOPTS` to `-o pythonpath=` for that run. Without such a setting the message is unchanged. Reported in a usage report.
+
 ## 0.7.3
 
 > New `--score-recheck` reports a catch that does not repeat as unstable, `--score --json` gains `escape_rate`, `baseline_tests` and `pytest_addopts_set`, the bound on a sampled score is now exact, and the qikly plugin has a second Skill for usage reports.
