@@ -94,6 +94,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
             miss["column"] = column
             if column_line != line:
                 miss["column_line"] = column_line
+        if "coverage" in item:
+            miss["coverage"] = item["coverage"]
         misses.append(miss)
     unstable_catches = []
     for item in result.get("unstable") or []:
@@ -189,6 +191,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
     extra = result.get("extra") or record.get("extra")
     if extra:
         document["extra"] = extra
+    if scored and result.get("coverage"):
+        document["coverage"] = result["coverage"]
     document["comment"] = comment(document)
     return document
 

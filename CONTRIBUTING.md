@@ -215,7 +215,7 @@ Python 3.10 or newer, and [uv](https://docs.astral.sh/uv/). From a clone:
 uv sync --extra all-providers
 ```
 
-`uv sync` installs the package and the `dev` group (pytest-xdist and build)
+`uv sync` installs the package and the `dev` group (pytest-xdist, coverage and build)
 into `.venv`, from the committed `uv.lock`; CI and the release workflow
 install from the same lock. Run the commands below through `uv run` (or
 activate `.venv`), so the locked environment is the one that runs. `pip

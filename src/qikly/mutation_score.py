@@ -1323,6 +1323,7 @@ def score(
     extra=None,
     invoked_from=None,
     recheck=False,
+    coverage=False,
 ):
     """
     Plant faults one at a time and report which the suite caught.
@@ -1350,7 +1351,7 @@ def score(
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     more = (extra, invoked_from)
-    again = {"recheck": recheck}
+    again = {"recheck": recheck, "coverage": coverage}
     try:
         result = _score_once(
             target, mutants, seed, code_root, workers, changed, kinds, *more, **again
@@ -1485,6 +1486,7 @@ def _score_once(
     extra=None,
     invoked_from=None,
     recheck=False,
+    coverage=False,
 ):
     files = target.files
     if not target:
@@ -1724,7 +1726,7 @@ def _score_once(
             "source-reading tests left out of --with-tests." + _pythonpath_note(watched)
         )
 
-    return {
+    result = {
         "task": target.label,
         "baseline": True,
         "baseline_tests": baseline_tests or None,
@@ -1749,6 +1751,12 @@ def _score_once(
         "workers": workers,
         "parallel_fallback": fell_back,
     }
+    if coverage:
+        from qikly import score_coverage
+
+        survivors = [c for c, v in zip(candidates[:built_in], verdicts) if v == "pass"]
+        result["coverage"] = score_coverage.explain(target, code_root, survivors, missed)
+    return result
 
 
 def default_workers():
@@ -2616,6 +2624,8 @@ def render(result, gaps):
             lines.append(f"{number}. {unstable_line(item)}")
         lines.append("")
 
+    if result.get("coverage"):
+        lines += [result["coverage"]["note"], ""]
     if result["missed"]:
         lines += [
             "## What it missed",
@@ -2628,6 +2638,10 @@ def render(result, gaps):
         ]
         for number, item in enumerate(result["missed"], 1):
             lines.append(f"{number}. `{item['file']}`: {item['change']} ({item['family']})")
+            if "coverage" in item:
+                from qikly.score_coverage import detail
+
+                lines.append("   " + detail(item["coverage"]))
         lines.append("")
         if result.get("questions"):
             from qikly import score_questions
@@ -2970,6 +2984,7 @@ def run(
     kinds=(),
     extra=None,
     recheck=False,
+    coverage=False,
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -2991,6 +3006,7 @@ def run(
         extra=extra,
         invoked_from=invoked_from,
         recheck=recheck,
+        coverage=coverage,
     )
     if result is not None and kinds:
         result["kinds"] = list(kinds)
@@ -3103,6 +3119,8 @@ def run(
         else f"[{task_id}] no {'built-in ' if result.get('extra') else ''}faults planted."
     )
     site_files = result.get("site_files") or 0
+    if result.get("coverage"):
+        print(f"[{task_id}] {result['coverage']['note']}")
     if total and result.get("skipped"):
         print(f"[{task_id}] {skip_note(result['skipped'])}")
     if total and result.get("kinds"):

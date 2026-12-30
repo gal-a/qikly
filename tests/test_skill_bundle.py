@@ -361,6 +361,8 @@ SKILL_BODY_HASHES = {
     "0.4.4": "ebd34d92291df29cf558aba87b935d2c54662cfde6f1e063a0bdd88c8a745490",
     # 0.4.5 adds paired controls and local draft checks.
     "0.4.5": "8754d3d90d69a7ec31fa61b2bab80a89bf2cc0bab74f5138e68204301aa16b87",
+    # 0.4.6 adds optional coverage evidence for missed changes.
+    "0.4.6": "75836f321b91ff97e1be1d12eae7d70a287cdfae79d9f10a278ab9adbcbfb949",
 }
 
 
@@ -1067,3 +1069,6 @@ def test_installed_routing_guides(tmp_path, host):
     score = _read(refs / "SCORE.md")
     assert "`qikly_score`" in score and "`qikly_score_result`" in score
     assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score
+    assert "--score-coverage" in score and "subprocesses" in score
+    assert "experimental" in score and "pytest-cov" in score
+    assert "background task" in " ".join(score.split())

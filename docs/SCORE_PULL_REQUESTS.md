@@ -106,6 +106,64 @@ the `score` check in your branch rules, and delete the `paths` filter from the
 workflow: a pull request the filter skips never reports the check, so it could
 not be merged.
 
+## Which tests were active when the original lines ran?
+
+**Experimental.** Install coverage.py in the Python environment that runs
+Qikly. The flag is optional.
+
+```bash
+python -m pip install "coverage>=7.6,<8"
+qikly --score src/pricing.py --with-tests tests --score-coverage --json
+```
+
+For a single run with uvx, include coverage.py in the tool environment.
+
+```bash
+uvx --with "coverage>=7.6,<8" qikly --score src/pricing.py --with-tests tests --score-coverage --json
+```
+
+If any built-in changes survive, Qikly runs the untouched suite once more
+in a fresh copy after scoring. It keeps the original test selection, score
+and exit status. The extra run can repeat
+external side effects. Use a project and test environment you trust.
+The tracer runs within pytest and cannot see xdist worker processes.
+With a parallel pytest run it reports coverage as unavailable. Qikly’s
+own `--score-workers` can still run mutations in parallel.
+
+If `PYTEST_ADDOPTS` starts pytest-cov with `--cov`, pytest-cov keeps
+control of tracing. When there are built-in misses, the extra run still
+executes. Qikly reports coverage as `unavailable` and keeps the score.
+The usual timing run can write pytest-cov’s `.coverage` file in the
+project even without `--score-coverage`.
+To get Qikly’s trace, remove the pytest-cov options for this run only.
+Keep the same test selection.
+
+The report and JSON describe the original source lines. The top-level
+`coverage.status` is `measured`, `no_misses` or `unavailable`. A failed
+or incomplete trace leaves reachability unknown. When measured, each
+`misses[].coverage` includes the following evidence.
+
+| Status | What to check |
+|---|---|
+| `observed` | Inspect the listed tests, including fixtures, for an input that distinguishes the change and an assertion on its result. |
+| `unattributed` | The lines ran outside an identified test, for example during import. |
+| `not_observed` | Check selection and subprocesses before assuming a gap. Execution in another process may be invisible. |
+| `unavailable` | This change has no source span to inspect. |
+
+`span` gives the inclusive first and last lines when available. A hit on any
+line counts. The `tests` array lists the tests active when those lines ran,
+including fixture setup and teardown. For example, if test A starts a
+background task and it resumes during test B, the resumed lines can list
+test B even if B never awaits the task or checks its result. Follow the
+task back to its caller before deciding where an assertion belongs.
+
+Parameter cases are grouped by function name. Paths are relative to the
+scoring workspace, so tests with the same name in different stages stay
+distinct. `outside_test` flags execution outside test contexts, even if the
+same lines also ran during a test. These observations cannot establish
+which branch ran or whether an assertion would detect an incorrect result.
+User-supplied extra faults are outside this analysis.
+
 ## `--json`
 
 `qikly --score ... --json` prints one JSON document on stdout; everything else
