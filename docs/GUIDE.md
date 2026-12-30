@@ -671,6 +671,12 @@ hand. A target that accepts almost everything gets a notice instead of a long li
 Four parser pairs are ready to run from a clone, in
 [docs/bad_input_pairs/](https://github.com/gal-a/qikly/tree/main/docs/bad_input_pairs).
 
+Each run with a reference shows how many candidate rows came from distinct inputs.
+If five seeds produce the same candidate text, the report counts five rows and
+one distinct candidate input. A comparison is incomplete if either side crashes,
+times out, raises an unexpected error or skips the input. It counts once even if
+both sides fail.
+
 | Key | Meaning |
 |---|---|
 | `target` | the code to test, `MODULE:FUNCTION` or `FILE.py:FUNCTION`, called with one string; rejecting means raising one of the `reject` exceptions, returning normally means accepting |

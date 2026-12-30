@@ -241,9 +241,8 @@ def apply_entry(seed, item):
 
 def build_variants(seeds, items):
     """
-    Every distinct edited input, each with the entries that produced it. An
-    input two entries both produce is one variant attributed to both, so a
-    count of variants is a count of distinct inputs, not of edits.
+    Each distinct edited input per seed, with the entries that produced it.
+    Two seeds can produce the same text in separate variants.
     """
     index, variants = {}, []
     for si, seed in enumerate(seeds):
@@ -717,6 +716,7 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
     out.append(
         "qikly --bad-inputs: %s on %d seed(s), %d distinct edited inputs"
         % (result["target"], result["seeds"], len(variants))
+        + (" (counted per seed)" if result["seeds"] > 1 else "")
     )
     out.append(
         "  accepted %d | rejected %d | other error %d | crashed %d | timeout %d | not run %d"
@@ -793,6 +793,12 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
     else:
         refused = [k for k, s in enumerate(r) if s == "rejected"]
         candidates = [k for k in refused if t[k] == "accepted"]
+        distinct = len({variants[k]["text"] for k in candidates})
+        complete = ("accepted", "rejected")
+        incomplete = sum(
+            target not in complete or reference not in complete
+            for target, reference in zip(t, r, strict=True)
+        )
         rc = {}
         for st in r:
             rc[st] = rc.get(st, 0) + 1
@@ -820,6 +826,10 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
                 "Note: the reference rejected nothing. If it should reject some of these inputs, "
                 "check that it raises the exception named in reject=."
             )
+        out.append(
+            "  candidate rows %d | distinct candidate inputs %d | incomplete comparisons %d of %d"
+            % (len(candidates), distinct, incomplete, len(variants))
+        )
         out.append(
             "%d of the inputs the reference rejects are accepted by your code." % len(candidates)
         )
