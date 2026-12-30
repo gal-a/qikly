@@ -439,3 +439,18 @@ def test_a_quick_command_does_not_repeat_the_notice():
         )
     finally:
         monkey.undo()
+
+
+def test_ambiguous_rejections_need_a_distinguishing_control_in_each_test_stage():
+    from qikly.agent_api import agent_interface
+
+    instructions = agent_interface._load_test_agent_md()
+    for prompt in (
+        agent_interface.build_integration_test_prompt(instructions, "task"),
+        agent_interface.build_system_test_prompt(instructions, "task"),
+        agent_interface.build_unit_test_prompt(instructions, "task", "module"),
+    ):
+        assert "valid control completes the same operation" in prompt
+        assert "Change only the input" in prompt
+        assert "specific error or downstream effect" in prompt
+        assert "control outside any error handler" in prompt

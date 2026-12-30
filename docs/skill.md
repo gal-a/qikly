@@ -227,6 +227,27 @@ draft attempts per batch. The default is one batch. A positive
 splits the criteria. Allow for [transport retries](../src/qikly/agent_api/retry.py)
 and SDK retries. Use provider controls for a hard spending limit.
 
+If `qikly --help` lists `--check-draft`, inspect a proposed test locally.
+For example, run the following command from the project root.
+
+```bash
+qikly --check-draft .qikly-unit-SHIPPING_VERIFY/test_shipping_verify_1.py.txt
+```
+
+This accepts one `.py` or `.py.txt` file of plain pytest functions. It runs
+Qikly's generated-test checks without importing the draft or calling a model.
+Exit 1 means a draft check failed, 2 means an input or command error, and
+0 means the static checks passed. If `ty` is on PATH, Qikly also lists up to
+ten findings in the draft, with missing attributes first. These hints never
+change the exit code. Check the actual receiver and the environment before
+editing a test. Run `ty check FILE` locally for details.
+
+For ambiguous failures, run a valid control through the same operation.
+For example, create a complete entry with a valid timestamp and verify the
+result. Start fresh, change only the timestamp and check the specified
+rejection. Omitting the body could trigger an earlier error. If the valid
+entry fails, the negative result is inconclusive.
+
 Review every `.py.txt` in `.qikly-unit-SHIPPING_VERIFY/` before execution.
 Check imports, side effects, assertions and coverage against the requirements.
 Copy approved drafts to new names such as

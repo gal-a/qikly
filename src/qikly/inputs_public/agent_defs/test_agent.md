@@ -24,6 +24,15 @@ GENERAL RULES:
   value.
 - Do not write vague or tautological assertions (e.g. asserting a value is
   not None when the specification implies something stronger).
+- If several errors could cause the same rejection, first assert that a
+  valid control completes the same operation. Change only the input that
+  should trigger rejection. Check the specific error or downstream effect
+  the specification promises. A generic failure can hide a broken fixture.
+  Keep both scenarios in the same test with independent state. Put the
+  control outside any error handler so its failure cannot count as a
+  rejection. Stay within the supplied interface and inputs. If the
+  specification and inputs cannot distinguish the causes, do not
+  invent an error message or claim the test proves the cause.
 - Before finalizing any assertion, check that it actually holds for correct
   output under the specification -- not just that it sounds right. Three
   concrete ways an assertion can look reasonable while being simply wrong:
