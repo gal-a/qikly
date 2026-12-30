@@ -48,6 +48,22 @@ requirement names and use the other as a control when its outcome is
 settled. If the trigger is unclear, flag that gap. Use a focused unit
 test when the rule is local or no safe workflow is available.
 
+### Verify the cause of a rejection
+
+When several errors look alike, require a passing control through the same
+caller. Start both runs from equivalent, independent state. Change only the
+trigger and check the promised diagnostic or downstream effect. For example,
+submit a complete entry with a valid timestamp first. Keep its body and
+change only the timestamp. An entry missing its body can fail before the
+timestamp is read. If the control fails or the cause is unclear, report the
+result as inconclusive. Recheck both cases after a repair.
+
+If the installed CLI lists `--check-draft`, run
+`qikly --check-draft tests/test_shipping.py` on a proposed module before
+execution. It also accepts a generated `.py.txt` file. Treat ty findings as
+repair hints. Verify a missing attribute against the actual object in the
+checkout. A clean static check leaves the runtime control outstanding.
+
 On handoff, include the commands, results, remaining budget and unresolved
 checks. Reuse results only if the module, tests and requirements still match.
 Score-only requests end with the score and its limits. Use the known

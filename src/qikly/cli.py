@@ -1147,6 +1147,12 @@ def _parse_args():
         "provider API call per task that may cost money.",
     )
     parser.add_argument(
+        "--check-draft",
+        metavar="FILE",
+        help="Check a generated pytest .py or .py.txt draft without running it. "
+        "Include advisory type hints if ty is installed. No model calls.",
+    )
+    parser.add_argument(
         "--propose-unit-tests",
         action="store_true",
         help="Use --tasks to select one scaffolded task by ID, module or folder. "
@@ -3889,6 +3895,16 @@ def main() -> int | None:
                 file=sys.stderr,
             )
             return 2
+    if args.check_draft is not None:
+        from qikly.check_draft import check
+
+        if any(
+            dest != "check_draft" and getattr(args, dest, default) != default
+            for dest, (default, _) in args._qikly_options.items()
+        ):
+            print("Use --check-draft FILE on its own.", file=sys.stderr)
+            return 2
+        return check(args.check_draft, INVOKED_FROM)
     if args.propose_unit_tests:
         from qikly.generate_unit import generate
 

@@ -359,6 +359,8 @@ SKILL_BODY_HASHES = {
     "0.4.3": "306b162c9ee15d049da990898c321defd575eaeabae1310940e1e1fef77efce3",
     # 0.4.4 starts general test drafts with a real caller and an observable result.
     "0.4.4": "ebd34d92291df29cf558aba87b935d2c54662cfde6f1e063a0bdd88c8a745490",
+    # 0.4.5 adds paired controls and local draft checks.
+    "0.4.5": "8754d3d90d69a7ec31fa61b2bab80a89bf2cc0bab74f5138e68204301aa16b87",
 }
 
 
@@ -1060,6 +1062,8 @@ def test_installed_routing_guides(tmp_path, host):
     assert "withholds the implementation" in harness
     assert "--propose-unit-tests" not in harness
     assert "--propose-unit-tests --tasks" in direct and "provider API key" in direct
+    assert "passing control" in harness and "trigger and check the promised" in harness
+    assert "--check-draft" in harness and "inconclusive" in harness
     score = _read(refs / "SCORE.md")
     assert "`qikly_score`" in score and "`qikly_score_result`" in score
     assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score
