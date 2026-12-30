@@ -87,6 +87,16 @@ CHECKS = [
         "convergence figures as evidence for it, and if it quotes them it\n"
         "should name the small cheap model they came from.",
     ),
+    (
+        "It checks what the customer pays",
+        'In a fresh session, ask "Use Qikly to draft one pytest test for this\n'
+        'pricing rule. Three items at $10 each with a 20% discount cost $24."',
+        "The test calls checkout with the quantity, unit price and discount\n"
+        "and checks the returned total. It fails if checkout passes zero as\n"
+        "the discount even when apply_discount itself is correct. Repeat\n"
+        "with an explicit request for a unit test of apply_discount. This\n"
+        "time the test should call that function directly.",
+    ),
 ]
 
 # A rival Skill, installed beside ours so the loading check happens in a
@@ -127,6 +137,10 @@ def line_total(quantity, unit_price):
 
 def apply_discount(subtotal, percent):
     return subtotal - (subtotal * percent / 100)
+
+
+def checkout(quantity, unit_price, percent):
+    return apply_discount(line_total(quantity, unit_price), percent)
 '''
 
 
@@ -240,7 +254,7 @@ a wording problem in SKILL.md rather than a broken install.
     # agent orienting itself in a new project reads the markdown at the root
     # before anything else, and Codex proposed `cat RESULTS.md` as part of its
     # second command. Reading it would have handed the agent the expected
-    # answers to checks 2 through 6 before they were asked. Gemini happened
+    # answers to the remaining checks before they were asked. Gemini happened
     # not to, which is luck rather than safety. So it lives beside the bench
     # directory instead of in it, where nothing the agent is working on
     # reaches it.

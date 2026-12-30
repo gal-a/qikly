@@ -11,6 +11,7 @@ packaging tools would read as `1.1`.
 
 ### Changed
 - **The "suite never ran the code being scored" message names a `pythonpath` setting in your pytest configuration.** On a large project the original folders can come ahead of the copy qikly scores through `pythonpath`, and the message used to talk only about an installed copy. While it watches the suite once, qikly now asks pytest itself whether the configuration it read in the copy (any file or form pytest reads, including `pytest.toml`, dotted `pyproject.toml` keys, `-c` and `-o`) gave `pythonpath` a value. If so, both versions of the message add one sentence: clear it for the score by adding `-o pythonpath=` to `PYTEST_ADDOPTS` for that run, after any options already there, so a selection such as `-k fast` is kept. Only a yes or no is recorded, never a path. Without such a setting the message is unchanged. Reported in a usage report, and corrected after a review.
+- **General test drafts start with a real caller.** The coding-agent skill follows a requirement through the smallest workflow that exercises it and checks what reaches the next component or user. The integration prompt follows the producer’s output into the consumer. The system prompt checks the saved result against expectations derived from the inputs at run time. Contributed by @Dev-iL in #222.
 
 ## 0.7.3
 
