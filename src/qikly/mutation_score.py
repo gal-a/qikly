@@ -1264,6 +1264,51 @@ def _shadowed(original, loaded_outside):
     return False
 
 
+# The places a project sets pytest options. Only the key `pythonpath` matters
+# here: it can put the user's own folders ahead of the copy that is scored.
+_PYTEST_CONFIG_FILES = ("pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml")
+_PYTHONPATH_KEY = re.compile(r"^\s*pythonpath\s*[=:]", re.IGNORECASE | re.MULTILINE)
+
+
+def _pytest_pythonpath_set(root):
+    """
+    True when a pytest config file sets `pythonpath`, in `root` or in a folder
+    above it, up to the first one that holds a `.git` folder. The scored
+    folder is often a package, while pytest reads the config at the project
+    root, so looking in `root` alone would miss it.
+    """
+    here = os.path.abspath(root)
+    for _ in range(8):
+        for name in _PYTEST_CONFIG_FILES:
+            try:
+                with open(os.path.join(here, name), encoding="utf-8", errors="replace") as handle:
+                    if _PYTHONPATH_KEY.search(handle.read()):
+                        return True
+            except OSError:
+                continue
+        parent = os.path.dirname(here)
+        if os.path.isdir(os.path.join(here, ".git")) or parent == here:
+            break
+        here = parent
+    return False
+
+
+def _pythonpath_note(target):
+    """
+    A sentence for the NeverRan messages when the project's pytest
+    configuration sets `pythonpath`. Found in a usage report on Apache Airflow:
+    its `pythonpath` put the original checkout ahead of the scored copy, and
+    the message only talked about an installed package.
+    """
+    if not _pytest_pythonpath_set(target.root):
+        return ""
+    return (
+        " Your pytest configuration sets `pythonpath`, which can put your own "
+        "folders ahead of the copy being scored. Clear it for the score by "
+        "setting PYTEST_ADDOPTS to `-o pythonpath=` for this run."
+    )
+
+
 class NeverRan(ValueError):
     """The suite passed without running the code being scored."""
 
@@ -1564,7 +1609,7 @@ def _score_once(
                 "lead to. Every planted fault would run against untouched "
                 "code and read as missed, which would be wrong rather than "
                 "alarming. Score from an environment where the package is "
-                "not installed." % ", ".join(sorted(unreached)[:5])
+                "not installed.%s" % (", ".join(sorted(unreached)[:5]), _pythonpath_note(target))
             )
         # Kept in the score, which stays a floor: a module no test imports
         # really is untested. Named, so its misses are not read as weak tests.
@@ -1671,7 +1716,7 @@ def _score_once(
             "check. Together those look exactly like a suite importing an "
             "installed copy of the package, so no score is given. Score from "
             "an environment where the package is not installed, or with the "
-            "source-reading tests left out of --with-tests."
+            "source-reading tests left out of --with-tests." + _pythonpath_note(target)
         )
 
     return {
