@@ -8,6 +8,7 @@ packaging tools would read as `1.1`.
 
 ### Added
 - **Check a test draft locally.** `--check-draft FILE` runs Qikly's generated-test checks and offers advisory findings when ty is installed. For ambiguous rejections, the test prompts ask for a working control before changing the input that should trigger the error.
+- **The Skill checks why a regression test fails.** For a bug fix, it starts with the submitted test and compares the same input before and after the patch. If setup hides the reported problem, the agent explains what stopped the test. The CLI and pull request check are unchanged.
 - **`--score-recheck` names the catches that did not repeat.** Until now the console, the report and `--json` gave only a count, so finding the flaky test meant running the score again. The report has a "Catches that did not repeat" section with the file, the change and the test that failed the first time, and `--score --json` has a new `unstable_catches` list in the same shape as `misses`, plus `test`. The console line says the report names them. The pull request comment is unchanged. Suggested by a reader in a LinkedIn comment.
 - **See which tests were active when the original lines ran.** With coverage.py installed, the experimental `--score-coverage` flag adds a trace of the original code to the Markdown and JSON reports. It runs after scoring and preserves the verdicts.
 

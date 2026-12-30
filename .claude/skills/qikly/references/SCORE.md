@@ -1,4 +1,38 @@
-# Score passing project tests
+# Check a regression test or score a suite
+
+## Check a bug fix
+
+Start with the submitted test. From the issue or agreed rule, name the
+input, the expected result and what went wrong.
+
+When execution is permitted, use isolated copies of the PR head and its
+merge base. Review the test and fixtures before running them. Run the same
+test from the PR with the same inputs on both versions. Check which code
+each run imports. As a control, run a nearby case that should pass on both.
+
+Report the revisions, command, input, expected result, actual result on
+each version and first failing assertion or exception. Omit private data.
+
+Call the comparison inconclusive if either run is missing, skipped or
+inconsistent, the control fails, or an unrelated error stops the test.
+Explain what blocked it. If a fixture hides the symptom, change just that
+condition and retry on both versions. Otherwise, compare the results.
+
+- The base shows the reported symptom and the patch passes. Keep the test.
+  Add another only for a different gap.
+- Both pass. The test did not expose the bug.
+- Both show the same failure. Flag a possible existing problem separately.
+- Only the patch fails. Investigate a possible regression.
+
+For example, a download should reject a bad option before writing a file.
+If the base raises `FileNotFoundError` for a missing destination, retry on
+both versions with a fresh empty directory each time. A reproduction
+would show the base writing a file and the patch raising `ValueError`
+without writing. If both reject the option correctly, the test passes
+on both. As a control, check that a valid option writes the expected
+file on both versions.
+
+## Score passing project tests
 
 Confirm the selected pytest suite passes against the intended checkout.
 Scoring executes tests on copies with small changes (mutations). Use the
