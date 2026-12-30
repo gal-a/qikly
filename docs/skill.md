@@ -156,6 +156,19 @@ the module and existing tests unchanged. Check the scaffold's
 a package directory (for example, to support sibling imports) or
 `__init__.py`, generation is unsupported. Scoring can still cover packages.
 
+## Check a bug fix
+
+> Does the regression test in this PR catch the bug described in the issue?
+
+The Skill asks the agent to try the submitted test first. If you allow
+execution, it runs that test against the old and new code with your project’s
+test runner. It reports the input and the first failure. For example, a missing
+directory can hide whether a download wrote a file despite an invalid option.
+
+This is a separate check from [scoring changed lines](SCORE_PULL_REQUESTS.md).
+`--changed-since` selects where to plant faults. It does not run the PR’s
+test on the old code.
+
 ## Use Qikly from Codex or Claude Code
 
 Tell the agent which module to test and which requirements it must satisfy.

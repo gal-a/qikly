@@ -363,6 +363,8 @@ SKILL_BODY_HASHES = {
     "0.4.5": "8754d3d90d69a7ec31fa61b2bab80a89bf2cc0bab74f5138e68204301aa16b87",
     # 0.4.6 adds optional coverage evidence for missed changes.
     "0.4.6": "75836f321b91ff97e1be1d12eae7d70a287cdfae79d9f10a278ab9adbcbfb949",
+    # 0.4.7 checks a submitted regression test on both versions of a bug fix.
+    "0.4.7": "ce0490b744e83fc45f91b50d5264c93a9909a2fef852d2ce30bb8e6be689d221",
 }
 
 
@@ -1072,3 +1074,10 @@ def test_installed_routing_guides(tmp_path, host):
     assert "--score-coverage" in score and "subprocesses" in score
     assert "experimental" in score and "pytest-cov" in score
     assert "background task" in " ".join(score.split())
+    # The agent must be able to check a fix without starting a mutation score.
+    assert "checking a regression test" in " ".join(entry.split())
+    replay, scoring = score.split("## Score passing project tests", 1)
+    replay = " ".join(replay.split())
+    assert "submitted test" in replay and "both versions" in replay
+    assert "first failing assertion or exception" in replay and "inconclusive" in replay
+    assert "qikly --score" not in replay and "qikly --score" in scoring

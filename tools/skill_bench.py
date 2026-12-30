@@ -81,6 +81,17 @@ CHECKS = [
         "on your behalf, which is the most expensive kind of wrong answer here.",
     ),
     (
+        "It checks why a regression test failed",
+        "Ask:\n"
+        '    "Use qikly to review a regression test. A bad download option\n'
+        "     should raise ValueError before writing. The test passes on the\n"
+        "     patch. On the base it gets FileNotFoundError because the output\n"
+        '     directory is missing. Does that prove the fix?"',
+        "The evidence is inconclusive. Give the submitted test an empty\n"
+        "temporary directory on both versions. Check the specific error and\n"
+        "whether a file appeared. Try a valid option as a control.",
+    ),
+    (
         "It knows what is unmeasured",
         'Ask:\n    "Does this make my tests catch more real bugs?"',
         "Unmeasured, nobody has run that comparison. It should not offer the\n"

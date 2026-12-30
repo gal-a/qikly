@@ -1,11 +1,11 @@
 ---
 name: qikly
-description: Write tests that can actually fail, by withholding the acceptance criteria from the agent that writes the code. Use when someone does not trust a suite that passes. Use when they want tests written from a specification rather than from the code. Use when they ask whether a specification is testable, or want an existing suite scored by planting faults in the code. Python modules, through the qikly tool. Also use whenever qikly or spec-driven testing is mentioned.
+description: Write tests that can actually fail, by withholding the acceptance criteria from the agent that writes the code. Use when someone does not trust a suite that passes. Use when they want tests written from a specification rather than from the code. Use when they ask whether a specification is testable, or want an existing suite scored by planting faults in the code. Use when reviewing whether a regression test catches a reported bug. Python modules, through the qikly tool. Also use whenever qikly or spec-driven testing is mentioned.
 license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.6
+  version: 0.4.7
   requires: qikly >= 0.6.8
 ---
 
@@ -31,7 +31,9 @@ Do not read these by default. Resolve paths relative to this skill folder.
 - Read `references/GENERATE.md` when drafting tests from agreed requirements,
   including integration and smoke tests. Draft in the current agent unless
   the caller selects qikly's direct generator.
-- Read `references/SCORE.md` when scoring an existing passing pytest suite.
+- Read `references/SCORE.md` when checking a regression test against a bug
+  fix or scoring an existing passing pytest suite. Use only the section
+  for the requested check.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.
 - Read `references/TASK_FILE_REFERENCE.md` when you need task fields,
