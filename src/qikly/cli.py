@@ -1073,6 +1073,12 @@ def _parse_args():
         "you took before you changed the suite.",
     )
     parser.add_argument(
+        "--score-coverage",
+        action="store_true",
+        help="With --score or --score-suite, run the untouched suite once more with "
+        "coverage.py to show which tests reached each missed change. Never skips tests.",
+    )
+    parser.add_argument(
         "--score-recheck",
         action="store_true",
         help="With --score: run the tests a second time for every fault they "
@@ -2202,6 +2208,8 @@ def _do_score(args: argparse.Namespace) -> int:
         again += ["--score-kinds", ",".join(kinds)]
     if args.score_exhaustive:
         again += ["--score-exhaustive"]
+    if args.score_coverage:
+        again += ["--score-coverage"]
     if args.score_recheck:
         again += ["--score-recheck"]
     record: dict[str, Any] = {"command": " ".join(again)}
@@ -2220,6 +2228,7 @@ def _do_score(args: argparse.Namespace) -> int:
             kinds=kinds,
             extra=extra,
             recheck=args.score_recheck,
+            coverage=args.score_coverage,
         )
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
@@ -2264,6 +2273,7 @@ def _do_score_suite(
     kinds: tuple[str, ...] = (),
     extra: list | None = None,
     recheck: bool = False,
+    coverage: bool = False,
 ) -> int:
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2568,6 +2578,7 @@ def _do_score_suite(
                 kinds=kinds,
                 extra=extra,
                 recheck=recheck,
+                coverage=coverage,
             )
         except Exception as exc:
             message = (
@@ -2584,7 +2595,13 @@ def _do_score_suite(
     ids = [t.strip() for t in tasks.split(",")] if tasks else discover_task_ids()
     for task_id in [t for t in ids if t]:
         try:
-            run(task_id, mutants=mutants or DEFAULT_MUTANTS, seed=seed, workers=workers)
+            run(
+                task_id,
+                mutants=mutants or DEFAULT_MUTANTS,
+                seed=seed,
+                workers=workers,
+                coverage=coverage,
+            )
         except Exception as exc:
             print(f"[{task_id}] could not be scored: {type(exc).__name__}: {exc}")
     return 0
@@ -4106,6 +4123,12 @@ def main() -> int | None:
             "qikly --score pricing.py --with-tests tests/ --score-exhaustive",
         ),
         (
+            "--score-coverage",
+            args.score_coverage,
+            "--score or --score-suite",
+            "qikly --score pricing.py --with-tests tests/ --score-coverage",
+        ),
+        (
             "--score-recheck",
             bool(args.score_recheck),
             "--score",
@@ -4191,6 +4214,7 @@ def main() -> int | None:
             "--extra-faults": bool(args.score_code),
             "--score-exhaustive": bool(args.score_code),
             "--score-recheck": bool(args.score_code),
+            "--score-coverage": bool(args.score_code or args.score_suite),
             "--score-kinds": bool(args.score_code),
             "--score-workers": bool(args.score_suite or args.score_code or args.score_tests),
             "--changed-since": bool(args.score_code),

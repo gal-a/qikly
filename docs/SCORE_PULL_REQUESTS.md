@@ -106,6 +106,40 @@ the `score` check in your branch rules, and delete the `paths` filter from the
 workflow: a pull request the filter skips never reports the check, so it could
 not be merged.
 
+## Which tests reached a missed change?
+
+```bash
+qikly --score src/pricing.py --with-tests tests --score-coverage --json
+```
+
+Install `coverage>=7.6,<8` in the Python environment running Qikly to
+enable this optional check. After scoring, Qikly runs the untouched suite
+once more in a fresh copy if there are built-in misses. It keeps the
+original test selection, score and exit status. The extra run can repeat
+external side effects. Use a project and test environment you trust.
+The tracer runs within pytest and cannot see xdist worker processes.
+With a parallel pytest run it reports coverage as unavailable. Qikly’s
+own `--score-workers` can still run mutations in parallel.
+
+The report and JSON describe the original source lines. The top-level
+`coverage.status` is `measured`, `no_misses` or `unavailable`. A failed
+or incomplete trace leaves reachability unknown. When measured, each
+`misses[].coverage` includes the following evidence.
+
+| Status | What to check |
+|---|---|
+| `observed` | Inspect the listed tests, including fixtures, for an input that distinguishes the change and an assertion on its result. |
+| `unattributed` | The lines ran outside an identified test, for example during import. |
+| `not_observed` | Check selection and subprocesses before assuming a gap. Execution in another process may be invisible. |
+| `unavailable` | This change has no source span to inspect. |
+
+`span` gives the inclusive first and last lines when available. A hit on any
+line counts. The `tests` array groups parameter cases by function name.
+`outside_test` flags execution outside test contexts, even when a test also
+reached the span. These observations cannot establish which branch ran or
+whether an assertion would detect an incorrect result. User-supplied extra
+faults are outside this analysis.
+
 ## `--json`
 
 `qikly --score ... --json` prints one JSON document on stdout; everything else
