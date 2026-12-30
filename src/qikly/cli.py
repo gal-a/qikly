@@ -1075,7 +1075,7 @@ def _parse_args():
     parser.add_argument(
         "--score-coverage",
         action="store_true",
-        help="With --score or --score-suite, run the untouched suite once more with "
+        help="Experimental. With --score or --score-suite, run the untouched suite once more with "
         "coverage.py to show which tests reached each missed change. Never skips tests.",
     )
     parser.add_argument(

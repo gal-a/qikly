@@ -45,6 +45,10 @@ def _trace(target, code_root, files):
             )
         if (Path(tmp) / "xdist").exists():
             return "The pytest-xdist controller cannot trace its workers. Run pytest without -n for coverage."
+        if (Path(tmp) / "already_tracing").exists():
+            return (
+                "Another coverage.py session is active. Check pytest-cov options in PYTEST_ADDOPTS."
+            )
         lines = (Path(tmp) / "observations.jsonl").read_text(encoding="utf-8").splitlines()
         if len(lines) != len(target.suites):
             return "Some test stages produced no trace."

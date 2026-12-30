@@ -108,18 +108,29 @@ not be merged.
 
 ## Which tests reached a missed change?
 
+**Experimental.** Install coverage.py in the Python environment that runs
+Qikly. The flag is optional.
+
 ```bash
+python -m pip install "coverage>=7.6,<8"
 qikly --score src/pricing.py --with-tests tests --score-coverage --json
 ```
 
-Install `coverage>=7.6,<8` in the Python environment running Qikly to
-enable this optional check. After scoring, Qikly runs the untouched suite
-once more in a fresh copy if there are built-in misses. It keeps the
-original test selection, score and exit status. The extra run can repeat
+If any built-in changes survive, Qikly runs the untouched suite once more
+in a fresh copy after scoring. It keeps the original test selection, score
+and exit status. The extra run can repeat
 external side effects. Use a project and test environment you trust.
 The tracer runs within pytest and cannot see xdist worker processes.
 With a parallel pytest run it reports coverage as unavailable. Qikly’s
 own `--score-workers` can still run mutations in parallel.
+
+If `PYTEST_ADDOPTS` starts pytest-cov with `--cov`, pytest-cov keeps
+control of tracing. When there are built-in misses, the extra run still
+executes. Qikly reports coverage as `unavailable` and keeps the score.
+The usual timing run can write pytest-cov’s `.coverage` file in the
+project even without `--score-coverage`.
+To get Qikly’s trace, remove the pytest-cov options for this run only.
+Keep the same test selection.
 
 The report and JSON describe the original source lines. The top-level
 `coverage.status` is `measured`, `no_misses` or `unavailable`. A failed

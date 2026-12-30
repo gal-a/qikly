@@ -26,9 +26,11 @@ exit status and report path. Check JSON and the report together.
   establishes no coverage. Exit 3 can still carry a score over a caller's
   missed-fault limit.
 
-If the CLI lists `--score-coverage` and another suite run is permitted, add
-it to see which tests reached the original lines of each missed change.
-This requires coverage.py in Qikly's environment. Inspect named tests for
+The optional `--score-coverage` flag is experimental. If the CLI lists it
+and another suite run is permitted, use it to see which tests reached each
+missed change. It requires coverage.py in Qikly's environment. If pytest-cov
+is already tracing, report coverage as unavailable. Preserve the caller's
+`PYTEST_ADDOPTS` and test selection. Inspect named tests for
 inputs and assertions. For unattributed execution, check imports and fixture
 setup. For no observed execution, check subprocesses and the selected suite
 before proposing a new test. Missing trace data leaves reachability unknown.

@@ -10,11 +10,12 @@ _folder = Path(__file__).parent
 _trace = None
 
 
-@pytest.hookimpl(tryfirst=True)
+# Run after pytest-cov's tryfirst hook, before pytest loads the conftests.
 def pytest_load_initial_conftests():
     global _trace
     if coverage.Coverage.current() is not None:
-        return  # Do not interrupt another tool's measurement.
+        (_folder / "already_tracing").touch()
+        return
     _trace = coverage.Coverage(config_file=False, data_file=None, source=[str(Path.cwd())])
     _trace.start()
 

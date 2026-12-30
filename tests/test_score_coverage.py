@@ -182,6 +182,16 @@ def test_generated_suite_merges_test_contexts_from_both_stages(tmp_path, monkeyp
         assert f"outputs/tests/DOUBLE/{stage}/test_calc.py::test_zero" in report
 
 
+def test_active_pytest_cov_keeps_the_score_and_explains_the_missing_trace(tmp_path, monkeypatch):
+    pytest.importorskip("pytest_cov")
+    target = project(tmp_path, "def double(x): return x * 2\n")
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--cov=calc --cov-report=")
+    result = scoring.score(target, coverage=True)
+    assert len(result["missed"]) == 1 and "coverage" not in result["missed"][0]
+    assert result["coverage"]["status"] == "unavailable"
+    assert "pytest-cov" in result["coverage"]["note"]
+
+
 def test_xdist_does_not_mislabel_every_line_as_unobserved(tmp_path, monkeypatch):
     pytest.importorskip("coverage")
     pytest.importorskip("xdist")
