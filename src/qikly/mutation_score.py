@@ -1340,7 +1340,8 @@ def _pythonpath_note(workspace, target):
     return (
         " Your pytest configuration sets `pythonpath`, which can put your own "
         "folders ahead of the copy being scored. Clear it for the score by "
-        "setting PYTEST_ADDOPTS to `-o pythonpath=` for this run."
+        "adding `-o pythonpath=` to PYTEST_ADDOPTS for this run, after any "
+        "options already there."
     )
 
 

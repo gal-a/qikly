@@ -626,6 +626,11 @@ def test_the_never_ran_message_names_a_pythonpath_setting_in_the_pytest_config(
     assert "never ran" in message
     assert "`pythonpath`" in message
     assert "-o pythonpath=" in message
+    # Setting PYTEST_ADDOPTS outright would drop options a user already has,
+    # such as `-k fast`; the hint must say to add to them.
+    assert "adding `-o pythonpath=` to PYTEST_ADDOPTS" in message
+    assert "after any options already there" in message
+    assert "setting PYTEST_ADDOPTS to" not in message
 
 
 def test_the_never_ran_message_leaves_pythonpath_out_when_the_config_has_none(
