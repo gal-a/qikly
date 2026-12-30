@@ -170,7 +170,9 @@ For a general test request, the agent starts with the smallest real workflow
 that exercises the rule. If an importer should exclude invalid rows, for
 example, the test can send one valid and one invalid row through the command
 and check the saved report. A focused unit test still fits a local rule or
-an explicit request for unit tests.
+an explicit request for unit tests. The agent can see the module while
+drafting these tests. In a `--tasks` run, the integration and system test
+authors work from the specification with the implementation withheld.
 
 Direct generation requires qikly 0.7.2 or later. Check that `qikly --help`
 lists `--propose-unit-tests`. Older versions can still support agent drafting.

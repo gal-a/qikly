@@ -2,6 +2,10 @@
 
 ## In a coding agent
 
+You draft integration and smoke tests here with the module in view.
+In a `--tasks` run, Qikly withholds the implementation from the agents
+that write the integration and system tests from the specification.
+
 1. Find the agreed behavior and the actual module. Use local checks first.
    If there is a relevant passing suite, use `qikly --score shipping.py
    --with-tests tests --json` to locate gaps. If a task needs scaffolding,
@@ -17,10 +21,10 @@
 3. If a fresh context is needed and delegation is available, give a test
    author the target module, its signatures, settled requirements, relevant
    callers, fixtures and any missed changes. Share the test selection
-   guidance below. Have that agent draft pytest cases and
-   use Qikly's local checks for evidence. Keep the module and original tests
-   intact. Have the agent return candidate paths, the requirement each test
-   covers and any unresolved choices.
+   guidance below. Ask the author to draft pytest cases and run Qikly's
+   local checks. Keep the module and original tests intact. Ask for the
+   candidate paths, the requirement each test covers and any unresolved
+   choices.
 4. Review imports, expected values, side effects and skips before executing
    drafts. Adopt approved tests under new names. Verify that pytest imports
    the intended checkout and that the tests collect and pass as expected.
@@ -37,12 +41,12 @@ For example, if an import should skip invalid rows, feed it one valid row
 and one invalid row. Read the saved report and check which row survived.
 A validator test alone misses an importer that discards the verdict.
 
-Keep the handoff real. Substitute only external effects such as a remote
-service. Check that the input actually triggers the specified behavior.
-If two causes look alike, exercise the one the requirement names and use the
-other as a control when its outcome is settled. If the trigger is unclear,
-flag that gap. Use a focused unit test when the rule is local or no safe
-workflow is available.
+Use the real components on both sides of the handoff. Replace external
+services with test doubles where needed. Check that the input triggers the
+specified behavior. If two causes look alike, exercise the one the
+requirement names and use the other as a control when its outcome is
+settled. If the trigger is unclear, flag that gap. Use a focused unit
+test when the rule is local or no safe workflow is available.
 
 On handoff, include the commands, results, remaining budget and unresolved
 checks. Reuse results only if the module, tests and requirements still match.

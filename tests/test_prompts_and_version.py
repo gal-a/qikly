@@ -67,6 +67,14 @@ def test_every_placeholder_is_actually_substituted(name):
         assert f"VALUE_{field}" in rendered
 
 
+def test_system_prompt_covers_lost_rows_and_legitimately_empty_inputs():
+    prompt = load_template("system_test_prompt.md", test_agent_md="rules", task="task")
+    instructions = " ".join(prompt.split())
+    assert "derive the expected rows from the actual inputs at run time" in instructions
+    assert "dropping every row fails when some should survive" in instructions
+    assert "The input may be empty or lack a particular case" in instructions
+
+
 def test_a_missing_placeholder_fails_loudly():
     """
     Silently leaving a field unfilled would send a prompt with literal braces

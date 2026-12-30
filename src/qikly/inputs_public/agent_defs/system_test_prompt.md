@@ -23,10 +23,13 @@ the result -- e.g. structure and field constraints, normalization rules, no
 duplicates. Compute these checks against whatever the entry point actually
 produces; do not assume specific counts, ids, or contents ahead of time.
 
-Check the effect a user can observe. For a file output, read back the
-saved result. If the specification requires some inputs to survive and
-others to be excluded, check both outcomes against the supplied inputs.
-A check that only loops over the output can pass when every row was lost.
+For file output, read back the saved result. When the specification
+defines which rows to keep, derive the expected rows from the actual
+inputs at run time. Compare them with the output so that dropping every
+row fails when some should survive. The input may be empty or lack a
+particular case. Never assert that a supplied file or an output group
+is nonempty unless the specification or the actual data guarantees it.
+Use a small input of your own for a missing case when permitted.
 
 Follow the FORMAT and GENERAL RULES exactly.
 Output ONLY the Python source of the test file.
