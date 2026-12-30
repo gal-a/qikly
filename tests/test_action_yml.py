@@ -238,6 +238,8 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "OnroerendErfgoed/brdr",
             "sn/ydnatl",
             "ICRAR/ijson",
+            "mdomke/schwifty",
+            "erikmunkby/yamlium",
         }
         wrong = sorted(
             {
