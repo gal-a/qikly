@@ -13,6 +13,7 @@ tests pin the guard that turns it into an error.
 """
 
 import os
+import tempfile
 
 import pytest
 
@@ -605,27 +606,86 @@ def _installed_copy_project(tmp_path, monkeypatch, pytest_config=None):
     return pkg
 
 
-def test_the_never_ran_message_names_a_pythonpath_setting_in_the_pytest_config(
+def _config_project(tmp_path, config=None, snapshot=False):
+    """
+    A flat package under src/ with its suite in tests/, and no installed copy.
+    The config file goes in the project root, which is what qikly copies.
+    Returns (root, package folder, tests folder, the original src folder).
+    """
+    root = str(tmp_path)
+    where = _pkg(root, "widget", under="src")
+    tests = _suite(root, "widget")
+    if snapshot:
+        # Fails on any planted marker however short, as a snapshot test would.
+        _write(
+            os.path.join(tests, "test_snapshot.py"),
+            "import glob, os\n\nHERE = os.path.dirname(__file__)\n\n\n"
+            "def test_untouched():\n"
+            "    for p in glob.glob(os.path.join(HERE, '..', 'src', '**', '*.py'),\n"
+            "                       recursive=True):\n"
+            "        assert 'qkhit' not in open(p, encoding='utf-8').read()\n",
+        )
+    if config:
+        name, text = config
+        _write(os.path.join(root, name), text)
+    return root, where, tests, os.path.join(root, "src")
+
+
+def _aimed_at_the_original(src):
+    """
+    A pytest.ini whose pythonpath puts the original checkout first, as Airflow's
+    did. Forward slashes, because pytest splits the value like a shell command
+    line and would eat the backslashes of a Windows path.
+    """
+    return ("pytest.ini", "[pytest]\npythonpath = %s\n" % src.replace(os.sep, "/"))
+
+
+def test_a_pythonpath_that_hides_the_copy_is_named_and_clearing_it_restores_the_score(
     tmp_path, monkeypatch
 ):
     """
     A usage report on Apache Airflow: its pytest `pythonpath` put the original
     checkout ahead of the scored copy, and the message only talked about an
-    installed package. Clearing the setting for one run fixed the score.
+    installed package. Here the setting really is the cause: without it the
+    project scores, and with it the suite imports the original.
     """
-    pkg = _installed_copy_project(
-        tmp_path,
-        monkeypatch,
-        ("pyproject.toml", '[tool.pytest.ini_options]\npythonpath = ["src"]\n'),
-    )
+    root, where, tests, src = _config_project(tmp_path)
+    _write(os.path.join(root, "pytest.ini"), _aimed_at_the_original(src)[1])
+    target = mutation_score.from_paths(where, tests)
+
     with pytest.raises(mutation_score.NeverRan) as caught:
-        mutation_score.score(
-            mutation_score.from_paths(pkg, os.path.join(pkg, "tests")), mutants=4, seed=1
-        )
+        mutation_score.score(target, mutants=4, seed=1)
     message = str(caught.value)
     assert "never ran" in message
     assert "`pythonpath`" in message
-    assert "-o pythonpath=" in message
+    # Setting PYTEST_ADDOPTS outright would drop options a user already has,
+    # such as `-k fast`; the hint must say to add to them.
+    assert "adding `-o pythonpath=` to PYTEST_ADDOPTS" in message
+    assert "after any options already there" in message
+    assert "setting PYTEST_ADDOPTS to" not in message
+
+    # The advice works: with the option cleared the same project scores.
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-o pythonpath=")
+    result = mutation_score.score(target, mutants=4, seed=1)
+    assert result["baseline"] is True
+    assert result["caught"], "a fault the suite can see must be caught"
+
+
+def test_the_second_never_ran_message_names_pythonpath_too(tmp_path):
+    """
+    The refusal raised when the watching run fails, as a snapshot test makes it
+    fail, and every planted fault reads as missed. It is raised after the copy
+    is deleted, so what it says has to have been recorded during the run.
+    """
+    root, where, tests, src = _config_project(tmp_path, snapshot=True)
+    _write(os.path.join(root, "pytest.ini"), _aimed_at_the_original(src)[1])
+    target = mutation_score.from_paths(where, tests)
+    with pytest.raises(mutation_score.NeverRan) as caught:
+        mutation_score.score(target, mutants=4, seed=1)
+    message = str(caught.value)
+    assert "source-reading tests" in message
+    assert "`pythonpath`" in message
+    assert "adding `-o pythonpath=` to PYTEST_ADDOPTS" in message
 
 
 def test_the_never_ran_message_leaves_pythonpath_out_when_the_config_has_none(
@@ -641,64 +701,72 @@ def test_the_never_ran_message_leaves_pythonpath_out_when_the_config_has_none(
     assert "pythonpath" not in message
 
 
+_PYTEST_9 = tuple(int(n) for n in pytest.__version__.split(".")[:2] if n.isdigit()) >= (9, 0)
+
+
 @pytest.mark.parametrize(
     "name, text, expected",
     [
         ("pytest.ini", "[pytest]\npythonpath = src\n", True),
         ("tox.ini", "[pytest]\npythonpath = src\n", True),
-        ("setup.cfg", "[tool:pytest]\npythonpath: src\n", True),
+        ("setup.cfg", "[tool:pytest]\npythonpath = src\n", True),
         ("pyproject.toml", '[tool.pytest.ini_options]\npythonpath = ["src"]\n', True),
-        ("pyproject.toml", '[tool.pytest]\npythonpath = ["src"]\n', True),
-        # A comment, a different key, and a key in another section are not it.
-        ("pyproject.toml", "# pythonpath = src\n[tool.pytest.ini_options]\n", False),
-        ("pytest.ini", "[pytest]\nmy_pythonpath_note = 1\n", False),
+        # The dotted forms of the same table, which pytest reads and a scan of
+        # `[header]` lines does not see.
+        ("pyproject.toml", 'tool.pytest.ini_options.pythonpath = ["src"]\n', True),
+        ("pyproject.toml", '[tool]\npytest.ini_options.pythonpath = ["src"]\n', True),
+        # A marker description that happens to start with the word is not it.
+        ("pytest.ini", "[pytest]\nmarkers =\n    pythonpath: a description\n", False),
+        ("setup.cfg", "[tool:pytest]\nmarkers =\n    pythonpath: a description\n", False),
+        ("pytest.ini", "[pytest]\naddopts = -q\n", False),
+        # tox's own PYTHONPATH is not pytest's option.
         ("tox.ini", "[testenv]\nsetenv =\n    PYTHONPATH = {toxinidir}/src\n", False),
-        ("setup.cfg", "[mypy]\npythonpath = src\n[tool:pytest]\naddopts = -q\n", False),
-        ("pyproject.toml", '[tool.other]\npythonpath = ["src"]\n', False),
-        # pytest reads the key with this exact spelling.
-        ("pytest.ini", "[pytest]\nPythonPath = src\n", False),
+        pytest.param(
+            "pytest.toml",
+            '[pytest]\npythonpath = ["src"]\n',
+            True,
+            marks=pytest.mark.skipif(not _PYTEST_9, reason="pytest.toml needs pytest 9"),
+        ),
     ],
 )
-def test_a_pythonpath_key_is_found_only_in_the_section_pytest_reads(tmp_path, name, text, expected):
-    os.makedirs(os.path.join(str(tmp_path), "tests"))
-    _write(os.path.join(str(tmp_path), name), text)
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is expected
+def test_pythonpath_is_recorded_from_what_pytest_itself_read(tmp_path, name, text, expected):
+    """
+    Asked of pytest during the watching run, so the answer follows pytest's own
+    choice of file and syntax and not a reading of the text by qikly.
+    """
+    root, where, tests, _ = _config_project(tmp_path, (name, text))
+    target = mutation_score.from_paths(where, tests)
+    with tempfile.TemporaryDirectory() as tmp:
+        workspace = mutation_score._workspace(target, tmp)
+        watched = {}
+        mutation_score._unreached(
+            workspace, target, mutation_score._suite_env(workspace, target), watched=watched
+        )
+    assert watched.get("pythonpath") is expected
 
 
-def test_only_the_first_config_file_pytest_would_read_counts(tmp_path):
-    """pytest.ini wins over pyproject.toml, so a pythonpath in the second is ignored."""
-    os.makedirs(os.path.join(str(tmp_path), "tests"))
-    _write(os.path.join(str(tmp_path), "pytest.ini"), "[pytest]\naddopts = -q\n")
-    _write(
-        os.path.join(str(tmp_path), "pyproject.toml"),
-        '[tool.pytest.ini_options]\npythonpath = ["src"]\n',
-    )
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is False
+def test_pythonpath_is_not_recorded_when_the_option_is_cleared_for_the_run(tmp_path, monkeypatch):
+    """What the hint tells users to do, seen from the side of the check."""
+    root, where, tests, src = _config_project(tmp_path)
+    _write(os.path.join(root, "pytest.ini"), _aimed_at_the_original(src)[1])
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k test_caps -o pythonpath=")
+    target = mutation_score.from_paths(where, tests)
+    with tempfile.TemporaryDirectory() as tmp:
+        workspace = mutation_score._workspace(target, tmp)
+        watched = {}
+        mutation_score._unreached(
+            workspace, target, mutation_score._suite_env(workspace, target), watched=watched
+        )
+    assert watched.get("pythonpath") is False
 
 
-def test_a_pythonpath_in_a_folder_above_the_tests_inside_the_copy_is_found(tmp_path):
-    _write(
-        os.path.join(str(tmp_path), "pyproject.toml"),
-        "[tool.pytest.ini_options]\npythonpath = ['src']\n",
-    )
-    os.makedirs(os.path.join(str(tmp_path), "pkg", "tests"))
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path), [os.path.join("pkg", "tests")])
-
-
-def test_a_config_above_the_copy_is_not_read(tmp_path):
-    """The copy holds nothing above its top folder, so pytest never sees such a file."""
-    _write(
-        os.path.join(str(tmp_path), "pyproject.toml"),
-        "[tool.pytest.ini_options]\npythonpath = ['src']\n",
-    )
-    copy = os.path.join(str(tmp_path), "ws")
-    os.makedirs(os.path.join(copy, "tests"))
-    assert mutation_score._pytest_pythonpath_set(copy, ["tests"]) is False
-
-
-def test_a_folder_with_no_pytest_config_has_no_pythonpath_setting(tmp_path):
-    os.makedirs(os.path.join(str(tmp_path), "tests"))
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is False
+def test_nothing_is_recorded_when_pytest_never_finishes_the_run(tmp_path):
+    """No answer is not a no: the hint stays out."""
+    watched = {}
+    assert mutation_score._pythonpath_note(watched) == ""
+    assert mutation_score._pythonpath_note(None) == ""
+    assert mutation_score._pythonpath_note({"pythonpath": False}) == ""
+    assert "`pythonpath`" in mutation_score._pythonpath_note({"pythonpath": True})
 
 
 def test_every_bytecode_cache_is_gone_before_each_suite_run(tmp_path, monkeypatch):

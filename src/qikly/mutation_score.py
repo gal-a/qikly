@@ -1085,9 +1085,21 @@ HIT = ".qkhit"
 # was the one the tests used. With a namespace package whose suite lives
 # inside it, pytest's collection ran the copy's `__init__.py` and fired its
 # marker, while the test imported `acme.widgets` from the user's original.
+# It also records, as a yes or no and never a path, whether pytest's own
+# reading of its configuration (`-c`, `-o`, pytest.toml and all) gave
+# `pythonpath` a value, which can put the user's folders ahead of the copy.
 _WATCH_PLUGIN = (
     "import os, sys\n"
     "def pytest_sessionfinish(session, exitstatus):\n"
+    "    flag = os.environ.get('QIKLY_PYTHONPATH')\n"
+    "    if flag:\n"
+    "        try:\n"
+    "            mark = '1' if session.config.getini('pythonpath') else '0'\n"
+    "        except Exception:\n"
+    "            mark = None\n"
+    "        if mark:\n"
+    "            with open(flag, 'w', encoding='utf-8') as handle:\n"
+    "                handle.write(mark)\n"
     "    out = os.environ.get('QIKLY_LOADED')\n"
     "    if not out:\n"
     "        return\n"
@@ -1140,7 +1152,7 @@ def _marker_line(source):
     return at
 
 
-def _unreached(workspace, target, env=None, timeout=None):
+def _unreached(workspace, target, env=None, timeout=None, watched=None):
     """
     The scored files the suite never executed, found by watching it once.
 
@@ -1157,6 +1169,11 @@ def _unreached(workspace, target, env=None, timeout=None):
     a marker in each scored file writes a file when that module runs, and the
     suite is run once. The originals are copied back afterwards whatever
     happens.
+
+    `watched`, when given, receives what the run learned about pytest's own
+    configuration: {"pythonpath": True} when it gave `pythonpath` a value. It
+    is filled even when the run fails, which is the case the second NeverRan
+    message is raised from, and left empty when pytest never reached the end.
     """
     marks = tempfile.mkdtemp()
     try:
@@ -1191,10 +1208,18 @@ def _unreached(workspace, target, env=None, timeout=None):
         existing = watching.get("PYTHONPATH", "")
         watching["PYTHONPATH"] = os.pathsep.join([marks] + ([existing] if existing else []))
         watching["QIKLY_LOADED"] = loaded_list
-        if (
-            _suite_verdict(workspace, target, watching, plugin="_qikly_watch", timeout=timeout)
-            != "pass"
-        ):
+        flag_file = os.path.join(marks, "pythonpath.txt")
+        watching["QIKLY_PYTHONPATH"] = flag_file
+        verdict = _suite_verdict(
+            workspace, target, watching, plugin="_qikly_watch", timeout=timeout
+        )
+        if watched is not None:
+            try:
+                with open(flag_file, encoding="utf-8") as handle:
+                    watched["pythonpath"] = handle.read().strip() == "1"
+            except OSError:
+                pass
+        if verdict != "pass":
             return None
         try:
             with open(loaded_list, encoding="utf-8") as handle:
@@ -1264,83 +1289,22 @@ def _shadowed(original, loaded_outside):
     return False
 
 
-# Where pytest reads its options, in the order it looks, and the section of each
-# file that holds them. pytest takes the first file that has such a section and
-# ignores the rest, and a pytest.ini counts even when it has no section.
-_PYTEST_CONFIGS = (
-    ("pytest.ini", ("pytest",)),
-    (".pytest.ini", ("pytest",)),
-    ("pyproject.toml", ("tool.pytest.ini_options", "tool.pytest")),
-    ("tox.ini", ("pytest",)),
-    ("setup.cfg", ("tool:pytest",)),
-)
-_SECTION_HEADER = re.compile(r"^\[([^\]]+)\]\s*(?:[#;].*)?$")
-_PYTHONPATH_KEY = re.compile(r"^\s*pythonpath\s*[=:]")
-
-
-def _pytest_section_lines(path, headers, always):
-    """The lines of the pytest section of one config file, or None if it has none."""
-    try:
-        with open(path, encoding="utf-8", errors="replace") as handle:
-            text = handle.read()
-    except OSError:
-        return None
-    lines = None
-    inside = False
-    for line in text.splitlines():
-        header = _SECTION_HEADER.match(line)
-        if header:
-            inside = header.group(1).strip() in headers
-            if inside and lines is None:
-                lines = []
-        elif inside:
-            lines.append(line)
-    if lines is None and always:
-        return []
-    return lines
-
-
-def _pytest_pythonpath_set(workspace, suites):
+def _pythonpath_note(watched):
     """
-    True when the pytest configuration that pytest would read in the scored
-    copy sets `pythonpath`. pytest starts at the folder the tests are in and
-    climbs to the first config file with a pytest section, so that is what is
-    read here, and only inside the copy, which holds nothing above it.
+    A sentence for the NeverRan messages when pytest, reading the scored copy's
+    configuration itself, gave `pythonpath` a value. Found in a usage report on
+    Apache Airflow: its `pythonpath` put the original checkout ahead of the
+    scored copy, and the message only talked about an installed package.
+    `watched` is filled by the watching run; empty means that run never got
+    far enough to ask, and then nothing is said.
     """
-    top = os.path.abspath(workspace)
-    places = [os.path.join(top, s) for s in suites if os.path.exists(os.path.join(top, s))]
-    try:
-        here = os.path.commonpath(places) if places else top
-    except ValueError:
-        here = top
-    if os.path.isfile(here):
-        here = os.path.dirname(here)
-    while True:
-        for name, headers in _PYTEST_CONFIGS:
-            lines = _pytest_section_lines(
-                os.path.join(here, name), headers, always=name in ("pytest.ini", ".pytest.ini")
-            )
-            if lines is not None:
-                return any(_PYTHONPATH_KEY.match(line) for line in lines)
-        parent = os.path.dirname(here)
-        if here == top or parent == here:
-            return False
-        here = parent
-
-
-def _pythonpath_note(workspace, target):
-    """
-    A sentence for the NeverRan messages when the pytest configuration in the
-    scored copy sets `pythonpath`. Found in a usage report on Apache Airflow:
-    its `pythonpath` put the original checkout ahead of the scored copy, and
-    the message only talked about an installed package.
-    """
-    if not _pytest_pythonpath_set(workspace, target.suites):
+    if not (watched or {}).get("pythonpath"):
         return ""
     return (
         " Your pytest configuration sets `pythonpath`, which can put your own "
         "folders ahead of the copy being scored. Clear it for the score by "
-        "setting PYTEST_ADDOPTS to `-o pythonpath=` for this run."
+        "adding `-o pythonpath=` to PYTEST_ADDOPTS for this run, after any "
+        "options already there."
     )
 
 
@@ -1567,9 +1531,10 @@ def _score_once(
     unstable = []
     with tempfile.TemporaryDirectory() as tmp:
         workspace = _workspace(target, tmp, code_root)
-        # Read here: the copy is deleted when this block ends, and the second
-        # NeverRan below is raised after it.
-        pythonpath_note = _pythonpath_note(workspace, target)
+        # Filled by the watching run, which asks pytest itself whether the
+        # copy's configuration gave `pythonpath` a value; both NeverRan
+        # messages read it.
+        watched = {}
 
         # The control. A suite that already fails on the untouched code cannot
         # say anything about a mutant, because every mutant would "fail" for
@@ -1583,7 +1548,7 @@ def _score_once(
         workers = max(1, min(int(workers or 1), len(candidates)))
         baseline_tests = {} if target.task_id is None else None
         early = (
-            _check_together(workspace, tmp, target, env, workers, baseline_tests)
+            _check_together(workspace, tmp, target, env, workers, baseline_tests, watched)
             if workers > 1
             else None
         )
@@ -1622,7 +1587,9 @@ def _score_once(
 
         # A green baseline is not enough on its own: a suite that imports an
         # installed copy also passes, and then reports every mutant missed.
-        unreached = early[3] if early is not None else _unreached(workspace, target, env)
+        unreached = (
+            early[3] if early is not None else _unreached(workspace, target, env, watched=watched)
+        )
         unverified = unreached is None
         unreached = unreached or []
         if unreached and len(unreached) == len(files):
@@ -1647,7 +1614,7 @@ def _score_once(
                 "lead to. Every planted fault would run against untouched "
                 "code and read as missed, which would be wrong rather than "
                 "alarming. Score from an environment where the package is "
-                "not installed.%s" % (", ".join(sorted(unreached)[:5]), pythonpath_note)
+                "not installed.%s" % (", ".join(sorted(unreached)[:5]), _pythonpath_note(watched))
             )
         # Kept in the score, which stays a floor: a module no test imports
         # really is untested. Named, so its misses are not read as weak tests.
@@ -1754,7 +1721,7 @@ def _score_once(
             "check. Together those look exactly like a suite importing an "
             "installed copy of the package, so no score is given. Score from "
             "an environment where the package is not installed, or with the "
-            "source-reading tests left out of --with-tests." + pythonpath_note
+            "source-reading tests left out of --with-tests." + _pythonpath_note(watched)
         )
 
     return {
@@ -1942,7 +1909,7 @@ def _make_copies(workspace, tmp, env, workers):
     return copies, envs
 
 
-def _check_together(workspace, tmp, target, env, workers, baseline_tests=None):
+def _check_together(workspace, tmp, target, env, workers, baseline_tests=None, watched=None):
     """
     The suite's control runs and the watching run, all at once.
 
@@ -1968,7 +1935,9 @@ def _check_together(workspace, tmp, target, env, workers, baseline_tests=None):
     with ThreadPoolExecutor(max_workers=workers + 1) as pool:
         # With the same limit as the copies: a suite that hangs on untouched
         # code must be reported as stuck, not waited on for ever.
-        watching = pool.submit(_unreached, watch, target, watch_env, suite_limit(BASELINE_TIMEOUT))
+        watching = pool.submit(
+            _unreached, watch, target, watch_env, suite_limit(BASELINE_TIMEOUT), watched
+        )
         together = list(
             pool.map(
                 lambda i: _baseline_verdict(
@@ -1993,7 +1962,7 @@ def _check_together(workspace, tmp, target, env, workers, baseline_tests=None):
         # The watching run did not pass beside the copies. That may be the
         # extra copy running at once, not the marker, so ask again alone, as
         # the old order did, before reading None as "unknown".
-        unreached = _unreached(workspace, target, env)
+        unreached = _unreached(workspace, target, env, watched=watched)
     return copies, envs, seconds, unreached
 
 
