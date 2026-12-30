@@ -576,11 +576,13 @@ def test_a_non_editable_install_of_the_package_is_caught(tmp_path, monkeypatch):
 
 
 def _installed_copy_project(tmp_path, monkeypatch, pytest_config=None):
-    """A project whose suite imports a copy in site-packages, as in the test above."""
+    """
+    A project whose suite imports a copy in site-packages, as in the test above.
+    A config file goes in the scored package folder, so every copy qikly makes holds it.
+    """
     import shutil
 
     root = str(tmp_path)
-    os.makedirs(os.path.join(root, ".git"))
     pkg = os.path.join(root, "src", "acme", "widgets")
     _write(os.path.join(pkg, "__init__.py"), "from .calc import rate\n")
     _write(os.path.join(pkg, "calc.py"), "def rate(x):\n    return x if x <= 100 else 100\n")
@@ -592,7 +594,7 @@ def _installed_copy_project(tmp_path, monkeypatch, pytest_config=None):
     )
     if pytest_config:
         name, text = pytest_config
-        _write(os.path.join(root, name), text)
+        _write(os.path.join(pkg, name), text)
     site = os.path.join(root, "site-packages")
     shutil.copytree(
         os.path.join(root, "src", "acme"),
@@ -643,47 +645,60 @@ def test_the_never_ran_message_leaves_pythonpath_out_when_the_config_has_none(
     "name, text, expected",
     [
         ("pytest.ini", "[pytest]\npythonpath = src\n", True),
-        ("tox.ini", "[pytest]\nPythonPath = src\n", True),
+        ("tox.ini", "[pytest]\npythonpath = src\n", True),
         ("setup.cfg", "[tool:pytest]\npythonpath: src\n", True),
         ("pyproject.toml", '[tool.pytest.ini_options]\npythonpath = ["src"]\n', True),
-        (
-            "pyproject.toml",
-            "# pythonpath = src is not set here\n[tool.pytest.ini_options]\n",
-            False,
-        ),
+        ("pyproject.toml", '[tool.pytest]\npythonpath = ["src"]\n', True),
+        # A comment, a different key, and a key in another section are not it.
+        ("pyproject.toml", "# pythonpath = src\n[tool.pytest.ini_options]\n", False),
         ("pytest.ini", "[pytest]\nmy_pythonpath_note = 1\n", False),
+        ("tox.ini", "[testenv]\nsetenv =\n    PYTHONPATH = {toxinidir}/src\n", False),
+        ("setup.cfg", "[mypy]\npythonpath = src\n[tool:pytest]\naddopts = -q\n", False),
+        ("pyproject.toml", '[tool.other]\npythonpath = ["src"]\n', False),
+        # pytest reads the key with this exact spelling.
+        ("pytest.ini", "[pytest]\nPythonPath = src\n", False),
     ],
 )
-def test_a_pythonpath_key_is_found_only_where_pytest_would_read_it(tmp_path, name, text, expected):
-    os.makedirs(os.path.join(str(tmp_path), ".git"))
+def test_a_pythonpath_key_is_found_only_in_the_section_pytest_reads(tmp_path, name, text, expected):
+    os.makedirs(os.path.join(str(tmp_path), "tests"))
     _write(os.path.join(str(tmp_path), name), text)
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path)) is expected
+    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is expected
 
 
-def test_a_pythonpath_in_a_folder_above_the_scored_package_is_found(tmp_path):
-    os.makedirs(os.path.join(str(tmp_path), ".git"))
+def test_only_the_first_config_file_pytest_would_read_counts(tmp_path):
+    """pytest.ini wins over pyproject.toml, so a pythonpath in the second is ignored."""
+    os.makedirs(os.path.join(str(tmp_path), "tests"))
+    _write(os.path.join(str(tmp_path), "pytest.ini"), "[pytest]\naddopts = -q\n")
+    _write(
+        os.path.join(str(tmp_path), "pyproject.toml"),
+        '[tool.pytest.ini_options]\npythonpath = ["src"]\n',
+    )
+    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is False
+
+
+def test_a_pythonpath_in_a_folder_above_the_tests_inside_the_copy_is_found(tmp_path):
     _write(
         os.path.join(str(tmp_path), "pyproject.toml"),
         "[tool.pytest.ini_options]\npythonpath = ['src']\n",
     )
-    inner = os.path.join(str(tmp_path), "src", "acme")
-    os.makedirs(inner)
-    assert mutation_score._pytest_pythonpath_set(inner) is True
+    os.makedirs(os.path.join(str(tmp_path), "pkg", "tests"))
+    assert mutation_score._pytest_pythonpath_set(str(tmp_path), [os.path.join("pkg", "tests")])
 
 
-def test_the_search_for_a_pythonpath_stops_at_the_git_folder(tmp_path):
-    outer = str(tmp_path)
+def test_a_config_above_the_copy_is_not_read(tmp_path):
+    """The copy holds nothing above its top folder, so pytest never sees such a file."""
     _write(
-        os.path.join(outer, "pyproject.toml"), "[tool.pytest.ini_options]\npythonpath = ['src']\n"
+        os.path.join(str(tmp_path), "pyproject.toml"),
+        "[tool.pytest.ini_options]\npythonpath = ['src']\n",
     )
-    repo = os.path.join(outer, "repo")
-    os.makedirs(os.path.join(repo, ".git"))
-    assert mutation_score._pytest_pythonpath_set(repo) is False
+    copy = os.path.join(str(tmp_path), "ws")
+    os.makedirs(os.path.join(copy, "tests"))
+    assert mutation_score._pytest_pythonpath_set(copy, ["tests"]) is False
 
 
 def test_a_folder_with_no_pytest_config_has_no_pythonpath_setting(tmp_path):
-    os.makedirs(os.path.join(str(tmp_path), ".git"))
-    assert mutation_score._pytest_pythonpath_set(str(tmp_path)) is False
+    os.makedirs(os.path.join(str(tmp_path), "tests"))
+    assert mutation_score._pytest_pythonpath_set(str(tmp_path), ["tests"]) is False
 
 
 def test_every_bytecode_cache_is_gone_before_each_suite_run(tmp_path, monkeypatch):

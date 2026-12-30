@@ -1264,43 +1264,78 @@ def _shadowed(original, loaded_outside):
     return False
 
 
-# The places a project sets pytest options. Only the key `pythonpath` matters
-# here: it can put the user's own folders ahead of the copy that is scored.
-_PYTEST_CONFIG_FILES = ("pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml")
-_PYTHONPATH_KEY = re.compile(r"^\s*pythonpath\s*[=:]", re.IGNORECASE | re.MULTILINE)
+# Where pytest reads its options, in the order it looks, and the section of each
+# file that holds them. pytest takes the first file that has such a section and
+# ignores the rest, and a pytest.ini counts even when it has no section.
+_PYTEST_CONFIGS = (
+    ("pytest.ini", ("pytest",)),
+    (".pytest.ini", ("pytest",)),
+    ("pyproject.toml", ("tool.pytest.ini_options", "tool.pytest")),
+    ("tox.ini", ("pytest",)),
+    ("setup.cfg", ("tool:pytest",)),
+)
+_SECTION_HEADER = re.compile(r"^\[([^\]]+)\]\s*(?:[#;].*)?$")
+_PYTHONPATH_KEY = re.compile(r"^\s*pythonpath\s*[=:]")
 
 
-def _pytest_pythonpath_set(root):
+def _pytest_section_lines(path, headers, always):
+    """The lines of the pytest section of one config file, or None if it has none."""
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            text = handle.read()
+    except OSError:
+        return None
+    lines = None
+    inside = False
+    for line in text.splitlines():
+        header = _SECTION_HEADER.match(line)
+        if header:
+            inside = header.group(1).strip() in headers
+            if inside and lines is None:
+                lines = []
+        elif inside:
+            lines.append(line)
+    if lines is None and always:
+        return []
+    return lines
+
+
+def _pytest_pythonpath_set(workspace, suites):
     """
-    True when a pytest config file sets `pythonpath`, in `root` or in a folder
-    above it, up to the first one that holds a `.git` folder. The scored
-    folder is often a package, while pytest reads the config at the project
-    root, so looking in `root` alone would miss it.
+    True when the pytest configuration that pytest would read in the scored
+    copy sets `pythonpath`. pytest starts at the folder the tests are in and
+    climbs to the first config file with a pytest section, so that is what is
+    read here, and only inside the copy, which holds nothing above it.
     """
-    here = os.path.abspath(root)
-    for _ in range(8):
-        for name in _PYTEST_CONFIG_FILES:
-            try:
-                with open(os.path.join(here, name), encoding="utf-8", errors="replace") as handle:
-                    if _PYTHONPATH_KEY.search(handle.read()):
-                        return True
-            except OSError:
-                continue
+    top = os.path.abspath(workspace)
+    places = [os.path.join(top, s) for s in suites if os.path.exists(os.path.join(top, s))]
+    try:
+        here = os.path.commonpath(places) if places else top
+    except ValueError:
+        here = top
+    if os.path.isfile(here):
+        here = os.path.dirname(here)
+    while True:
+        for name, headers in _PYTEST_CONFIGS:
+            lines = _pytest_section_lines(
+                os.path.join(here, name), headers, always=name in ("pytest.ini", ".pytest.ini")
+            )
+            if lines is not None:
+                return any(_PYTHONPATH_KEY.match(line) for line in lines)
         parent = os.path.dirname(here)
-        if os.path.isdir(os.path.join(here, ".git")) or parent == here:
-            break
+        if here == top or parent == here:
+            return False
         here = parent
-    return False
 
 
-def _pythonpath_note(target):
+def _pythonpath_note(workspace, target):
     """
-    A sentence for the NeverRan messages when the project's pytest
-    configuration sets `pythonpath`. Found in a usage report on Apache Airflow:
+    A sentence for the NeverRan messages when the pytest configuration in the
+    scored copy sets `pythonpath`. Found in a usage report on Apache Airflow:
     its `pythonpath` put the original checkout ahead of the scored copy, and
     the message only talked about an installed package.
     """
-    if not _pytest_pythonpath_set(target.root):
+    if not _pytest_pythonpath_set(workspace, target.suites):
         return ""
     return (
         " Your pytest configuration sets `pythonpath`, which can put your own "
@@ -1532,6 +1567,9 @@ def _score_once(
     unstable = []
     with tempfile.TemporaryDirectory() as tmp:
         workspace = _workspace(target, tmp, code_root)
+        # Read here: the copy is deleted when this block ends, and the second
+        # NeverRan below is raised after it.
+        pythonpath_note = _pythonpath_note(workspace, target)
 
         # The control. A suite that already fails on the untouched code cannot
         # say anything about a mutant, because every mutant would "fail" for
@@ -1609,7 +1647,7 @@ def _score_once(
                 "lead to. Every planted fault would run against untouched "
                 "code and read as missed, which would be wrong rather than "
                 "alarming. Score from an environment where the package is "
-                "not installed.%s" % (", ".join(sorted(unreached)[:5]), _pythonpath_note(target))
+                "not installed.%s" % (", ".join(sorted(unreached)[:5]), pythonpath_note)
             )
         # Kept in the score, which stays a floor: a module no test imports
         # really is untested. Named, so its misses are not read as weak tests.
@@ -1716,7 +1754,7 @@ def _score_once(
             "check. Together those look exactly like a suite importing an "
             "installed copy of the package, so no score is given. Score from "
             "an environment where the package is not installed, or with the "
-            "source-reading tests left out of --with-tests." + _pythonpath_note(target)
+            "source-reading tests left out of --with-tests." + pythonpath_note
         )
 
     return {
