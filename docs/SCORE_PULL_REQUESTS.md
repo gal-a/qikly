@@ -106,7 +106,7 @@ the `score` check in your branch rules, and delete the `paths` filter from the
 workflow: a pull request the filter skips never reports the check, so it could
 not be merged.
 
-## Which tests reached a missed change?
+## Which tests were active when the original lines ran?
 
 **Experimental.** Install coverage.py in the Python environment that runs
 Qikly. The flag is optional.
@@ -114,6 +114,12 @@ Qikly. The flag is optional.
 ```bash
 python -m pip install "coverage>=7.6,<8"
 qikly --score src/pricing.py --with-tests tests --score-coverage --json
+```
+
+For a single run with uvx, include coverage.py in the tool environment.
+
+```bash
+uvx --with "coverage>=7.6,<8" qikly --score src/pricing.py --with-tests tests --score-coverage --json
 ```
 
 If any built-in changes survive, Qikly runs the untouched suite once more
@@ -145,13 +151,18 @@ or incomplete trace leaves reachability unknown. When measured, each
 | `unavailable` | This change has no source span to inspect. |
 
 `span` gives the inclusive first and last lines when available. A hit on any
-line counts. The `tests` array groups parameter cases by function name.
-Paths are relative to the scoring workspace, so tests with the same name
-in different stages stay distinct.
-`outside_test` flags execution outside test contexts, even when a test also
-reached the span. These observations cannot establish which branch ran or
-whether an assertion would detect an incorrect result. User-supplied extra
-faults are outside this analysis.
+line counts. The `tests` array lists the tests active when those lines ran,
+including fixture setup and teardown. For example, if test A starts a
+background task and it resumes during test B, the resumed lines can list
+test B even if B never awaits the task or checks its result. Follow the
+task back to its caller before deciding where an assertion belongs.
+
+Parameter cases are grouped by function name. Paths are relative to the
+scoring workspace, so tests with the same name in different stages stay
+distinct. `outside_test` flags execution outside test contexts, even if the
+same lines also ran during a test. These observations cannot establish
+which branch ran or whether an assertion would detect an incorrect result.
+User-supplied extra faults are outside this analysis.
 
 ## `--json`
 

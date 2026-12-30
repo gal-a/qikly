@@ -86,6 +86,8 @@ def test_observations_follow_the_original_lines_and_the_score_still_gates(tmp_pa
     assert sites[7]["status"] == "not_observed"
     assert "private-value" not in run.stdout
     report = (tmp_path / doc["report"]).read_text(encoding="utf-8")
+    assert "background task" in doc["coverage"]["note"]
+    assert doc["coverage"]["note"] in report
     assert "test_zero" in report and "test_again" in report
     assert "subprocess" in report and "private-value" not in report
     assert (tmp_path / "calc.py").read_text() == CODE

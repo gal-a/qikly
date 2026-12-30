@@ -27,13 +27,17 @@ exit status and report path. Check JSON and the report together.
   missed-fault limit.
 
 The optional `--score-coverage` flag is experimental. If the CLI lists it
-and another suite run is permitted, use it to see which tests reached each
-missed change. It requires coverage.py in Qikly's environment. If pytest-cov
-is already tracing, report coverage as unavailable. Preserve the caller's
-`PYTEST_ADDOPTS` and test selection. Inspect named tests for
-inputs and assertions. For unattributed execution, check imports and fixture
-setup. For no observed execution, check subprocesses and the selected suite
-before proposing a new test. Missing trace data leaves reachability unknown.
+and another suite run is permitted, use it to see which tests were active
+when the original lines ran. It requires coverage.py in Qikly's environment.
+If pytest-cov is already tracing, report coverage as unavailable. Preserve
+the caller's `PYTEST_ADDOPTS` and test selection.
+
+Inspect the listed tests and fixtures for inputs and assertions. A background
+task started by one test can run during another. Trace it back to its caller
+before deciding where to add a check. For unattributed execution, check
+imports and fixture setup. For no observed execution, check subprocesses
+and the selected suite before proposing a new test. Missing trace data
+leaves reachability unknown.
 
 For each survivor compare the changed behavior to the requirement. Explain an
 equivalent or irrelevant change. Return a real gap for a focused test and

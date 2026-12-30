@@ -1076,7 +1076,7 @@ def _parse_args():
         "--score-coverage",
         action="store_true",
         help="Experimental. With --score or --score-suite, run the untouched suite once more with "
-        "coverage.py to show which tests reached each missed change. Never skips tests.",
+        "coverage.py to show which tests were active when the original lines ran. Never skips tests.",
     )
     parser.add_argument(
         "--score-recheck",

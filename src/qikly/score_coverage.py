@@ -95,7 +95,9 @@ def explain(target, code_root, survivors, missed):
         item["coverage"] = evidence
     return {
         "status": "measured",
-        "note": "Coverage shows tests observed at the original lines, including fixture work. "
+        "note": "Coverage shows which tests were active when the original lines ran, "
+        "including fixture setup and teardown. A background task started by one test "
+        "can run during another. "
         "It cannot prove an assertion checked the change and may miss subprocesses. "
         "Parameter cases are grouped by test.",
     }
