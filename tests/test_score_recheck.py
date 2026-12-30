@@ -13,6 +13,7 @@ import sys
 
 from qikly import mutation_score as ms
 from qikly import score_output
+from qikly.score_questions import split_change
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(os.path.dirname(HERE), "src")
@@ -197,6 +198,87 @@ def test_the_numbers_in_the_json_add_up(tmp_path, monkeypatch):
         assert f"missed {document['missed']} of {verdicts} planted fault" in document["comment"]
     else:
         assert f"noticed {verdicts} of {document['planted']} planted faults" in document["comment"]
+
+
+def test_an_unstable_catch_names_its_fault_and_the_test_that_failed_once(tmp_path, monkeypatch):
+    result = _score(_fresh(tmp_path, monkeypatch, MIXED, "named"), recheck=True)
+    assert result["unstable"]
+    for item in result["unstable"]:
+        assert item["file"] == "calc.py" and item["change"] and item["family"]
+        assert item["test"].endswith("test_calc.py::test_bump")
+
+
+def test_the_json_lists_each_unstable_catch(tmp_path, monkeypatch):
+    result = _score(_fresh(tmp_path, monkeypatch, MIXED, "listed"), recheck=True)
+    document = score_output.build({"result": result}, 0, None, None, str(tmp_path))
+    listed = document["unstable_catches"]
+    assert len(listed) == document["unstable"] > 0
+    for entry in listed:
+        assert set(entry) == {"file", "line", "change", "family", "test"}
+        assert entry["file"].endswith("calc.py") and isinstance(entry["line"], int)
+        assert entry["test"].endswith("test_calc.py::test_bump")
+    # The count and the list are the same catches.
+    assert [e["change"] for e in listed] == [
+        split_change(item["change"])[0] for item in result["unstable"]
+    ]
+
+
+def test_the_json_list_is_empty_without_the_flag_and_when_every_catch_repeats(
+    tmp_path, monkeypatch
+):
+    plain = _score(_fresh(tmp_path, monkeypatch, MIXED, "plain"))
+    assert (
+        score_output.build({"result": plain}, 0, None, None, str(tmp_path))["unstable_catches"]
+        == []
+    )
+    again = _score(_strong(tmp_path, "steady"), recheck=True)
+    document = score_output.build({"result": again}, 0, None, None, str(tmp_path))
+    assert document["unstable"] == 0 and document["unstable_catches"] == []
+
+
+def test_the_list_is_there_when_every_catch_was_unstable(tmp_path, monkeypatch):
+    tests = ALL_FLAKY % {"original": ORIGINAL}
+    result = _score(_fresh(tmp_path, monkeypatch, tests, "all-listed"), recheck=True)
+    document = score_output.build(
+        {"result": result, "command": "qikly --score calc.py --score-recheck"},
+        0,
+        None,
+        None,
+        str(tmp_path),
+    )
+    assert document["status"] == "not_scored"
+    assert len(document["unstable_catches"]) == document["unstable"] > 0
+    assert all(e["test"].endswith("::test_everything") for e in document["unstable_catches"])
+
+
+def test_the_report_names_each_catch_that_did_not_repeat(tmp_path, monkeypatch):
+    result = _score(_fresh(tmp_path, monkeypatch, MIXED, "report"), recheck=True)
+    text = ms.render(result, [])
+    assert "## Catches that did not repeat" in text
+    assert text.count("failed once in `") == len(result["unstable"]) > 0
+    assert all(item["change"] in text for item in result["unstable"])
+    plain = _score(_fresh(tmp_path, monkeypatch, MIXED, "report-plain"))
+    assert "Catches that did not repeat" not in ms.render(plain, [])
+
+
+def test_a_catch_with_no_known_test_is_still_listed(tmp_path):
+    item = {"file": "calc.py", "change": "+ became -, line 2", "family": "operator"}
+    assert ms.unstable_line(item) == "`calc.py`: + became -, line 2 (operator)"
+    assert "failed once in" in ms.unstable_line({**item, "test": "tests/t.py::test_a"})
+    result = {
+        "task": "calc.py",
+        "total": 0,
+        "attempted": 1,
+        "caught": [],
+        "missed": [],
+        "unstable": [item],
+        "recheck": True,
+        "baseline": True,
+    }
+    document = score_output.build({"result": result}, 0, None, None, str(tmp_path))
+    assert document["unstable_catches"][0]["test"] is None
+    assert document["unstable_catches"][0]["line"] == 2
+    assert "failed once in" not in ms.render(result, [])
 
 
 def _synthetic(missed, unstable, total, attempted, sites):
