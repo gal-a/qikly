@@ -23,6 +23,12 @@ downstream results, the final function writes out exactly what it was given.
 Compute these checks against whatever the functions actually return; do not
 assume specific counts, ids, or contents ahead of time.
 
+Choose a handoff where a mistake would change the downstream result.
+Pass the producer's actual output to the consumer without repairing or
+rebuilding it in the test. Check what the consumer returns or writes.
+For example, if a field must survive normalization, follow its value
+through the next function and check that it reaches the right record.
+
 NAME EACH TEST AFTER THE SEAM IT CROSSES. An integration test exists to check
 that one function's output is what the next one can actually take, so its name
 must say which two. Use `test_<first>_to_<second>_<what_is_checked>`, in the

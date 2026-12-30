@@ -1,4 +1,4 @@
-# Draft tests for one Python module
+# Draft tests from agreed requirements
 
 ## In a coding agent
 
@@ -16,7 +16,8 @@
    assignment. Ask the caller only for missing behavior or permission.
 3. If a fresh context is needed and delegation is available, give a test
    author the target module, its signatures, settled requirements, relevant
-   fixtures and any missed changes. Have that agent draft pytest cases and
+   callers, fixtures and any missed changes. Share the test selection
+   guidance below. Have that agent draft pytest cases and
    use Qikly's local checks for evidence. Keep the module and original tests
    intact. Have the agent return candidate paths, the requirement each test
    covers and any unresolved choices.
@@ -26,6 +27,22 @@
    Return wrong expectations to the test author and verified defects to the
    caller. Recheck the same case after a fix. If scoring was requested, use
    `SCORE.md` once the suite passes.
+
+### Choose the first test
+
+Unless the caller requests unit tests, start with the smallest real workflow
+that exercises the rule. Find a public caller in an example or existing test.
+Drive the input through it and check what the next component or user receives.
+For example, if an import should skip invalid rows, feed it one valid row
+and one invalid row. Read the saved report and check which row survived.
+A validator test alone misses an importer that discards the verdict.
+
+Keep the handoff real. Substitute only external effects such as a remote
+service. Check that the input actually triggers the specified behavior.
+If two causes look alike, exercise the one the requirement names and use the
+other as a control when its outcome is settled. If the trigger is unclear,
+flag that gap. Use a focused unit test when the rule is local or no safe
+workflow is available.
 
 On handoff, include the commands, results, remaining budget and unresolved
 checks. Reuse results only if the module, tests and requirements still match.

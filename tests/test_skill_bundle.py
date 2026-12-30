@@ -357,6 +357,8 @@ SKILL_BODY_HASHES = {
     "0.4.2": "2f7912de598c35e51817575d9b17ecc0ac8dd8e248cea9ad855a4b30ddbb8bb6",
     # 0.4.3 adds the --score-recheck row, which needs qikly 0.7.3.
     "0.4.3": "306b162c9ee15d049da990898c321defd575eaeabae1310940e1e1fef77efce3",
+    # 0.4.4 starts general test drafts with a real caller and an observable result.
+    "0.4.4": "26a6ae00de7d6a26f555c6912ed6f44ef5da753c826441057533a053020d8a89",
 }
 
 
@@ -1052,6 +1054,7 @@ def test_installed_routing_guides(tmp_path, host):
     generate = _read(refs / "GENERATE.md")
     harness, direct = generate.split("## Direct generation", 1)
     assert "current harness" in harness and "QIKLY_NO_DRAFT=1" in harness
+    assert "public caller" in harness and "unit test" in harness
     assert "--propose-unit-tests" not in harness
     assert "--propose-unit-tests --tasks" in direct and "provider API key" in direct
     score = _read(refs / "SCORE.md")
