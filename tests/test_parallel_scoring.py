@@ -279,11 +279,11 @@ def test_a_failing_worker_is_reported_not_swallowed(tmp_path, monkeypatch):
     started = []
     real = ms._plant_one
 
-    def flaky(workspace, target, env, candidate, fault_timeout, recheck=False):
+    def flaky(workspace, target, env, candidate, fault_timeout, recheck=False, passed=None):
         started.append(candidate[5])
         if len(started) == 2:
             raise RuntimeError("worker blew up")
-        return real(workspace, target, env, candidate, fault_timeout, recheck)
+        return real(workspace, target, env, candidate, fault_timeout, recheck, passed)
 
     monkeypatch.setattr(ms, "_plant_one", flaky)
     target = _two_functions(str(tmp_path))

@@ -933,6 +933,28 @@ def test_an_extra_fault_outside_the_diff_does_not_stop_the_built_in_score(projec
     assert not out["extra"]["missed"] and not out["extra"]["caught"]
 
 
+@pytest.mark.parametrize(
+    "since, original, expected",
+    [("main", "return 5", 1), ("HEAD", "return 5", 3), ("main", "return total * 0.9", 0)],
+)
+def test_required_faults_must_touch_the_diff(project, since, original, expected):
+    fault = dict(file="src/shop/pricing.py", original=original, replacement="return 6", why="rate")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(
+        project,
+        *SCORE,
+        "--changed-since",
+        since,
+        "--extra-faults",
+        "faults.jsonl",
+        "--require-extra-faults",
+        "--score-mutants",
+        "0",
+        "--json",
+    )
+    assert done.returncode == json.loads(done.stdout)["exit_code"] == expected
+
+
 def test_a_diff_with_nothing_plantable_and_no_extra_fault_on_it_is_not_an_error(project):
     pricing = project / "src/shop/pricing.py"
     put(project, "src/shop/pricing.py", pricing.read_text() + "# a note\n")

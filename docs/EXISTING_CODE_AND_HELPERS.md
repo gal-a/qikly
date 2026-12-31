@@ -133,6 +133,30 @@ A miss is a question, not a verdict: your fault may change nothing a test could
 see. And if the agent that wrote the code also writes the faults, they may share
 its blind spots, so keep the built-in ones in view.
 
+### Require every supplied fault in CI
+
+To check only the faults in your file, run
+
+```bash
+qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl --require-extra-faults --score-mutants 0 --json
+```
+
+With `--require-extra-faults`, every nonblank line must plant a fault in
+code the tests ran. For each fault, a test that passed on the untouched code
+must fail in its test body. A missing or empty file, a refused line (including
+one outside `--changed-since`), a failing baseline or missing evidence fails
+the check. Timeouts, import failures, setup or teardown errors and strict
+XPASS results cannot pass it, even when the ordinary score calls them caught.
+
+Omit `--score-mutants 0` to include built-in faults. Use `--max-missed` to
+limit built-in misses separately. Without `--require-extra-faults`, zero
+keeps the usual automatic sample.
+
+Use the [exit code](SCORE_PULL_REQUESTS.md#exit-codes-and---max-missed) for CI.
+The check accepts any failure in a previously passing test body, including an
+unexpected exception. It cannot tell whether the test failed for the intended
+reason, and `--score-recheck` applies only to built-in faults.
+
 ## One thing worth knowing before you start
 
 The loop reruns pytest on every iteration, so it suits the deterministic layer

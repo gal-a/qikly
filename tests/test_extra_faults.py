@@ -243,7 +243,18 @@ def test_json_keeps_extra_misses_out_of_the_gate(tmp_path):
         encoding="utf-8",
     )
     write(tmp_path, [fault("days + 1", "3", why="constant price"), "nonsense"])
-    done = qikly(tmp_path, *SCORE, "--extra-faults", "faults.jsonl", "--json", "--max-missed", "0")
+    # Zero still selects the usual built-in sample without --require-extra-faults.
+    done = qikly(
+        tmp_path,
+        *SCORE,
+        "--extra-faults",
+        "faults.jsonl",
+        "--json",
+        "--max-missed",
+        "0",
+        "--score-mutants",
+        "0",
+    )
     assert done.returncode == 0, done.stderr
     out = json.loads(done.stdout)
     assert out["status"] == "scored" and out["missed"] == 0
@@ -269,3 +280,104 @@ def test_uses_that_are_refused_before_anything_runs(project, args, said):
     assert done.returncode == 2, done.stdout + done.stderr
     assert said in done.stderr
     assert not (project / "qikly-suite-score").exists()
+
+
+REQUIRED = ("--extra-faults", "faults.jsonl", "--require-extra-faults", "--json")
+CAUGHT = fault("return days * rate", "return rate")
+MISSED = fault("return 30 * rate", "return 60")
+BROKEN_IMPORT = fault("def label(days):", "def label(days=missing):")
+
+
+@pytest.mark.parametrize(
+    "lines, mutants, expected, confirmed",
+    [
+        ([CAUGHT, fault("return 30 * rate", "return days * rate")], 0, 0, 2),
+        ([CAUGHT], 1, 0, 1),
+        ([CAUGHT, MISSED], 0, 3, 1),
+        ([CAUGHT, "nonsense"], 0, 3, 1),
+        ([BROKEN_IMPORT], 0, 3, 0),
+    ],
+)
+def test_required_faults_need_a_test_failure_for_every_line(
+    project, lines, mutants, expected, confirmed
+):
+    write(project, lines)
+    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", str(mutants))
+    assert done.returncode == expected, done.stdout + done.stderr
+    out = json.loads(done.stdout)
+    assert out["exit_code"] == expected
+    assert out["planted"] == mutants
+    assert (out["possible"] is None) == (mutants == 0)
+    assert out["required_extra_faults"] == len(lines)
+    assert out["extra"]["confirmed"] == confirmed
+    assert "--require-extra-faults" in out["command"]
+    assert "fail nothing" not in out["comment"]
+    assert f"Previously passing tests failed for {confirmed}" in report(project)
+    if BROKEN_IMPORT in lines:
+        assert out["extra"]["no_import"] == out["extra"]["caught"] != []
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(), SCORE, (*SCORE, "--extra-faults", "faults.jsonl"), (*SCORE, "--extra-faults", "absent")],
+)
+def test_require_needs_score_and_a_nonempty_file(project, args):
+    write(project, [])
+    done = qikly(project, *args, "--require-extra-faults")
+    assert done.returncode == 2
+    assert "--extra-faults" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "other",
+    ["--version", "--runs", "--compare-checkouts=compare.yaml", "--extra-faults=other.jsonl"],
+)
+def test_other_options_cannot_bypass_required_faults(project, other):
+    write(project, [CAUGHT])
+    done = qikly(project, other, *SCORE, *REQUIRED)
+    assert done.returncode == 2
+    assert "--require-extra-faults" in done.stderr
+
+
+def test_required_faults_need_a_green_baseline(project):
+    write(project, [CAUGHT])
+    (project / "test_pricing.py").write_text(TESTS.replace("== 20", "== 0"), encoding="utf-8")
+    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", "0")
+    assert done.returncode == json.loads(done.stdout)["exit_code"] == 1
+
+
+@pytest.mark.parametrize(
+    "phase",
+    [
+        "def setup_function():\n    assert price(10, 2) == 20\n",
+        "def teardown_function():\n    assert price(10, 2) == 20\n",
+        "@pytest.mark.xfail(price(10, 2) != 20, reason='mutant', strict=True)\n",
+        "@pytest.mark.skipif(price(10, 2) == 20, reason='baseline')\n"
+        "def test_new():\n    assert False\n",
+    ],
+)
+def test_pytest_exit_one_without_a_previously_passing_test_failure(project, phase):
+    (project / "test_pricing.py").write_text(
+        "import pytest\nfrom pricing import price\n" + phase + "def test_price():\n    pass\n",
+        encoding="utf-8",
+    )
+    write(project, [CAUGHT])
+    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", "0")
+    out = json.loads(done.stdout)
+    assert done.returncode == out["exit_code"] == 3
+    assert out["extra"]["caught"] and out["extra"]["confirmed"] == 0
+
+
+def test_timeout_is_scored_as_caught_but_cannot_pass_the_gate(project, monkeypatch, capsys):
+    from qikly import cli, mutation_score
+
+    write(project, [CAUGHT])
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
+    monkeypatch.setattr(sys, "argv", ["qikly", *SCORE, *REQUIRED, "--score-mutants", "0"])
+    monkeypatch.setattr(mutation_score, "_plant_one", lambda *a, **kw: "timeout")
+    monkeypatch.setattr(mutation_score, "sites", lambda *a: pytest.fail("counted built-in faults"))
+    code = cli._do_score(cli._parse_args())
+    out = json.loads(capsys.readouterr().out)
+    assert code == out["exit_code"] == 3
+    assert out["extra"]["timed_out"] == 1
+    assert out["extra"]["confirmed"] == 0

@@ -685,8 +685,8 @@ class _Stuck(Exception):
     """The untouched suite did not finish within its time limit."""
 
 
-def _baseline_verdict(workspace, target, env, timeout, baseline_tests):
-    """Record one untouched run for --score, even when several copies run."""
+def _baseline_verdict(workspace, target, env, timeout, baseline_tests, detail=None):
+    """Record pytest outcomes for the control or a required fault."""
     if baseline_tests is None:
         return _suite_verdict(workspace, target, env, timeout=timeout)
 
@@ -698,8 +698,10 @@ def _baseline_verdict(workspace, target, env, timeout, baseline_tests):
         shutil.copyfile(source, os.path.join(folder, "_qikly_baseline.py"))
         env = dict(os.environ if env is None else env)
         env["PYTHONPATH"] = os.pathsep.join(p for p in (folder, env.get("PYTHONPATH")) if p)
-        verdict = _suite_verdict(workspace, target, env, plugin="_qikly_baseline", timeout=timeout)
-        if verdict == "pass":
+        verdict = _suite_verdict(
+            workspace, target, env, plugin="_qikly_baseline", timeout=timeout, detail=detail
+        )
+        if verdict in ("pass", "fail"):
             try:
                 with open(os.path.join(folder, "_qikly_baseline.json"), encoding="utf-8") as handle:
                     baseline_tests.update(json.load(handle))
@@ -1324,6 +1326,7 @@ def score(
     invoked_from=None,
     recheck=False,
     coverage=False,
+    require_extra_faults=False,
 ):
     """
     Plant faults one at a time and report which the suite caught.
@@ -1351,7 +1354,7 @@ def score(
         target = from_task(target, code_root)
     fallback = getattr(target, "fallback", None)
     more = (extra, invoked_from)
-    again = {"recheck": recheck, "coverage": coverage}
+    again = {"recheck": recheck, "coverage": coverage, "require_extra_faults": require_extra_faults}
     try:
         result = _score_once(
             target, mutants, seed, code_root, workers, changed, kinds, *more, **again
@@ -1487,6 +1490,7 @@ def _score_once(
     invoked_from=None,
     recheck=False,
     coverage=False,
+    require_extra_faults=False,
 ):
     files = target.files
     if not target:
@@ -1494,7 +1498,9 @@ def _score_once(
 
     candidates = []
     dropped = []
-    for path, relative in files:
+    # Enumerating built-in sites can cost more than the requested test runs.
+    extras_only = require_extra_faults and mutants == 0
+    for path, relative in () if extras_only else files:
         # utf-8-sig, matching scaffold.py, which carries the same comment
         # because this was learned once already. A byte-order mark is normal on
         # Windows: PowerShell 5.1's `Set-Content -Encoding utf8` writes one, as
@@ -1517,7 +1523,7 @@ def _score_once(
     # Kept for the console note on a folder: how many files had anything to
     # plant, and whether the sample left any sites out.
     site_files = len(set(c[0] for c in candidates))
-    site_count = len(candidates)
+    site_count = None if extras_only else len(candidates)
     random.Random(seed).shuffle(candidates)
     candidates = candidates[:mutants]
     built_in = len(candidates)
@@ -1621,6 +1627,9 @@ def _score_once(
         # Kept in the score, which stays a floor: a module no test imports
         # really is untested. Named, so its misses are not read as weak tests.
         never_ran = sorted(unreached)
+        passed = set((baseline_tests or {}).pop("passed_ids", ()))
+        if not require_extra_faults:
+            passed = None
 
         fell_back = False
         verdicts = None
@@ -1635,6 +1644,7 @@ def _score_once(
                 workers,
                 ready=early,
                 recheck=recheck,
+                passed=passed,
             )
             if verdicts is None:
                 fell_back = True
@@ -1648,7 +1658,9 @@ def _score_once(
                 )
         if verdicts is None:
             workers = 1
-            verdicts = _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck)
+            verdicts = _plant_in_turn(
+                workspace, target, env, candidates, fault_timeout, recheck, passed
+            )
 
         # Tallied in the sampled order whatever order the runs finished in,
         # so a parallel score and a sequential one list the same faults the
@@ -1709,6 +1721,11 @@ def _score_once(
             )
 
     block = extra_faults.tally(theirs, verdicts[built_in:], refused) if extra else None
+    if block and require_extra_faults:
+        block["confirmed"] = sum(
+            verdict == "confirmed" and not unverified and candidate[1] not in unreached
+            for candidate, verdict in zip(theirs, verdicts[built_in:])
+        )
     noticed = bool(caught) or bool(block and block["caught"])
     unnoticed = bool(missed) or bool(block and block["missed"])
     if unverified and unnoticed and not noticed:
@@ -1769,7 +1786,7 @@ def default_workers():
     return max(1, min(4, os.cpu_count() or 1))
 
 
-def _plant_one(workspace, target, env, candidate, fault_timeout, recheck=False):
+def _plant_one(workspace, target, env, candidate, fault_timeout, recheck=False, passed=None):
     """
     Plant one fault in this workspace, run the suite, put the original back.
 
@@ -1801,7 +1818,13 @@ def _plant_one(workspace, target, env, candidate, fault_timeout, recheck=False):
         with open(planted, "w", encoding=encoding, newline=newline) as handle:
             handle.write(mutant)
         detail = {}
-        verdict = _suite_verdict(workspace, target, env, timeout=fault_timeout, detail=detail)
+        if family == extra_faults.FAMILY and passed is not None:
+            observed = {}
+            verdict = _baseline_verdict(workspace, target, env, fault_timeout, observed, detail)
+            if verdict == "fail" and passed.intersection(observed.get("failed_ids", ())):
+                return "confirmed"
+        else:
+            verdict = _suite_verdict(workspace, target, env, timeout=fault_timeout, detail=detail)
         if (
             recheck
             and verdict == "fail"
@@ -1855,7 +1878,7 @@ def _caught(verdict):
     return verdict is not None and verdict not in ("pass", "unrelated", "unstable")
 
 
-def _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck=False):
+def _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck=False, passed=None):
     """
     One fault at a time, in one workspace: the verdict for each candidate.
 
@@ -1873,7 +1896,7 @@ def _plant_in_turn(workspace, target, env, candidates, fault_timeout, recheck=Fa
         if done_count and now - last_beat >= HEARTBEAT_SECONDS:
             last_beat = now
             _heartbeat(done_count, len(candidates), caught, began, now, _yours(candidates))
-        verdict = _plant_one(workspace, target, env, candidate, fault_timeout, recheck)
+        verdict = _plant_one(workspace, target, env, candidate, fault_timeout, recheck, passed)
         caught += _caught(verdict)
         verdicts.append(verdict)
     return verdicts
@@ -1975,7 +1998,16 @@ def _check_together(workspace, tmp, target, env, workers, baseline_tests=None, w
 
 
 def _plant_in_parallel(
-    workspace, tmp, target, env, candidates, fault_timeout, workers, ready=None, recheck=False
+    workspace,
+    tmp,
+    target,
+    env,
+    candidates,
+    fault_timeout,
+    workers,
+    ready=None,
+    recheck=False,
+    passed=None,
 ):
     """
     Several faults at once, each in its own copy of the workspace.
@@ -2030,7 +2062,7 @@ def _plant_in_parallel(
             slot = free.get()
             try:
                 return _plant_one(
-                    copies[slot], target, envs[slot], candidate, fault_timeout, recheck
+                    copies[slot], target, envs[slot], candidate, fault_timeout, recheck, passed
                 )
             finally:
                 free.put(slot)
@@ -3022,6 +3054,7 @@ def run(
     extra=None,
     recheck=False,
     coverage=False,
+    require_extra_faults=False,
 ):
     """
     The command's body: score, report, and say what the number is worth.
@@ -3044,6 +3077,7 @@ def run(
         invoked_from=invoked_from,
         recheck=recheck,
         coverage=coverage,
+        require_extra_faults=require_extra_faults,
     )
     if result is not None and kinds:
         result["kinds"] = list(kinds)

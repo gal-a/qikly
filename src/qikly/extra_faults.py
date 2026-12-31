@@ -266,6 +266,11 @@ def report_lines(block, never_ran=()):
         "be a fault that changes nothing a test could see.",
         "",
     ]
+    if "confirmed" in block:
+        lines += [
+            f"Previously passing tests failed for {block['confirmed']} of the supplied faults.",
+            "",
+        ]
     for title, key in (
         ("Missed", "missed"),
         ("Left out, pytest failed for another reason", "unrelated"),
