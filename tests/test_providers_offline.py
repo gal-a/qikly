@@ -48,7 +48,7 @@ class _Recorder:
         self.raise_with = None
 
 
-def _openai_module(recorder, text="hello"):
+def _openai_module(recorder, text="hello", **choice_fields):
     """A stand-in for the `openai` package."""
     module = types.ModuleType("openai")
 
@@ -58,7 +58,7 @@ def _openai_module(recorder, text="hello"):
             if recorder.raise_with:
                 raise recorder.raise_with
             message = types.SimpleNamespace(content=text)
-            choice = types.SimpleNamespace(message=message)
+            choice = types.SimpleNamespace(message=message, **choice_fields)
             return types.SimpleNamespace(
                 choices=[choice],
                 usage=types.SimpleNamespace(prompt_tokens=10, completion_tokens=5),
@@ -124,8 +124,8 @@ def sdk(monkeypatch):
     monkeypatch.setenv("API_KEY", "test-key")
     before = set(sys.modules)
 
-    def load(provider):
-        monkeypatch.setitem(sys.modules, "openai", _openai_module(recorder))
+    def load(provider, **openai_kwargs):
+        monkeypatch.setitem(sys.modules, "openai", _openai_module(recorder, **openai_kwargs))
         monkeypatch.setitem(sys.modules, "anthropic", _anthropic_module(recorder))
         name = f"qikly.agent_api.providers.{provider}"
         # Both recorded, so a provider module loaded before this test, and the
@@ -170,6 +170,27 @@ def test_the_response_text_is_unwrapped_from_the_right_place(
     """
     module, _ = sdk(provider)
     assert getattr(module, fn_name)("a prompt") == "hello"
+
+
+@pytest.mark.parametrize("reason", ["length", "stop", None])
+def test_openai_warns_only_on_a_reported_cutoff_and_keeps_the_text(reason, sdk, capsys):
+    from qikly.agent_api.usage import USAGE
+
+    # A test cut off before its assertion can still be valid Python.
+    draft = 'def test_dots():\n    sanitized = sanitize_filename("...", platform="windows")'
+    fields = {} if reason is None else {"finish_reason": reason}
+    module, recorder = sdk("openai", text=draft, **fields)
+    before = USAGE.as_dict()["calls"]
+    assert module.call_openai("private prompt") == draft
+    assert USAGE.as_dict()["calls"] == before + 1
+    out, err = capsys.readouterr()
+    assert out == ""
+    if reason == "length":
+        assert err.count("token limit") == 1
+        assert recorder.call_kwargs["model"] in err
+        assert "private prompt" not in err and "sanitize_filename" not in err
+    else:
+        assert err == ""
 
 
 @pytest.mark.parametrize("provider,fn_name,default_model", CASES)
