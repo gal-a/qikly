@@ -403,7 +403,10 @@ def _probe_source(hit, body):
         "import importlib",
         "import os",
         "import re",
-        "import resource",
+        "try:",
+        "    import resource",
+        "except ImportError:  # Windows has no resource module.",
+        "    resource = None",
         "import shutil",
         "import sys",
         "import tempfile",
@@ -449,7 +452,7 @@ def _emit_eval(hit):
     if not names:
         return None
     body = [
-        f"ns[{name!r}] = \"__import__('os').system('id > \" + str(marker) + \"')\""
+        f"ns[{name!r}] = \"open(\" + repr(str(marker)) + \", 'w').write('qikly-audit')\""
         for name in names
     ]
     body += [
@@ -471,7 +474,7 @@ def _emit_deserialize(hit):
         payload = [
             "try:",
             "    import yaml",
-            '    blob = "!!python/object/apply:os.system [\\"id > " + str(marker) + "\\"]"',
+            '    blob = "!!python/object/apply:shutil.copyfile [\'" + str(src) + "\', \'" + str(marker) + "\']"',
             "except Exception:",
             '    blob = b""',
         ]
@@ -480,7 +483,7 @@ def _emit_deserialize(hit):
             "try:",
             "    import marshal",
             "    blob = marshal.dumps(compile("
-            "\"__import__('os').system('id > \" + str(marker) + \"')\", "
+            "\"open(\" + repr(str(marker)) + \", 'w').write('qikly-audit')\", "
             '"<qikly-audit>", "exec"))',
             "except Exception:",
             '    blob = b""',
@@ -491,13 +494,17 @@ def _emit_deserialize(hit):
             "try:",
             f"    import {'dill' if 'dill' in segment else 'pickle'}",
             "    class _Payload:",
-            '        def __reduce__(self, _cmd="id > " + str(marker)):',
-            "            return (os.system, (_cmd,))",
+            "        def __reduce__(self):",
+            "            return (shutil.copyfile, (str(src), str(marker)))",
             f"    blob = {dumper}(_Payload())",
             "except Exception:",
             '    blob = b""',
         ]
-    body = payload
+    body = [
+        'src = work / "qikly-audit-src"',
+        'src.write_bytes(b"qikly-audit")',
+    ]
+    body += payload
     for name in names:
         body.append(f"ns[{name!r}] = blob")
     body += [
@@ -527,9 +534,15 @@ def _emit_process(hit):
         return None
     compact = segment.replace(" ", "")
     if "subprocess" in segment and "shell=True" not in compact:
-        value = '["sh", "-c", "id > " + str(marker)]'
+        # A list command runs without a shell, so the payload is a Python
+        # interpreter writing the marker directly.
+        value = (
+            "[sys.executable, \"-c\", \"open(r'\" + str(marker) + \"', 'w').write('qikly-audit')\"]"
+        )
     else:
-        value = '"id > " + str(marker)'
+        # A string command goes through the shell, and echo redirection to a
+        # quoted path works in sh and in cmd alike.
+        value = '"echo qikly-audit > \\"" + str(marker) + "\\""'
     body = [f"ns[{name!r}] = {value}" for name in names]
     body += [
         "result = None",
@@ -610,17 +623,25 @@ def _emit_bomb(hit):
     blob = _bomb_blob(module)
     body = [
         f"blob = {blob!r}",
-        "before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss",
+        "before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss if resource else 0",
     ]
     body += [f"ns[{name!r}] = blob" for name in names]
     body += [
+        "result = None",
         "try:",
-        f"    eval({segment!r}, ns)",
+        f"    result = eval({segment!r}, ns)",
         "except Exception:",
         "    pass",
-        "after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss",
-        'unit = 1 if sys.platform == "darwin" else 1024',
-        "assert (after - before) * unit > 32 * 1024 * 1024",
+        "if resource:",
+        "    after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss",
+        '    unit = 1 if sys.platform == "darwin" else 1024',
+        "    growth = (after - before) * unit",
+        "else:",
+        # Without the resource module there is no RSS to compare, so the
+        # expanded bytes are the measurement: a small blob that grows past
+        # the limit is the bomb.
+        "    growth = len(result) if isinstance(result, (bytes, bytearray)) else 0",
+        "assert growth > 32 * 1024 * 1024",
     ]
     return _probe_source(hit, body)
 
