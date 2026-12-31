@@ -137,7 +137,8 @@ def test_transformed_inputs():
     out, err = capsys.readouterr()
     assert "No tests ran" in out
     assert "line 6  shadowed-test-definition" in out
-    assert "line 7  looped-test-cases" in out
+    assert "line 7  looped-test-cases" not in out
+    assert "Advisory test case hints." in out
     assert "line 11  looped-test-cases" in out
     assert "line 17  looped-test-cases" in out
     assert "private" not in out + err
@@ -163,3 +164,17 @@ def test_case_hints_skip_shared_state_and_result_inspection(draft, monkeypatch, 
     monkeypatch.setattr("shutil.which", lambda name: None)
     assert run() == 0
     assert "looped-test-cases" not in capsys.readouterr().out
+
+
+def test_case_hints_limit_counts_only_visible_loops(draft, monkeypatch, capsys):
+    path, run = draft
+    path.write_text(
+        "import shipping\n"
+        + "def test_order():\n    for x in [1, 2]: assert shipping.price(x)\n" * 12
+    )
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert run() == 0
+    out = capsys.readouterr().out
+    assert out.count("shadowed-test-definition") == 10
+    assert "looped-test-cases" not in out
+    assert "2 more." in out

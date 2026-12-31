@@ -262,13 +262,13 @@ ten findings in the draft, with missing attributes first. These hints never
 change the exit code. Check the actual receiver and the environment before
 editing a test. Run `ty check FILE` locally for details.
 
-The checker can also flag a simple loop that calls the code with several inputs
-inside one pytest case. A failure on one iteration can leave later examples
+In module-level test functions, the checker can flag a loop that calls the
+code with several inputs. A failure on one iteration can leave later examples
 unrun. If each example starts fresh, use separate tests or named
 `pytest.mark.parametrize` cases. Keep steps that depend on earlier steps in the
 same test. The checker also points to module-level test definitions shadowed by
-a later definition with the same name. Both notes are advisory and show only
-line numbers and fixed descriptions.
+a later definition with the same name. It shows up to ten test case hints
+with line numbers and fixed descriptions, then counts any remaining hints.
 
 For ambiguous failures, run a valid control through the same operation.
 For example, create a complete entry with a valid timestamp and verify the

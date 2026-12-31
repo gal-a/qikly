@@ -117,13 +117,14 @@ def _case_hints(source: str) -> list[tuple[int, str]]:
         for alias in node.names
     }
     hints = []
-    defined: dict[str, int] = {}
-    for node in tree.body:
+    defined: set[str] = set()
+    for node in reversed(tree.body):
         if not isinstance(node, ast.FunctionDef) or not node.name.startswith("test_"):
             continue
         if node.name in defined:
-            hints.append((defined[node.name], "shadowed-test-definition"))
-        defined[node.name] = node.lineno
+            hints.append((node.lineno, "shadowed-test-definition"))
+            continue
+        defined.add(node.name)
         if (line := _looped_cases(node, functions, modules)) is not None:
             hints.append((line, "looped-test-cases"))
     return sorted(hints)
@@ -186,14 +187,16 @@ def check(filename, folder):
     except RecursionError:
         case_hints = []
     if case_hints:
-        print("Advisory test case findings.")
-    for line, rule in case_hints:
+        print("Advisory test case hints.")
+    for line, rule in case_hints[:10]:
         advice = (
             "A later module-level definition uses the same test name."
             if rule == "shadowed-test-definition"
             else "If each example starts fresh, use separate pytest cases so one failure cannot hide another."
         )
         print(f"  line {line}  {rule}  {advice}")
+    if len(case_hints) > 10:
+        print(f"  {len(case_hints) - 10} more.")
     hints = _hints(path, folder)
     if hints is None:
         print("ty unavailable. To get optional type hints, check that ty runs in this project.")
