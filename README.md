@@ -363,6 +363,7 @@ Gemini by default; OpenAI and Anthropic are supported. Each agent role (code, te
 - [Good to know](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#good-to-know) and [installing with uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv)
 - [How to use the tools](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#how-to-use-the-tools-in-this-project) and [the free commands](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#the-free-commands-in-detail)
 - [What `--demo` looks like](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#what---demo-looks-like)
+- [Find a bug in an unfamiliar Python project](https://github.com/gal-a/qikly/blob/main/docs/UNFAMILIAR_PROJECT.md)
 - [Quick start on your own data](https://github.com/gal-a/qikly/blob/main/docs/QUICK_START_ON_YOUR_OWN_DATA.md) and [two kinds of test data](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#two-kinds-of-test-data-from-two-different-sources)
 - [Running](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#running) and [output](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#output)
 - [Use it in CI](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#use-it-in-ci), also on the [GitHub Marketplace](https://github.com/marketplace/actions/qikly-test-generation)
