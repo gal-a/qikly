@@ -105,3 +105,61 @@ def test_an_absolute_path_works_from_another_folder(draft, tmp_path, monkeypatch
     monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", str(path)])
     assert cli.main() == 0
     assert "No tests ran" in capsys.readouterr().out
+
+
+def test_case_hints_report_lines_without_draft_content(draft, monkeypatch, capsys):
+    path, run = draft
+    source = """\
+import pytest
+import shipping
+from shipping import checkout
+raise RuntimeError("private-source-literal")
+
+def test_private_checkout():
+    for value, expected in [("private-case", 0), ("another-case", 1)]:
+        assert shipping.checkout(value) == expected
+
+def test_private_checkout():
+    for value in ("private-case", "another-case"):
+        with pytest.raises(ValueError):
+            checkout(value)
+
+def test_transformed_inputs():
+    expected = 2
+    for value in [1, 2]:
+        argument = str(value)
+        result = checkout(text=argument)
+        assert len(result) == expected
+"""
+    path.write_text(source)
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert run() == 0
+    out, err = capsys.readouterr()
+    assert "No tests ran" in out
+    assert "line 6  shadowed-test-definition" in out
+    assert "line 7  looped-test-cases" in out
+    assert "line 11  looped-test-cases" in out
+    assert "line 17  looped-test-cases" in out
+    assert "private" not in out + err
+    assert not err
+    assert path.read_text() == source
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "    s = 0\n    for x in [1, 2]:\n        s = step(s, x)\n        assert s\n",
+        "    saved = step(0, 1)\n    for key in ['a', 'b']:\n        assert key in saved\n",
+        "    saved = step(0, 1)\n    for key in ['a', 'b']:\n        assert step(saved, key)\n",
+        "    for x in [1, 2]:\n        value = step(0, x)\n        assert x > 0\n",
+        "    for x in [1, 1]:\n        assert step(0, x)\n",
+        "    for x in [1]:\n        assert step(0, x)\n",
+        "    for x in [1, 2]:\n        assert fixture.advance(x)\n",
+    ],
+)
+def test_case_hints_skip_shared_state_and_result_inspection(draft, monkeypatch, capsys, body):
+    path, run = draft
+    path.write_text("from shipping import step\n\ndef test_steps(fixture):\n" + body)
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert run() == 0
+    assert "looped-test-cases" not in capsys.readouterr().out
