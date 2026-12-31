@@ -1182,6 +1182,25 @@ def _parse_args():
         "nothing of yours is modified beyond what your own tests do.",
     )
     parser.add_argument(
+        "--audit",
+        nargs="*",
+        default=None,
+        metavar="[PROJECT] [KEY=VALUE]",
+        help="Scan a Python project for security-relevant call sinks (code from "
+        "strings, object graphs from bytes, shell commands, URL fetches, "
+        "uncapped decompression, archive extraction, source read back after "
+        "import, evaluated type hints, untrusted regex patterns), emit a pytest "
+        "probe that exercises each hit with a hostile value, and report each "
+        "as confirmed, not confirmed or probe error. Optionally start with the "
+        "project folder (default: the current folder); other words are "
+        "sink=ID to keep one class, probes=auto|none, or json for a "
+        "machine-readable report. The exit code says whether the run worked "
+        "(0), a run failed (1) or the words were wrong (2), never what it "
+        "found. Probes run with your permissions in temporary folders; "
+        "bandit and semgrep findings are merged in when installed. Free, no "
+        "model call, and nothing of yours is modified.",
+    )
+    parser.add_argument(
         "--propose-fixtures",
         action="store_true",
         help="For each acceptance criterion, ask whether any row in your input "
@@ -4082,7 +4101,7 @@ def main() -> int | None:
 
     args = _parse_args()
     # Refuse mixed modes before dispatch. Some other modes can spend a model budget.
-    for mode in ("compare_checkouts", "bad_inputs", "find_candidates", "check_draft"):
+    for mode in ("compare_checkouts", "bad_inputs", "find_candidates", "check_draft", "audit"):
         if getattr(args, mode) is None:
             continue
         others = sorted(
@@ -4113,6 +4132,10 @@ def main() -> int | None:
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.agent_api.providers.router import validate_config
 
+    if args.audit is not None:
+        from qikly.audit import audit
+
+        return audit(args.audit, INVOKED_FROM)
     if args.check_draft is not None:
         from qikly.check_draft import check
 
