@@ -213,6 +213,36 @@ def _check_run(evidence, nodes, import_root, digest):
     return signature, None
 
 
+def compare_spec(words, cwd):
+    """Read one comparison. The checkout paths and Python path share the spec's base."""
+    from qikly.cli_spec import parse_spec
+
+    required = ("base", "patch", "module", "control", "trigger")
+    numbers = ("timeout", "repeats", "expected_line")
+    optional = ("import_root", "python", "plugins", "expected_exception") + numbers
+    usage = (
+        "Give key=value words or a YAML or JSON file, e.g. qikly --compare-checkouts compare.yaml.\n"
+        f"Required: {', '.join(required)}. Optional: {', '.join(optional)}.\n"
+        "Use exact pytest node IDs for control and trigger. Separate plugins with commas."
+    )
+    options, directory, _ = parse_spec(words, cwd, usage)
+    for key, value in options.items():
+        if key not in required + optional:
+            raise ValueError(f"Unknown key {key!r}.\n{usage}")
+        if key in numbers:
+            if type(value) is not int and not (isinstance(value, str) and value.isdecimal()):
+                raise ValueError(f"{key} must be a whole number")
+            options[key] = int(value)
+        elif not isinstance(value, str) or not value.strip() or "\0" in value:
+            raise ValueError(f"{key} must be nonempty text")
+    missing = [key for key in required if key not in options]
+    if missing:
+        raise ValueError("--compare-checkouts requires " + ", ".join(missing))
+    if "plugins" in options:
+        options["plugin"] = [name.strip() for name in options.pop("plugins").split(",")]
+    return compare(directory, **options)
+
+
 def compare(
     invoked_from,
     base,
@@ -230,18 +260,18 @@ def compare(
 ):
     """Run the comparison and return a local JSON-ready evidence record."""
     if not all(part.isidentifier() for part in module.split(".")):
-        raise ValueError("--compare-module must be a dotted Python module name")
+        raise ValueError("module must be a dotted Python module name")
     if (expected_exception is None) != (expected_line is None):
-        raise ValueError("give --compare-expected-exception and --compare-expected-line together")
+        raise ValueError("give expected_exception and expected_line together")
     if expected_line is not None and (expected_line < 1 or not expected_exception):
         raise ValueError("give a nonempty exception name and a positive test line")
     timeout = 60 if timeout is None else timeout
     if timeout < 1:
-        raise ValueError("--compare-timeout must be a positive number of seconds")
+        raise ValueError("timeout must be a positive number of seconds")
 
     repeats = 2 if repeats is None else repeats
     if repeats < 2:
-        raise ValueError("--compare-repeats must be at least 2")
+        raise ValueError("repeats must be at least 2")
     if python is None:
         python = sys.executable
     elif os.path.dirname(python):
@@ -250,10 +280,10 @@ def compare(
     else:
         python = shutil.which(python)
     if not python or not os.path.isfile(python) or not os.access(python, os.X_OK):
-        raise ValueError("--compare-python must name a Python executable")
+        raise ValueError("python must name a Python executable")
     plugins = plugin or []
     if any(not name or name.startswith(("-", "no:")) for name in plugins):
-        raise ValueError("give a plugin name with --compare-plugin")
+        raise ValueError("plugins must be comma-separated plugin names")
 
     nodes = []
     files = []
@@ -274,13 +304,11 @@ def compare(
         nodes.append(f"{path.as_posix()}::{case}")
         files.append(path)
     if files[0] != files[1] or nodes[0] == nodes[1]:
-        raise ValueError(
-            "--compare-control and --compare-trigger must name different cases in the same file"
-        )
+        raise ValueError("control and trigger must name different cases in the same file")
     test_file = files[0].as_posix()
     relative_root = Path(import_root or ".")
     if relative_root.anchor or ".." in relative_root.parts:
-        raise ValueError("--compare-import-root must be relative to both checkouts")
+        raise ValueError("import_root must be relative to both checkouts")
 
     expected = (
         None
@@ -308,7 +336,7 @@ def compare(
         checkouts = [(Path(invoked_from) / path).resolve() for path in (base, patch)]
         result.update(base=str(checkouts[0]), patch=str(checkouts[1]))
         if checkouts[0] == checkouts[1]:
-            raise ValueError("--compare-base and --compare-patch must be different checkouts")
+            raise ValueError("base and patch must be different checkouts")
         roots = [(checkout / relative_root).resolve() for checkout in checkouts]
         test_paths = [checkout / test_file for checkout in checkouts]
         for checkout, root, path in zip(checkouts, roots, test_paths):

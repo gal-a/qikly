@@ -922,10 +922,11 @@ def _parse_args():
 
         def __call__(self, parser, namespace, values, option_string=None):
             if any(
-                arg.startswith("--compare-ch") and "--compare-checkouts".startswith(arg)
+                arg.startswith("--compare-ch")
+                and "--compare-checkouts".startswith(arg.partition("=")[0])
                 for arg in sys.argv[1:]
             ):
-                parser.error("--version cannot be combined with --compare-checkouts")
+                parser.error("--compare-checkouts cannot be combined with --version")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1178,59 +1179,14 @@ def _parse_args():
         help="Check a generated pytest .py or .py.txt draft without running it. "
         "Include advisory type hints if ty is installed. No model calls.",
     )
-    comparison = parser.add_argument_group("--compare-checkouts options")
-    comparison.add_argument(
+    parser.add_argument(
         "--compare-checkouts",
-        action="store_true",
-        help="Compare a pytest control and trigger. Run code from both checkouts in temporary copies "
-        "with your permissions and a filtered environment. "
-        "Print JSON evidence for the comparison. No model calls.",
-    )
-    comparison.add_argument("--compare-base", metavar="DIR", help="Base checkout directory.")
-    comparison.add_argument("--compare-patch", metavar="DIR", help="Patched checkout directory.")
-    comparison.add_argument(
-        "--compare-module", help="Dotted name of the module the trigger should import."
-    )
-    comparison.add_argument(
-        "--compare-import-root",
-        metavar="DIR",
-        help="Import root within both checkouts (default: .).",
-    )
-    comparison.add_argument(
-        "--compare-control", metavar="NODEID", help="Exact pytest node ID for a passing case."
-    )
-    comparison.add_argument(
-        "--compare-trigger", metavar="NODEID", help="Exact pytest node ID for the regression case."
-    )
-    comparison.add_argument(
-        "--compare-expected-exception", help="Exception class name expected on the base."
-    )
-    comparison.add_argument(
-        "--compare-expected-line",
-        type=int,
-        help="Test file line expected with --compare-expected-exception.",
-    )
-    comparison.add_argument(
-        "--compare-timeout",
-        type=int,
-        metavar="SECONDS",
-        help="Time limit per pytest process (default: 60).",
-    )
-    comparison.add_argument(
-        "--compare-python", metavar="EXE", help="Python with pytest and project dependencies."
-    )
-    comparison.add_argument(
-        "-p",
-        "--compare-plugin",
-        action="append",
-        metavar="PLUGIN",
-        help="Load this pytest plugin explicitly. Repeat for additional plugins.",
-    )
-    comparison.add_argument(
-        "--compare-repeats",
-        type=int,
-        metavar="N",
-        help="Runs per checkout (minimum and default: 2).",
+        nargs="*",
+        metavar="KEY=VALUE | CONFIG",
+        help="Compare a pytest control and trigger. Give base=DIR patch=DIR module=NAME "
+        "control=NODEID trigger=NODEID or a YAML config file. Run with no arguments to list keys. "
+        "Runs trusted code from both checkouts in temporary copies with your permissions "
+        "and a filtered environment. Prints JSON evidence. No model calls.",
     )
     parser.add_argument(
         "--propose-unit-tests",
@@ -1347,7 +1303,6 @@ def _parse_args():
     parser.add_argument(
         "--repeats",
         type=int,
-        default=0,
         metavar="N",
         help="With --compare-prompts, run N of each arm before reporting. "
         "Each is a full run, so this costs minutes to hours apiece.",
@@ -1551,9 +1506,6 @@ def _parse_args():
         for a in parser._actions
         if a.option_strings and a.dest not in ("help", "version")
     }
-    # Kept for the guard in main: which flags were given, against their defaults.
-    args._comparison_options = {a.dest for a in comparison._group_actions}
-    args._parser = parser
     return args
 
 
@@ -4044,69 +3996,38 @@ def main() -> int | None:
     use_utf8()
 
     args = _parse_args()
-    if args.compare_checkouts:
-        from qikly.compare_checkouts import compare
+    # Refuse mixed modes before dispatch. Some other modes can spend a model budget.
+    for mode in ("compare_checkouts", "bad_inputs", "find_candidates"):
+        if getattr(args, mode) is None:
+            continue
+        others = sorted(
+            flag
+            for dest, (default, flag) in args._qikly_options.items()
+            if dest != mode and getattr(args, dest, default) != default
+        )
+        if others:
+            flag = args._qikly_options[mode][1]
+            print(
+                f"{flag} runs on its own and cannot be combined with {', '.join(others)}.",
+                file=sys.stderr,
+            )
+            return 2
+    if args.compare_checkouts is not None:
+        from qikly.compare_checkouts import compare_spec
 
-        if any(
-            dest not in args._comparison_options and getattr(args, dest, default) != default
-            for dest, (default, _) in args._qikly_options.items()
-        ):
-            args._parser.error("--compare-checkouts only takes comparison options")
-        options = {
-            name.removeprefix("compare_"): getattr(args, name)
-            for name in args._comparison_options
-            if name != "compare_checkouts"
-        }
-        missing = [
-            f"--compare-{key}"
-            for key in ("base", "patch", "module", "control", "trigger")
-            if not options[key]
-        ]
-        if missing:
-            args._parser.error("--compare-checkouts requires " + ", ".join(missing))
         try:
-            report = compare(INVOKED_FROM, **options)
+            report = compare_spec(args.compare_checkouts, INVOKED_FROM)
         except ValueError as error:
-            args._parser.error(str(error))
+            print(str(error), file=sys.stderr)
+            return 2
         print(json.dumps(report, indent=2))
         return {"candidate": 0, "signature_matched": 0, "both_pass": 3, "inconclusive": 1}[
             report["verdict"]
         ]
-    if any(
-        getattr(args, name) is not None for name in args._comparison_options - {"compare_checkouts"}
-    ):
-        args._parser.error("comparison options require --compare-checkouts")
 
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.agent_api.providers.router import validate_config
 
-    # --bad-inputs is its own mode, so any other option given with it is refused up front. Checked before
-    # everything else because a mode dispatched earlier (--trends, --init, --compare-prompts, ...) would
-    # otherwise run and --bad-inputs would be skipped without a word; some of those spend a model budget.
-    if args.bad_inputs is not None:
-        others = sorted(
-            flag
-            for dest, (default, flag) in args._qikly_options.items()
-            if dest != "bad_inputs" and getattr(args, dest, default) != default
-        )
-        if others:
-            print(
-                f"--bad-inputs runs on its own and cannot be combined with {', '.join(others)}.",
-                file=sys.stderr,
-            )
-            return 2
-    if args.find_candidates is not None:
-        others = sorted(
-            flag
-            for dest, (default, flag) in args._qikly_options.items()
-            if dest != "find_candidates" and getattr(args, dest, default) != default
-        )
-        if others:
-            print(
-                f"--find-candidates runs on its own and cannot be combined with {', '.join(others)}.",
-                file=sys.stderr,
-            )
-            return 2
     if args.check_draft is not None:
         from qikly.check_draft import check
 
@@ -4458,7 +4379,7 @@ def main() -> int | None:
     if args.trends:
         return _do_trends(args.tasks, args.by, args.json)
     if args.compare_prompts:
-        return _do_compare_prompts(args.compare_prompts, args.repeats)
+        return _do_compare_prompts(args.compare_prompts, args.repeats or 0)
     if args.pr_comment:
         return _do_pr_comment(args.tasks, args.artifacts_url)
     if args.html is not None and not args.explain:
