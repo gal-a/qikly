@@ -1143,6 +1143,21 @@ def _parse_args():
         "model call, and nothing of yours is modified.",
     )
     parser.add_argument(
+        "--find-candidates",
+        nargs="*",
+        default=None,
+        metavar="[PROJECT] [KEY=VALUE | CONFIG]",
+        help="One report from your project's own pytest run and from --bad-inputs, "
+        "with the candidates grouped by the kind of edit. Optionally start with "
+        "the project folder (default: the current folder); any other words are "
+        "the same key=value words or config file that --bad-inputs takes, with "
+        "relative paths read from the project folder, and without them only "
+        "pytest runs. Reports candidates, never bugs, and the "
+        "exit code says whether the run worked (0), a run failed (1) or the "
+        "words were wrong (2), never what it found. Free, no model call, and "
+        "nothing of yours is modified beyond what your own tests do.",
+    )
+    parser.add_argument(
         "--propose-fixtures",
         action="store_true",
         help="For each acceptance criterion, ask whether any row in your input "
@@ -2134,6 +2149,81 @@ def _do_bad_inputs(args: argparse.Namespace) -> int:
             status = 1
             continue
         print(bi.format_report(result))
+    return status
+
+
+def _do_find_candidates(args: argparse.Namespace) -> int:
+    """
+    `--find-candidates`: see finder.py. Your own pytest run, then --bad-inputs
+    on whatever check you describe, in one report. Exit 0 whenever the run
+    worked, whatever it found.
+    """
+    from qikly import bad_inputs as bi
+    from qikly import finder
+
+    base = os.path.abspath(INVOKED_FROM)
+    words = list(args.find_candidates)
+    root = base
+    if words and "=" not in words[0] and os.path.isdir(os.path.join(base, words[0])):
+        root = os.path.abspath(os.path.join(base, words.pop(0)))
+    runs = []
+    if words:
+        try:
+            runs = bi.parse_spec(words, root)
+        except bi.BadInputsError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+
+    stamp(project_root_matters=False)
+    print("qikly --find-candidates: %s" % root)
+    print()
+    status = 0
+    info = finder.run_pytest(root)
+    for line in finder.format_pytest(info, root):
+        print(line)
+    if not info["ran"]:
+        status = 1
+
+    for number, run in enumerate(runs, 1):
+        print()
+        if len(runs) > 1:
+            label = f": {run['name']}" if run["name"] else ""
+            print(f"=== run {number} of {len(runs)}{label} ===")
+        sys_path = list(dict.fromkeys([run["base"], root, base]))
+        try:
+            items = bi.starter_catalog()
+            if run["catalog"]:
+                items = items + bi.load_catalog(run["catalog"])
+            seeds = bi.read_seeds(run["seeds"])
+            result = bi.run_bad_inputs(
+                run["target"],
+                seeds,
+                items,
+                reject=run["reject"],
+                after=run["after"],
+                reference=run["reference"],
+                timeout=run["timeout"],
+                sys_path=sys_path,
+            )
+        except bi.BadInputsError as exc:
+            print(str(exc), file=sys.stderr)
+            status = 1
+            continue
+        groups = finder.group_candidates(result)
+        paths = (
+            finder.write_examples(
+                result,
+                groups,
+                result["out_dir"],
+                {"after": run["after"], "reject": run["reject"], "sys_path": sys_path},
+            )
+            if groups
+            else []
+        )
+        for line in finder.format_bad_inputs(result, groups, paths):
+            print(line)
+    print()
+    print(finder.NOTE)
     return status
 
 
@@ -3912,6 +4002,18 @@ def main() -> int | None:
                 file=sys.stderr,
             )
             return 2
+    if args.find_candidates is not None:
+        others = sorted(
+            flag
+            for dest, (default, flag) in args._qikly_options.items()
+            if dest != "find_candidates" and getattr(args, dest, default) != default
+        )
+        if others:
+            print(
+                f"--find-candidates runs on its own and cannot be combined with {', '.join(others)}.",
+                file=sys.stderr,
+            )
+            return 2
     if args.check_draft is not None:
         from qikly.check_draft import check
 
@@ -4288,6 +4390,8 @@ def main() -> int | None:
         return _do_install_skill(args.install_skill, args.force, args.dry_run)
     if args.bad_inputs is not None:
         return _do_bad_inputs(args)
+    if args.find_candidates is not None:
+        return _do_find_candidates(args)
     if args.score_suite or args.score_code or args.score_tests:
         return _do_score(args)
 

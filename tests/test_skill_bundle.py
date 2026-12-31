@@ -367,6 +367,8 @@ SKILL_BODY_HASHES = {
     "0.4.7": "ce0490b744e83fc45f91b50d5264c93a9909a2fef852d2ce30bb8e6be689d221",
     # 0.4.8 keeps independent pytest examples runnable on their own.
     "0.4.8": "0c79958d20d86ddf40da9fa43fc1a34f75d7248e55a54c94e8df138dc3ba57a6",
+    # 0.4.9 adds the --find-candidates row to the command table.
+    "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
 }
 
 

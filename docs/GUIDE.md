@@ -730,6 +730,34 @@ ran the command from and your `PYTHONPATH` on its import path, so what it import
 must be installed for that Python; packages installed with `pip install --user` are
 not visible to it. Relative paths in a config file are relative to the file.
 
+### One report: `--find-candidates`
+
+```bash
+qikly --find-candidates                       # your own pytest run only
+qikly --find-candidates . target=parser:parse seeds=samples/ reference=ref:check
+```
+
+It runs your project's own `pytest`, then `--bad-inputs` on the check you describe (the
+same key=value words or config file), and prints both in one report. The candidate rows
+are grouped by the kind of edit: what was done (insert, delete or replace), where in the
+input (start, end, inside) and what kind of characters it touched. A parser that ignores
+text after the closing brace shows that as one group, not one line per control character.
+Each group has an example input and a small script that runs your code and the reference
+on it, each in its own process, and prints what each did beside what the run recorded; the
+command to run it is printed. Each failing test has a command to run it alone when its id is
+safe to type in any shell, and all failing ids are saved to a rerun file for
+`python -m pytest @FILE` (pytest 8.2 or later). Collection errors do not stop the other tests
+from running. A leading `PROJECT` folder is where pytest runs and where relative paths in
+the words are read from. Without a `reference=` nothing is listed as a candidate, and the
+report shows what the target did (accepted, rejected, other error) so a target that raises
+an unexpected error looks different from one that rejects. Without any check words or config
+file it runs only pytest.
+
+It lists candidates, never bugs: a failing test may be out of date, and an accepted edited
+input may be accepted on purpose. The exit code says whether the run worked, never what it
+found: 0 when it ran, 1 when pytest or a check could not run (pytest stopping early counts), 2 when the words were wrong.
+No model call, and nothing of yours is changed beyond what your own tests do.
+
 ## The Skill, where it has been seen to load
 
 It loads, and is then used correctly, in **Claude Code, Gemini CLI, Codex and
