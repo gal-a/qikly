@@ -295,6 +295,29 @@ in this order:
 2. [What was measured, and the results withdrawn](docs/design_2_performance.md)
 3. [How it is built](docs/design_3_mechanism.md)
 
+### Keep the command line small
+
+qikly already has about 75 command-line flags, and each new one makes the
+tool harder to describe in a sentence. So before you add a flag or a top-level
+mode, check whether one of these fits instead:
+
+- **A key on an existing mode.** `--bad-inputs`, `--find-candidates` and
+  `--compare-checkouts` take `key=value` words or a YAML file, so a new option
+  there is a new key, not a new flag.
+- **A section or a field in an existing report**, or one more value of an
+  option that exists.
+- **A prototype outside the package** first, with a measured result, if the
+  idea is new.
+
+A new flag or mode is fine when none of those work. Say why in the pull request,
+and say what it does that a key or a report section could not. A flag that is
+not yet released can be renamed at no cost; once it ships, a change needs an
+alias. Maintainers decide this at review and may ask you to reshape the change.
+
+Prefer these properties for anything new: it needs no model call and no key if it
+can avoid it, it answers a question about how well tests check the code, and it
+reuses code that already exists.
+
 ### Send the pull request
 
 - One issue per pull request, and say which one it closes.
