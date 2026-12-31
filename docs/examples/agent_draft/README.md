@@ -20,6 +20,8 @@ Leave files alone and return the draft in your final answer.
 ```
 
 Choose one client. Replace the script and prompt paths with your own.
+The script looks up the client on `PATH`, including npm’s `.cmd` launchers on
+Windows. It sends the prompt over stdin so large inputs stay off the command line.
 This prints the final object as JSON to stdout and leaves client diagnostics on
 stderr. Capture stdout in a fresh location and advance only if the command
 succeeds.
@@ -35,8 +37,13 @@ python3 /path/to/agent_draft/deliver_draft.py qwen prompt.txt
 | --- | --- | --- |
 | [Codex](https://developers.openai.com/codex/noninteractive/) | `exec --output-schema` with the file path | The JSON on stdout in the default output mode |
 | [Claude Code](https://code.claude.com/docs/en/headless#get-structured-output) | `-p --output-format json --json-schema` with the schema text | `structured_output` in the successful result |
-| [Antigravity](https://antigravity.google/docs/cli/headless/#structured-output-with-a-schema) (`agy`) | `-p --output-format json --json-schema` with the schema text | `structured_output` in the `SUCCESS` envelope |
-| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/structured-output/#output-shape-per-format) | `-p --output-format json --json-schema` with the schema text | `structured_result` in the last event, a successful `result` |
+| [Antigravity](https://antigravity.google/docs/cli/headless/#structured-output-with-a-schema) (`agy`) | [Stream one prompt](https://antigravity.google/docs/cli/headless/#stream-prompts-from-stdin) with `--json-schema` and the file path | `result.structured_output` in the final successful event |
+| [Qwen Code](https://qwenlm.github.io/qwen-code-docs/en/users/features/structured-output/#output-shape-per-format) | `--output-format json --json-schema` with the schema text and [stdin](https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/#stdin-input) | `structured_result` in the last event, a successful `result` |
+
+By default, `claude -p` can run project hooks and connect to MCP servers.
+To skip discovery of these and `CLAUDE.md`, add [`--bare`](https://code.claude.com/docs/en/headless#start-faster-with-bare-mode)
+to the Claude command in the script. Settings and permissions still apply.
+Bare mode needs API or provider credentials and skips subscription login.
 
 The script stops on a failed client or a missing or malformed final result.
 Free-text fields such as `response` and `result` can include competing JSON

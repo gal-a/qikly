@@ -3,11 +3,19 @@
 import argparse
 import json
 from pathlib import Path
+import shutil
 import subprocess
 
 
 def final_object(client, stdout):
-    reply = json.loads(stdout)
+    if client == "agy":
+        lines = stdout.rstrip().splitlines()
+        event = json.loads(lines[-1]) if lines else None
+        if not isinstance(event, dict) or event.get("event") != "result":
+            raise ValueError("expected a final Antigravity result")
+        reply = event.get("result")
+    else:
+        reply = json.loads(stdout)
     if client == "qwen":
         if not isinstance(reply, list) or not reply:
             raise ValueError("expected a Qwen JSON event array")
@@ -46,25 +54,40 @@ def main():
     try:
         schema = Path(__file__).with_name("schema.json").resolve()
         prompt = args.prompt_file.read_text(encoding="utf-8")
+        # Resolve npm's .cmd shims on Windows and keep large prompts off the command line.
+        executable = shutil.which(args.client)
+        if not executable:
+            raise FileNotFoundError("client not found on PATH")
+        command = [executable]
         if args.client == "codex":
-            command = ["codex", "exec", "--output-schema", str(schema), "-"]
-            stdin = prompt
+            command.extend(["exec", "--output-schema", str(schema), "-"])
+        elif args.client == "agy":
+            command.extend(
+                [
+                    "--input-format",
+                    "stream-json",
+                    "--output-format",
+                    "stream-json",
+                    "--json-schema",
+                    str(schema),
+                ]
+            )
+            prompt = json.dumps({"event": "user", "message": {"content": prompt}}) + "\n"
         else:
-            schema_text = schema.read_text(encoding="utf-8").strip()
-            command = [
-                args.client,
-                "--output-format",
-                "json",
-                "--json-schema",
-                schema_text,
-                "-p",
-                prompt,
-            ]
-            stdin = ""
+            if args.client == "claude":
+                command.append("-p")
+            command.extend(
+                [
+                    "--output-format",
+                    "json",
+                    "--json-schema",
+                    schema.read_text(encoding="utf-8").strip(),
+                ]
+            )
         completed = subprocess.run(
-            command, input=stdin, encoding="utf-8", stdout=subprocess.PIPE, check=True
+            command, input=prompt.encode("utf-8"), stdout=subprocess.PIPE, check=True
         )
-        draft = final_object(args.client, completed.stdout)
+        draft = final_object(args.client, completed.stdout.decode("utf-8"))
     except subprocess.CalledProcessError as error:
         parser.exit(1, f"{args.client} exited with status {error.returncode}\n")
     except (OSError, ValueError) as error:
