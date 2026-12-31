@@ -1,5 +1,7 @@
 # The full guide
 
+[Explore a project, report an issue, author a fix or review a PR without a model](LOCAL_WORKFLOWS.md).
+
 Everything that used to sit in the middle of the README, unchanged: the commands in
 detail, the data, running, output, configuration, CI and the feature list. The
 [README](https://github.com/gal-a/qikly) keeps the short version of each part and links here.
