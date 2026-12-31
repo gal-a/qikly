@@ -141,12 +141,16 @@ To check only the faults in your file, run
 qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl --max-missed extra=0 --json
 ```
 
-Every nonblank line must plant a fault in a file the tests ran. For each
-fault, pytest stops at the first failure or error. The check requires a
-test that passed on the untouched code to raise an exception or fail an
-assertion during its call. A setup or teardown error anywhere in that run
-disqualifies the fault, even if a test also failed. A timeout, import failure,
-strict XPASS or missing evidence also leaves the fault unconfirmed.
+Every nonblank line must plant a fault in a file the tests ran. To confirm
+a fault, a test that passed on the untouched code must fail during its call.
+Any setup or teardown error observed in that run disqualifies the fault.
+A timeout, import failure, strict XPASS or missing evidence also leaves it
+unconfirmed.
+
+**Test order matters.** For each fault, pytest stops at the first failure
+or error (`-x`). If a fixture fails first, the fault stays unconfirmed. If a
+test assertion fails first, it can confirm the same fault before pytest
+reaches the broken fixture in a later test.
 
 A missing or empty file, a refused line (including one outside
 `--changed-since`) or a failing baseline fails the check. Use the

@@ -105,7 +105,8 @@ Use [`--max-missed extra=0`](EXISTING_CODE_AND_HELPERS.md#require-every-supplied
 to score only the faults in `--extra-faults FILE` and require a confirmed test
 failure for each one. Use `--max-missed N,extra=0` to check both limits.
 Either form fails on an empty diff. With a numeric limit, `--score-mutants 0`
-keeps the automatic built-in sample.
+keeps the automatic built-in sample. Test order can affect confirmation
+because pytest stops at the first failure or error (`-x`) for each fault.
 
 On GitHub a failed check does not block a merge by itself. To block one, require
 the `score` check in your branch rules, and delete the `paths` filter from the
