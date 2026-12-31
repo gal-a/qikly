@@ -927,6 +927,8 @@ def _parse_args():
                 for arg in sys.argv[1:]
             ):
                 parser.error("--compare-checkouts cannot be combined with --version")
+            if any(arg.startswith(("--check-co", "--expect-c")) for arg in sys.argv[1:]):
+                parser.error("--version cannot be combined with collection options")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1178,6 +1180,19 @@ def _parse_args():
         metavar="FILE",
         help="Check a generated pytest .py or .py.txt draft without running it. "
         "Include advisory type hints if ty is installed. No model calls.",
+    )
+    parser.add_argument(
+        "--check-collection",
+        action="append",
+        metavar="FILE",
+        help="Compare pytest collection of one reviewed .py file with --expect-case IDs. "
+        "Imports the file and runs project hooks with your permissions. Prints JSON. No model calls.",
+    )
+    parser.add_argument(
+        "--expect-case",
+        action="append",
+        metavar="ID",
+        help="Repeat for each exact pytest ID after file::, e.g. 'TestCart::test_total[free]'.",
     )
     parser.add_argument(
         "--compare-checkouts",
@@ -4012,6 +4027,24 @@ def main() -> int | None:
                 file=sys.stderr,
             )
             return 2
+    if args.check_collection or args.expect_case:
+        from qikly.check_collection import check
+
+        if (
+            len(args.check_collection or []) != 1
+            or not args.expect_case
+            or any(
+                dest not in ("check_collection", "expect_case")
+                and getattr(args, dest, default) != default
+                for dest, (default, _) in args._qikly_options.items()
+            )
+        ):
+            print(
+                "Use --check-collection FILE with one or more --expect-case ID only.",
+                file=sys.stderr,
+            )
+            return 2
+        return check(args.check_collection[0], args.expect_case, INVOKED_FROM)
     if args.compare_checkouts is not None:
         from qikly.compare_checkouts import compare_spec
 

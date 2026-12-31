@@ -304,6 +304,32 @@ generated tests, without running it. When `ty` is installed it adds advisory typ
 a separate run; the type hints are advisory. It makes no model call. A draft that passes this check
 has still not been run: run the tests before you rely on them.
 
+## Check which cases pytest collects
+
+After reviewing the file, run this from the project in its test environment. Give
+each intended case once, in any order. Use the exact part of the pytest node ID
+after `file.py::`, including any class and parameter IDs. Quote the brackets so
+the shell leaves them alone.
+
+```bash
+qikly --check-collection tests/test_pricing.py \
+  --expect-case 'TestCart::test_total[free]' \
+  --expect-case 'TestCart::test_total[paid]'
+```
+
+For two prices and two payment fixtures, expect all four combinations. The JSON
+lists `collected`, `missing`, `extra` and `duplicates`. Pytest can add suffixes to
+repeated parameter labels, so compare the final IDs. Exit 0 means the cases
+match exactly. Exit 1 means a mismatch or an `error` such as a failed import or
+a 30-second timeout. Exit 2 means invalid arguments, including repeated expectations.
+
+Only use this on trusted code. Qikly runs pytest with `--collect-only` in a child
+process using Qikly's Python. Imports, plugins, `conftest.py` and collection hooks
+run with your environment and permissions and can have side effects. Qikly ignores
+`PYTEST_ADDOPTS` and configuration `addopts` so saved filters cannot hide cases.
+Project discovery rules and hooks still apply. Collection can include skipped
+tests. Run the tests separately to check their outcomes. Qikly makes no model call.
+
 ## What `--demo` looks like
 
 The first row of [Other ways in](https://github.com/gal-a/qikly#other-ways-in), in full. It needs a
