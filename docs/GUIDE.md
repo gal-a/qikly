@@ -720,13 +720,19 @@ are grouped by the kind of edit: what was done (insert, delete or replace), wher
 input (start, end, inside) and what kind of characters it touched. A parser that ignores
 text after the closing brace shows that as one group, not one line per control character.
 Each group has an example input and a small script that runs your code and the reference
-on it, printed as a command, and each failing test has a command to run it alone. A
-leading `PROJECT` folder is where pytest runs and where relative paths in the words are
-read from. Without a `reference=` nothing is listed as a candidate.
+on it, each in its own process, and prints what each did beside what the run recorded; the
+command to run it is printed. Each failing test has a command to run it alone when its id is
+safe to type in any shell, and all failing ids are saved to a rerun file for
+`python -m pytest @FILE` (pytest 8.2 or later). Collection errors do not stop the other tests
+from running. A leading `PROJECT` folder is where pytest runs and where relative paths in
+the words are read from. Without a `reference=` nothing is listed as a candidate, and the
+report shows what the target did (accepted, rejected, other error) so a target that raises
+an unexpected error looks different from one that rejects. Without any check words or config
+file it runs only pytest.
 
 It lists candidates, never bugs: a failing test may be out of date, and an accepted edited
 input may be accepted on purpose. The exit code says whether the run worked, never what it
-found: 0 when it ran, 1 when pytest or a check could not run, 2 when the words were wrong.
+found: 0 when it ran, 1 when pytest or a check could not run (pytest stopping early counts), 2 when the words were wrong.
 No model call, and nothing of yours is changed beyond what your own tests do.
 
 ## The Skill, where it has been seen to load

@@ -213,7 +213,8 @@ def test_the_repro_script_runs_both_checks_on_the_exact_example_in_any_path(tmp_
     assert done.returncode == 0, done.stderr
     assert "your code:  accepted" in done.stdout
     assert "reference:  rejected (ValueError: always)" in done.stdout
-    assert finder._command(scripts[0]) == 'python "%s"' % scripts[0]
+    assert finder._command(scripts[0]).startswith("python ")
+    assert scripts[0] in finder._command(scripts[0]).replace('"', "")
 
 
 # --------------------------------------------------------------------------
@@ -425,3 +426,149 @@ def test_wrong_words_exit_two_and_it_cannot_be_combined(tmp_path, monkeypatch, c
     assert status == 2
     status, out = _run(monkeypatch, capsys, "--find-candidates", "--score", "x.py")
     assert status == 2 and "cannot be combined with" in out.err
+
+
+# --------------------------------------------------------------------------
+# Review findings: what pytest did, which ids, quoting, replay, no reference
+# --------------------------------------------------------------------------
+
+
+def test_pytest_that_stops_early_is_a_run_that_did_not_work(tmp_path):
+    root = _project(tmp_path, "import pytest\n\ndef test_a():\n    pytest.exit('stop')\n")
+    info = finder.run_pytest(root, timeout=120)
+    assert not info["ran"] and "interrupted" in info["reason"]
+    sub = tmp_path / "internal"
+    sub.mkdir()
+    _write(
+        sub / "conftest.py",
+        "def pytest_collection_modifyitems(items):\n    raise RuntimeError('x')\n",
+    )
+    _write(sub / "test_x.py", "def test_x():\n    pass\n")
+    info = finder.run_pytest(str(sub), timeout=120)
+    assert not info["ran"] and "internal error" in info["reason"]
+
+
+def test_the_cache_fixture_works_and_the_project_gets_no_cache_folder(tmp_path):
+    root = _project(
+        tmp_path,
+        "def test_cache(cache):\n    cache.set('a/b', 3)\n    assert cache.get('a/b', 0) == 3\n",
+    )
+    info = finder.run_pytest(root, timeout=120)
+    assert info["ran"] and info["counts"]["failures"] == 0 and info["counts"]["errors"] == 0
+    assert not (tmp_path / ".pytest_cache").exists()
+
+
+def test_ids_come_from_pytest_not_from_text_a_test_printed(tmp_path):
+    root = _project(
+        tmp_path,
+        """
+        import pytest
+
+        def test_noisy():
+            print("FAILED not_a_test.py::test_dummy - assert 0")
+            assert False
+
+        @pytest.mark.parametrize("value", ["x - y"])
+        def test_p(value):
+            assert False
+        """,
+    )
+    info = finder.run_pytest(root, timeout=120)
+    assert sorted(f["id"] for f in info["failures"]) == [
+        "test_it.py::test_noisy",
+        "test_it.py::test_p[x - y]",
+    ]
+
+
+def test_an_id_a_shell_would_change_is_not_printed_as_a_command_but_reruns_from_a_file(tmp_path):
+    root = _project(
+        tmp_path,
+        """
+        import pytest
+
+        @pytest.mark.parametrize("value", ['a"b', "c$HOME", "plain"])
+        def test_q(value):
+            assert value == "plain"
+        """,
+    )
+    info = finder.run_pytest(root, timeout=120)
+    text = "\n".join(finder.format_pytest(info, root))
+    assert "use the rerun file" in text
+    assert 'python -m pytest "test_it.py::test_q[plain]"' not in text  # it passes
+    import subprocess
+
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "@" + info["rerun_file"]],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    assert "2 failed" in done.stdout and "passed" not in done.stdout
+
+
+def test_the_replay_loads_each_side_in_its_own_process(tmp_path):
+    for name in ("ours", "theirs"):
+        folder = tmp_path / name
+        folder.mkdir()
+        _write(folder / "helper.py", "def run(text):\n    return %r\n" % name)
+        _write(
+            folder / "api.py",
+            "from helper import run\n\ndef parse(text):\n    if run(text) == 'theirs':\n"
+            "        raise ValueError('no')\n",
+        )
+    variants = [{"seed": 0, "text": "x", "entries": [0]}]
+    result = _result(variants, ["accepted"], ["rejected"])
+    result["target"] = str(tmp_path / "ours" / "api.py") + ":parse"
+    result["reference"] = str(tmp_path / "theirs" / "api.py") + ":parse"
+    groups = finder.group_candidates(result)
+    scripts = finder.write_examples(
+        result,
+        groups,
+        str(tmp_path / "out"),
+        {"after": None, "reject": ["ValueError"], "sys_path": []},
+    )
+    import subprocess
+
+    done = subprocess.run(
+        [sys.executable, "-I", scripts[0]], capture_output=True, text=True, encoding="utf-8"
+    )
+    assert done.returncode == 0, done.stderr
+    assert "your code:  accepted (recorded in the run: accepted)" in done.stdout
+    assert (
+        "reference:  rejected" in done.stdout and "(recorded in the run: rejected)" in done.stdout
+    )
+
+
+def test_without_a_reference_a_broken_target_looks_different_and_the_path_is_shown():
+    variants = [{"seed": 0, "text": SEED + "\x00", "entries": [0]}] * 3
+    quiet = _result(variants, ["rejected"] * 3, None)
+    broken = _result(variants, ["other_error"] * 3, None)
+    a = "\n".join(finder.format_bad_inputs(quiet, [], []))
+    b = "\n".join(finder.format_bad_inputs(broken, [], []))
+    assert "rejected 3" in a and "other error 3" in b and a != b
+    assert "results.jsonl" in a and "results.jsonl" in b
+    # and with a reference but no candidates, the path is still there
+    c = "\n".join(
+        finder.format_bad_inputs(_result(variants, ["rejected"] * 3, ["rejected"] * 3), [], [])
+    )
+    assert "none" in c and "results.jsonl" in c
+
+
+def test_a_script_path_with_spaces_is_quoted_for_the_shell_in_use():
+    cmd = finder._command("C:\\a b\\it's\\x.py" if os.name == "nt" else "/tmp/a b/it's/x.py")
+    assert cmd.startswith("python ") and "a b" in cmd
+    if os.name == "nt":
+        assert cmd.endswith('x.py"')
+    else:
+        import shlex
+
+        assert shlex.split(cmd)[1] == "/tmp/a b/it's/x.py"
+
+
+def test_a_stopped_pytest_exits_one_and_names_the_reason(tmp_path, monkeypatch, capsys):
+    _write(tmp_path / "test_it.py", "import pytest\n\ndef test_a():\n    pytest.exit('stop')\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    status, out = _run(monkeypatch, capsys, "--find-candidates")
+    assert status == 1 and "pytest did not run: pytest stopped early" in out.out

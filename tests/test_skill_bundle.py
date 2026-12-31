@@ -366,7 +366,7 @@ SKILL_BODY_HASHES = {
     # 0.4.7 checks a submitted regression test on both versions of a bug fix.
     "0.4.7": "ce0490b744e83fc45f91b50d5264c93a9909a2fef852d2ce30bb8e6be689d221",
     # 0.4.8 adds the --find-candidates row to the command table.
-    "0.4.8": "e8e9e935709faba0ce97e0d3861dc3138caae59f53feef53be711372678f5940",
+    "0.4.8": "81393eb1819ad971ebca3108ad3c83e4e6da65859eaf2db9c9a85f2baec3bd71",
 }
 
 

@@ -14,18 +14,20 @@ line per control character; here those are one line. The groups say what was
 edited, not why the code accepted it, so a reader still decides the cause.
 """
 
+import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
+from datetime import datetime
 
 DEFAULT_PYTEST_TIMEOUT = 900
 MAX_FAILURES_SHOWN = 20
 EXAMPLE_RADIUS = 30
-FAILED_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - (.*))?$")
 
 
 def _char_class(ch):
@@ -184,18 +186,16 @@ def _show_edit(seed, edited, radius=EXAMPLE_RADIUS):
 
 REPRO_TEMPLATE = """\
 # Written by qikly --find-candidates. Calls your code and the reference on one
-# edited input and prints what each does. Nothing here changes your files.
+# edited input, each in a fresh process like the --bad-inputs run, and prints what
+# each does beside what that run recorded. Nothing here changes your files.
 import importlib
 import importlib.util
 import os
+import subprocess
 import sys
 
 SPEC = %(spec)r
 HERE = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(HERE, %(example)r), "rb") as handle:
-    TEXT = handle.read().decode("utf-8", errors="surrogatepass")
-for entry in reversed(SPEC["sys_path"]):
-    sys.path.insert(0, entry)
 
 
 def load(target):
@@ -218,33 +218,53 @@ def load(target):
     return obj
 
 
-def run(target, after=None):
+def run(side):
+    with open(os.path.join(HERE, %(example)r), "rb") as handle:
+        text = handle.read().decode("utf-8", errors="surrogatepass")
+    for entry in reversed(SPEC["sys_path"]):
+        sys.path.insert(0, entry)
     try:
-        result = load(target)(TEXT)
+        result = load(SPEC[side])(text)
+        after = SPEC["after"] if side == "target" else None
         if after:
             result = getattr(result, after[1:])() if after.startswith(".") else load(after)(result)
     except BaseException as exc:
         names = {cls.__name__ for cls in type(exc).__mro__}
-        if names & set(SPEC["reject"]):
-            return "rejected (%%s: %%s)" %% (type(exc).__name__, str(exc)[:80])
-        return "other error (%%s: %%s)" %% (type(exc).__name__, str(exc)[:80])
+        shown = "(%%s: %%s)" %% (type(exc).__name__, str(exc)[:80])
+        return ("rejected " if names & set(SPEC["reject"]) else "other error ") + shown
     return "accepted"
 
 
-print("your code: ", run(SPEC["target"], SPEC["after"]))
-if SPEC["reference"]:
-    print("reference: ", run(SPEC["reference"]))
+if len(sys.argv) > 1:
+    print(run(sys.argv[1]))
+else:
+    env = dict(os.environ, PYTHONIOENCODING="utf-8")
+    for side, label in (("target", "your code:"), ("reference", "reference:")):
+        if side == "reference" and not SPEC["reference"]:
+            continue
+        done = subprocess.run(
+            [sys.executable, os.path.abspath(__file__), side],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            env=env,
+        )
+        lines = done.stdout.strip().splitlines() or done.stderr.strip().splitlines()[-1:]
+        shown = lines[-1] if lines else "no output"
+        print(label.ljust(11), shown, "(recorded in the run: " + SPEC["recorded"][side] + ")")
 """
 
 
 def write_examples(result, groups, out_dir, spec):
     """
     Save each group's example input and a small script that calls your code
-    and the reference on it. Returns the script paths. `spec` carries what the
-    script needs: after, reject and sys_path.
+    and the reference on it, each in a fresh process. Returns the script paths.
+    `spec` carries what the script needs: after, reject and sys_path.
     """
     folder = os.path.join(out_dir, "finder")
     os.makedirs(folder, exist_ok=True)
+    t, r = result["target_status"], result["reference_status"]
     paths = []
     for n, g in enumerate(groups, 1):
         example = "group_%d_example.txt" % n
@@ -259,6 +279,10 @@ def write_examples(result, groups, out_dir, spec):
             "after": spec.get("after"),
             "reject": list(spec.get("reject") or ["ValueError"]),
             "sys_path": [os.path.abspath(p) for p in spec.get("sys_path") or []],
+            "recorded": {
+                "target": t[g["example"]].replace("_", " "),
+                "reference": r[g["example"]].replace("_", " ") if r else "none",
+            },
         }
         with open(script, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(REPRO_TEMPLATE % {"spec": body, "example": example})
@@ -266,67 +290,86 @@ def write_examples(result, groups, out_dir, spec):
     return paths
 
 
+def _quote(text):
+    """One argument, quoted for the shell family qikly is running in."""
+    if os.name == "nt":
+        return subprocess.list2cmdline([text])
+    return shlex.quote(text)
+
+
 def _command(script):
-    return 'python "%s"' % script
+    return "python " + _quote(script)
+
+
+def _status_line(statuses):
+    counts = {}
+    for s in statuses:
+        counts[s] = counts.get(s, 0) + 1
+    return "accepted %d | rejected %d | other error %d | crashed %d | timeout %d | not run %d" % (
+        counts.get("accepted", 0),
+        counts.get("rejected", 0),
+        counts.get("other_error", 0),
+        counts.get("crashed", 0),
+        counts.get("timeout", 0),
+        counts.get("not_run", 0),
+    )
 
 
 def format_bad_inputs(result, groups, scripts):
     t, r = result["target_status"], result["reference_status"]
     out = []
     out.append("--bad-inputs: %s on %d seed(s)" % (result["target"], result["seeds"]))
+    out.append("  target: " + _status_line(t))
     if result["aborted"]:
         out.append("  Stopped early: too many hangs or crashes. Later inputs were not run.")
     if r is None:
-        accepted = sum(1 for s in t if s == "accepted")
         out.append(
-            "  No reference was given, so nothing is listed as a candidate "
-            "(the target accepted %d of %d edited inputs). Add reference=MODULE:FUNCTION, "
-            "a trusted check that must reject bad input." % (accepted, len(t))
+            "  No reference was given, so nothing is listed as a candidate. Add "
+            "reference=MODULE:FUNCTION, a trusted check that must reject bad input. "
+            "Read the counts above: a target that raises an unexpected error is not the "
+            "same as one that rejects."
         )
-        return out
-    rc = {}
-    for s in r:
-        rc[s] = rc.get(s, 0) + 1
-    unclean = sum(rc.get(k, 0) for k in ("other_error", "crashed", "timeout", "not_run"))
-    if unclean * 2 > len(r):
-        out.append(
-            "  WARNING: the reference did not run cleanly on most inputs, so the list below says "
-            "little. Check the reference name and signature, and that a reference which raises "
-            "its own exception class has that name in reject=."
-        )
-    elif not rc.get("rejected"):
-        out.append(
-            "  Note: the reference rejected nothing. If it should reject some of these inputs, "
-            "check that it raises the exception named in reject=."
-        )
-    rows = sum(len(g["rows"]) for g in groups)
-    distinct = len({result["variants"][k]["text"] for g in groups for k in g["rows"]})
-    complete = ("accepted", "rejected")
-    incomplete = sum(a not in complete or b not in complete for a, b in zip(t, r, strict=True))
-    out.append(
-        "  candidate rows %d | distinct candidate inputs %d | groups %d"
-        " | incomplete comparisons %d of %d" % (rows, distinct, len(groups), incomplete, len(t))
-    )
-    if not groups:
-        out.append("  none")
-        return out
-    for n, g in enumerate(groups, 1):
-        out.append(
-            "  %d. %s: %d candidate rows, %d seed(s), %d edit families"
-            % (n, describe_group(g["key"]), len(g["rows"]), g["seeds"], len(g["families"]))
-        )
-        v = result["variants"][g["example"]]
-        out.append("     example: %s" % _show_edit(result["seed_texts"][v["seed"]], v["text"]))
-        out.append(
-            "     families: %s" % ", ".join(g["families"][:3])
-            + (" ..." if len(g["families"]) > 3 else "")
-        )
-        if g["reject_families"]:
+    else:
+        out.append("  reference: " + _status_line(r))
+        unclean = sum(1 for s in r if s in ("other_error", "crashed", "timeout", "not_run"))
+        if unclean * 2 > len(r):
             out.append(
-                "     the catalog says %d of these %d families should be rejected"
-                % (g["reject_families"], len(g["families"]))
+                "  WARNING: the reference did not run cleanly on most inputs, so the list below "
+                "says little. Check the reference name and signature, and that a reference which "
+                "raises its own exception class has that name in reject=."
             )
-        out.append("     run both on the example: %s" % _command(scripts[n - 1]))
+        elif "rejected" not in r:
+            out.append(
+                "  Note: the reference rejected nothing. If it should reject some of these "
+                "inputs, check that it raises the exception named in reject=."
+            )
+        rows = sum(len(g["rows"]) for g in groups)
+        distinct = len({result["variants"][k]["text"] for g in groups for k in g["rows"]})
+        complete = ("accepted", "rejected")
+        incomplete = sum(a not in complete or b not in complete for a, b in zip(t, r, strict=True))
+        out.append(
+            "  candidate rows %d | distinct candidate inputs %d | groups %d"
+            " | incomplete comparisons %d of %d" % (rows, distinct, len(groups), incomplete, len(t))
+        )
+        if not groups:
+            out.append("  none")
+        for n, g in enumerate(groups, 1):
+            out.append(
+                "  %d. %s: %d candidate rows, %d seed(s), %d edit families"
+                % (n, describe_group(g["key"]), len(g["rows"]), g["seeds"], len(g["families"]))
+            )
+            v = result["variants"][g["example"]]
+            out.append("     example: %s" % _show_edit(result["seed_texts"][v["seed"]], v["text"]))
+            out.append(
+                "     families: %s" % ", ".join(g["families"][:3])
+                + (" ..." if len(g["families"]) > 3 else "")
+            )
+            if g["reject_families"]:
+                out.append(
+                    "     the catalog says %d of these %d families should be rejected"
+                    % (g["reject_families"], len(g["families"]))
+                )
+            out.append("     run both on the example: %s" % _command(scripts[n - 1]))
     out.append("  Every edited input and its result: %s" % result["results_path"])
     return out
 
@@ -335,31 +378,60 @@ def format_bad_inputs(result, groups, scripts):
 # pytest
 # --------------------------------------------------------------------------
 
+SAFE_ID = re.compile(r"^[\w./:\[\]=,+ -]+$")
+RERUN_FROM_FILE = (8, 2)
+
+
+def _version(text):
+    try:
+        return tuple(int(x) for x in text.split(".")[:2])
+    except (ValueError, AttributeError):
+        return None
+
 
 def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
     """
     Run the project's own tests once with the current interpreter and read the
-    summary. Nothing is changed in the project beyond what its tests do: no
-    cache directory and no bytecode files are written by qikly's run.
+    result. Nothing is changed in the project beyond what its tests do: the
+    cache goes to a temporary folder and no bytecode files are written.
+
+    The exact node id of every failure comes from a small plugin loaded from
+    outside the project, not from text the tests may have printed. pytest
+    stopping early (exit code 2, 3 or 4) is a run that did not work, not a
+    clean run with no failures.
 
     Returns a dict: ran (False when pytest could not run at all), reason,
-    counts, failures (a list of {id, message, collection}), collection_errors.
+    counts, failures (a list of {id, kind, collection, message}), unlisted,
+    rerun_file and pytest (its version as a tuple).
     """
     python = python or sys.executable
     folder = tempfile.mkdtemp(prefix="qikly-finder-")
     try:
         xml_path = os.path.join(folder, "pytest.xml")
+        shutil.copyfile(
+            os.path.join(os.path.dirname(__file__), "_pytest_finder.py"),
+            os.path.join(folder, "_qikly_finder.py"),
+        )
         command = [
             python,
             "-m",
             "pytest",
             "-q",
-            "-rfE",
+            "--continue-on-collection-errors",
             "-p",
-            "no:cacheprovider",
+            "_qikly_finder",
+            "-o",
+            "cache_dir=" + os.path.join(folder, "cache"),
+            "-o",
+            "junit_family=xunit1",
             "--junitxml=" + xml_path,
         ]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
+        env = dict(
+            os.environ,
+            PYTHONDONTWRITEBYTECODE="1",
+            PYTHONIOENCODING="utf-8",
+            PYTHONPATH=os.pathsep.join(p for p in (folder, os.environ.get("PYTHONPATH")) if p),
+        )
         try:
             done = subprocess.run(
                 command,
@@ -377,6 +449,16 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
             return {"ran": False, "reason": "pytest could not start: %s" % exc}
         if done.returncode == 5:
             return {"ran": True, "counts": {}, "failures": [], "no_tests": True}
+        if done.returncode not in (0, 1):
+            meaning = {2: "interrupted", 3: "internal error", 4: "usage error"}.get(
+                done.returncode, "unexpected exit"
+            )
+            tail = (done.stderr or done.stdout or "").strip().splitlines()[-3:]
+            return {
+                "ran": False,
+                "reason": "pytest stopped early (exit code %d, %s): %s"
+                % (done.returncode, meaning, " | ".join(tail)),
+            }
         if not os.path.isfile(xml_path):
             tail = (done.stderr or done.stdout or "").strip().splitlines()[-3:]
             return {
@@ -389,33 +471,41 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
         except ET.ParseError as exc:
             return {"ran": False, "reason": "pytest's result file could not be read: %s" % exc}
         counts = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
-        names = []
         for suite in tree.getroot().iter("testsuite"):
             for key in counts:
                 counts[key] += int(suite.get(key) or 0)
-            for case in suite.iter("testcase"):
-                if case.find("failure") is not None or case.find("error") is not None:
-                    names.append(case.get("name") or "")
-        failures = []
-        for line in (done.stdout or "").splitlines():
-            m = FAILED_LINE.match(line.strip())
-            if m:
-                nodeid = m.group(2)
-                failures.append(
-                    {
-                        "id": nodeid,
-                        "message": (m.group(3) or "")[:160],
-                        "collection": "::" not in nodeid,
-                        "kind": m.group(1),
-                    }
-                )
-        if not failures and names:
-            # The project's own options hid the summary lines: fall back to the names.
-            failures = [
-                {"id": n, "message": "", "collection": False, "by_name": True} for n in names
-            ]
+        failures, version = [], None
+        try:
+            with open(os.path.join(folder, "_qikly_finder.jsonl"), encoding="utf-8") as handle:
+                for line in handle:
+                    row = json.loads(line)
+                    if "pytest" in row:
+                        version = _version(row["pytest"])
+                    else:
+                        failures.append(row)
+        except (OSError, ValueError):
+            pass
         unlisted = max(0, counts["failures"] + counts["errors"] - len(failures))
-        return {"ran": True, "counts": counts, "failures": failures, "unlisted": unlisted}
+        rerun_file = None
+        if failures:
+            parent = os.path.join(tempfile.gettempdir(), "qikly-finder")
+            os.makedirs(parent, exist_ok=True)
+            keep = tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=parent)
+            rerun_file = os.path.join(keep, "rerun.txt")
+            seen = []
+            for f in failures:
+                if f["id"] not in seen:
+                    seen.append(f["id"])
+            with open(rerun_file, "w", encoding="utf-8", newline="\n") as handle:
+                handle.write("\n".join(seen) + "\n")
+        return {
+            "ran": True,
+            "counts": counts,
+            "failures": failures,
+            "unlisted": unlisted,
+            "rerun_file": rerun_file,
+            "pytest": version,
+        }
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -444,18 +534,29 @@ def format_pytest(info, root):
         out.append("  %s %s" % (label, f["id"]))
         if f["message"]:
             out.append("     %s" % f["message"])
-        if f.get("by_name"):
-            out.append('     reproduce: python -m pytest -k "%s"' % f["id"].split("[")[0])
-        else:
+        if SAFE_ID.match(f["id"]):
             out.append('     reproduce: python -m pytest "%s"' % f["id"])
+        else:
+            out.append("     reproduce: its id has characters a shell changes; use the rerun file")
     if shown:
         out.append(
             "  (run the commands from %s, or the folder pytest reports as its rootdir)" % root
         )
+    version = info.get("pytest")
+    if info.get("rerun_file"):
+        if version and version >= RERUN_FROM_FILE:
+            out.append(
+                "  rerun all of them: python -m pytest %s" % _quote("@" + info["rerun_file"])
+            )
+        else:
+            out.append(
+                "  their ids are in %s, one per line; pytest 8.2 or later can rerun them with "
+                "`python -m pytest @FILE`" % info["rerun_file"]
+            )
     if info.get("unlisted"):
         out.append(
             "  %d more failing or erroring tests are not listed because their ids could not be "
-            "read from pytest's summary: run pytest to see them." % info["unlisted"]
+            "read: run pytest to see them." % info["unlisted"]
         )
     if len(info["failures"]) > MAX_FAILURES_SHOWN:
         out.append("  ... and %d more" % (len(info["failures"]) - MAX_FAILURES_SHOWN))
