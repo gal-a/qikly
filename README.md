@@ -9,17 +9,17 @@
 [![3,600+ tests](https://img.shields.io/github/actions/workflow/status/gal-a/qikly/ci.yml?branch=main&event=push&label=3%2C600%2B%20tests)](https://github.com/gal-a/qikly/actions/workflows/ci.yml)
 [![pypi](https://img.shields.io/pypi/v/qikly?color=blue)](https://pypi.org/project/qikly/)
 [![license](https://img.shields.io/badge/license-Apache%202.0-blue)](https://github.com/gal-a/qikly/blob/main/LICENSE)
+[![marketplace](https://img.shields.io/badge/GitHub%20Marketplace-Qikly%20Test%20Generation-2b8f95)](https://github.com/marketplace/actions/qikly-test-generation)
 
 **qikly plants small faults in your code and shows which ones your tests miss.**
 Free, no key, about 30 seconds. From your project's root folder, point it at any
 module or folder that has tests:
 
-```
-pip install qikly
-qikly --score your_module.py
-```
+| pip | | uv, in a uv project ([more on uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv)) |
+|---|:---:|---|
+| `pip install qikly`<br>`qikly --score your_module.py` | **or** | `uv run --no-sync --with qikly qikly --score your_module.py` |
 
-It can also write tests from your spec, with criteria the coding agent never sees ([start here](https://github.com/gal-a/qikly#start-here)).
+It can also write tests from your spec, with criteria the coding agent never sees ([see Independent SDD](https://github.com/gal-a/qikly#why-use-qikly)).
 
 [![The smoke alarm house from qikly.com after an inspection. Each of six rooms is a function in your code, with a smoke detector standing for a test. Your tests say 6 of 6 passed, but qikly found 4 of 6 caught: bedroom_lights_on, laundry_dryer_on, bathroom_heater_on and kitchen_oven_on are caught, while patio_stove_on and garage_charger_on are missed, each a question about behaviour nothing checks. The alarm panel keeps the score.](https://raw.githubusercontent.com/gal-a/qikly/main/docs/images/score_flow.png)](https://qikly.com)
 
@@ -27,16 +27,12 @@ It can also write tests from your spec, with criteria the coding agent never see
 
 [Start here](https://github.com/gal-a/qikly#start-here) · [Use it from your agent](https://github.com/gal-a/qikly#use-it-from-your-coding-agent) · [What it has caught](https://github.com/gal-a/qikly#examples-of-what-qikly-has-actually-caught) · [Full guide](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md) · [Privacy](https://github.com/gal-a/qikly#privacy)
 
-Already in a uv project? Skip the install: `uv run --no-sync --with qikly qikly --score your_module.py` ([more on uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv)).
-
 ## What --score does: your code is a house, your tests are its smoke detectors
 
 Think of your code as a house and your tests as its smoke detectors. The **house** is the code
 you point `--score` at (a file or a folder), a **room** is a function in it (or a changed line),
 a **detector** is one of your tests, and the **smoke** is a fault qikly plants on purpose. qikly is
 the inspector: it puffs fake smoke into one room at a time and notes which rooms stayed quiet.
-
-This is not smoke testing, the quick check that a build works at all: here the smoke is a planted fault.
 
 Every row in this table is what `qikly --score` does. The flags that change it are in the table after it.
 
@@ -51,6 +47,8 @@ Every row in this table is what `qikly --score` does. The flags that change it a
 | | 🚪 A room where the smoke changes nothing | Some misses are **equivalent mutants**, changes no test could notice. qikly cannot tell which, so you decide: skip a question only when you judge the change could not be noticed. `# qikly: skip` on a line stops faults being planted there |
 | | 🔌 Rooms with no detector wired in | Scored files your tests never ran, named in `never_ran`; every room in them counts as missed |
 | **In CI** | 🔁 An inspection on every change to the house | No model and no key, so it can run on every pull request; see [Score the tests on a pull request](https://github.com/gal-a/qikly/blob/main/docs/SCORE_PULL_REQUESTS.md) and "Using --score in CI" below |
+
+*Note: this is not smoke testing, the quick check that a build works at all. Here the smoke is a planted fault.*
 
 Other flags: what `--score` plants and runs, its report, and what comes next.
 
@@ -163,39 +161,50 @@ It also surfaced 4 real problems; 2 are fixed so far.
 
 ## Start here
 
-**Before you start**, three things:
+**Before you start**, two things:
 
 1. **Install qikly** in your test environment with `pip install --upgrade qikly`
    or [run it with uv](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#installing-with-uv).
    [What it installs](https://github.com/gal-a/qikly/blob/main/docs/DEPENDENCIES.md): four packages.
-2. **Set one API key**, for steps 2 and 3: Google Gemini (free tier, no card),
-   Anthropic or OpenAI. In the terminal you will run qikly from:
+2. **Check your tests pass on their own**, from your project's root folder:
+   `python -m pytest`. `--score` runs them the same way, so a missing package or
+   the wrong Python version stops it too. (With uv's `--no-sync`, install your
+   test dependencies first.)
 
-   ```bash
-   export GEMINI_API_KEY="..."          # macOS and Linux
-   $env:GEMINI_API_KEY = "..."          # Windows PowerShell
-   ```
-
-   [Getting a key, and the other two providers](https://github.com/gal-a/qikly/blob/main/docs/PROVIDER_KEY_SETUP.md).
-   Step 1 needs no key; without one, step 2 leaves every answer for you to
-   write.
-3. **Check your tests pass on their own**, from your project's root folder:
-   `python -m pytest`. qikly runs them the same way, so a missing package or
-   the wrong Python version stops step 1 too.
-
-Then run these from that root folder. Each takes one module or a whole
-folder, and the same path in every step:
+Then run these from that root folder. `--score` takes one module or a whole
+folder. Neither command below needs a key (`parser:parse` and `samples/` are
+placeholders for your function and a folder of valid example inputs):
 
 ```bash
-qikly --score my_module.py       # 1. what your tests miss         free, no key
-qikly --scaffold my_module.py    # 2. the drafted spec, to check   a fraction of a cent
-qikly --tasks my_module.py       # 3. the run                      a cent or so
+qikly --score my_module.py                               # what your tests miss
+qikly --bad-inputs target=parser:parse seeds=samples/    # broken inputs your code accepts, as questions
 ```
 
 1. **`--score` scores the tests you have** and names the planted faults they did not notice,
    each as a question. It finds your tests itself, or takes `--with-tests tests/`.
    This score covers only the kinds of change qikly plants. It does not show that the
    code is correct or that error paths are tested.
+
+**`--bad-inputs` is a separate free check.** It edits valid inputs in small ways and lists
+the broken ones your code still accepts. Accepting one is not a bug by itself
+([in full](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#bad-inputs-in-full)).
+
+**For `--scaffold` and `--tasks` only, set one API key:** Google Gemini (free tier, no card),
+Anthropic or OpenAI. In the terminal you will run qikly from:
+
+```bash
+export GEMINI_API_KEY="..."          # macOS and Linux
+$env:GEMINI_API_KEY = "..."          # Windows PowerShell
+```
+
+[Getting a key, and the other two providers](https://github.com/gal-a/qikly/blob/main/docs/PROVIDER_KEY_SETUP.md).
+Without a key, `--scaffold` leaves every answer for you to write. Then, with the same path as in `--score`:
+
+```bash
+qikly --scaffold my_module.py    # 2. the drafted spec, to check   a fraction of a cent
+qikly --tasks my_module.py       # 3. the run                      a cent or so
+```
+
 2. **`--scaffold` drafts the spec** as a task file. With a key, a spec agent answers each
    question from your README, docs and docstrings, never your code, and marks what it could
    not decide as a TODO for you:
