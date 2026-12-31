@@ -109,6 +109,7 @@ Look for `candidate` in the JSON. The control passed throughout, and the
 trigger consistently failed on the base and passed on the proposal.
 The report omits exception messages, so `observed_failure.exception`
 shows `Failed` for pytest’s `DID NOT RAISE ValueError`.
+When the trigger fails on both sides, `observed_patch_failure` shows how the patch run failed, so you can see whether it got past the original failure.
 Check the original pytest failure against the report before accepting
 the fix. If the result is `inconclusive`, read `reason` before blaming the PR.
 

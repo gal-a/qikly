@@ -14,6 +14,8 @@ nothing here is a task until you scaffold it in your own copy.
 
 For headless CI or local scripts, see [Deliver a pytest draft from a headless coding agent](agent_draft/).
 
+To compare a regression test on two checkouts, see [Check backend parity when both checkouts fail](compare-backends.md).
+
 ## Try one
 
 Copy the example folder somewhere outside this repository, leaving out

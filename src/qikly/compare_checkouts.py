@@ -474,6 +474,7 @@ def compare(
         repeats=repeats,
         expected_failure=expected,
         observed_failure=None,
+        observed_patch_failure=None,
         runs=runs,
     )
     sides = ("base", "patch")
@@ -553,6 +554,7 @@ def compare(
         return dict(result, reason=errors[0])
     failure = signatures["base"]
     result["observed_failure"] = failure
+    result["observed_patch_failure"] = signatures["patch"]
     if signatures["patch"] is not None:
         return dict(result, reason="both_fail" if failure else "patch_only_failure")
     if failure is None:
