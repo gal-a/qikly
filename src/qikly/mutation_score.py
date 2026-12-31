@@ -2541,9 +2541,6 @@ def render(result, gaps):
         )
         if note:
             lines += [note, ""]
-        ran = tests_ran_note(result)
-        if ran:
-            lines += [ran, ""]
         bound = bound_sentence(result)
         if bound:
             lines += [bound, ""]
@@ -2580,6 +2577,11 @@ def render(result, gaps):
 
     elif result.get("unstable"):
         lines += [unstable_note(len(result["unstable"])), ""]
+
+    # The tests that ran, whether the faults were built in or only your own.
+    ran = tests_ran_note(result)
+    if ran:
+        lines += [ran, ""]
 
     if gaps is None:
         lines += [
@@ -3154,11 +3156,11 @@ def run(
         else f"[{task_id}] no {'built-in ' if result.get('extra') else ''}faults planted."
     )
     site_files = result.get("site_files") or 0
+    ran = tests_ran_note(result)
+    if ran:
+        print(f"[{task_id}] {ran}")
     if total:
-        ran = tests_ran_note(result)
         stricter = without_timeouts_note(result)
-        if ran:
-            print(f"[{task_id}] {ran}")
         if stricter:
             n = result["timed_out"]
             print(
