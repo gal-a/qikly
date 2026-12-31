@@ -188,6 +188,7 @@ def test_a_rerun_removes_copies_it_no_longer_writes(tmp_path):
         ("import outputs.agent_src.code.OTHER.pricing\n", "still refers"),
         ("def test_bad(:\n", "invalid syntax"),
         ("", "empty or unreadable"),
+        ("\x00", "cannot be copied"),
     ],
 )
 def test_a_refused_refresh_keeps_previous_copies_without_running_them(
@@ -203,8 +204,22 @@ def test_a_refused_refresh_keeps_previous_copies_without_running_them(
     monkeypatch.setattr(take_tests, "_run", lambda *a: pytest.fail("ran a partial refresh"))
     assert take_tests.main("PRICING_VERIFY", str(tmp_path)) == 2
     message = capsys.readouterr().out
-    assert "unit/test_unit.py" in message and reason in message
+    assert str(source / "unit/test_unit.py") in message and reason in message
     assert [p.read_bytes() for p in files] == before
+
+
+def test_initially_refused_file_does_not_block_later_refreshes(tmp_path):
+    files = {
+        "system/test_system.py": GEN,
+        "unit/test_unit.py": "import outputs.agent_src.code.OTHER.pricing\n",
+    }
+    _project(tmp_path, stage_files=files)
+    _take(tmp_path)
+    source = tmp_path / "outputs/tests/PRICING_VERIFY/system/test_system.py"
+    source.write_text(GEN.replace("test_ten", "test_new"))
+    written, _ = _take(tmp_path)
+    assert written and "test_new" in _copy(tmp_path).read_text()
+    assert not _copy(tmp_path, stage="unit", name="test_unit.py").exists()
 
 
 def test_the_folder_is_remembered_for_later(tmp_path):
