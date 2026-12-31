@@ -450,6 +450,7 @@ h1 {
 .found-list .state { grid-area: state; font-size: .78rem; font-weight: 600; border-radius: 999px;
   padding: 1px 9px; white-space: nowrap; }
 .found-list .state.fixed { color: var(--accent); background: var(--accent-soft); }
+.found-count { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 700; letter-spacing: .04em; text-transform: none; white-space: nowrap; }
 .found-note { margin: 10px 0 0; font-size: .9rem; color: var(--ink-soft); }
 /* Paging: the list shows a few rows at a time and moves on by itself. */
 .found-ctrls { display: flex; align-items: center; justify-content: flex-end; gap: 10px;
@@ -1661,12 +1662,13 @@ def test_label():
        private_docs/research/check_upstream_reports.py (in the private repo)
        and update this list the day one changes. Checked 2026-11-20. -->
   <section class="band" id="found">
-    <p class="eyebrow">Found in real code</p>
+    <p class="eyebrow">Found in real code <span class="found-count">25 so far</span></p>
     <h2>What it found in other people's libraries</h2>
     <!-- Ordered by reach, 2026-12-22: libraries with the most GitHub stars first
          (then PyPI downloads), and inside each size tier the rows with a
          confirmed maintainer result ahead of open reports. Bugs and test gaps
-         are mixed on purpose. Four rows a page, so 20 rows are five pages.
+         are mixed on purpose. Five rows a page, so 25 rows are five pages. Added 2026-12-31:
+         two EdgarTools fixes, node-semver, utoml and semantic_version.
          OnlyRead came after the study, so the note under the list says which
          four came from it. -->
     <ul class="found-list">
@@ -1678,6 +1680,14 @@ def test_label():
         <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> README namespace examples that no longer hold.</span>
         <span class="out">The maintainer merged the docs fix.</span></li>
+      <li><a href="https://github.com/dgunning/edgartools/pull/2312" data-goatcounter-click="found-edgartools-forms">EdgarTools</a>
+        <span class="state fixed">fix merged</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Form3, Form4 and Form5 <code>from_xml()</code> raised <code>TypeError</code> on valid filings. Found by a contributor running qikly.</span>
+        <span class="out">The maintainer checked the 1,500-share sale against the filing and merged the fix.</span></li>
+      <li><a href="https://github.com/dgunning/edgartools/pull/2311" data-goatcounter-click="found-edgartools-slice">EdgarTools</a>
+        <span class="state fixed">fix merged</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Slicing full-text search results before <code>fetch_more()</code> could repeat a document. Found by a contributor running qikly.</span>
+        <span class="out">The maintainer merged the fix the same day.</span></li>
       <li><a href="https://github.com/ICRAR/ijson/issues/210" data-goatcounter-click="found-ijson">ijson</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With the C backend, an unterminated string after a complete value is accepted with no error.</span>
         <span class="out">Reported in issue #210.</span></li>
@@ -1705,6 +1715,9 @@ def test_label():
         <span class="state fixed">test merged</span>
         <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> A default option no test checked.</span>
         <span class="out">Approved and merged the same day.</span></li>
+      <li><a href="https://github.com/rbarrois/python-semanticversion/issues/161" data-goatcounter-click="found-semantic-version">semantic_version</a>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> <code>Version()</code> accepts non-ASCII digits, though the README says it follows SemVer 2.0.0 strictly.</span>
+        <span class="out">Reported in issue #161.</span></li>
       <li><a href="https://github.com/basnijholt/markdown-code-runner/pull/64" data-goatcounter-click="found-markdown-code-runner">markdown-code-runner</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Empties the file it runs on, on Windows.</span>
         <span class="out">A pull request with the fix.</span></li>
@@ -1728,6 +1741,10 @@ def test_label():
         <span class="state fixed">fixed in 1.2.1</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> A README example that fails as written.</span>
         <span class="out">The maintainer fixed it by correcting the README example.</span></li>
+      <li><a href="https://github.com/podhmo/python-node-semver/pull/57" data-goatcounter-click="found-node-semver">node-semver</a>
+        <span class="state fixed">fixed in 0.9.2</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> <code>include_prerelease=True</code> made <code>1.0.0-rc1</code> satisfy <code>&gt;=1.0.0</code>, a regression since 0.9.0.</span>
+        <span class="out">The maintainer merged the fix and released it in 0.9.2.</span></li>
       <li><a href="https://github.com/erikmunkby/yamlium/pull/83" data-goatcounter-click="found-yamlium">yamlium</a>
         <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Folded block scalars turned every newline into a space. Found by qikly&#8217;s broken-input check.</span>
@@ -1744,6 +1761,10 @@ def test_label():
         <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> A config docstring gave defaults that had since changed. Found while reading the code during a qikly run.</span>
         <span class="out">The maintainer merged a fix that pins the defaults with tests; it will ship in 0.20.0.</span></li>
+      <li><a href="https://github.com/markusand/utoml/issues/1" data-goatcounter-click="found-utoml">utoml</a>
+        <span class="state fixed">fixed</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Strings containing <code>#</code>, a comma or <code>=</code> were parsed wrongly.</span>
+        <span class="out">The maintainer answered &#8220;Good catches&#8221; and fixed it the same day.</span></li>
       <li><a href="https://github.com/sn/ydnatl/issues/12" data-goatcounter-click="found-ydnatl">ydnatl</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> pop() removes the first child, while its guide says the last.</span>
         <span class="out">Reported in issue #12.</span></li>
@@ -2543,10 +2564,10 @@ from your criteria:
     // a sliver showing under the hero at load used to start it unseen.
     }, { threshold: 0.6, rootMargin: "0px 0px -20% 0px" }).observe(list);
 
-    // Page through the list: 4 rows at a time.
+    // Page through the list: 5 rows at a time.
     // It moves on only while it is on screen and nobody is hovering or
     // focused in it, and the button pauses it for good.
-    var rows = list.querySelectorAll("li"), per = 4,
+    var rows = list.querySelectorAll("li"), per = 5,
         pages = Math.ceil(rows.length / per),
         ctrls = document.querySelector(".found-ctrls");
     if (ctrls && pages > 1) {
