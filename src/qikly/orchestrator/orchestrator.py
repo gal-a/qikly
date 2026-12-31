@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import hashlib
 import json
@@ -6,6 +7,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 from datetime import datetime
 
 import yaml
@@ -719,6 +721,12 @@ def install_seed(src, dest_dir, filename=None, keep_directory_name=False):
     return written
 
 
+def _has_top_level_test(tree):
+    return any(
+        isinstance(node, ast.FunctionDef) and node.name.startswith("test_") for node in tree.body
+    )
+
+
 def validate_seed_tests(stage, installed):
     """
     Same guard as _validate_generated_tests below, applied to a seeded stage.
@@ -746,16 +754,13 @@ def validate_seed_tests(stage, installed):
         with open(path, "rb") as f:
             raw = f.read()
         try:
-            # Compile the bytes rather than a decoded string so a PEP 263
-            # coding declaration is honoured the same way import would.
-            compile(raw, path, "exec")
-        except SyntaxError as e:
+            # Parse the bytes so Python honors the file's encoding declaration.
+            tree = ast.parse(raw, path)
+            compile(tree, path, "exec")
+        except (SyntaxError, RecursionError, MemoryError, ValueError) as e:
             problems.append(f"{path} is not valid Python: {e}")
             continue
-        source = raw.decode("utf-8", errors="replace")
-        if os.path.basename(path).startswith("test_") and re.search(
-            r"^def test_\w+\s*\(", source, re.MULTILINE
-        ):
+        if os.path.basename(path).startswith("test_") and _has_top_level_test(tree):
             collectible.append(path)
 
     if not collectible:
@@ -781,12 +786,17 @@ def _validate_generated_tests(source, stage):
     cannot fix, since the problem is the test file, not its code.
     Returns an error string, or None if the source looks usable.
     """
+    filename = f"<generated {stage} tests>"
     try:
-        compile(source, f"<generated {stage} tests>", "exec")
-    except SyntaxError as e:
+        tree = ast.parse(source, filename)
+        compile(tree, filename, "exec")
+    except (SyntaxError, RecursionError, MemoryError, ValueError) as e:
         return f"generated {stage} test file is not valid Python: {e}"
 
-    if re.search(r"^\s*async\s+def test_\w+\s*\(", source, re.MULTILINE):
+    if any(
+        isinstance(node, ast.AsyncFunctionDef) and node.name.startswith("test_")
+        for node in ast.walk(tree)
+    ):
         # pytest runs an async test only through a plugin: without one it
         # skips it (before 8.4) or fails it (since), and either way the test
         # says nothing about the code. Any one is refused, not only a file of
@@ -799,7 +809,7 @@ def _validate_generated_tests(source, stage):
             f"fails them. Write each as `def test_...` and call the async "
             f"function with asyncio.run(...)"
         )
-    if not re.search(r"^def test_\w+\s*\(", source, re.MULTILINE):
+    if not _has_top_level_test(tree):
         return f"generated {stage} test file contains no test_ functions"
 
     # A test that reads a name before anything assigns it raises NameError on
@@ -855,40 +865,37 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
 
     stage_dir = os.path.join(tests_dir, stage)
     os.makedirs(stage_dir, exist_ok=True)
-    written = []
+    # A rejected later batch must not leave a half-rewritten suite for --resume.
+    with tempfile.TemporaryDirectory(dir=tests_dir) as pending:
+        names = []
+        for index, batch in enumerate(batches, start=1):
+            source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
+            # Separate modules let pytest collect same-named tests from different batches.
+            name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
+            test_path = os.path.join(stage_dir, name)
+            candidate = os.path.join(pending, name)
+            with open(candidate, "w", encoding="utf-8", newline="\n") as f:
+                f.write(source)
+            # Read the bytes as pytest will, including any encoding declaration.
+            with open(candidate, "rb") as f:
+                compile(f.read(), test_path, "exec")
+            names.append(name)
 
-    for index, batch in enumerate(batches, start=1):
-        source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
-        # One file per batch rather than one merged file. Concatenating
-        # generated modules looks tidier and silently loses tests: two batches
-        # that both define test_rejects_empty_row leave only the second, and
-        # nothing reports the loss. Separate files let pytest collect both.
-        name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
-        test_path = os.path.join(stage_dir, name)
-        # utf-8, never the locale's: on Windows that is cp1252, which wrote a
-        # test's `€` as the byte 0x80, a file pytest cannot parse, and could
-        # not write a `μ` at all. Either stopped every attempt of the run.
-        with open(test_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(source)
-        # What pytest will read is the file, not the string that was
-        # validated. When the two differed, every attempt reported "the module
-        # could not be imported" and the coding agent spent ten of them on a
-        # file it may not touch. Read it back as pytest will.
-        with open(test_path, "rb") as f:
-            compile(f.read(), test_path, "exec")
-        written.append(test_path)
-        log_transaction(
-            {
-                "stage": stage,
-                "test_path": test_path,
-                "batch": index,
-                "batches": len(batches),
-                "criteria_in_batch": None if batch is None else len(batch),
-                "action": "tests_generated",
-            }
-        )
+        for index, (name, batch) in enumerate(zip(names, batches), start=1):
+            test_path = os.path.join(stage_dir, name)
+            os.replace(os.path.join(pending, name), test_path)
+            log_transaction(
+                {
+                    "stage": stage,
+                    "test_path": test_path,
+                    "batch": index,
+                    "batches": len(batches),
+                    "criteria_in_batch": None if batch is None else len(batch),
+                    "action": "tests_generated",
+                }
+            )
 
-    return written[0]
+    return os.path.join(stage_dir, names[0])
 
 
 def _takes_guidance(generator):

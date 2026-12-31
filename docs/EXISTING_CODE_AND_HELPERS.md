@@ -117,7 +117,7 @@ The file has one JSON object per line:
   marked to skip, a character the file's encoding cannot hold, or past the
   limit of 200 faults.
 - Your faults are counted apart. The built-in score is the same with the file or
-  without it, and `--max-missed` does not count yours.
+  without it, and `--max-missed N` counts only built-in misses.
 - A fault that stops the tests from loading counts as caught, as the built-in faults do, and the report says how many of the caught faults did so. If pytest fails for a reason the change did not cause, the fault is left out of both counts.
 - With `--changed-since REF`, the span of `original` must include a changed
   line. A fault outside the diff is refused. An eligible fault still runs
@@ -132,6 +132,36 @@ in a workflow that has secrets.
 A miss is a question, not a verdict: your fault may change nothing a test could
 see. And if the agent that wrote the code also writes the faults, they may share
 its blind spots, so keep the built-in ones in view.
+
+### Require every supplied fault in CI
+
+To check only the faults in your file, run
+
+```bash
+qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl --max-missed extra=0 --json
+```
+
+Every nonblank line must plant a fault in a file the tests ran. To confirm
+a fault, a test that passed on the untouched code must fail during its call.
+Any setup or teardown error observed in that run disqualifies the fault.
+A timeout, import failure, strict XPASS or missing evidence also leaves it
+unconfirmed.
+
+**Test order matters.** For each fault, pytest stops at the first failure
+or error (`-x`). If a fixture fails first, the fault stays unconfirmed. If a
+test assertion fails first, it can confirm the same fault before pytest
+reaches the broken fixture in a later test.
+
+A missing or empty file, a refused line (including one outside
+`--changed-since`) or a failing baseline fails the check. Use the
+[exit code](SCORE_PULL_REQUESTS.md#exit-codes-and---max-missed) for CI.
+The ordinary score can count an unconfirmed fault as caught. Even a
+confirmed failure can have an unexpected cause.
+
+Use `--max-missed 2,extra=0` to allow up to two built-in misses and require
+confirmation for every supplied fault. In this form, `--score-mutants 0`
+keeps the automatic built-in sample and `--score-recheck` rechecks only
+built-in catches. Omit built-in sampling options with `--max-missed extra=0`.
 
 ## One thing worth knowing before you start
 

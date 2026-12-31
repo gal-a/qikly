@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -12,6 +13,7 @@ SRC = Path(__file__).resolve().parents[1] / "src"
 TEST_FILE = "tests/test_checkout.py"
 CONTROL = f"{TEST_FILE}::test_checkout[paid]"
 TRIGGER = f"{TEST_FILE}::test_checkout[free]"
+SIGNATURE = ("expected_exception=AssertionError", "expected_line=6")
 TEST_SOURCE = """import pytest
 import shop
 
@@ -33,13 +35,13 @@ def run_pair(tmp_path):
         (checkout / "src/shop.py").write_text(source, encoding="utf-8")
         (checkout / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
 
-    def run(*extra, trigger=TRIGGER, options=True):
+    def run(*extra, trigger=TRIGGER, options=True, base="base", patch="patch", cwd=tmp_path):
         args = ["--compare-checkouts"]
         if options:
             args.extend(
                 [
-                    "base=base",
-                    "patch=patch",
+                    f"base={base}",
+                    f"patch={patch}",
                     "module=shop",
                     "import_root=src",
                     f"control={CONTROL}",
@@ -48,7 +50,7 @@ def run_pair(tmp_path):
             )
         return subprocess.run(
             [sys.executable, "-m", "qikly", *args, *extra],
-            cwd=tmp_path,
+            cwd=cwd,
             env=dict(os.environ, PYTHONPATH=str(SRC), PYTEST_ADDOPTS="--collect-only"),
             capture_output=True,
             text=True,
@@ -101,6 +103,117 @@ def test_expected_failure_signature(run_pair, line, status, verdict):
     done = run_pair("expected_exception=AssertionError", f"expected_line={line}")
     assert done.returncode == status
     assert json.loads(done.stdout)["verdict"] == verdict
+
+
+def _commit(checkout):
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=checkout, text=True).strip()
+
+    git("init", "-q")
+    git("add", ".")
+    git(
+        "-c",
+        "user.name=Test",
+        "-c",
+        "user.email=test@example.org",
+        "commit",
+        "--no-gpg-sign",
+        "-qm",
+        "test",
+    )
+    return git("rev-parse", "HEAD")
+
+
+def _revisions(tmp_path):
+    repo = tmp_path / "base"
+    (repo / ".gitattributes").write_text("src/shop.py export-ignore\n")
+    base = _commit(repo)
+    (repo / "src/shop.py").write_bytes((tmp_path / "patch/src/shop.py").read_bytes())
+    patch = _commit(repo)
+    return repo, f"rev:{base}", f"rev:{patch}"
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_revisions_ignore_worktree_and_index(tmp_path, run_pair, external):
+    test = tmp_path / "base" / TEST_FILE
+    if external:
+        test = test.rename(tmp_path / "reviewed.py")
+    repo, base, patch = _revisions(tmp_path)
+    (repo / "src/shop.py").write_text("raise AssertionError")
+    subprocess.run(["git", "add", "src/shop.py"], cwd=repo, check=True)
+    (repo / "src/shop.py").write_text("raise RuntimeError")
+    (repo / "conftest.py").write_text("raise AssertionError")
+    index = (repo / ".git/index").read_bytes()
+    if external:
+        (tmp_path / "compare.yaml").write_text(
+            f"""base: {base}
+patch: {patch}
+module: shop
+import_root: src
+control: {CONTROL}
+trigger: {TRIGGER}
+expected_exception: AssertionError
+expected_line: 6
+test_source: reviewed.py
+""",
+            encoding="utf-8",
+        )
+        done = run_pair("../compare.yaml", cwd=repo, options=False)
+    else:
+        test.write_text("raise AssertionError")
+        done = run_pair(*SIGNATURE, base=base, patch=patch, cwd=repo)
+    assert done.returncode == 0, done.stderr + done.stdout
+    report = json.loads(done.stdout)
+    assert report["verdict"] == "signature_matched"
+    assert report["expected_failure"] == report["observed_failure"]
+    assert report["commits"] == {"base": base[4:], "patch": patch[4:]}
+    # Git may normalize line endings when the test is committed.
+    expected = (
+        test.read_bytes()
+        if external
+        else subprocess.check_output(["git", "show", f"{base[4:]}:{TEST_FILE}"], cwd=repo)
+    )
+    digest = hashlib.sha256(expected).hexdigest()
+    assert report["test_sha256"] == {"base": digest, "patch": digest}
+    assert (repo / ".git/index").read_bytes() == index
+    assert (repo / "src/shop.py").read_text() == "raise RuntimeError"
+    if external:
+        assert not (repo / TEST_FILE).exists()
+
+
+def test_revisions_require_full_commits_and_signature(run_pair):
+    a, b = "rev:" + "a" * 40, "rev:" + "b" * 40
+    assert run_pair(base=a, patch=b).returncode == 2
+    assert run_pair("test_source=reviewed.py", *SIGNATURE).returncode == 2
+    for value in ("patch", "rev:HEAD", a, b[:12]):
+        assert run_pair(*SIGNATURE, base=a, patch=value).returncode == 2
+
+
+def test_revisions_reject_missing_commit_tree_and_wrong_signature(tmp_path, run_pair):
+    repo, base, patch = _revisions(tmp_path)
+    tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
+    for invalid in (tree, "a" * 40):
+        done = run_pair(*SIGNATURE, base=base, patch="rev:" + invalid, cwd=repo)
+        assert done.returncode == 1
+        report = json.loads(done.stdout)
+        assert report["reason"] == "invalid_commit" and report["side"] == "patch"
+        assert report["runs"] == []
+    done = run_pair(SIGNATURE[0], "expected_line=5", base=base, patch=patch, cwd=repo)
+    assert done.returncode == 1
+    assert json.loads(done.stdout)["reason"] == "unexpected_failure_signature"
+
+
+def test_revisions_refuse_tracked_symlinks_before_pytest(tmp_path, run_pair):
+    repo, base, _ = _revisions(tmp_path)
+    try:
+        (repo / "link").symlink_to("src/shop.py")
+    except OSError:
+        pytest.skip("cannot create symlinks")
+    patch = _commit(repo)
+    done = run_pair(*SIGNATURE, base=base, patch="rev:" + patch, cwd=repo)
+    assert done.returncode == 1
+    report = json.loads(done.stdout)
+    assert report["reason"] == "unsupported_git_entry" and report["runs"] == []
 
 
 def test_both_pass(tmp_path, run_pair):

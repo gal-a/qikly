@@ -6,6 +6,7 @@ test below reproduces an audit finding from before 0.6.0.
 
 import os
 
+import pytest
 import yaml
 
 from qikly import take_tests
@@ -178,6 +179,46 @@ def test_a_rerun_removes_copies_it_no_longer_writes(tmp_path):
 
     shutil.rmtree(tmp_path / "outputs" / "tests" / "PRICING_VERIFY" / "unit")
     _take(tmp_path)
+    assert not _copy(tmp_path, stage="unit", name="test_unit.py").exists()
+
+
+@pytest.mark.parametrize(
+    "invalid, reason",
+    [
+        ("import outputs.agent_src.code.OTHER.pricing\n", "still refers"),
+        ("def test_bad(:\n", "invalid syntax"),
+        ("", "empty or unreadable"),
+        ("\x00", "cannot be copied"),
+    ],
+)
+def test_a_refused_refresh_keeps_previous_copies_without_running_them(
+    tmp_path, monkeypatch, capsys, invalid, reason
+):
+    _project(tmp_path, stage_files={"system/test_system.py": GEN, "unit/test_unit.py": GEN})
+    _take(tmp_path)
+    files = [_copy(tmp_path), _copy(tmp_path, stage="unit", name="test_unit.py")]
+    before = [p.read_bytes() for p in files]
+    source = tmp_path / "outputs" / "tests" / "PRICING_VERIFY"
+    (source / "system/test_system.py").write_text(GEN.replace("test_ten", "test_new"))
+    (source / "unit/test_unit.py").write_text(invalid)
+    monkeypatch.setattr(take_tests, "_run", lambda *a: pytest.fail("ran a partial refresh"))
+    assert take_tests.main("PRICING_VERIFY", str(tmp_path)) == 2
+    message = capsys.readouterr().out
+    assert str(source / "unit/test_unit.py") in message and reason in message
+    assert [p.read_bytes() for p in files] == before
+
+
+def test_initially_refused_file_does_not_block_later_refreshes(tmp_path):
+    files = {
+        "system/test_system.py": GEN,
+        "unit/test_unit.py": "import outputs.agent_src.code.OTHER.pricing\n",
+    }
+    _project(tmp_path, stage_files=files)
+    _take(tmp_path)
+    source = tmp_path / "outputs/tests/PRICING_VERIFY/system/test_system.py"
+    source.write_text(GEN.replace("test_ten", "test_new"))
+    written, _ = _take(tmp_path)
+    assert written and "test_new" in _copy(tmp_path).read_text()
     assert not _copy(tmp_path, stage="unit", name="test_unit.py").exists()
 
 

@@ -188,12 +188,13 @@ control: tests/test_shop.py::test_checkout[paid]
 trigger: tests/test_shop.py::test_checkout[free]
 ```
 
-Relative paths for `base`, `patch` and `python` start in the config file's
+Relative paths for `base`, `patch`, `test_source` and `python` start in the config file's
 folder, or in your working directory for command-line words. A bare Python
 command name uses `PATH`. The `import_root` and both test paths are always
 relative to each checkout.
 
-**Only run trusted code and config files.** Qikly executes code from both checkouts, including
+**Only run trusted code and config files.** A config can choose the Python interpreter and pytest plugins, so write your own and never use one from the checkout under review.
+Qikly executes code from both checkouts, including
 tests, fixtures and `conftest.py`, with your permissions. Each checkout gets
 a temporary copy, shared across its repeats. Copies omit Git metadata, common
 virtual environments, Python and pytest caches, `.env` and `.env.*`. Remove
@@ -234,6 +235,34 @@ checkouts fail](examples/compare-backends.md).
 Invalid arguments exit 2. Review the failing operation to decide whether it
 shows the reported symptom. Matching a test line and exception cannot tell
 you why the failure occurred.
+
+### Require a specific regression in CI
+
+In CI, run from a Git repository that contains both commits. Supply two
+distinct full commit IDs from trusted job inputs and the expected exception
+class and line in the reviewed test. For an assertion on line 6, run
+
+```sh
+qikly --compare-checkouts base=rev:"$BASE_SHA" patch=rev:"$PATCH_SHA" module=shop import_root=src \
+  'control=tests/test_shop.py::test_checkout[paid]' \
+  'trigger=tests/test_shop.py::test_checkout[free]' \
+  expected_exception=AssertionError expected_line=6 > evidence.json
+```
+
+With `rev:`, only `signature_matched` exits 0. Qikly reads both trees directly
+from the current repository’s object store, even when the config lives
+elsewhere. The working tree, index and checkout filters have no effect.
+Submodule contents are omitted. A missing commit stops the comparison
+before pytest runs. The report records the requested IDs under `commits.base`
+and `commits.patch`. Check the exit status before using the report.
+
+Both commits must contain the same test file. For a new or changed test,
+add `test_source=./reviewed.py` to put those bytes at the specified test
+path in both temporary copies. Qikly reports the file’s SHA-256.
+
+Use an isolated runner without secrets or write credentials. Keep the IDs,
+expected failure, test and dependencies under trusted control. A match
+cannot establish that the job supplied the right IDs or why the test failed.
 
 This is a separate check from [scoring changed lines](SCORE_PULL_REQUESTS.md).
 `--changed-since` selects where to plant faults. It does not run the PR’s

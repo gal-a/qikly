@@ -1,4 +1,5 @@
 import os
+import sys
 
 from qikly.agent_api.providers.timeouts import request_timeout
 from qikly.agent_api.providers import keys
@@ -47,4 +48,11 @@ def call_openai(prompt, seed=None):
     # Counted here rather than in the router: the router only sees the
     # text, and the token counts live on the SDK response object.
     record_usage(model, response)
-    return response.choices[0].message.content
+    choice = response.choices[0]
+    if getattr(choice, "finish_reason", None) == "length":
+        print(
+            f"Warning: OpenAI request to {model} reached the token limit. "
+            "Check the end of the response for missing content.",
+            file=sys.stderr,
+        )
+    return choice.message.content
