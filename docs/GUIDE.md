@@ -4,6 +4,9 @@ Everything that used to sit in the middle of the README, unchanged: the commands
 detail, the data, running, output, configuration, CI and the feature list. The
 [README](https://github.com/gal-a/qikly) keeps the short version of each part and links here.
 
+New to a codebase? [Investigate a missed rule in an unfamiliar Python project](UNFAMILIAR_PROJECT.md)
+walks through a passing suite and a checkout rule it misses.
+
 ## Good to know
 
 - **`--score` on its own is the one to try in a meeting.** Point it at a module or a
