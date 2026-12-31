@@ -831,7 +831,8 @@ def format_report(result, examples=EXAMPLES_PER_FAMILY):
             % (len(candidates), distinct, incomplete, len(variants))
         )
         out.append(
-            "%d of the inputs the reference rejects are accepted by your code." % len(candidates)
+            "%d candidate rows: inputs the reference rejects that your code accepts."
+            % len(candidates)
         )
         out.append(
             "These are candidates, not bugs: the two may follow different versions of the "
