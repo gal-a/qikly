@@ -165,6 +165,46 @@ execution, it runs that test against the old and new code with your project’s
 test runner. It reports the input and the first failure. For example, a missing
 directory can hide whether a download wrote a file despite an invalid option.
 
+For a reviewed pytest pair, run an explicit comparison on two local checkouts.
+Put the same test file at the same relative path in both checkouts. Choose a
+passing control, a trigger and the symptom you expect to observe on the base.
+
+```sh
+qikly --verify-regression --base ./before --patch ./after --module shop \
+  --import-root src --control 'tests/test_shop.py::test_checkout[paid]' \
+  --trigger 'tests/test_shop.py::test_checkout[free]'
+```
+
+Use exact pytest node IDs. `--import-root` defaults to `.` for a flat layout.
+Use disposable checkouts and run Qikly in a Python environment with pytest and
+the dependencies for both checkouts. Qikly runs the control and trigger together
+twice per checkout, in a fresh pytest process each time. It uses local pytest
+configuration and `conftest.py`, clears pytest `addopts`, and disables automatic
+loading of installed plugins. Each process has a 60-second limit by default.
+Set `--timeout SECONDS` to change it. The test and its fixtures execute locally
+with normal permissions.
+
+The command prints one JSON report. `runs` records collection, setup, call and
+teardown outcomes, observed module paths, the test file hash and pytest exit
+codes. A failure record includes the exception class name and the last line in
+the test file on its traceback, when available. Review the report before sharing
+it because paths and pytest node IDs can contain private information. Qikly
+makes no model calls and omits captured test output and exception messages.
+
+| `verdict` | Meaning |
+| --- | --- |
+| `candidate` | The control passed throughout. The trigger failed twice at the same test line with the same exception class on the base and passed twice on the patch. |
+| `signature_matched` | The candidate also matched the class and line supplied with `--expected-exception` and `--expected-line`. |
+| `both_pass` | Both selected cases passed on both checkouts. |
+| `inconclusive` | The evidence was incomplete or unexpected. Inspect `reason` and each run's `issue` to see what happened. |
+
+Exit code `0` covers the first three verdicts, `1` means inconclusive, and `2`
+means invalid command arguments. Repeatability uses the exception class and test
+line. Review the failing operation and its error details to decide whether it
+demonstrates the reported symptom. The module path records where pytest observed
+an import. The comparison depends on each checkout's fixtures, dependencies and
+configuration.
+
 This is a separate check from [scoring changed lines](SCORE_PULL_REQUESTS.md).
 `--changed-since` selects where to plant faults. It does not run the PR’s
 test on the old code.

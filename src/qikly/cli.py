@@ -921,6 +921,11 @@ def _parse_args():
             super().__init__(option_strings, dest, nargs=0, **kwargs)
 
         def __call__(self, parser, namespace, values, option_string=None):
+            if any(
+                arg.startswith("--verify-") and "--verify-regression".startswith(arg)
+                for arg in sys.argv[1:]
+            ):
+                parser.error("--version cannot be combined with --verify-regression")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1157,6 +1162,37 @@ def _parse_args():
         metavar="FILE",
         help="Check a generated pytest .py or .py.txt draft without running it. "
         "Include advisory type hints if ty is installed. No model calls.",
+    )
+    regression = parser.add_argument_group("--verify-regression options")
+    regression.add_argument(
+        "--verify-regression",
+        action="store_true",
+        help="Run a reviewed pytest control and trigger twice on each local checkout. "
+        "Print JSON evidence for the comparison. No model calls.",
+    )
+    regression.add_argument("--base", metavar="DIR", help="Base checkout directory.")
+    regression.add_argument("--patch", metavar="DIR", help="Patched checkout directory.")
+    regression.add_argument("--module", help="Dotted name of the module the trigger should import.")
+    regression.add_argument(
+        "--import-root", metavar="DIR", help="Import root within both checkouts (default: .)."
+    )
+    regression.add_argument(
+        "--control", metavar="NODEID", help="Exact pytest node ID for a passing case."
+    )
+    regression.add_argument(
+        "--trigger", metavar="NODEID", help="Exact pytest node ID for the regression case."
+    )
+    regression.add_argument(
+        "--expected-exception", help="Exception class name expected on the base."
+    )
+    regression.add_argument(
+        "--expected-line", type=int, help="Test file line expected with --expected-exception."
+    )
+    regression.add_argument(
+        "--timeout",
+        type=int,
+        metavar="SECONDS",
+        help="Time limit per pytest process (default: 60).",
     )
     parser.add_argument(
         "--propose-unit-tests",
@@ -3893,10 +3929,52 @@ def main() -> int | None:
 
     use_utf8()
 
+    args = _parse_args()
+    regression_required = {"base", "patch", "module", "control", "trigger"}
+    regression_options = regression_required | {
+        "import_root",
+        "expected_exception",
+        "expected_line",
+        "timeout",
+    }
+    if args.verify_regression:
+        from qikly.verify_regression import verify
+
+        if any(
+            dest not in regression_options
+            and dest != "verify_regression"
+            and getattr(args, dest, default) != default
+            for dest, (default, _) in args._qikly_options.items()
+        ):
+            args._parser.error("--verify-regression only takes regression options")
+        missing = sorted(name for name in regression_required if not getattr(args, name))
+        if missing:
+            args._parser.error(
+                "--verify-regression requires " + ", ".join(f"--{name}" for name in missing)
+            )
+        try:
+            report = verify(
+                INVOKED_FROM,
+                args.base,
+                args.patch,
+                args.module,
+                args.control,
+                args.trigger,
+                args.import_root,
+                args.expected_exception,
+                args.expected_line,
+                args.timeout,
+            )
+        except ValueError as error:
+            args._parser.error(str(error))
+        print(json.dumps(report, indent=2))
+        return int(report["verdict"] == "inconclusive")
+    if any(getattr(args, name) is not None for name in regression_options):
+        args._parser.error("regression options require --verify-regression")
+
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.agent_api.providers.router import validate_config
 
-    args = _parse_args()
     # --bad-inputs is its own mode, so any other option given with it is refused up front. Checked before
     # everything else because a mode dispatched earlier (--trends, --init, --compare-prompts, ...) would
     # otherwise run and --bad-inputs would be skipped without a word; some of those spend a model budget.
