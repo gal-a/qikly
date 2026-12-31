@@ -756,7 +756,7 @@ def validate_seed_tests(stage, installed):
             # Parse the bytes so Python honors the file's encoding declaration.
             tree = ast.parse(raw, path)
             compile(tree, path, "exec")
-        except SyntaxError as e:
+        except (SyntaxError, RecursionError, MemoryError, ValueError) as e:
             problems.append(f"{path} is not valid Python: {e}")
             continue
         if os.path.basename(path).startswith("test_") and _has_top_level_test(tree):
@@ -789,7 +789,7 @@ def _validate_generated_tests(source, stage):
     try:
         tree = ast.parse(source, filename)
         compile(tree, filename, "exec")
-    except SyntaxError as e:
+    except (SyntaxError, RecursionError, MemoryError, ValueError) as e:
         return f"generated {stage} test file is not valid Python: {e}"
 
     if any(

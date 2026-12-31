@@ -27,6 +27,20 @@ def test_seeded_suite_with_no_test_function_is_rejected(tmp_path, source):
         orch.validate_seed_tests("unit", [str(p)])
 
 
+@pytest.mark.parametrize("error", [RecursionError, MemoryError, ValueError])
+def test_parser_limits_reject_generated_and_seeded_tests(tmp_path, monkeypatch, error):
+    def fail(*args):
+        raise error("parser limit")
+
+    path = tmp_path / "test_x.py"
+    path.write_text("def test_x(): pass")
+    with monkeypatch.context() as patch:
+        patch.setattr(orch.ast, "parse", fail)
+        assert "parser limit" in orch._validate_generated_tests(path.read_text(), "unit")
+        with pytest.raises(ValueError, match="is not valid Python: parser limit"):
+            orch.validate_seed_tests("unit", [str(path)])
+
+
 def test_seeded_suite_that_does_not_parse_is_rejected(tmp_path):
     p = tmp_path / "test_x.py"
     p.write_text("def test_a(:\n", encoding="utf-8")
