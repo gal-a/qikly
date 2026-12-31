@@ -666,6 +666,13 @@ left holding afterwards.
    code or the test is wrong, and the report says which failures were written
    from a criterion and which are the test-writing agent's own reading, to check.
 
+When qikly rewrites a generated stage, it checks every batch before replacing
+any file in that stage. If validation fails, the run stops and keeps the
+previous stage. On refresh, `--take-tests` checks for empty test files and
+invalid Python before copying or removing files. If a reference to qikly's
+copy remains, it skips that file unless it would replace an existing copy.
+In that case the run stops and keeps the previous copies.
+
 The task is named after the module, `MY_MODULE_VERIFY`, where `_VERIFY` marks
 a task that tests code you already have. You never need to type it: every
 step takes the path you gave `--score`, and a task written with `--task-id`

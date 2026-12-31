@@ -266,6 +266,8 @@ def take(cwd, task_id, test_dir, say=print):
     home = os.path.join(test_dir, FOLDER)
     dest_root = os.path.join(home, task_id.lower())
     written, skipped, refused, extras = [], [], [], []
+    refreshing = os.path.isdir(dest_root)
+    pending = []
     for stage in STAGES:
         folder = os.path.join(source_root, stage)
         if not os.path.isdir(folder):
@@ -273,9 +275,13 @@ def take(cwd, task_id, test_dir, say=print):
         for name in sorted(os.listdir(folder)):
             if not name.endswith(".py"):
                 continue
-            text = rewrite(_read(os.path.join(folder, name)), theirs, ours, task_id)
+            source = os.path.join(folder, name)
+            target = os.path.join(dest_root, stage, name)
+            text = rewrite(_read(source), theirs, ours, task_id)
             if _still_reaches_outputs(text):
-                refused.append(f"{stage}/{name}")
+                if os.path.isfile(target):
+                    return None, f"{source} still refers to qikly's copy"
+                refused.append(source)
                 continue
             header = (
                 f"{MARKER}, task {task_id}, {stage} stage.\n"
@@ -284,9 +290,18 @@ def take(cwd, task_id, test_dir, say=print):
                 + ".\n# Run qikly --take-tests again to refresh it; edits "
                 "here are overwritten.\n\n"
             )
-            target = os.path.join(dest_root, stage, name)
             bucket = written if name.startswith("test_") or name.endswith("_test.py") else extras
-            _write(target, header + text, bucket, skipped)
+            if refreshing:
+                if bucket is written and not text.strip():
+                    return None, f"{source} is empty or unreadable"
+                try:
+                    compile((header + text).encode("utf-8"), target, "exec")
+                except (SyntaxError, ValueError) as exc:
+                    return None, f"{source} cannot be copied: {exc}"
+            pending.append((target, header + text, bucket))
+    # A refused refresh must neither replace earlier files nor remove them as stale.
+    for target, text, bucket in pending:
+        _write(target, text, bucket, skipped)
     if not written:
         for path in skipped:
             say(f"  left alone, because qikly did not write it: {path}")

@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 from datetime import datetime
 
 import yaml
@@ -855,40 +856,37 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
 
     stage_dir = os.path.join(tests_dir, stage)
     os.makedirs(stage_dir, exist_ok=True)
-    written = []
+    # A rejected later batch must not leave a half-rewritten suite for --resume.
+    with tempfile.TemporaryDirectory(dir=tests_dir) as pending:
+        names = []
+        for index, batch in enumerate(batches, start=1):
+            source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
+            # Separate modules let pytest collect same-named tests from different batches.
+            name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
+            test_path = os.path.join(stage_dir, name)
+            candidate = os.path.join(pending, name)
+            with open(candidate, "w", encoding="utf-8", newline="\n") as f:
+                f.write(source)
+            # Read the bytes as pytest will, including any encoding declaration.
+            with open(candidate, "rb") as f:
+                compile(f.read(), test_path, "exec")
+            names.append(name)
 
-    for index, batch in enumerate(batches, start=1):
-        source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
-        # One file per batch rather than one merged file. Concatenating
-        # generated modules looks tidier and silently loses tests: two batches
-        # that both define test_rejects_empty_row leave only the second, and
-        # nothing reports the loss. Separate files let pytest collect both.
-        name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
-        test_path = os.path.join(stage_dir, name)
-        # utf-8, never the locale's: on Windows that is cp1252, which wrote a
-        # test's `€` as the byte 0x80, a file pytest cannot parse, and could
-        # not write a `μ` at all. Either stopped every attempt of the run.
-        with open(test_path, "w", encoding="utf-8", newline="\n") as f:
-            f.write(source)
-        # What pytest will read is the file, not the string that was
-        # validated. When the two differed, every attempt reported "the module
-        # could not be imported" and the coding agent spent ten of them on a
-        # file it may not touch. Read it back as pytest will.
-        with open(test_path, "rb") as f:
-            compile(f.read(), test_path, "exec")
-        written.append(test_path)
-        log_transaction(
-            {
-                "stage": stage,
-                "test_path": test_path,
-                "batch": index,
-                "batches": len(batches),
-                "criteria_in_batch": None if batch is None else len(batch),
-                "action": "tests_generated",
-            }
-        )
+        for index, (name, batch) in enumerate(zip(names, batches), start=1):
+            test_path = os.path.join(stage_dir, name)
+            os.replace(os.path.join(pending, name), test_path)
+            log_transaction(
+                {
+                    "stage": stage,
+                    "test_path": test_path,
+                    "batch": index,
+                    "batches": len(batches),
+                    "criteria_in_batch": None if batch is None else len(batch),
+                    "action": "tests_generated",
+                }
+            )
 
-    return written[0]
+    return os.path.join(stage_dir, names[0])
 
 
 def _takes_guidance(generator):

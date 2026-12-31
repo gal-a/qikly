@@ -315,6 +315,42 @@ def test_a_finding_that_names_no_suite_rewrites_every_generated_suite(no_log):
     assert rewrites == ["integration", "system"]
 
 
+@pytest.mark.parametrize(
+    "batches, invalid, failure",
+    [
+        ([None], "# coding: ascii\n# €\ndef test_new():\n    assert 1 + 1 == 2\n", SyntaxError),
+        ([["first"], ["second"]], "def test_bad(:", RuntimeError),
+    ],
+)
+def test_rejected_rewrite_keeps_the_whole_previous_suite(
+    tmp_path, monkeypatch, batches, invalid, failure
+):
+    original = "def test_original():\n    assert 1 + 1 == 2\n"
+
+    def generate(task_id, seed=None, criteria=None, guidance=None):
+        if not guidance:
+            return original
+        if criteria == ["first"]:
+            return original.replace("original", "replacement")
+        return invalid
+
+    events = []
+    monkeypatch.setattr(orch, "criteria_batches", lambda *_: batches)
+    monkeypatch.setitem(orch.TEST_GENERATORS, "integration", (generate, "test_integration.py"))
+    monkeypatch.setattr(orch, "log_transaction", events.append)
+    orch.generate_and_write_tests("integration", str(tmp_path), "T")
+    events.clear()
+    with pytest.raises(failure):
+        orch.check_and_repair_suites(
+            "T", str(tmp_path), ["integration"], checker=lambda *a, **k: [FINDING]
+        )
+    files = sorted((tmp_path / "integration").iterdir())
+    assert [p.read_bytes() for p in files] == [original.encode()] * len(batches)
+    assert not any(e["action"] in ("tests_generated", "suite_regenerated") for e in events)
+    if failure is RuntimeError:
+        assert events[-1]["action"] == "tests_generation_invalid_failed"
+
+
 def test_a_persisting_finding_is_reported_and_the_run_continues(no_log):
     """At most one rewrite, and never an exception: the check is advice."""
     rewrites, lines = [], []
