@@ -309,6 +309,27 @@ def test_with_a_reference_only_what_it_rejects_is_a_candidate(tmp_path):
     assert "zed: 1" in report and "bang" not in report.split("candidates")[1]
 
 
+def test_candidate_rows_keep_repeated_seeds_but_count_distinct_text_once(tmp_path):
+    result = bi.run_bad_inputs(
+        _target(tmp_path),
+        ["ok", "ok", "OK"],
+        ENTRIES[:3] + ENTRIES[4:5],
+        reference=str(tmp_path / "toy.py") + ":strict",
+    )
+    report = bi.format_report(result)
+    assert (
+        "candidate rows 3 | distinct candidate inputs 2 | incomplete comparisons 3 of 12" in report
+    )
+    assert "zed: 3" in report and report.count("'okZ'") == 2
+
+
+def test_incomplete_comparisons_count_each_row_once_even_if_both_sides_failed(tmp_path):
+    target = _target(tmp_path)
+    result = bi.run_bad_inputs(target, ["ok"], ENTRIES[:3], reference=target)
+    # Both sides accept "ok!", reject "ok?" and raise KeyError on "okK".
+    assert "incomplete comparisons 1 of 3" in bi.format_report(result)
+
+
 def test_a_catalog_entry_that_says_reject_is_marked_in_the_report(tmp_path):
     entries = [dict(ENTRIES[0], expected="reject")]
     result = bi.run_bad_inputs(_target(tmp_path), ["ok"], entries, timeout=2)
@@ -504,6 +525,9 @@ def test_a_reference_that_never_ran_cleanly_is_said_so_and_not_reported_as_clean
     result = bi.run_bad_inputs(_target(tmp_path), ["ok"], ENTRIES[:2], timeout=5, reference=broken)
     report = bi.format_report(result)
     assert "other error 2" in report and "WARNING: the reference did not run cleanly" in report
+    assert (
+        "candidate rows 0 | distinct candidate inputs 0 | incomplete comparisons 2 of 2" in report
+    )
 
 
 def test_a_reference_that_rejects_nothing_is_flagged(tmp_path):
@@ -792,6 +816,7 @@ def test_the_command_runs_a_config_file_with_two_runs_and_labels_each(
     assert code == 0
     assert "=== run 1 of 2: plain ===" in out and "=== run 2 of 2: strict reference ===" in out
     assert out.count("distinct edited inputs") == 2
+    assert out.count("incomplete comparisons") == 1
 
 
 def test_a_failing_run_does_not_stop_the_next_one_and_the_exit_code_says_so(
