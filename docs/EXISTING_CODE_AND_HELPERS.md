@@ -117,7 +117,7 @@ The file has one JSON object per line:
   marked to skip, a character the file's encoding cannot hold, or past the
   limit of 200 faults.
 - Your faults are counted apart. The built-in score is the same with the file or
-  without it, and `--max-missed` does not count yours.
+  without it, and `--max-missed N` counts only built-in misses.
 - A fault that stops the tests from loading counts as caught, as the built-in faults do, and the report says how many of the caught faults did so. If pytest fails for a reason the change did not cause, the fault is left out of both counts.
 - With `--changed-since REF`, the span of `original` must include a changed
   line. A fault outside the diff is refused. An eligible fault still runs
@@ -138,24 +138,26 @@ its blind spots, so keep the built-in ones in view.
 To check only the faults in your file, run
 
 ```bash
-qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl --require-extra-faults --score-mutants 0 --json
+qikly --score pricing.py --with-tests tests/ --extra-faults faults.jsonl --max-missed extra=0 --json
 ```
 
-With `--require-extra-faults`, every nonblank line must plant a fault in
-code the tests ran. For each fault, a test that passed on the untouched code
-must fail in its test body. A missing or empty file, a refused line (including
-one outside `--changed-since`), a failing baseline or missing evidence fails
-the check. Timeouts, import failures, setup or teardown errors and strict
-XPASS results cannot pass it, even when the ordinary score calls them caught.
+Every nonblank line must plant a fault in a file the tests ran. For each
+fault, pytest stops at the first failure or error. The check requires a
+test that passed on the untouched code to raise an exception or fail an
+assertion during its call. A setup or teardown error anywhere in that run
+disqualifies the fault, even if a test also failed. A timeout, import failure,
+strict XPASS or missing evidence also leaves the fault unconfirmed.
 
-Omit `--score-mutants 0` to include built-in faults. Use `--max-missed` to
-limit built-in misses separately. Without `--require-extra-faults`, zero
-keeps the usual automatic sample.
+A missing or empty file, a refused line (including one outside
+`--changed-since`) or a failing baseline fails the check. Use the
+[exit code](SCORE_PULL_REQUESTS.md#exit-codes-and---max-missed) for CI.
+The ordinary score can count an unconfirmed fault as caught. Even a
+confirmed failure can have an unexpected cause.
 
-Use the [exit code](SCORE_PULL_REQUESTS.md#exit-codes-and---max-missed) for CI.
-The check accepts any failure in a previously passing test body, including an
-unexpected exception. It cannot tell whether the test failed for the intended
-reason, and `--score-recheck` applies only to built-in faults.
+Use `--max-missed 2,extra=0` to allow up to two built-in misses and require
+confirmation for every supplied fault. In this form, `--score-mutants 0`
+keeps the automatic built-in sample and `--score-recheck` rechecks only
+built-in catches. Omit built-in sampling options with `--max-missed extra=0`.
 
 ## One thing worth knowing before you start
 

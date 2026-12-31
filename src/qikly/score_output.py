@@ -154,6 +154,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "tests_changed": (provenance or {}).get("tests_changed"),
         "tests_deleted": (provenance or {}).get("tests_deleted"),
         "max_missed": limit,
+        "failed_limits": record.get("failed_limits", []),
         "planted": (result.get("total", 0) + len(result.get("unstable") or [])) if scored else 0,
         "caught": len(result.get("caught", [])) if scored else 0,
         "missed": len(misses),

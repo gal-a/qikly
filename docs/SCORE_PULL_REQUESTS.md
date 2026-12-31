@@ -101,10 +101,11 @@ settings from the base branch.
 eligible, their misses do not fail the check. Some planted faults behave
 exactly like the original code, so no test can catch them. Run it as advice first.
 
-Use [`--require-extra-faults`](EXISTING_CODE_AND_HELPERS.md#require-every-supplied-fault-in-ci)
-to require a test failure for every fault in `--extra-faults FILE`. With this
-check, an empty diff cannot pass. Use `--score-mutants 0` with it to skip
-built-in faults entirely.
+Use [`--max-missed extra=0`](EXISTING_CODE_AND_HELPERS.md#require-every-supplied-fault-in-ci)
+to score only the faults in `--extra-faults FILE` and require a confirmed test
+failure for each one. Use `--max-missed N,extra=0` to check both limits.
+Either form fails on an empty diff. With a numeric limit, `--score-mutants 0`
+keeps the automatic built-in sample.
 
 On GitHub a failed check does not block a merge by itself. To block one, require
 the `score` check in your branch rules, and delete the `paths` filter from the
@@ -180,8 +181,9 @@ prints a `not_scored` document with the reason.
 |---|---|
 | `status` | `scored`, `nothing_changed` or `not_scored` |
 | `reason` | Why there is no score, otherwise `null` |
-| `required_extra_faults`, `extra.confirmed` | With `--require-extra-faults`, the number of supplied faults and, when scored, how many made a previously passing test fail. Use `exit_code` for the check result. With `--score-mutants 0` in this mode, `possible` is `null` because built-in faults were never counted. |
-| `planted`, `caught`, `missed` | Counts of built-in faults. Only these misses count toward `--max-missed`. With `--score-recheck`, `planted` is `caught` + `missed` + `unstable`; without it, `unstable` is 0 and `caught` + `missed` equals `planted` as before |
+| `max_missed`, `failed_limits` | The numeric built-in limit or `null`. On exit 3, `failed_limits` lists `"built_in"`, `"extra"` or both. Otherwise it is `[]`. Use `exit_code` to distinguish success from a scoring error. |
+| `required_extra_faults`, `extra.confirmed` | With `extra=0`, the number of supplied faults and, when scored, how many had a confirmed test failure. With `--max-missed extra=0` alone, `possible` is `null` because qikly skips counting built-in faults. |
+| `planted`, `caught`, `missed` | Counts of built-in faults. Only these misses count toward the numeric limit. With `--score-recheck`, `planted` is `caught` + `missed` + `unstable`; without it, `unstable` is 0 and `caught` + `missed` equals `planted` as before |
 | `extra` | Results from `--extra-faults`, when available. `caught`, `missed` and `unrelated` list faults with their source file, line and reason (`why`). `no_import` lists the caught faults that stopped the tests from loading. `timed_out` counts caught timeouts. `refused` lists pairs of fault-file line number and reason. If only extra faults were scored, `status` is `scored` and `planted` is zero. Added later; `schema` stays `1` |
 | `unstable`, `recheck` | `--score-recheck` runs the tests again for each fault they caught by failing a test. `unstable` counts the catches that did not repeat (a test failed once and then passed with the same fault in): they are in neither `caught` nor `missed`, and the limit and `escape_rate` below count them as missed. The count is a floor, not a measurement: a test that fails alone for reasons of its own, or one that leaves state on its first run (a snapshot or a cache file), is not reliably told apart. `files` counts leave unstable catches out, so they add up to `caught` + `missed`, not `planted`. `recheck` is `true` when the flag was given. Without the flag both are 0 and `false`. Added later; `schema` stays `1`. A run where every catch is unstable and nothing was missed has status `not_scored` and the exit code 0, as for any other run with nothing scored, unless `--max-missed` was given (then 1) |
 | `unstable_catches` | The catches counted in `unstable`, one object each, in the same shape as `misses` (`file`, `line`, `change`, `family`, and `column` and `column_line` under the same conditions), plus `test`, the id of the first test pytest reported as failed or errored on the first run, or `null` when its summary named none. An empty list without `--score-recheck` or when every catch repeated. It is filled even when `status` is `not_scored` because every catch was unstable. The report lists the same catches under "Catches that did not repeat". Added later; `schema` stays `1` |

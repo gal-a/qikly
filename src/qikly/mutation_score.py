@@ -1498,8 +1498,8 @@ def _score_once(
 
     candidates = []
     dropped = []
-    # Enumerating built-in sites can cost more than the requested test runs.
-    extras_only = require_extra_faults and mutants == 0
+    # Skipping the count leaves mutants unset. Zero means we counted and found none.
+    extras_only = require_extra_faults and mutants is None
     for path, relative in () if extras_only else files:
         # utf-8-sig, matching scaffold.py, which carries the same comment
         # because this was learned once already. A byte-order mark is normal on

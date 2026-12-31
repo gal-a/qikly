@@ -374,7 +374,9 @@ def test_known_failure():
 def test_max_missed_gates_and_is_off_without_it(project):
     run = SCORE + ("--changed-since", "main")
     assert qikly(project, *run).returncode == 0
-    assert qikly(project, *run, "--max-missed", "0").returncode == 3
+    done = qikly(project, *run, "--max-missed", "0", "--json")
+    assert done.returncode == 3
+    assert json.loads(done.stdout)["failed_limits"] == ["built_in"]
     assert qikly(project, *run, "--max-missed", "100").returncode == 0
     assert qikly(project, *run, "--max-missed", "-1").returncode == 2
 
@@ -947,9 +949,8 @@ def test_required_faults_must_touch_the_diff(project, since, original, expected)
         since,
         "--extra-faults",
         "faults.jsonl",
-        "--require-extra-faults",
-        "--score-mutants",
-        "0",
+        "--max-missed",
+        "extra=0",
         "--json",
     )
     assert done.returncode == json.loads(done.stdout)["exit_code"] == expected

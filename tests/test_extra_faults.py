@@ -203,15 +203,18 @@ def test_scored_apart_and_the_built_in_score_does_not_move(project):
     assert (project / "pricing.py").read_text(encoding="utf-8") == CODE
 
 
-def test_it_still_runs_when_there_is_nothing_built_in_to_change(tmp_path):
+@pytest.mark.parametrize("limit", [(), ("--max-missed", "0,extra=0", "--json")])
+def test_it_still_runs_when_there_is_nothing_built_in_to_change(tmp_path, limit):
     (tmp_path / "pricing.py").write_text("def name(a, b):\n    return a\n", encoding="utf-8")
     (tmp_path / "test_pricing.py").write_text(
         "from pricing import name\n\n\ndef test_name():\n    assert name('x', 'y') == 'x'\n",
         encoding="utf-8",
     )
     write(tmp_path, [fault("return a", "return b", why="the wrong variable")])
-    done = qikly(tmp_path, *SCORE, "--extra-faults", "faults.jsonl")
+    done = qikly(tmp_path, *SCORE, "--extra-faults", "faults.jsonl", *limit)
     assert done.returncode == 0, done.stdout + done.stderr
+    if limit:
+        assert json.loads(done.stdout)["possible"] == 0
     assert "Your extra faults: 1 of 1 caught, 0 missed." in done.stdout
 
 
@@ -243,7 +246,7 @@ def test_json_keeps_extra_misses_out_of_the_gate(tmp_path):
         encoding="utf-8",
     )
     write(tmp_path, [fault("days + 1", "3", why="constant price"), "nonsense"])
-    # Zero still selects the usual built-in sample without --require-extra-faults.
+    # Zero still selects the usual built-in sample with a numeric limit.
     done = qikly(
         tmp_path,
         *SCORE,
@@ -282,35 +285,33 @@ def test_uses_that_are_refused_before_anything_runs(project, args, said):
     assert not (project / "qikly-suite-score").exists()
 
 
-REQUIRED = ("--extra-faults", "faults.jsonl", "--require-extra-faults", "--json")
+REQUIRED = ("--extra-faults", "faults.jsonl", "--json", "--max-missed", "extra=0")
 CAUGHT = fault("return days * rate", "return rate")
 MISSED = fault("return 30 * rate", "return 60")
 BROKEN_IMPORT = fault("def label(days):", "def label(days=missing):")
 
 
 @pytest.mark.parametrize(
-    "lines, mutants, expected, confirmed",
+    "lines, expected, confirmed",
     [
-        ([CAUGHT, fault("return 30 * rate", "return days * rate")], 0, 0, 2),
-        ([CAUGHT], 1, 0, 1),
-        ([CAUGHT, MISSED], 0, 3, 1),
-        ([CAUGHT, "nonsense"], 0, 3, 1),
-        ([BROKEN_IMPORT], 0, 3, 0),
+        ([CAUGHT, fault("return 30 * rate", "return days * rate")], 0, 2),
+        ([CAUGHT, MISSED], 3, 1),
+        ([CAUGHT, "nonsense"], 3, 1),
+        ([BROKEN_IMPORT], 3, 0),
     ],
 )
-def test_required_faults_need_a_test_failure_for_every_line(
-    project, lines, mutants, expected, confirmed
-):
+def test_required_faults_need_a_test_failure_for_every_line(project, lines, expected, confirmed):
     write(project, lines)
-    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", str(mutants))
+    done = qikly(project, *SCORE, *REQUIRED)
     assert done.returncode == expected, done.stdout + done.stderr
     out = json.loads(done.stdout)
     assert out["exit_code"] == expected
-    assert out["planted"] == mutants
-    assert (out["possible"] is None) == (mutants == 0)
+    assert out["failed_limits"] == (["extra"] if expected else [])
+    assert out["planted"] == 0 and out["possible"] is None
+    assert out["max_missed"] is None
     assert out["required_extra_faults"] == len(lines)
     assert out["extra"]["confirmed"] == confirmed
-    assert "--require-extra-faults" in out["command"]
+    assert "--max-missed extra=0" in out["command"]
     assert "fail nothing" not in out["comment"]
     assert f"Previously passing tests failed for {confirmed}" in report(project)
     if BROKEN_IMPORT in lines:
@@ -323,33 +324,74 @@ def test_required_faults_need_a_test_failure_for_every_line(
 )
 def test_require_needs_score_and_a_nonempty_file(project, args):
     write(project, [])
-    done = qikly(project, *args, "--require-extra-faults")
+    done = qikly(project, *args, "--max-missed", "extra=0")
     assert done.returncode == 2
     assert "--extra-faults" in done.stderr
 
 
 @pytest.mark.parametrize(
     "other",
-    ["--version", "--runs", "--compare-checkouts=compare.yaml", "--extra-faults=other.jsonl"],
+    [
+        "--version",
+        "--help",
+        "--runs",
+        "--score-suite",
+        "--compare-checkouts=compare.yaml",
+        "--extra-faults=other.jsonl",
+        "--max-missed=2",
+        "--score-mutants=1",
+    ],
 )
 def test_other_options_cannot_bypass_required_faults(project, other):
     write(project, [CAUGHT])
     done = qikly(project, other, *SCORE, *REQUIRED)
     assert done.returncode == 2
-    assert "--require-extra-faults" in done.stderr
+    assert "--max-missed" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "limit", ["extra=1", "extra=-1", "extra=", "0,extra=0,extra=0", "-1,extra=0"]
+)
+def test_invalid_limits_fail_before_scoring(project, limit):
+    done = qikly(project, *SCORE, *REQUIRED[:-2], f"--max-missed={limit}")
+    assert done.returncode == 2 and "--max-missed" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "limit, supplied, failed",
+    [
+        (100, CAUGHT, []),
+        (100, MISSED, ["extra"]),
+        (0, CAUGHT, ["built_in"]),
+        (0, MISSED, ["built_in", "extra"]),
+    ],
+)
+def test_combined_limits_identify_each_failure(project, limit, supplied, failed):
+    write(project, [supplied])
+    done = qikly(project, *SCORE, *REQUIRED[:-1], f"{limit},extra=0", "--score-mutants", "0")
+    out = json.loads(done.stdout)
+    assert done.returncode == out["exit_code"] == (3 if failed else 0)
+    assert out["failed_limits"] == failed
+    assert out["max_missed"] == limit and out["missed"] > 0
+    assert out["planted"] == out["possible"] > 0
+    assert f"--max-missed {limit},extra=0" in out["command"]
 
 
 def test_required_faults_need_a_green_baseline(project):
     write(project, [CAUGHT])
     (project / "test_pricing.py").write_text(TESTS.replace("== 20", "== 0"), encoding="utf-8")
-    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", "0")
-    assert done.returncode == json.loads(done.stdout)["exit_code"] == 1
+    done = qikly(project, *SCORE, *REQUIRED)
+    out = json.loads(done.stdout)
+    assert done.returncode == out["exit_code"] == 1
+    assert out["failed_limits"] == []
 
 
 @pytest.mark.parametrize(
     "phase",
     [
         "def setup_function():\n    assert price(10, 2) == 20\n",
+        "def teardown_function():\n    assert price(10, 2) == 20\n"
+        "def test_first():\n    assert price(10, 2) == 20\n",
         "def teardown_function():\n    assert price(10, 2) == 20\n",
         "@pytest.mark.xfail(price(10, 2) != 20, reason='mutant', strict=True)\n",
         "@pytest.mark.skipif(price(10, 2) == 20, reason='baseline')\n"
@@ -362,7 +404,7 @@ def test_pytest_exit_one_without_a_previously_passing_test_failure(project, phas
         encoding="utf-8",
     )
     write(project, [CAUGHT])
-    done = qikly(project, *SCORE, *REQUIRED, "--score-mutants", "0")
+    done = qikly(project, *SCORE, *REQUIRED)
     out = json.loads(done.stdout)
     assert done.returncode == out["exit_code"] == 3
     assert out["extra"]["caught"] and out["extra"]["confirmed"] == 0
@@ -373,7 +415,7 @@ def test_timeout_is_scored_as_caught_but_cannot_pass_the_gate(project, monkeypat
 
     write(project, [CAUGHT])
     monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
-    monkeypatch.setattr(sys, "argv", ["qikly", *SCORE, *REQUIRED, "--score-mutants", "0"])
+    monkeypatch.setattr(sys, "argv", ["qikly", *SCORE, *REQUIRED])
     monkeypatch.setattr(mutation_score, "_plant_one", lambda *a, **kw: "timeout")
     monkeypatch.setattr(mutation_score, "sites", lambda *a: pytest.fail("counted built-in faults"))
     code = cli._do_score(cli._parse_args())

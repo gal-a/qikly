@@ -922,11 +922,6 @@ def _parse_args():
 
         def __call__(self, parser, namespace, values, option_string=None):
             if any(
-                arg.startswith("--req") and "--require-extra-faults".startswith(arg)
-                for arg in sys.argv[1:]
-            ):
-                parser.error("--version cannot be combined with --require-extra-faults")
-            if any(
                 arg.startswith("--compare-ch")
                 and "--compare-checkouts".startswith(arg.partition("=")[0])
                 for arg in sys.argv[1:]
@@ -1063,16 +1058,10 @@ def _parse_args():
         help="With --score: also plant the faults listed in FILE, written by "
         "you or your coding agent, one JSON object per line with file, "
         "original (text found exactly once), replacement and why. They are "
-        "scored apart from the built-in faults, and --max-missed does not "
+        "scored apart from the built-in faults, and --max-missed N does not "
         "count them. qikly calls no model for this. The replacements are code "
         "that gets run, so read a file you did not write. With --changed-since, "
         "the original must span a changed line. --json lists these faults under extra.",
-    )
-    parser.add_argument(
-        "--require-extra-faults",
-        action="store_true",
-        help="With --score and --extra-faults, fail unless every supplied fault makes "
-        "a previously passing test fail. Use --score-mutants 0 to plant only yours.",
     )
     parser.add_argument(
         "--score-exhaustive",
@@ -1133,15 +1122,28 @@ def _parse_args():
         "planted, up to 150. For pull requests; needs git and the history "
         "back to where the branch started.",
     )
+
+    def missed_limit(value):
+        if value == "extra=0":
+            return None, True
+        number = value.removesuffix(",extra=0")
+        try:
+            limit = int(number)
+        except ValueError:
+            raise argparse.ArgumentTypeError("use N, extra=0 or N,extra=0") from None
+        if limit < 0:
+            raise argparse.ArgumentTypeError("N must be a whole number of 0 or more")
+        return limit, number != value
+
     parser.add_argument(
         "--max-missed",
-        type=int,
-        default=None,
-        metavar="N",
-        help="With --score: exit with code 3 when more than N planted faults "
-        "are missed (0 fails on any). Without it, misses never change "
-        "the exit code. Some faults cannot be caught by any test, so "
-        "start without it.",
+        type=missed_limit,
+        action="append",
+        metavar="LIMIT",
+        help="With --score, exit 3 above N built-in misses. Use extra=0 to score "
+        "only --extra-faults FILE and require a previously passing test to fail "
+        "for every fault. Use N,extra=0 to check both limits. Some faults cannot "
+        "be caught by any test, so start without a limit.",
     )
     parser.add_argument(
         "--bad-inputs",
@@ -1510,6 +1512,20 @@ def _parse_args():
     parser.add_argument(
         "--criteria-from-docs", metavar="DOC", nargs="+", default=None, help=argparse.SUPPRESS
     )
+    # Help and version exit during parsing, before the mixed command check below.
+    for i, word in enumerate(sys.argv[1:], 1):
+        flag, attached, value = word.partition("=")
+        if flag.startswith("--ma") and "--max-missed".startswith(flag):
+            if not attached and i + 1 < len(sys.argv):
+                value = sys.argv[i + 1]
+            if "extra=" in value and any(
+                a == "-h"
+                or a.startswith("--")
+                and len(a) > 2
+                and ("--help".startswith(a) or "--version".startswith(a))
+                for a in sys.argv[1:]
+            ):
+                parser.error("--max-missed extra=0 cannot be combined with --help or --version")
     args = parser.parse_args()
     # What every option defaults to and how it is spelt, so main() can tell what the user actually gave.
     args._qikly_options = {
@@ -1517,20 +1533,33 @@ def _parse_args():
         for a in parser._actions
         if a.option_strings and a.dest not in ("help", "version")
     }
-    if args.require_extra_faults:
+    limits = args.max_missed or [(None, False)]
+    args.max_missed, args.require_extra_faults = limits[-1]
+    if any(required for _, required in limits):
         # Another command can return success before the score runs.
+        if len(limits) != 1:
+            parser.error("give both limits together as --max-missed N,extra=0")
         if not args.score_code or len(args.extra_faults or []) != 1:
-            parser.error("--require-extra-faults needs --score PATH and one --extra-faults FILE")
+            parser.error("--max-missed extra=0 needs --score PATH and one --extra-faults FILE")
         if args.score_mutants is not None and args.score_mutants < 0:
-            parser.error("--score-mutants must be 0 or more with --require-extra-faults")
-        allowed = {"extra_faults", "require_extra_faults", "changed_since", "max_missed", "json"}
+            parser.error("--score-mutants must be 0 or more with --max-missed extra=0")
+        allowed = {
+            "extra_faults",
+            "changed_since",
+            "max_missed",
+            "json",
+            "score_code",
+            "score_tests",
+            "score_workers",
+            "score_coverage",
+        }
+        if args.max_missed is not None:
+            allowed.update(
+                {"score_mutants", "score_recheck", "score_exhaustive", "score_seed", "score_kinds"}
+            )
         for dest, (default, flag) in args._qikly_options.items():
-            if (
-                dest not in allowed
-                and not dest.startswith("score_")
-                and getattr(args, dest) != default
-            ):
-                parser.error(f"--require-extra-faults cannot be combined with {flag}")
+            if dest not in allowed and getattr(args, dest) != default:
+                parser.error(f"--max-missed extra=0 cannot be combined with {flag}")
     if args.extra_faults:
         args.extra_faults = args.extra_faults[-1]  # Preserve the default when repeated.
     return args
@@ -2277,13 +2306,7 @@ def _do_score(args: argparse.Namespace) -> int:
     from qikly import score_output
 
     limit = args.max_missed
-    if limit is not None and limit < 0:
-        print(
-            "--max-missed needs a whole number of 0 or more, as in: qikly "
-            "--score pricing.py --max-missed 0",
-            file=sys.stderr,
-        )
-        return 2
+    extras_only = args.require_extra_faults and limit is None
     kinds = ()
     if args.score_kinds is not None:
         from qikly.mutation import EXTRA_FAMILIES
@@ -2342,7 +2365,7 @@ def _do_score(args: argparse.Namespace) -> int:
     if args.score_recheck:
         again += ["--score-recheck"]
     if args.require_extra_faults:
-        again += ["--require-extra-faults"]
+        again += ["--max-missed", "extra=0" if extras_only else f"{limit},extra=0"]
         if args.score_mutants is not None:
             again += ["--score-mutants", str(args.score_mutants)]
     record: dict[str, Any] = {"command": " ".join(again)}
@@ -2350,7 +2373,7 @@ def _do_score(args: argparse.Namespace) -> int:
     with quiet:
         status = _do_score_suite(
             args.tasks,
-            args.score_mutants if args.require_extra_faults else args.score_mutants or None,
+            args.score_mutants,
             args.score_seed,
             code=args.score_code,
             tests=args.score_tests,
@@ -2361,25 +2384,30 @@ def _do_score(args: argparse.Namespace) -> int:
             kinds=kinds,
             extra=extra,
             require_extra_faults=args.require_extra_faults,
+            extras_only=extras_only,
             recheck=args.score_recheck,
             coverage=args.score_coverage,
         )
-        if args.require_extra_faults and extra is not None:
-            record["required_extra_faults"] = len(extra)
-            block = record.get("result", {}).get("extra") or {}
-            confirmed = block.get("confirmed", 0)
-            if status == 0 and confirmed != len(extra):
-                print(
-                    f"--require-extra-faults failed. Tests confirmed {confirmed} of {len(extra)} faults.",
-                    file=sys.stderr,
-                )
-                status = 3
+        failed = []
         if status == 0 and score_output.over_limit(record, limit):
             missed = len(record["result"]["missed"])
             print(
                 f"{missed} planted fault{'' if missed == 1 else 's'} missed, "
                 f"more than --max-missed {limit}."
             )
+            failed.append("built_in")
+        if args.require_extra_faults and extra is not None:
+            record["required_extra_faults"] = len(extra)
+            block = record.get("result", {}).get("extra") or {}
+            confirmed = block.get("confirmed", 0)
+            if status == 0 and confirmed != len(extra):
+                print(
+                    f"--max-missed extra=0 failed. Tests confirmed {confirmed} of {len(extra)} faults.",
+                    file=sys.stderr,
+                )
+                failed.append("extra")
+        if failed:
+            record["failed_limits"] = failed
             status = 3
         elif status == 0 and limit is not None and not score_output.measured(record):
             print("Nothing could be scored, so --max-missed cannot pass.", file=sys.stderr)
@@ -2419,6 +2447,7 @@ def _do_score_suite(
     recheck: bool = False,
     coverage: bool = False,
     require_extra_faults: bool = False,
+    extras_only: bool = False,
 ) -> int:
     """
     `--score-suite`: how much of your own code can be broken without the suite
@@ -2585,7 +2614,7 @@ def _do_score_suite(
         for each in (target, target.fallback):
             if each is not None:
                 each.skip = [os.path.relpath(f, each.root) for f in left_out]
-        if changed is not None and mutants != 0:
+        if changed is not None and not extras_only:
             from qikly import changed_lines, start
             from qikly.mutation_score import (
                 PR_FAMILIES,
@@ -2623,7 +2652,7 @@ def _do_score_suite(
                     f"how to change, so there is nothing to score. "
                     f"{changes_note(PR_FAMILIES, kinds)}"
                 )
-            if mutants is None:
+            if not mutants:
                 # Every fault on the new lines: a sample would leave a pull
                 # request half asked about.
                 mutants = on_changes if exhaustive else min(on_changes, start.SCORE_CAP_MANY)
@@ -2660,7 +2689,7 @@ def _do_score_suite(
                 print(message, file=sys.stderr)
                 record["reason"] = message
                 return 1
-        if mutants is None and changed is None:
+        if not mutants and changed is None and not extras_only:
             # Every fault it can plant, up to a cap, and a sample only when
             # the suite is slow: a fixed 12 left faults unplanted on small code.
             from qikly import start
