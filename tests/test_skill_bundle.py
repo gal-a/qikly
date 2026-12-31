@@ -365,6 +365,8 @@ SKILL_BODY_HASHES = {
     "0.4.6": "75836f321b91ff97e1be1d12eae7d70a287cdfae79d9f10a278ab9adbcbfb949",
     # 0.4.7 checks a submitted regression test on both versions of a bug fix.
     "0.4.7": "ce0490b744e83fc45f91b50d5264c93a9909a2fef852d2ce30bb8e6be689d221",
+    # 0.4.8 keeps independent pytest examples runnable on their own.
+    "0.4.8": "c59e68f0da3aaf5d60801ee7aedf9d3f9ba09bccc61651a335f745421b91d7a8",
 }
 
 
@@ -1062,6 +1064,8 @@ def test_installed_routing_guides(tmp_path, host):
     assert "current harness" in harness and "QIKLY_NO_DRAFT=1" in harness
     assert "Unless the caller requests unit tests, start with the smallest real workflow" in harness
     assert "check what the next component or user receives" in harness
+    assert "pytest.mark.parametrize" in harness and "pytest node ID" in harness
+    assert "second distinct failure" in harness
     assert "with the module in view" in harness
     assert "withholds the implementation" in harness
     assert "--propose-unit-tests" not in harness

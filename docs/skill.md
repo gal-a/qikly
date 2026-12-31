@@ -187,6 +187,13 @@ an explicit request for unit tests. The agent can see the module while
 drafting these tests. In a `--tasks` run, the integration and system test
 authors work from the specification with the implementation withheld.
 
+For several examples of the same rule, the agent can use
+`pytest.mark.parametrize` so pytest reports each example separately.
+For instance, an incorrect expectation for a valid batch can hide a real
+failure to reject a zero limit. Rerun each failing case by its full pytest
+node ID. Keep a sequence such as saving and reopening the same file
+together. This advice applies to tests drafted in your coding agent.
+
 Direct generation requires qikly 0.7.2 or later. Check that `qikly --help`
 lists `--propose-unit-tests`. Older versions can still support agent drafting.
 
