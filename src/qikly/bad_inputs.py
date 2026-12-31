@@ -961,44 +961,18 @@ def parse_spec(words, cwd):
     The words after --bad-inputs, as a list of runs. One word that names a YAML or JSON file is a config file; any
     other words must each be key=value. Raises BadInputsError with the usage text when something is wrong.
     """
-    words = list(words or [])
-    if not words:
-        raise BadInputsError(SPEC_USAGE)
-    if len(words) == 1 and "=" not in words[0]:
-        path = words[0] if os.path.isabs(words[0]) else os.path.join(cwd, words[0])
-        if not (words[0].lower().endswith((".yaml", ".yml", ".json")) or os.path.isfile(path)):
-            raise BadInputsError(
-                "Expected key=value words or the path of a config file, got %r.\n%s"
-                % (words[0], SPEC_USAGE)
-            )
-        import yaml
+    from qikly.cli_spec import read_spec
 
-        try:
-            with open(path, encoding="utf-8") as handle:
-                data = yaml.safe_load(handle)
-        except OSError as exc:
-            raise BadInputsError("Cannot read the config file %s: %s" % (path, exc))
-        except yaml.YAMLError as exc:
-            raise BadInputsError("The config file %s is not valid YAML or JSON: %s" % (path, exc))
-        if not isinstance(data, dict):
-            raise BadInputsError("The config file %s must be a mapping of keys." % path)
-        base = os.path.dirname(os.path.abspath(path))
-        shared = {k: v for k, v in data.items() if k != "runs"}
-        runs = data.get("runs")
-        if runs is None:
-            return [_resolve_run(shared, base)]
-        if not isinstance(runs, list) or not runs or not all(isinstance(r, dict) for r in runs):
-            raise BadInputsError("`runs` in %s must be a list of mappings of keys." % path)
-        return [_resolve_run({**shared, **r}, base) for r in runs]
-    raw = {}
-    for word in words:
-        key, eq, value = word.partition("=")
-        if not eq or not key:
-            raise BadInputsError("Expected key=value, got %r.\n%s" % (word, SPEC_USAGE))
-        if key in raw:
-            raise BadInputsError("The key %r is given twice." % key)
-        raw[key] = value
-    return [_resolve_run(raw, cwd)]
+    try:
+        raw, base, path = read_spec(words, cwd, SPEC_USAGE)
+    except ValueError as exc:
+        raise BadInputsError(str(exc)) from exc
+    runs = raw.pop("runs", None) if path else None
+    if runs is None:
+        return [_resolve_run(raw, base)]
+    if not isinstance(runs, list) or not runs or not all(isinstance(r, dict) for r in runs):
+        raise BadInputsError("`runs` in %s must be a list of mappings of keys." % path)
+    return [_resolve_run({**raw, **r}, base) for r in runs]
 
 
 if __name__ == "__main__":

@@ -33,23 +33,17 @@ def run_pair(tmp_path):
         (checkout / "src/shop.py").write_text(source, encoding="utf-8")
         (checkout / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
 
-    def run(*extra, trigger=TRIGGER, options=True, mode=True):
-        args = ["--compare-checkouts"] if mode else []
+    def run(*extra, trigger=TRIGGER, options=True):
+        args = ["--compare-checkouts"]
         if options:
             args.extend(
                 [
-                    "--compare-base",
-                    "base",
-                    "--compare-patch",
-                    "patch",
-                    "--compare-module",
-                    "shop",
-                    "--compare-import-root",
-                    "src",
-                    "--compare-control",
-                    CONTROL,
-                    "--compare-trigger",
-                    trigger,
+                    "base=base",
+                    "patch=patch",
+                    "module=shop",
+                    "import_root=src",
+                    f"control={CONTROL}",
+                    f"trigger={trigger}",
                 ]
             )
         return subprocess.run(
@@ -103,9 +97,7 @@ def test_candidate_has_repeatable_phase_evidence(tmp_path, run_pair):
     [(6, 0, "signature_matched"), (5, 1, "inconclusive")],
 )
 def test_expected_failure_signature(run_pair, line, status, verdict):
-    done = run_pair(
-        "--compare-expected-exception", "AssertionError", "--compare-expected-line", str(line)
-    )
+    done = run_pair("expected_exception=AssertionError", f"expected_line={line}")
     assert done.returncode == status
     assert json.loads(done.stdout)["verdict"] == verdict
 
@@ -179,7 +171,7 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
         )
     elif change == "timeout":
         (base / "conftest.py").write_text("import time\ntime.sleep(20)\n", encoding="utf-8")
-        extra = ["--compare-timeout", "1"]
+        extra = ["timeout=1"]
     done = run_pair(*extra, trigger=trigger)
     assert done.returncode == 1, done.stderr
     report = json.loads(done.stdout)
@@ -187,11 +179,13 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
 
 
 def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
-    assert run_pair(options=False).returncode == 2
-    assert run_pair(mode=False).returncode == 2
-    assert run_pair("--compare-repeats", "1").returncode == 2
-    assert run_pair("--compare-python", "./missing").returncode == 2
-    assert run_pair("--compare-expected-line", "6").returncode == 2
+    empty = run_pair(options=False)
+    assert empty.returncode == 2 and "plugins" in empty.stderr
+    assert run_pair("base=base", options=False).returncode == 2
+    assert run_pair("--compare-base", "base").returncode == 2
+    assert run_pair("repeats=1").returncode == 2
+    assert run_pair("python=./missing").returncode == 2
+    assert run_pair("expected_line=6").returncode == 2
     assert run_pair("--tasks", "CALC_TAX").returncode == 2
     assert run_pair("--version").returncode == 2
     assert run_pair("--help", options=False).returncode == 0
@@ -244,16 +238,7 @@ def test_explicit_plugins_interpreter_and_repeats(tmp_path, run_pair):
         (checkout / TEST_FILE).write_text(
             TEST_SOURCE.replace("rate, expected):", "rate, expected, one, two):")
         )
-    done = run_pair(
-        "--compare-python",
-        sys.executable,
-        "-p",
-        "one",
-        "--compare-plugin",
-        "two",
-        "--compare-repeats",
-        "3",
-    )
+    done = run_pair(f"python={sys.executable}", "plugins=one,two", "repeats=3")
     assert done.returncode == 0, done.stdout
     report = json.loads(done.stdout)
     assert report["plugins"] == ["one", "two"]
@@ -269,3 +254,55 @@ def test_refuse_symlink_in_copy(tmp_path, run_pair):
     done = run_pair()
     assert done.returncode == 2
     assert "symlink" in done.stderr
+
+
+def test_config_paths_are_relative_to_file_and_node_ids_to_checkouts(tmp_path, run_pair):
+    folder = tmp_path / "config"
+    folder.mkdir()
+    try:
+        python = os.path.relpath(sys.executable, folder)
+    except ValueError:
+        pytest.skip("interpreter and config are on different drives")
+    (folder / "compare.yaml").write_text(
+        f"""base: ../base
+patch: ../patch
+python: {python}
+module: shop
+import_root: src
+control: {CONTROL}
+trigger: {TRIGGER}
+expected_exception: AssertionError
+expected_line: 6
+timeout: 30
+""",
+        encoding="utf-8",
+    )
+    done = run_pair("config/compare.yaml", options=False)
+    assert done.returncode == 0, done.stderr
+    report = json.loads(done.stdout)
+    assert report["verdict"] == "signature_matched"
+    assert report["python"] == sys.executable
+    assert report["timeout"] == 30
+
+
+@pytest.mark.parametrize(
+    "word",
+    ["module=other", "typo=x", "timeout=soon", "plugins=one,", "plugins=no:two", "compare.yaml"],
+)
+def test_bad_words_are_usage_errors(run_pair, word):
+    done = run_pair(word)
+    assert done.returncode == 2
+    assert "Traceback" not in done.stderr and "--bad-inputs target=" not in done.stderr
+
+
+@pytest.mark.parametrize(
+    "entry", ["module: [shop]", "timeout: true", "repeats: 2.5", "plugins: 4", "runs: []"]
+)
+def test_bad_config_names_the_key(tmp_path, run_pair, entry):
+    (tmp_path / "compare.yaml").write_text(
+        f"base: base\npatch: patch\ncontrol: {CONTROL}\ntrigger: {TRIGGER}\n{entry}\n",
+        encoding="utf-8",
+    )
+    done = run_pair("compare.yaml", options=False)
+    assert done.returncode == 2
+    assert entry.split(":")[0] in done.stderr and "Traceback" not in done.stderr
