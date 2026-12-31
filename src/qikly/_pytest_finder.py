@@ -49,7 +49,16 @@ def pytest_sessionfinish(session, exitstatus):
         import pytest
 
         seen = set()
-        lines = [json.dumps({"pytest": pytest.__version__})]
+        stopped = str(session.shouldfail or session.shouldstop or "")
+        lines = [
+            json.dumps(
+                {
+                    "pytest": pytest.__version__,
+                    "collected": session.testscollected,
+                    "stopped": stopped,
+                }
+            )
+        ]
         for row in _rows:
             key = (row["id"], row["kind"])
             if key in seen:

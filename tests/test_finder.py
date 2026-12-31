@@ -214,7 +214,7 @@ def test_the_repro_script_runs_both_checks_on_the_exact_example_in_any_path(tmp_
     assert "your code:  accepted" in done.stdout
     assert "reference:  rejected (ValueError: always)" in done.stdout
     assert finder._command(scripts[0]).startswith("python ")
-    assert scripts[0] in finder._command(scripts[0]).replace('"', "")
+    assert scripts[0].replace("\\", "/") in finder._command(scripts[0]).replace('"', "")
 
 
 # --------------------------------------------------------------------------
@@ -572,3 +572,47 @@ def test_a_stopped_pytest_exits_one_and_names_the_reason(tmp_path, monkeypatch, 
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
     status, out = _run(monkeypatch, capsys, "--find-candidates")
     assert status == 1 and "pytest did not run: pytest stopped early" in out.out
+
+
+def test_a_project_that_stops_at_the_first_failure_says_so(tmp_path):
+    _write(tmp_path / "pytest.ini", "[pytest]\naddopts = -x\n")
+    root = _project(
+        tmp_path,
+        "def test_a():\n    assert False\n\ndef test_b():\n    pass\n\ndef test_c():\n    pass\n",
+    )
+    info = finder.run_pytest(root, timeout=120)
+    text = "\n".join(finder.format_pytest(info, root))
+    assert "pytest stopped early" in text and "2 of 3 collected tests did not run" in text
+
+
+def test_the_rerun_file_line_is_left_out_for_non_ascii_ids_before_python_3_12(
+    tmp_path, monkeypatch
+):
+    info = {
+        "ran": True,
+        "counts": {"tests": 1, "failures": 1, "errors": 0, "skipped": 0},
+        "failures": [
+            {
+                "id": "test_caf\u00e9.py::test_x",
+                "kind": "FAILED",
+                "collection": False,
+                "message": "",
+            }
+        ],
+        "rerun_file": str(tmp_path / "rerun.txt"),
+        "pytest": (9, 0),
+    }
+    monkeypatch.setattr(finder.sys, "version_info", (3, 11, 0))
+    text = "\n".join(finder.format_pytest(info, "."))
+    assert "rerun all of them" not in text and "one per line" in text
+    monkeypatch.setattr(finder.sys, "version_info", (3, 12, 0))
+    assert "rerun all of them" in "\n".join(finder.format_pytest(info, "."))
+
+
+def test_windows_paths_in_printed_commands_use_forward_slashes(monkeypatch):
+    monkeypatch.setattr(finder.os, "name", "nt")
+    assert (
+        finder._command("C:\\Users\\x\\finder\\repro_group_1.py")
+        == "python C:/Users/x/finder/repro_group_1.py"
+    )
+    assert finder._quote("@C:\\Users\\x\\rerun.txt") == "@C:/Users/x/rerun.txt"

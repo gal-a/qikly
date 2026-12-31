@@ -293,7 +293,9 @@ def write_examples(result, groups, out_dir, spec):
 def _quote(text):
     """One argument, quoted for the shell family qikly is running in."""
     if os.name == "nt":
-        return subprocess.list2cmdline([text])
+        # Forward slashes: Git Bash drops backslashes outside quotes, and cmd and
+        # PowerShell read forward slashes in a path as well.
+        return subprocess.list2cmdline([text.replace("\\", "/")])
     return shlex.quote(text)
 
 
@@ -464,7 +466,10 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
             return {
                 "ran": False,
                 "reason": "pytest wrote no result file (exit code %d): %s"
-                % (done.returncode, " | ".join(tail)),
+                % (
+                    done.returncode,
+                    " | ".join(tail) or "the process ended without output, possibly from os._exit",
+                ),
             }
         try:
             tree = ET.parse(xml_path)
@@ -474,13 +479,14 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
         for suite in tree.getroot().iter("testsuite"):
             for key in counts:
                 counts[key] += int(suite.get(key) or 0)
-        failures, version = [], None
+        failures, version, header = [], None, {}
         try:
             with open(os.path.join(folder, "_qikly_finder.jsonl"), encoding="utf-8") as handle:
                 for line in handle:
                     row = json.loads(line)
                     if "pytest" in row:
                         version = _version(row["pytest"])
+                        header = row
                     else:
                         failures.append(row)
         except (OSError, ValueError):
@@ -505,6 +511,8 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
             "unlisted": unlisted,
             "rerun_file": rerun_file,
             "pytest": version,
+            "stopped": header.get("stopped") or "",
+            "collected": header.get("collected"),
         }
     finally:
         shutil.rmtree(folder, ignore_errors=True)
@@ -524,6 +532,18 @@ def format_pytest(info, root):
         "pytest: %d passed, %d failed, %d errors, %d skipped"
         % (passed, c["failures"], c["errors"], c["skipped"])
     )
+    if info.get("stopped"):
+        ran = c["tests"]
+        collected = info.get("collected")
+        left = (
+            "; %d of %d collected tests did not run" % (collected - ran, collected)
+            if isinstance(collected, int) and collected > ran
+            else ""
+        )
+        out.append(
+            "  pytest stopped early (%s)%s. A project's own -x or --maxfail does this."
+            % (info["stopped"], left)
+        )
     shown = info["failures"][:MAX_FAILURES_SHOWN]
     for f in shown:
         label = (
@@ -544,7 +564,10 @@ def format_pytest(info, root):
         )
     version = info.get("pytest")
     if info.get("rerun_file"):
-        if version and version >= RERUN_FROM_FILE:
+        # Before Python 3.12 argparse reads the file in the locale's code page, so an id
+        # with characters outside ASCII may not come back the same.
+        readable = sys.version_info >= (3, 12) or all(f["id"].isascii() for f in info["failures"])
+        if version and version >= RERUN_FROM_FILE and readable:
             out.append(
                 "  rerun all of them: python -m pytest %s" % _quote("@" + info["rerun_file"])
             )
@@ -555,8 +578,8 @@ def format_pytest(info, root):
             )
     if info.get("unlisted"):
         out.append(
-            "  %d more failing or erroring tests are not listed because their ids could not be "
-            "read: run pytest to see them." % info["unlisted"]
+            "  %d more failing or erroring results are not listed (their ids may repeat, as with "
+            "subtests, or could not be read): run pytest to see them." % info["unlisted"]
         )
     if len(info["failures"]) > MAX_FAILURES_SHOWN:
         out.append("  ... and %d more" % (len(info["failures"]) - MAX_FAILURES_SHOWN))
