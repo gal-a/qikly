@@ -1,4 +1,4 @@
-"""Compare a reviewed pytest pair in two local checkouts."""
+"""Collect a reviewed pytest file or compare a pair in two local checkouts."""
 
 import hashlib
 import json
@@ -14,14 +14,21 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _record(report_path, module, import_root, test_file, control, trigger, *plugins):
+def _record(report_path, module, import_root, test_file, *args):
     """Run only in the child so pytest and the checkout have fresh import state."""
     import pytest
 
     checkout = Path.cwd()
     test_path = (checkout / test_file).resolve()
-    digest_before = _digest(test_path)
+    collect_only = not module
+    if collect_only:
+        nodes = ["--collect-only", str(test_path)]
+        plugins = args
+    else:
+        nodes, plugins = args[:2], args[2:]
+        digest_before = _digest(test_path)
     sys.path[:0] = [import_root, str(checkout)]
+    evidence = {}
     collected = []
     collection_errors = []
     phases = []
@@ -33,10 +40,22 @@ def _record(report_path, module, import_root, test_file, control, trigger, *plug
     class Recorder:
         def pytest_collection_finish(self, session):
             collected[:] = [item.nodeid for item in session.items]
+            if collect_only:
+                if any(item.path.resolve() != test_path for item in session.items):
+                    evidence["error"] = "unexpected_test_file"
+                evidence["collected"] = [node.partition("::")[2] for node in collected]
 
         def pytest_collectreport(self, report):
             if not report.passed:
                 collection_errors.append(report.nodeid)
+                if collect_only:
+                    evidence["error"] = (
+                        "collection_skipped" if report.skipped else "collection_failed"
+                    )
+
+        def pytest_exception_interact(self, call):
+            if collect_only:
+                evidence["exception"] = call.excinfo.typename
 
         @pytest.hookimpl(wrapper=True, tryfirst=True)
         def pytest_runtest_makereport(self, item, call):
@@ -72,20 +91,24 @@ def _record(report_path, module, import_root, test_file, control, trigger, *plug
             str(checkout),
             "--confcutdir",
             str(checkout),
-            control,
-            trigger,
+            *nodes,
         ],
         plugins=[Recorder()],
     )
-    evidence = dict(
-        collected=collected,
-        collection_errors=collection_errors,
-        phases=phases,
-        pytest_exit_code=int(exit_code),
-        test_sha256=digest_before,
-        test_unchanged=digest_before == _digest(checkout / test_file),
-        module_origin=module_origin(),
-    )
+    evidence["pytest_exit_code"] = int(exit_code)
+    if collect_only:
+        empty = exit_code == pytest.ExitCode.NO_TESTS_COLLECTED and evidence.get("collected") == []
+        if "collected" not in evidence or (exit_code and not empty) or phases:
+            evidence["error"] = "collection_failed"
+    else:
+        evidence.update(
+            collected=collected,
+            collection_errors=collection_errors,
+            phases=phases,
+            test_sha256=digest_before,
+            test_unchanged=digest_before == _digest(checkout / test_file),
+            module_origin=module_origin(),
+        )
     Path(report_path).write_text(json.dumps(evidence), encoding="utf-8")
 
 
@@ -151,6 +174,12 @@ def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, 
         return {"error": "pytest_process_failed", "process_exit_code": run.returncode}
     try:
         evidence = json.loads(report_path.read_text(encoding="utf-8"))
+        if (
+            not module
+            and isinstance(evidence, dict)
+            and ("error" in evidence or isinstance(evidence.get("collected"), list))
+        ):
+            return evidence
         if isinstance(evidence, dict) and evidence.keys() == {
             "collected",
             "collection_errors",
@@ -164,6 +193,40 @@ def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, 
     except (OSError, ValueError):
         pass
     return {"error": "missing_or_invalid_pytest_report"}
+
+
+def collect_cases(path, folder, timeout, plugins):
+    project = Path(folder).resolve()
+    path = path.resolve()
+    if not path.is_relative_to(project):
+        raise ValueError("collect a file inside the current project")
+    relative = path.relative_to(project)
+    _validate_plugins(plugins)
+    try:
+        with TemporaryDirectory() as tmp:
+            workspace = Path(tmp).resolve()
+            checkout = workspace / "project"
+            _copy(project, checkout)
+            if not (checkout / relative).is_file():
+                return {"error": "test_file_excluded"}
+            return _run(
+                checkout,
+                checkout,
+                relative.as_posix(),
+                "",
+                (),
+                timeout,
+                workspace / "collection.json",
+                sys.executable,
+                plugins,
+            )
+    except (ValueError, OSError):
+        return {"error": "could_not_copy_project"}
+
+
+def _validate_plugins(plugins):
+    if any(not name or name.startswith(("-", "no:")) for name in plugins):
+        raise ValueError("plugins must be comma-separated plugin names")
 
 
 def _check_run(evidence, nodes, import_root, digest):
@@ -282,8 +345,7 @@ def compare(
     if not python or not os.path.isfile(python) or not os.access(python, os.X_OK):
         raise ValueError("python must name a Python executable")
     plugins = plugin or []
-    if any(not name or name.startswith(("-", "no:")) for name in plugins):
-        raise ValueError("plugins must be comma-separated plugin names")
+    _validate_plugins(plugins)
 
     nodes = []
     files = []

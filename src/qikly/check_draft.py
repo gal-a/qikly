@@ -1,6 +1,7 @@
-"""Local review of a proposed pytest file. Neither the test nor its imports run."""
+"""Review a pytest file statically or collect explicitly requested case IDs."""
 
 import ast
+from collections import Counter
 import json
 from pathlib import Path
 import re
@@ -11,6 +12,8 @@ import tokenize
 
 from qikly.agent_tools.vacuous_tests import REFUSAL
 from qikly.orchestrator.orchestrator import _validate_generated_tests
+
+COLLECTION_TIMEOUT = 30
 
 
 def _names_read(node: ast.AST) -> set[str]:
@@ -165,11 +168,49 @@ def _hints(path, folder):
         return None
 
 
-def check(filename, folder):
+def _check_cases(path, words, folder):
+    from qikly.compare_checkouts import collect_cases
+
+    if path.suffix != ".py" or "::" in str(path):
+        print("Use expect=ID only with a reviewed .py file.", file=sys.stderr)
+        return 2
+    cases = set()
+    plugins = []
+    for word in words:
+        key, sep, case = word.partition("=")
+        if key == "plugins" and sep and not plugins:
+            plugins = [name.strip() for name in case.split(",")]
+            continue
+        if key != "expect" or not sep or not case.strip() or case in cases:
+            print("Give each expected pytest case once as expect=ID.", file=sys.stderr)
+            return 2
+        cases.add(case)
+    if not cases:
+        print("Give at least one expect=ID to collect cases.", file=sys.stderr)
+        return 2
+    try:
+        result = collect_cases(path, folder, COLLECTION_TIMEOUT, plugins)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
+    if "error" in result:
+        print(json.dumps(result, indent=2))
+        return 1
+    counts = Counter(result["collected"])
+    result["missing"] = sorted(cases - counts.keys())
+    result["extra"] = sorted(counts.keys() - cases)
+    result["duplicates"] = sorted(case for case, count in counts.items() if count > 1)
+    print(json.dumps(result, indent=2))
+    return int(bool(result["missing"] or result["extra"] or result["duplicates"]))
+
+
+def check(filename, folder, words=()):
     path = Path(folder) / filename
     if not path.is_file() or not path.name.endswith((".py", ".py.txt")):
         print("Give --check-draft one existing .py or .py.txt file.", file=sys.stderr)
         return 2
+    if words:
+        return _check_cases(path, words, folder)
     try:
         with tokenize.open(path) as handle:
             source = handle.read()
