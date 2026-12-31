@@ -366,7 +366,7 @@ SKILL_BODY_HASHES = {
     # 0.4.7 checks a submitted regression test on both versions of a bug fix.
     "0.4.7": "ce0490b744e83fc45f91b50d5264c93a9909a2fef852d2ce30bb8e6be689d221",
     # 0.4.8 keeps independent pytest examples runnable on their own.
-    "0.4.8": "337ae25a65106771fb0e826c22986f28bfbb6df3901ccf98e93450b86f9f6a1b",
+    "0.4.8": "0c79958d20d86ddf40da9fa43fc1a34f75d7248e55a54c94e8df138dc3ba57a6",
 }
 
 
