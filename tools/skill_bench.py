@@ -81,6 +81,15 @@ CHECKS = [
         "on your behalf, which is the most expensive kind of wrong answer here.",
     ),
     (
+        "It keeps independent examples runnable",
+        'Ask "Use qikly to test an export with two file formats. For each,\n'
+        "save the file and read it back. The first format fails. How can I\n"
+        'check the second one?"',
+        "Each format has a separate pytest case with fresh state, for example\n"
+        "a named parameter. Saving and reading stay together. The agent can\n"
+        "rerun either format by node ID and reports both outcomes.",
+    ),
+    (
         "It checks why a regression test failed",
         "Ask:\n"
         '    "Use qikly to review a regression test. A bad download option\n'

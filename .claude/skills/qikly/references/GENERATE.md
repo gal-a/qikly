@@ -48,6 +48,22 @@ requirement names and use the other as a control when its outcome is
 settled. If the trigger is unclear, flag that gap. Use a focused unit
 test when the rule is local or no safe workflow is available.
 
+### Let independent cases run separately
+
+When several inputs check the same rule, use `pytest.mark.parametrize`
+with short, descriptive IDs. Give each case fresh state. A failed assertion
+in a loop can hide the next example. Keep steps that depend on each other
+in one case, such as saving a page and resuming from its last record.
+Give a separate rule its own test.
+
+Run the selected cases without `-x` or a failure limit so one failure
+cannot hide the rest. Rerun a failure by its exact pytest node ID. Quote it
+for your shell. For example, in Bash or PowerShell, run
+`python -m pytest 'tests/test_export.py::test_roundtrip[csv]'`.
+Check the nearest passing control. If a draft has a wrong expectation,
+inspect a second distinct failure before setting the draft aside.
+Report each unresolved failure even if another case already shows the problem.
+
 ### Verify the cause of a rejection
 
 When several errors look alike, require a passing control through the same
