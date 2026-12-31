@@ -1185,6 +1185,9 @@ def _parse_args():
         metavar="KEY=VALUE | CONFIG",
         help="Compare a pytest control and trigger. Give base=DIR patch=DIR module=NAME "
         "control=NODEID trigger=NODEID or a YAML config file. Run with no arguments to list keys. "
+        "Use base=rev:SHA patch=rev:SHA for two commits in the current repository. "
+        "A config can choose the Python interpreter and pytest plugins, so write your own "
+        "and never use one from the checkout under review. "
         "Runs trusted code from both checkouts in temporary copies with your permissions "
         "and a filtered environment. Prints JSON evidence. No model calls.",
     )

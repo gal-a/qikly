@@ -4,10 +4,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, TemporaryFile
 
 
 def _digest(path):
@@ -89,14 +90,15 @@ def _record(report_path, module, import_root, test_file, control, trigger, *plug
     Path(report_path).write_text(json.dumps(evidence), encoding="utf-8")
 
 
+_ignore = shutil.ignore_patterns(
+    ".git", ".venv", "venv", ".tox", "__pycache__", ".pytest_cache", ".env", ".env.*"
+)
+
+
 def _copy(source, destination):
     # Do not follow symlinks into the original tree or copy an in-tree TMPDIR recursively.
-    ignore = shutil.ignore_patterns(
-        ".git", ".venv", "venv", ".tox", "__pycache__", ".pytest_cache", ".env", ".env.*"
-    )
-
     def excluded(folder, names):
-        skipped = ignore(folder, names)
+        skipped = _ignore(folder, names)
         for name in names:
             path = Path(folder) / name
             if path == destination.parent:
@@ -213,17 +215,85 @@ def _check_run(evidence, nodes, import_root, digest):
     return signature, None
 
 
+def _export_commit(repo, sha, destination):
+    """Read raw blobs so checkout filters, attributes and local edits cannot change the inputs."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env["GIT_NO_LAZY_FETCH"] = "1"
+
+    def git(*args, data=b"", output=subprocess.PIPE):
+        return subprocess.run(
+            ["git", "--no-replace-objects", *args],
+            cwd=repo,
+            env=env,
+            input=data,
+            stdout=output,
+            stderr=subprocess.DEVNULL,
+            timeout=60,
+            check=True,
+        ).stdout
+
+    oid = sha.encode("ascii")
+    if not git("cat-file", "--batch-check", data=oid + b"\n").startswith(oid + b" commit "):
+        return "invalid_commit"
+    files = []
+    for entry in git("ls-tree", "-rz", "--full-tree", sha).split(b"\0"):
+        if not entry:
+            continue
+        info, name = entry.split(b"\t", 1)
+        mode, _, blob = info.split()
+        path = Path(os.fsdecode(name))
+        if path.anchor or ".." in path.parts or (os.name == "nt" and ":" in str(path)):
+            return "invalid_git_path"
+        if _ignore("", list(path.parts)) or mode == b"160000":
+            continue
+        if mode not in (b"100644", b"100755"):
+            return "unsupported_git_entry"
+        files.append((blob, destination / path, mode))
+    with TemporaryFile() as objects:
+        git(
+            "cat-file",
+            "--batch",
+            data=b"".join(blob + b"\n" for blob, _, _ in files),
+            output=objects,
+        )
+        objects.seek(0)
+        for blob, target, mode in files:
+            header = objects.readline().split()
+            if len(header) != 3 or header[:2] != [blob, b"blob"]:
+                return "missing_git_blob"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with target.open("xb") as handle:
+                remaining = int(header[2])
+                while remaining:
+                    chunk = objects.read(min(remaining, 1024 * 1024))
+                    if not chunk:
+                        return "missing_git_blob"
+                    handle.write(chunk)
+                    remaining -= len(chunk)
+            if objects.read(1) != b"\n":
+                return "missing_git_blob"
+            if mode == b"100755":
+                target.chmod(0o755)
+
+
 def compare_spec(words, cwd):
-    """Read one comparison. The checkout paths and Python path share the spec's base."""
+    """Read one comparison. All external paths share the spec's base."""
     from qikly.cli_spec import parse_spec
 
     required = ("base", "patch", "module", "control", "trigger")
     numbers = ("timeout", "repeats", "expected_line")
-    optional = ("import_root", "python", "plugins", "expected_exception") + numbers
+    optional = (
+        "import_root",
+        "python",
+        "plugins",
+        "expected_exception",
+        "test_source",
+    ) + numbers
     usage = (
         "Give key=value words or a YAML or JSON file, e.g. qikly --compare-checkouts compare.yaml.\n"
         f"Required: {', '.join(required)}. Optional: {', '.join(optional)}.\n"
-        "Use exact pytest node IDs for control and trigger. Separate plugins with commas."
+        "Use exact pytest node IDs for control and trigger. Separate plugins with commas.\n"
+        "For CI, use base=rev:SHA patch=rev:SHA with expected_exception and expected_line."
     )
     options, directory, _ = parse_spec(words, cwd, usage)
     for key, value in options.items():
@@ -240,7 +310,7 @@ def compare_spec(words, cwd):
         raise ValueError("--compare-checkouts requires " + ", ".join(missing))
     if "plugins" in options:
         options["plugin"] = [name.strip() for name in options.pop("plugins").split(",")]
-    return compare(directory, **options)
+    return compare(directory, repo=cwd, **options)
 
 
 def compare(
@@ -257,6 +327,8 @@ def compare(
     python=None,
     plugin=None,
     repeats=None,
+    repo=None,
+    test_source=None,
 ):
     """Run the comparison and return a local JSON-ready evidence record."""
     if not all(part.isidentifier() for part in module.split(".")):
@@ -265,6 +337,16 @@ def compare(
         raise ValueError("give expected_exception and expected_line together")
     if expected_line is not None and (expected_line < 1 or not expected_exception):
         raise ValueError("give a nonempty exception name and a positive test line")
+    revisions = base.startswith("rev:") or patch.startswith("rev:")
+    if revisions:
+        if base == patch or not all(
+            re.fullmatch(r"rev:(?:[0-9a-f]{40}|[0-9a-f]{64})", value) for value in (base, patch)
+        ):
+            raise ValueError("give two distinct full Git commit IDs as base=rev:SHA patch=rev:SHA")
+        if not expected_exception or not expected_exception.isidentifier():
+            raise ValueError("rev: requires an expected_exception class and expected_line")
+    elif test_source is not None:
+        raise ValueError("test_source requires two rev: commits")
     timeout = 60 if timeout is None else timeout
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
@@ -332,39 +414,65 @@ def compare(
         observed_failure=None,
         runs=runs,
     )
-    try:
-        checkouts = [(Path(invoked_from) / path).resolve() for path in (base, patch)]
-        result.update(base=str(checkouts[0]), patch=str(checkouts[1]))
-        if checkouts[0] == checkouts[1]:
-            raise ValueError("base and patch must be different checkouts")
-        roots = [(checkout / relative_root).resolve() for checkout in checkouts]
-        test_paths = [checkout / test_file for checkout in checkouts]
-        for checkout, root, path in zip(checkouts, roots, test_paths):
-            if not root.is_relative_to(checkout) or not root.is_dir():
-                return dict(result, reason="invalid_import_root")
-            if not path.resolve().is_relative_to(checkout) or not path.is_file():
-                return dict(result, reason="invalid_test_file")
-        if roots[0].is_relative_to(roots[1]) or roots[1].is_relative_to(roots[0]):
-            return dict(result, reason="overlapping_import_roots")
-        digests = [_digest(path) for path in test_paths]
-    except (OSError, RuntimeError):
-        return dict(result, reason="unreadable_checkout")
-    result["test_sha256"] = dict(zip(("base", "patch"), digests))
-    if digests[0] != digests[1]:
-        return dict(result, reason="different_test_files")
-
+    sides = ("base", "patch")
     errors = []
     signatures = {}
     with TemporaryDirectory(prefix="qikly-comparison-") as temporary:
-        for side, source in zip(("base", "patch"), checkouts):
-            checkout = Path(temporary).resolve() / side
-            try:
-                _copy(source, checkout)
-            except OSError:
-                return dict(result, reason="checkout_copy_failed")
+        workspace = Path(temporary).resolve()
+        try:
+            if revisions:
+                checkouts = [workspace / side for side in sides]
+                result["commits"] = {"base": base[4:], "patch": patch[4:]}
+                for side, checkout in zip(sides, checkouts):
+                    try:
+                        error = _export_commit(repo, result["commits"][side], checkout)
+                    except (OSError, subprocess.SubprocessError):
+                        error = "git_export_failed"
+                    if error:
+                        return dict(result, reason=error, side=side)
+                if test_source is not None:
+                    result["test_source"] = test_source
+                    source = Path(invoked_from) / test_source
+                    if not source.is_file():
+                        return dict(result, reason="invalid_test_source")
+                    reviewed = source.read_bytes()
+                    for checkout in checkouts:
+                        target = checkout / test_file
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        target.write_bytes(reviewed)
+            else:
+                checkouts = [(Path(invoked_from) / path).resolve() for path in (base, patch)]
+                result.update(base=str(checkouts[0]), patch=str(checkouts[1]))
+                if checkouts[0] == checkouts[1]:
+                    raise ValueError("base and patch must be different checkouts")
+            roots = [(checkout / relative_root).resolve() for checkout in checkouts]
+            for checkout, root in zip(checkouts, roots):
+                if not root.is_relative_to(checkout) or not root.is_dir():
+                    return dict(result, reason="invalid_import_root")
+            if roots[0].is_relative_to(roots[1]) or roots[1].is_relative_to(roots[0]):
+                return dict(result, reason="overlapping_import_roots")
+            test_paths = [checkout / test_file for checkout in checkouts]
+            for checkout, path in zip(checkouts, test_paths):
+                if not path.resolve().is_relative_to(checkout) or not path.is_file():
+                    return dict(result, reason="invalid_test_file")
+            digests = [_digest(path) for path in test_paths]
+        except (OSError, RuntimeError):
+            return dict(result, reason="unreadable_checkout")
+        result["test_sha256"] = dict(zip(sides, digests))
+        if digests[0] != digests[1]:
+            return dict(result, reason="different_test_files")
+        if not revisions:
+            for side, source in zip(sides, checkouts):
+                checkout = workspace / side
+                try:
+                    _copy(source, checkout)
+                except OSError:
+                    return dict(result, reason="checkout_copy_failed")
+                if not (checkout / relative_root).is_dir() or not (checkout / test_file).is_file():
+                    return dict(result, reason="missing_from_copy")
+        for side in sides:
+            checkout = workspace / side
             root = checkout / relative_root
-            if not root.is_dir() or not (checkout / test_file).is_file():
-                return dict(result, reason="missing_from_copy")
             for attempt in range(1, repeats + 1):
                 report_path = checkout.parent / f"{side}-{attempt}.json"
                 evidence = _run(
