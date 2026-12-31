@@ -109,9 +109,7 @@ def test_probes_none_runs_no_probes(project, monkeypatch, capsys):
     assert "confirmed" not in out.split("Summary:")[0]
 
 
-def test_probes_auto_runs_emitted_probes_once_per_eligible_hit(
-    project, monkeypatch, capsys
-):
+def test_probes_auto_runs_emitted_probes_once_per_eligible_hit(project, monkeypatch, capsys):
     calls = []
     monkeypatch.setattr(
         audit_mod, "_run_probe", lambda source, folder: calls.append(source) or "confirmed"
@@ -173,8 +171,6 @@ def test_third_party_is_silent_when_tools_are_absent_or_broken(project, monkeypa
 def test_audit_cannot_be_combined_with_a_paid_command(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
     monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
-    monkeypatch.setattr(
-        cli.sys, "argv", ["qikly", "--audit", str(tmp_path), "--tasks", "X"]
-    )
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--audit", str(tmp_path), "--tasks", "X"])
     assert cli.main() == 2
     assert "--audit" in capsys.readouterr().err

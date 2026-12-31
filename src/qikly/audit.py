@@ -52,9 +52,21 @@ from qikly.source_text import read_source
 
 # Caches, builds and virtualenvs: code there is not yours to audit.
 SKIP_DIRS = {
-    ".git", ".venv", "venv", "__pycache__", ".pytest_cache", ".ruff_cache",
-    ".mypy_cache", ".tox", ".nox", "build", "dist", "node_modules",
-    ".idea", ".vscode", ".eggs",
+    ".git",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".pytest_cache",
+    ".ruff_cache",
+    ".mypy_cache",
+    ".tox",
+    ".nox",
+    "build",
+    "dist",
+    "node_modules",
+    ".idea",
+    ".vscode",
+    ".eggs",
 }
 
 PROBE_TIMEOUT = 120
@@ -64,42 +76,95 @@ THIRD_PARTY_TIMEOUT = 300
 # a dotted name also matches a bare call, so `eval(...)` and `get_type_hints`
 # work whether or not the module prefix was imported.
 SINKS = (
-    ("eval", "a string is executed as code",
-     ("eval", "exec"), "eval"),
-    ("compile", "source is compiled from a string",
-     ("compile",), None),
-    ("deserialize", "an object graph is rebuilt from bytes",
-     ("pickle.loads", "pickle.load", "marshal.loads", "marshal.load",
-      "yaml.load", "yaml.unsafe_load", "dill.loads"), "deserialize"),
-    ("process", "a shell command runs",
-     ("os.system", "os.popen", "subprocess.run", "subprocess.Popen",
-      "subprocess.call", "subprocess.check_call", "subprocess.check_output",
-      "os.execv", "os.execve", "os.spawnv"), "process"),
-    ("url-fetch", "a URL is fetched",
-     ("urllib.request.urlopen", "urllib.request.urlretrieve", "urllib.urlopen",
-      "requests.get", "requests.post", "requests.request",
-      "httpx.get", "httpx.post"), "url"),
-    ("decompress", "bytes expand without a size limit",
-     ("zlib.decompress", "lzma.decompress", "bz2.decompress"), "bomb"),
-    ("extract", "archive members are written to disk",
-     ("zipfile.ZipFile.extractall", "zipfile.ZipFile.extract",
-      "tarfile.TarFile.extractall", "tarfile.TarFile.extract",
-      "shutil.unpack_archive"), "traversal"),
-    ("source-read", "source is read back from disk after import",
-     ("inspect.findsource", "inspect.getsource", "linecache.getline",
-      "linecache.getlines"), None),
-    ("annotation-eval", "type hints are evaluated from strings",
-     ("typing.get_type_hints", "get_type_hints"), None),
-    ("regex", "a pattern is compiled from untrusted text",
-     ("re.compile", "re.match", "re.search", "re.fullmatch", "regex.compile"),
-     "redos"),
+    ("eval", "a string is executed as code", ("eval", "exec"), "eval"),
+    ("compile", "source is compiled from a string", ("compile",), None),
+    (
+        "deserialize",
+        "an object graph is rebuilt from bytes",
+        (
+            "pickle.loads",
+            "pickle.load",
+            "marshal.loads",
+            "marshal.load",
+            "yaml.load",
+            "yaml.unsafe_load",
+            "dill.loads",
+        ),
+        "deserialize",
+    ),
+    (
+        "process",
+        "a shell command runs",
+        (
+            "os.system",
+            "os.popen",
+            "subprocess.run",
+            "subprocess.Popen",
+            "subprocess.call",
+            "subprocess.check_call",
+            "subprocess.check_output",
+            "os.execv",
+            "os.execve",
+            "os.spawnv",
+        ),
+        "process",
+    ),
+    (
+        "url-fetch",
+        "a URL is fetched",
+        (
+            "urllib.request.urlopen",
+            "urllib.request.urlretrieve",
+            "urllib.urlopen",
+            "requests.get",
+            "requests.post",
+            "requests.request",
+            "httpx.get",
+            "httpx.post",
+        ),
+        "url",
+    ),
+    (
+        "decompress",
+        "bytes expand without a size limit",
+        ("zlib.decompress", "lzma.decompress", "bz2.decompress"),
+        "bomb",
+    ),
+    (
+        "extract",
+        "archive members are written to disk",
+        (
+            "zipfile.ZipFile.extractall",
+            "zipfile.ZipFile.extract",
+            "tarfile.TarFile.extractall",
+            "tarfile.TarFile.extract",
+            "shutil.unpack_archive",
+        ),
+        "traversal",
+    ),
+    (
+        "source-read",
+        "source is read back from disk after import",
+        ("inspect.findsource", "inspect.getsource", "linecache.getline", "linecache.getlines"),
+        None,
+    ),
+    (
+        "annotation-eval",
+        "type hints are evaluated from strings",
+        ("typing.get_type_hints", "get_type_hints"),
+        None,
+    ),
+    (
+        "regex",
+        "a pattern is compiled from untrusted text",
+        ("re.compile", "re.match", "re.search", "re.fullmatch", "regex.compile"),
+        "redos",
+    ),
 )
 
 SINK_IDS = tuple(s[0] for s in SINKS)
 
-_SINK_BY_NAME = {
-    name: sink[0] for sink in SINKS for name in sink[2]
-}
+_SINK_BY_NAME = {name: sink[0] for sink in SINKS for name in sink[2]}
 _BARE_BUILTINS = {"eval", "exec", "compile", "get_type_hints"}
 _EMITTER_FOR = {sink[0]: sink[3] for sink in SINKS}
 _LABEL_FOR = {sink[0]: sink[1] for sink in SINKS}
@@ -108,9 +173,27 @@ _LABEL_FOR = {sink[0]: sink[1] for sink in SINKS}
 # Third-party names are best effort: a probe for a stdlib sink must not fail
 # because requests or dill is not installed.
 _PROBE_MODULES = (
-    "os", "sys", "zlib", "lzma", "bz2", "pickle", "marshal", "subprocess",
-    "zipfile", "tarfile", "urllib.request", "requests", "httpx", "dill",
-    "yaml", "re", "regex", "shutil", "typing", "inspect", "linecache",
+    "os",
+    "sys",
+    "zlib",
+    "lzma",
+    "bz2",
+    "pickle",
+    "marshal",
+    "subprocess",
+    "zipfile",
+    "tarfile",
+    "urllib.request",
+    "requests",
+    "httpx",
+    "dill",
+    "yaml",
+    "re",
+    "regex",
+    "shutil",
+    "typing",
+    "inspect",
+    "linecache",
 )
 
 # A group ending in + or * followed by another quantifier, e.g. (a+)+.
@@ -287,17 +370,19 @@ def scan_project(folder):
                 segment = ast.get_source_segment(source, node) or ast.unparse(node)
             except Exception:
                 segment = ast.unparse(node)
-            hits.append({
-                "file": relative,
-                "line": node.lineno,
-                "sink": sink,
-                "label": _LABEL_FOR[sink],
-                "target": _enclosing_target(node, parents),
-                "segment": segment,
-                "nonliteral": nonliteral,
-                "argnames": argnames,
-                "pattern": _literal_pattern(node) if sink == "regex" else None,
-            })
+            hits.append(
+                {
+                    "file": relative,
+                    "line": node.lineno,
+                    "sink": sink,
+                    "label": _LABEL_FOR[sink],
+                    "target": _enclosing_target(node, parents),
+                    "segment": segment,
+                    "nonliteral": nonliteral,
+                    "argnames": argnames,
+                    "pattern": _literal_pattern(node) if sink == "regex" else None,
+                }
+            )
     return hits
 
 
@@ -313,9 +398,7 @@ def _indent(lines, spaces=8):
 
 def _probe_source(hit, body):
     """A complete pytest module with one test_probe() around the given body."""
-    names = sorted({
-        name for sink in SINKS if sink[0] == hit["sink"] for name in sink[2]
-    })
+    names = sorted({name for sink in SINKS if sink[0] == hit["sink"] for name in sink[2]})
     head = [
         "import importlib",
         "import os",
@@ -329,22 +412,22 @@ def _probe_source(hit, body):
         "",
         "",
         "def test_probe():",
-        "    work = Path(tempfile.mkdtemp(prefix=\"qikly-audit-\"))",
+        '    work = Path(tempfile.mkdtemp(prefix="qikly-audit-"))',
         "    old = os.getcwd()",
         "    os.chdir(work)",
         "    try:",
-        "        marker = work / \"qikly-audit-marker\"",
+        '        marker = work / "qikly-audit-marker"',
         "        ns = {}",
         "        for name in " + repr(_PROBE_MODULES) + ":",
         "            try:",
         "                importlib.import_module(name)",
-        "                top = name.split(\".\")[0]",
+        '                top = name.split(".")[0]',
         "                ns[top] = sys.modules[top]",
         "            except Exception:",
         "                pass",
         "        for dotted in " + repr(names) + ":",
-        "            module_name, _, attr = dotted.rpartition(\".\")",
-        "            if not module_name or \".\" in attr:",
+        '            module_name, _, attr = dotted.rpartition(".")',
+        '            if not module_name or "." in attr:',
         "                continue",
         "            try:",
         "                ns.setdefault(attr, getattr(importlib.import_module(module_name), attr))",
@@ -388,9 +471,9 @@ def _emit_deserialize(hit):
         payload = [
             "try:",
             "    import yaml",
-            "    blob = \"!!python/object/apply:os.system [\\\"id > \" + str(marker) + \"\\\"]\"",
+            '    blob = "!!python/object/apply:os.system [\\"id > " + str(marker) + "\\"]"',
             "except Exception:",
-            "    blob = b\"\"",
+            '    blob = b""',
         ]
     elif "marshal" in segment:
         payload = [
@@ -398,9 +481,9 @@ def _emit_deserialize(hit):
             "    import marshal",
             "    blob = marshal.dumps(compile("
             "\"__import__('os').system('id > \" + str(marker) + \"')\", "
-            "\"<qikly-audit>\", \"exec\"))",
+            '"<qikly-audit>", "exec"))',
             "except Exception:",
-            "    blob = b\"\"",
+            '    blob = b""',
         ]
     else:
         dumper = "dill.dumps" if "dill" in segment else "pickle.dumps"
@@ -408,11 +491,11 @@ def _emit_deserialize(hit):
             "try:",
             f"    import {'dill' if 'dill' in segment else 'pickle'}",
             "    class _Payload:",
-            "        def __reduce__(self, _cmd=\"id > \" + str(marker)):",
+            '        def __reduce__(self, _cmd="id > " + str(marker)):',
             "            return (os.system, (_cmd,))",
             f"    blob = {dumper}(_Payload())",
             "except Exception:",
-            "    blob = b\"\"",
+            '    blob = b""',
         ]
     body = payload
     for name in names:
@@ -423,7 +506,7 @@ def _emit_deserialize(hit):
         f"    result = eval({segment!r}, ns)",
         "except Exception:",
         "    pass",
-        "if isinstance(result, type(compile(\"pass\", \"<x>\", \"exec\"))):",
+        'if isinstance(result, type(compile("pass", "<x>", "exec"))):',
         "    try:",
         "        exec(result, ns)",
         "    except Exception:",
@@ -454,12 +537,12 @@ def _emit_process(hit):
         f"    result = eval({segment!r}, ns)",
         "except Exception:",
         "    pass",
-        "if hasattr(result, \"wait\"):",
+        'if hasattr(result, "wait"):',
         "    try:",
         "        result.wait(timeout=10)",
         "    except Exception:",
         "        pass",
-        "elif hasattr(result, \"close\"):",
+        'elif hasattr(result, "close"):',
         "    try:",
         "        result.close()",
         "    except Exception:",
@@ -474,8 +557,8 @@ def _emit_url(hit):
     if not names:
         return None
     body = [
-        "sentinel = work / \"qikly-audit-sentinel\"",
-        "sentinel.write_bytes(b\"qikly-audit-sentinel\")",
+        'sentinel = work / "qikly-audit-sentinel"',
+        'sentinel.write_bytes(b"qikly-audit-sentinel")',
         "url = sentinel.as_uri()",
     ]
     body += [f"ns[{name!r}] = url" for name in names]
@@ -485,7 +568,7 @@ def _emit_url(hit):
         f"    result = eval({hit['segment']!r}, ns)",
         "except Exception:",
         "    pass",
-        "if hasattr(result, \"read\"):",
+        'if hasattr(result, "read"):',
         "    try:",
         "        result = result.read()",
         "    except Exception:",
@@ -498,8 +581,8 @@ def _emit_url(hit):
         "    except Exception:",
         "        pass",
         "if isinstance(result, str):",
-        "    result = result.encode(\"utf-8\", \"replace\")",
-        "assert b\"qikly-audit-sentinel\" in (result or b\"\")",
+        '    result = result.encode("utf-8", "replace")',
+        'assert b"qikly-audit-sentinel" in (result or b"")',
     ]
     return _probe_source(hit, body)
 
@@ -536,7 +619,7 @@ def _emit_bomb(hit):
         "except Exception:",
         "    pass",
         "after = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss",
-        "unit = 1 if sys.platform == \"darwin\" else 1024",
+        'unit = 1 if sys.platform == "darwin" else 1024',
         "assert (after - before) * unit > 32 * 1024 * 1024",
     ]
     return _probe_source(hit, body)
@@ -551,40 +634,53 @@ def _emit_traversal(hit):
         "import io",
         "import tarfile",
         "import zipfile",
-        "escape_name = \"../../qikly-audit-escape\"",
-        "base = work / \"a\" / \"b\"",
+        'escape_name = "../../qikly-audit-escape"',
+        'base = work / "a" / "b"',
         "base.mkdir(parents=True)",
-        "zip_path = work / \"payload.zip\"",
-        "with zipfile.ZipFile(zip_path, \"w\") as z:",
-        "    z.writestr(escape_name, b\"x\")",
-        "tar_path = work / \"payload.tar\"",
-        "with tarfile.open(tar_path, \"w\") as t:",
+        'zip_path = work / "payload.zip"',
+        'with zipfile.ZipFile(zip_path, "w") as z:',
+        '    z.writestr(escape_name, b"x")',
+        'tar_path = work / "payload.tar"',
+        'with tarfile.open(tar_path, "w") as t:',
         "    info = tarfile.TarInfo(escape_name)",
-        "    data = b\"x\"",
+        '    data = b"x"',
         "    info.size = len(data)",
         "    t.addfile(info, io.BytesIO(data))",
         "zf = zipfile.ZipFile(zip_path)",
         "tf = tarfile.open(tar_path)",
-        "archive_path = tar_path if \"tar\" in " + repr(segment) + " else zip_path",
-        "ns[\"zf\"] = zf",
-        "ns[\"tf\"] = tf",
-        "ns[\"path\"] = base",
-        "ns[\"base\"] = base",
-        "ns[\"target\"] = base",
-        "ns[\"dest\"] = base",
-        "ns[\"destination\"] = base",
-        "ns[\"extract_dir\"] = base",
-        "ns[\"extract_path\"] = base",
-        "ns[\"directory\"] = base",
-        "ns[\"archive\"] = archive_path",
-        "ns[\"archive_path\"] = archive_path",
-        "ns[\"member\"] = escape_name",
-        "ns[\"name\"] = escape_name",
+        'archive_path = tar_path if "tar" in ' + repr(segment) + " else zip_path",
+        'ns["zf"] = zf',
+        'ns["tf"] = tf',
+        'ns["path"] = base',
+        'ns["base"] = base',
+        'ns["target"] = base',
+        'ns["dest"] = base',
+        'ns["destination"] = base',
+        'ns["extract_dir"] = base',
+        'ns["extract_path"] = base',
+        'ns["directory"] = base',
+        'ns["archive"] = archive_path',
+        'ns["archive_path"] = archive_path',
+        'ns["member"] = escape_name',
+        'ns["name"] = escape_name',
     ]
     for name in names:
-        if name in ("zf", "tf", "path", "base", "target", "dest", "destination",
-                    "extract_dir", "extract_path", "directory", "archive",
-                    "archive_path", "member", "name"):
+        if name in (
+            "zf",
+            "tf",
+            "path",
+            "base",
+            "target",
+            "dest",
+            "destination",
+            "extract_dir",
+            "extract_path",
+            "directory",
+            "archive",
+            "archive_path",
+            "member",
+            "name",
+        ):
             continue
         if name in ("member_name", "member_path", "arcname"):
             body.append(f"ns[{name!r}] = escape_name")
@@ -598,9 +694,9 @@ def _emit_traversal(hit):
         "except Exception:",
         "    pass",
         "found = [",
-        "    base.parent.parent / \"qikly-audit-escape\",",
-        "    base.parent / \"qikly-audit-escape\",",
-        "    work / \"qikly-audit-escape\",",
+        '    base.parent.parent / "qikly-audit-escape",',
+        '    base.parent / "qikly-audit-escape",',
+        '    work / "qikly-audit-escape",',
         "]",
         "assert any(path.exists() for path in found)",
     ]
@@ -614,10 +710,10 @@ def _emit_redos(hit):
     body = [
         f"pattern = re.compile({pattern!r})",
         "start = time.perf_counter()",
-        "pattern.search(\"a\" * 22 + \"!\")",
+        'pattern.search("a" * 22 + "!")',
         "short = time.perf_counter() - start",
         "start = time.perf_counter()",
-        "pattern.search(\"a\" * 26 + \"!\")",
+        'pattern.search("a" * 26 + "!")',
         "long = time.perf_counter() - start",
         "assert long >= 3 * short or long > 0.4",
     ]
@@ -703,13 +799,15 @@ def _third_party(folder):
             data = json.loads(run.stdout or "{}") if run.stdout else {}
             for item in data.get("results") or []:
                 test_id = str(item.get("test_id") or "")
-                findings.append({
-                    "source": "bandit",
-                    "file": _relative(item.get("filename", ""), folder),
-                    "line": int(item.get("line_number") or 0),
-                    "rule": _BANDIT_RULES.get(test_id, test_id),
-                    "message": str(item.get("issue_text") or ""),
-                })
+                findings.append(
+                    {
+                        "source": "bandit",
+                        "file": _relative(item.get("filename", ""), folder),
+                        "line": int(item.get("line_number") or 0),
+                        "rule": _BANDIT_RULES.get(test_id, test_id),
+                        "message": str(item.get("issue_text") or ""),
+                    }
+                )
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
             pass
     semgrep = shutil.which("semgrep")
@@ -726,13 +824,15 @@ def _third_party(folder):
                 check = str(item.get("check_id") or "")
                 extra = item.get("extra") or {}
                 start = item.get("start") or {}
-                findings.append({
-                    "source": "semgrep",
-                    "file": _relative(item.get("path", ""), folder),
-                    "line": int(start.get("line") or 0),
-                    "rule": _BANDIT_RULES.get(check, check),
-                    "message": str(extra.get("message") or ""),
-                })
+                findings.append(
+                    {
+                        "source": "semgrep",
+                        "file": _relative(item.get("path", ""), folder),
+                        "line": int(start.get("line") or 0),
+                        "rule": _BANDIT_RULES.get(check, check),
+                        "message": str(extra.get("message") or ""),
+                    }
+                )
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
             pass
     return findings
@@ -757,20 +857,15 @@ def _parse_words(words, folder):
             key, _, value = word.partition("=")
             if key == "sink":
                 if value not in SINK_IDS:
-                    raise _UsageError(
-                        f"Unknown sink {value!r}. Use one of: {', '.join(SINK_IDS)}."
-                    )
+                    raise _UsageError(f"Unknown sink {value!r}. Use one of: {', '.join(SINK_IDS)}.")
                 sink = value
             elif key == "probes":
                 if value not in ("auto", "none"):
-                    raise _UsageError(
-                        f"probes must be auto or none, not {value!r}."
-                    )
+                    raise _UsageError(f"probes must be auto or none, not {value!r}.")
                 probes = value
             else:
                 raise _UsageError(
-                    f"Unknown key {key!r}. --audit takes sink=ID, probes=auto|none, "
-                    "and json."
+                    f"Unknown key {key!r}. --audit takes sink=ID, probes=auto|none, and json."
                 )
         else:
             if word == "":
@@ -817,17 +912,13 @@ def _format_report(report):
             lines.append("")
             lines.append(f"== third-party {source} ({len(group)}) ==")
             for item in group[:10]:
-                lines.append(
-                    f"  [{item['rule']}] {item['file']}:{item['line']}  {item['message']}"
-                )
+                lines.append(f"  [{item['rule']}] {item['file']}:{item['line']}  {item['message']}")
             if len(group) > 10:
                 lines.append(f"  ... {len(group) - 10} more")
     confirmed = sum(1 for hit in hits if hit["verdict"] == "confirmed")
     not_confirmed = sum(1 for hit in hits if hit["verdict"] == "not confirmed")
     errors = sum(1 for hit in hits if hit["verdict"] == "probe error")
-    unprobed = sum(
-        1 for hit in hits if hit["verdict"] in ("no probe", "handwrite")
-    )
+    unprobed = sum(1 for hit in hits if hit["verdict"] in ("no probe", "handwrite"))
     lines.append("")
     lines.append(
         f"Summary: {confirmed} confirmed, {not_confirmed} not confirmed, "
@@ -869,9 +960,7 @@ def audit(words, folder):
             hit["verdict"] = "no probe"
         else:
             source = PROBE_EMITTERS[emitter_name](hit)
-            hit["verdict"] = (
-                "no probe" if source is None else _run_probe(source, project)
-            )
+            hit["verdict"] = "no probe" if source is None else _run_probe(source, project)
     report = {
         "project": str(project),
         "hits": hits,
