@@ -1,4 +1,4 @@
-# Find a bug in an unfamiliar Python project
+# Investigate a missed rule in an unfamiliar Python project
 
 Start with a task a user can finish. Pick one promise from the project's
 docs and check what the user actually receives. If the suite passes,
@@ -79,13 +79,12 @@ def test_free_order_needs_approval(rate):
         apply_discount(100, rate)
 ```
 
-If `qikly --help` lists `--check-draft`, run
-`qikly --check-draft tests/test_checkout.py` first. It checks the draft
+Run `qikly --check-draft tests/test_checkout.py` first. It checks the draft
 without executing it. Now run the tests against the original code.
 
 ```bash
 python -m pytest -q tests/test_checkout.py
-python -m pytest -q 'tests/test_checkout.py::test_free_order_needs_approval[at-limit]'
+python -m pytest -q "tests/test_checkout.py::test_free_order_needs_approval[at-limit]"
 ```
 
 Expect a failure. The 99% and 101% cases pass, but exactly 100% returns
@@ -107,8 +106,8 @@ an argument are supported, try both from the same starting state.
   with a simple model. Keep a concrete example that reproduces the failure.
 - For a large project, score one module with its relevant passing tests.
   Start with `--score-mutants 6 --score-seed 17` in place of
-  `--score-exhaustive`. If available, `--score-coverage` can show which
-  tests were active when a line ran. Read what those tests actually assert.
+  `--score-exhaustive`. With coverage.py installed, the experimental `--score-coverage`
+  can show which tests were active when a line ran. Read what those tests actually assert.
 
 Report the revision, rule and source, exact input, expected and actual
 results, passing control and command to repeat the failure. If the original
