@@ -297,26 +297,66 @@ in this order:
 
 ### Keep the command line small
 
-qikly already has about 75 command-line flags, and each new one makes the
-tool harder to describe in a sentence. So before you add a flag or a top-level
-mode, check whether one of these fits instead:
+qikly has about 75 long flags. Every new one costs the reader, the docs, the
+Skill, the tests and, once released, compatibility. So a change that adds to the
+command line has to say why nothing smaller works. This is how the maintainers
+decide, so you can check it before you write the code.
 
-- **A key on an existing mode.** `--bad-inputs`, `--find-candidates` and
-  `--compare-checkouts` take `key=value` words or a YAML file, so a new option
-  there is a new key, not a new flag.
-- **A section or a field in an existing report**, or one more value of an
-  option that exists.
-- **A prototype outside the package** first, with a measured result, if the
-  idea is new.
+**What counts as new surface**
 
-A new flag or mode is fine when none of those work. Say why in the pull request,
-and say what it does that a key or a report section could not. A flag that is
-not yet released can be renamed at no cost; once it ships, a change needs an
-alias. Maintainers decide this at review and may ask you to reshape the change.
+- A new `--flag`.
+- A new top-level mode: an option that runs on its own and is refused when
+  combined with others (as `--bad-inputs` is).
+- A new key on a mode that takes `key=value` words or a YAML file. This is the
+  smallest kind of surface, but it still needs docs and a test.
+- A changed meaning for something that exists: an exit code, a default, a JSON
+  field, what a value of an option does. Treat this like a new flag, and prefer
+  adding a new code, default or field to changing an old one.
 
-Prefer these properties for anything new: it needs no model call and no key if it
-can avoid it, it answers a question about how well tests check the code, and it
-reuses code that already exists.
+**Try these in order, and stop at the first that fits**
+
+1. **A key on a mode that already takes words or a YAML file.**
+   `--bad-inputs`, `--find-candidates` and `--compare-checkouts` read their
+   options through one shared reader (`src/qikly/cli_spec.py`). A new option
+   there is a new key, documented in the mode's key table, not a new flag.
+2. **A section or a field in an existing report**: the Markdown score report, the
+   `--json` document (add a field, keep `schema` at 1 and additive), or a mode's
+   console output.
+3. **One more value for an option that exists**, in that option's own grammar.
+4. **An extension of an existing option.** For example, a limit on supplied
+   faults belongs on `--max-missed`, not on a second flag.
+5. **A prototype outside the package** (a script in your own repository, with a
+   measured result), for an idea that is new. Propose it in an issue first.
+
+**When none of them fit,** a new flag or mode is fine. Put a "Surface" section in
+the pull request that gives:
+
+- the exact names you add (flags, modes, keys);
+- for each of the five options above, one sentence on why it did not fit;
+- whether it needs a model call or a key (prefer not), and the exit codes it can
+  return;
+- confirmation that behaviour for existing users is unchanged;
+- the docs you updated: the README flag table, the GUIDE, a CHANGELOG line, and
+  the Skill's command table plus its version if the Skill names the flag.
+
+**Released or not**
+
+- Surface that is only under "Unreleased" in the CHANGELOG can be renamed or
+  removed at no cost. Ask a maintainer to do it before the release, not after.
+- Once a release has shipped it, a change keeps the old name working as an alias
+  for at least one release, with a CHANGELOG note.
+
+**Shape**
+
+- A mode refuses combination with other flags and exits 2, the way `--bad-inputs`
+  does. It reports candidates and findings in its output and uses the existing
+  exit codes (0 it ran, 1 it could not run, 2 bad arguments, 3 over a limit the
+  caller set) and does not change their meaning.
+- Name things for what they do. A name should not claim more than the tool
+  establishes (for example, a comparison is not a verification).
+
+A maintainer decides this at review and may ask you to reshape the change. The
+first review comment usually says which of the five fits.
 
 ### Send the pull request
 
