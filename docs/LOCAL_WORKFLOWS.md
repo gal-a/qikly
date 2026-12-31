@@ -188,10 +188,10 @@ trigger. Both copies need the same test file. Only run this on trusted
 code. Tests in both copies run with your permissions.
 
 ```bash
-qikly --compare-checkouts --compare-base ../base --compare-patch . \
-  --compare-module pricing \
-  --compare-control tests/test_limit.py::test_below_limit \
-  --compare-trigger tests/test_limit.py::test_at_limit > ../comparison.json
+qikly --compare-checkouts base=../base patch=. \
+  module=pricing \
+  control=tests/test_limit.py::test_below_limit \
+  trigger=tests/test_limit.py::test_at_limit > ../comparison.json
 python -m json.tool ../comparison.json
 ```
 
