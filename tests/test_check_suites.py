@@ -440,6 +440,59 @@ def test_a_unit_test_that_never_passes_is_named_as_possibly_wrong(tmp_path):
     assert "may itself be wrong" in hint
 
 
+def test_unit_stall_cites_the_criterion_for_each_failed_parameter(tmp_path, monkeypatch):
+    from qikly.agent_tools.inspect_code import failure_signature
+    from qikly.orchestrator import orchestrator as orch
+    from qikly.traceability import coverage
+
+    monkeypatch.chdir(tmp_path)
+    unit = tmp_path / "unit"
+    unit.mkdir()
+    source = """\
+import pytest
+
+@pytest.mark.parametrize("value", [1, 2], ids=["first case", "second-case"])
+def test_value(value):
+    \"""The accepted value is zero.
+    # Criteria: 1
+    \"""
+    assert value == 0
+"""
+    (unit / "test_first.py").write_text(source, encoding="utf-8")
+    (unit / "test_second.py").write_text(
+        source.replace("Criteria: 1", "Criteria: 2").replace("value == 0", "value > 0"),
+        encoding="utf-8",
+    )
+    result = orch.run_tests("unit", ".")
+    assert result["counts"]["failed"] == result["counts"]["passed"] == 2
+    assert failure_signature(result) == (
+        "test_value[first case]:failed|test_value[second-case]:failed"
+    )
+    assert coverage({"test_first.py": source}, 2)["per_criterion"] == {1: 1, 2: 0}
+
+    trail = [("unit", tuple(result["failed_tests"]))] * 3
+    hint = orch._unit_stall_hint("unit", trail, str(tmp_path))
+    assert hint
+    for failure in result["failed_tests"][:2]:
+        assert f"{failure} (criterion 1)" in hint
+
+
+def test_unit_stall_without_a_file_does_not_guess_between_test_functions(tmp_path):
+    from qikly.orchestrator import orchestrator as orch
+
+    unit = tmp_path / "unit"
+    unit.mkdir()
+    for criterion in (1, 2):
+        (unit / f"test_batch_{criterion}.py").write_text(
+            f'def test_value():\n    """# Criteria: {criterion}"""\n    pass\n',
+            encoding="utf-8",
+        )
+    trail = [("unit", ("test_value[one]",))] * 3
+    hint = orch._unit_stall_hint("unit", trail, str(tmp_path))
+    assert "test_value[one]" in hint
+    assert "(criterion " not in hint
+
+
 def test_the_unit_hint_needs_the_same_failure_three_times():
     assert orch._unit_stall_hint("unit", [("unit", ("a",))] * 2) is None
     trail = [("unit", ("a",)), ("unit", ("b",)), ("unit", ("a",))]

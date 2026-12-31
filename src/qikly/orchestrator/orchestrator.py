@@ -1349,27 +1349,34 @@ def _unit_stall_hint(stage, failure_trail, tests_dir=None):
 
 def _cited_criteria(test_names, directory):
     """{test name: the criteria its `# Criteria:` line cites}, best effort."""
-    found = {}
+    from qikly.traceability import trace_source
+
     try:
-        files = [os.path.join(directory, f) for f in os.listdir(directory) if f.endswith(".py")]
+        files = [name for name in os.listdir(directory) if name.endswith(".py")]
     except OSError:
-        return found
-    wanted = {n.split("::")[-1].split("[")[0]: n for n in test_names}
-    for path in files:
+        return {}
+    traces = {}
+    for filename in files:
         try:
-            with open(path, encoding="utf-8", errors="replace") as handle:
-                lines = handle.read().splitlines()
+            with open(
+                os.path.join(directory, filename), encoding="utf-8", errors="replace"
+            ) as handle:
+                traces[filename] = trace_source(handle.read())
         except OSError:
             continue
-        for i, line in enumerate(lines):
-            m = re.match(r"\s*def (test_\w+)\(", line)
-            if not m or m.group(1) not in wanted:
-                continue
-            for after in lines[i + 1 : i + 8]:
-                c = re.search(r"#\s*Criteria:\s*([\w ,]+)", after)
-                if c:
-                    found[wanted[m.group(1)]] = c.group(1).strip()
-                    break
+
+    found = {}
+    for test_id in test_names:
+        path, sep, name = test_id.removeprefix("FAILED ").partition("::")
+        function = (name if sep else path).partition("[")[0].partition(" ")[0]
+        if sep:
+            filename = path.replace("\\", "/").rsplit("/", 1)[-1]
+            indices = traces.get(filename, {}).get(function)
+        else:
+            matches = [trace[function] for trace in traces.values() if function in trace]
+            indices = matches[0] if len(matches) == 1 else None
+        if isinstance(indices, list) and indices:
+            found[test_id] = ", ".join(map(str, indices))
     return found
 
 
