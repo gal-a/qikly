@@ -16,10 +16,14 @@ from qikly.orchestrator import orchestrator as orch
 
 
 # ----------------------------------------------------------------- seeds ----
-def test_seeded_suite_with_no_test_function_is_rejected(tmp_path):
+@pytest.mark.parametrize(
+    "source",
+    ["def helper():\n    return 1\n", '"""\ndef test_example():\n    assert False\n"""\n'],
+)
+def test_seeded_suite_with_no_test_function_is_rejected(tmp_path, source):
     p = tmp_path / "test_x.py"
-    p.write_text("def helper():\n    return 1\n", encoding="utf-8")
-    with pytest.raises(Exception):
+    p.write_text(source, encoding="utf-8")
+    with pytest.raises(ValueError, match="nothing here is collectible"):
         orch.validate_seed_tests("unit", [str(p)])
 
 

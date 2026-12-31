@@ -92,6 +92,25 @@ def test_checks_refuse_invalid_source_before_ty(draft, monkeypatch, capsys):
     assert run() == 2
 
 
+def test_quoted_test_definitions_do_not_count(draft, monkeypatch, capsys):
+    path, run = draft
+    path.write_text('"""\ndef test_example():\n    assert False\n"""\n')
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert run() == 1
+    assert "contains no test_ functions" in capsys.readouterr().err
+
+
+def test_quoted_async_example_does_not_reject_a_real_test(draft, monkeypatch, capsys):
+    path, run = draft
+    path.write_text(
+        'EXAMPLE = """\nasync def test_example():\n    pass\n"""\n\n'
+        "def test_example_text():\n    assert 'async def' in EXAMPLE\n"
+    )
+    monkeypatch.setattr("shutil.which", lambda name: None)
+    assert run() == 0
+    assert "No tests ran" in capsys.readouterr().out
+
+
 def test_an_absolute_path_works_from_another_folder(draft, tmp_path, monkeypatch, capsys):
     """
     The command printed after `--propose-unit-tests` names the draft by its

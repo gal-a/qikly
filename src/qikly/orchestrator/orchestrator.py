@@ -1,3 +1,4 @@
+import ast
 import contextlib
 import hashlib
 import json
@@ -719,6 +720,12 @@ def install_seed(src, dest_dir, filename=None, keep_directory_name=False):
     return written
 
 
+def _has_top_level_test(tree):
+    return any(
+        isinstance(node, ast.FunctionDef) and node.name.startswith("test_") for node in tree.body
+    )
+
+
 def validate_seed_tests(stage, installed):
     """
     Same guard as _validate_generated_tests below, applied to a seeded stage.
@@ -746,16 +753,13 @@ def validate_seed_tests(stage, installed):
         with open(path, "rb") as f:
             raw = f.read()
         try:
-            # Compile the bytes rather than a decoded string so a PEP 263
-            # coding declaration is honoured the same way import would.
-            compile(raw, path, "exec")
+            # Parse the bytes so Python honors the file's encoding declaration.
+            tree = ast.parse(raw, path)
+            compile(tree, path, "exec")
         except SyntaxError as e:
             problems.append(f"{path} is not valid Python: {e}")
             continue
-        source = raw.decode("utf-8", errors="replace")
-        if os.path.basename(path).startswith("test_") and re.search(
-            r"^def test_\w+\s*\(", source, re.MULTILINE
-        ):
+        if os.path.basename(path).startswith("test_") and _has_top_level_test(tree):
             collectible.append(path)
 
     if not collectible:
@@ -781,12 +785,17 @@ def _validate_generated_tests(source, stage):
     cannot fix, since the problem is the test file, not its code.
     Returns an error string, or None if the source looks usable.
     """
+    filename = f"<generated {stage} tests>"
     try:
-        compile(source, f"<generated {stage} tests>", "exec")
+        tree = ast.parse(source, filename)
+        compile(tree, filename, "exec")
     except SyntaxError as e:
         return f"generated {stage} test file is not valid Python: {e}"
 
-    if re.search(r"^\s*async\s+def test_\w+\s*\(", source, re.MULTILINE):
+    if any(
+        isinstance(node, ast.AsyncFunctionDef) and node.name.startswith("test_")
+        for node in ast.walk(tree)
+    ):
         # pytest runs an async test only through a plugin: without one it
         # skips it (before 8.4) or fails it (since), and either way the test
         # says nothing about the code. Any one is refused, not only a file of
@@ -799,7 +808,7 @@ def _validate_generated_tests(source, stage):
             f"fails them. Write each as `def test_...` and call the async "
             f"function with asyncio.run(...)"
         )
-    if not re.search(r"^def test_\w+\s*\(", source, re.MULTILINE):
+    if not _has_top_level_test(tree):
         return f"generated {stage} test file contains no test_ functions"
 
     # A test that reads a name before anything assigns it raises NameError on
