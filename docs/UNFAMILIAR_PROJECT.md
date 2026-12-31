@@ -114,3 +114,6 @@ results, passing control and command to repeat the failure. If the original
 code meets the rule but the tests miss a meaningful change, report a **test
 gap** separately. After a fix, rerun the same case and the full suite.
 Score again only when the tests pass.
+
+Continue with [After you find it, fix and review](LOCAL_WORKFLOWS.md)
+to test the checkout fix against a plausible mistake and compare both revisions.
