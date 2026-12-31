@@ -153,6 +153,39 @@ def test_the_report_warns_when_the_reference_rejects_nothing():
     assert "the reference rejected nothing" in text
 
 
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            r"raise ValueError('bad token\r\nline 2\u2028here')",
+            "rejected (ValueError: bad token line 2 here)",
+        ),
+        (
+            "atexit.register(print, 'accepted')\n    raise ValueError('no')",
+            "rejected (ValueError: no)",
+        ),
+        ("os.write(1, b'rejected')\n    return False", "accepted"),
+        ("os.write(1, b'accepted')\n    os._exit(7)", "replay failed (exit 7)"),
+    ],
+    ids=["multiline", "shutdown", "changed-outcome", "process-exit"],
+)
+def test_replay_reports_the_live_outcome_even_with_noisy_parsers(tmp_path, body, expected):
+    import subprocess
+
+    path = _write(tmp_path / "reader.py", f"import atexit, os\n\ndef parse(text):\n    {body}\n")
+    variants = [{"seed": 0, "text": "x", "entries": [0]}]
+    result = _result(variants, ["accepted"], ["rejected"])
+    result.update(target="builtins:str", reference=path + ":parse")
+    [script] = finder.write_examples(result, finder.group_candidates(result), str(tmp_path), {})
+    done = subprocess.run(
+        [sys.executable, "-I", script], capture_output=True, text=True, check=True
+    )
+    assert done.stdout.splitlines() == [
+        "your code:  accepted (recorded in the run: accepted)",
+        f"reference:  {expected} (recorded in the run: rejected)",
+    ]
+
+
 def test_the_repro_script_finds_sibling_imports_next_to_the_target_file(tmp_path):
     sub = tmp_path / "pkg dir"
     sub.mkdir()
