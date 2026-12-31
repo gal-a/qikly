@@ -80,9 +80,12 @@ If the intended result is unclear, ask for an example. See
 
 ## 2. Report an issue
 
-Run the public call on the original code. Choose a comparison that would
-also expose an overcorrection. Rejecting every discount would solve the
-free-order problem and break a 99% order.
+Run the public call on the original code. To choose a comparison, think
+of a wrong fix that would make the reported example pass. A checkout
+that rejects discounts of 99% or more would reject 100% as required.
+A 10% discount would still work. Test 99% separately and check that a
+100-unit order costs exactly 1. This catches the wrong limit and a fix
+that accepts the discount but charges the wrong amount.
 
 ```bash
 cat > tests/test_limit.py <<'PY'
