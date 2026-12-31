@@ -922,10 +922,10 @@ def _parse_args():
 
         def __call__(self, parser, namespace, values, option_string=None):
             if any(
-                arg.startswith("--verify-") and "--verify-regression".startswith(arg)
+                arg.startswith("--compare-ch") and "--compare-checkouts".startswith(arg)
                 for arg in sys.argv[1:]
             ):
-                parser.error("--version cannot be combined with --verify-regression")
+                parser.error("--version cannot be combined with --compare-checkouts")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1163,36 +1163,59 @@ def _parse_args():
         help="Check a generated pytest .py or .py.txt draft without running it. "
         "Include advisory type hints if ty is installed. No model calls.",
     )
-    regression = parser.add_argument_group("--verify-regression options")
-    regression.add_argument(
-        "--verify-regression",
+    comparison = parser.add_argument_group("--compare-checkouts options")
+    comparison.add_argument(
+        "--compare-checkouts",
         action="store_true",
-        help="Run a reviewed pytest control and trigger twice on each local checkout. "
+        help="Compare a pytest control and trigger. Run code from both checkouts in temporary copies "
+        "with your permissions and a filtered environment. "
         "Print JSON evidence for the comparison. No model calls.",
     )
-    regression.add_argument("--base", metavar="DIR", help="Base checkout directory.")
-    regression.add_argument("--patch", metavar="DIR", help="Patched checkout directory.")
-    regression.add_argument("--module", help="Dotted name of the module the trigger should import.")
-    regression.add_argument(
-        "--import-root", metavar="DIR", help="Import root within both checkouts (default: .)."
+    comparison.add_argument("--compare-base", metavar="DIR", help="Base checkout directory.")
+    comparison.add_argument("--compare-patch", metavar="DIR", help="Patched checkout directory.")
+    comparison.add_argument(
+        "--compare-module", help="Dotted name of the module the trigger should import."
     )
-    regression.add_argument(
-        "--control", metavar="NODEID", help="Exact pytest node ID for a passing case."
+    comparison.add_argument(
+        "--compare-import-root",
+        metavar="DIR",
+        help="Import root within both checkouts (default: .).",
     )
-    regression.add_argument(
-        "--trigger", metavar="NODEID", help="Exact pytest node ID for the regression case."
+    comparison.add_argument(
+        "--compare-control", metavar="NODEID", help="Exact pytest node ID for a passing case."
     )
-    regression.add_argument(
-        "--expected-exception", help="Exception class name expected on the base."
+    comparison.add_argument(
+        "--compare-trigger", metavar="NODEID", help="Exact pytest node ID for the regression case."
     )
-    regression.add_argument(
-        "--expected-line", type=int, help="Test file line expected with --expected-exception."
+    comparison.add_argument(
+        "--compare-expected-exception", help="Exception class name expected on the base."
     )
-    regression.add_argument(
-        "--timeout",
+    comparison.add_argument(
+        "--compare-expected-line",
+        type=int,
+        help="Test file line expected with --compare-expected-exception.",
+    )
+    comparison.add_argument(
+        "--compare-timeout",
         type=int,
         metavar="SECONDS",
         help="Time limit per pytest process (default: 60).",
+    )
+    comparison.add_argument(
+        "--compare-python", metavar="EXE", help="Python with pytest and project dependencies."
+    )
+    comparison.add_argument(
+        "-p",
+        "--compare-plugin",
+        action="append",
+        metavar="PLUGIN",
+        help="Load this pytest plugin explicitly. Repeat for additional plugins.",
+    )
+    comparison.add_argument(
+        "--compare-repeats",
+        type=int,
+        metavar="N",
+        help="Runs per checkout (minimum and default: 2).",
     )
     parser.add_argument(
         "--propose-unit-tests",
@@ -1514,6 +1537,7 @@ def _parse_args():
         if a.option_strings and a.dest not in ("help", "version")
     }
     # Kept for the guard in main: which flags were given, against their defaults.
+    args._comparison_options = {a.dest for a in comparison._group_actions}
     args._parser = parser
     return args
 
@@ -3930,47 +3954,38 @@ def main() -> int | None:
     use_utf8()
 
     args = _parse_args()
-    regression_required = {"base", "patch", "module", "control", "trigger"}
-    regression_options = regression_required | {
-        "import_root",
-        "expected_exception",
-        "expected_line",
-        "timeout",
-    }
-    if args.verify_regression:
-        from qikly.verify_regression import verify
+    if args.compare_checkouts:
+        from qikly.compare_checkouts import compare
 
         if any(
-            dest not in regression_options
-            and dest != "verify_regression"
-            and getattr(args, dest, default) != default
+            dest not in args._comparison_options and getattr(args, dest, default) != default
             for dest, (default, _) in args._qikly_options.items()
         ):
-            args._parser.error("--verify-regression only takes regression options")
-        missing = sorted(name for name in regression_required if not getattr(args, name))
+            args._parser.error("--compare-checkouts only takes comparison options")
+        options = {
+            name.removeprefix("compare_"): getattr(args, name)
+            for name in args._comparison_options
+            if name != "compare_checkouts"
+        }
+        missing = [
+            f"--compare-{key}"
+            for key in ("base", "patch", "module", "control", "trigger")
+            if not options[key]
+        ]
         if missing:
-            args._parser.error(
-                "--verify-regression requires " + ", ".join(f"--{name}" for name in missing)
-            )
+            args._parser.error("--compare-checkouts requires " + ", ".join(missing))
         try:
-            report = verify(
-                INVOKED_FROM,
-                args.base,
-                args.patch,
-                args.module,
-                args.control,
-                args.trigger,
-                args.import_root,
-                args.expected_exception,
-                args.expected_line,
-                args.timeout,
-            )
+            report = compare(INVOKED_FROM, **options)
         except ValueError as error:
             args._parser.error(str(error))
         print(json.dumps(report, indent=2))
-        return int(report["verdict"] == "inconclusive")
-    if any(getattr(args, name) is not None for name in regression_options):
-        args._parser.error("regression options require --verify-regression")
+        return {"candidate": 0, "signature_matched": 0, "both_pass": 3, "inconclusive": 1}[
+            report["verdict"]
+        ]
+    if any(
+        getattr(args, name) is not None for name in args._comparison_options - {"compare_checkouts"}
+    ):
+        args._parser.error("comparison options require --compare-checkouts")
 
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.agent_api.providers.router import validate_config

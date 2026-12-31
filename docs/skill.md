@@ -165,45 +165,51 @@ execution, it runs that test against the old and new code with your project’s
 test runner. It reports the input and the first failure. For example, a missing
 directory can hide whether a download wrote a file despite an invalid option.
 
-For a reviewed pytest pair, run an explicit comparison on two local checkouts.
-Put the same test file at the same relative path in both checkouts. Choose a
-passing control, a trigger and the symptom you expect to observe on the base.
+To compare two local checkouts, put the same reviewed pytest file at the
+same relative path in each. Choose a passing control, a trigger and the
+symptom you expect on the base. Use exact pytest node IDs.
 
 ```sh
-qikly --verify-regression --base ./before --patch ./after --module shop \
-  --import-root src --control 'tests/test_shop.py::test_checkout[paid]' \
-  --trigger 'tests/test_shop.py::test_checkout[free]'
+qikly --compare-checkouts --compare-base ./before --compare-patch ./after \
+  --compare-module shop --compare-import-root src \
+  --compare-control 'tests/test_shop.py::test_checkout[paid]' \
+  --compare-trigger 'tests/test_shop.py::test_checkout[free]'
 ```
 
-Use exact pytest node IDs. `--import-root` defaults to `.` for a flat layout.
-Use disposable checkouts and run Qikly in a Python environment with pytest and
-the dependencies for both checkouts. Qikly runs the control and trigger together
-twice per checkout, in a fresh pytest process each time. It uses local pytest
-configuration and `conftest.py`, clears pytest `addopts`, and disables automatic
-loading of installed plugins. Each process has a 60-second limit by default.
-Set `--timeout SECONDS` to change it. The test and its fixtures execute locally
-with normal permissions.
+**Only run trusted code.** Qikly executes code from both checkouts, including
+tests, fixtures and `conftest.py`, with your permissions. Each checkout gets
+a temporary copy, shared across its repeats. Copies omit Git metadata, common
+virtual environments, Python and pytest caches, `.env` and `.env.*`. Remove
+symlinks or use a checkout without them. Children inherit only `PATH`,
+`SYSTEMROOT`, `LANG` and `LC_ALL` from your environment. Copies and filtered
+variables do not prevent access to files, credentials or the network. Use an
+isolated environment when needed.
 
-The command prints one JSON report. `runs` records collection, setup, call and
-teardown outcomes, observed module paths, the test file hash and pytest exit
-codes. A failure record includes the exception class name and the last line in
-the test file on its traceback, when available. Review the report before sharing
-it because paths and pytest node IDs can contain private information. Qikly
-makes no model calls and omits captured test output and exception messages.
+The import root defaults to `.`. Each run starts a fresh Python process for
+the two cases together. Use `--compare-python .venv/bin/python` to select a
+project Python with pytest 8 or 9 and dependencies for both checkouts.
+Otherwise Qikly uses its own interpreter. Qikly clears pytest `addopts` and
+disables plugin autoloading. Use `-p pytest_mock` or `--compare-plugin NAME`
+once per plugin. Set `--compare-repeats N` to increase the runs per checkout
+(default and minimum 2), or `--compare-timeout SECONDS` to change the
+60-second limit per run. On timeout Qikly tries to stop the process group
+or the Windows process tree.
 
-| `verdict` | Meaning |
-| --- | --- |
-| `candidate` | The control passed throughout. The trigger failed twice at the same test line with the same exception class on the base and passed twice on the patch. |
-| `signature_matched` | The candidate also matched the class and line supplied with `--expected-exception` and `--expected-line`. |
-| `both_pass` | Both selected cases passed on both checkouts. |
-| `inconclusive` | The evidence was incomplete or unexpected. Inspect `reason` and each run's `issue` to see what happened. |
+The JSON report includes collected IDs, setup, call and teardown outcomes,
+module paths in the temporary copies, test file hashes and pytest exit codes.
+Paths and IDs can contain private information. Qikly omits captured output
+and exception messages and makes no model calls.
 
-Exit code `0` covers the first three verdicts, `1` means inconclusive, and `2`
-means invalid command arguments. Repeatability uses the exception class and test
-line. Review the failing operation and its error details to decide whether it
-demonstrates the reported symptom. The module path records where pytest observed
-an import. The comparison depends on each checkout's fixtures, dependencies and
-configuration.
+| Verdict | Exit | Meaning |
+| --- | --- | --- |
+| `candidate` | 0 | The control passed throughout. The trigger failed consistently on the base at the same test line with the same exception class and passed on the patch. |
+| `signature_matched` | 0 | The candidate also matched `--compare-expected-exception` and `--compare-expected-line`. |
+| `both_pass` | 3 | Both cases passed throughout. The trigger did not expose the regression. |
+| `inconclusive` | 1 | Inspect `reason` and each run's `issue`. For a stable failing trigger on the patch, `patch_only_failure` and `both_fail` distinguish whether it also failed on the base. |
+
+Invalid arguments exit 2. Review the failing operation to decide whether it
+shows the reported symptom. Matching a test line and exception cannot tell
+you why the failure occurred.
 
 This is a separate check from [scoring changed lines](SCORE_PULL_REQUESTS.md).
 `--changed-since` selects where to plant faults. It does not run the PR’s

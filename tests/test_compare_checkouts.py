@@ -33,22 +33,22 @@ def run_pair(tmp_path):
         (checkout / "src/shop.py").write_text(source, encoding="utf-8")
         (checkout / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
 
-    def run(*extra, trigger=TRIGGER, options=True):
-        args = ["--verify-regression"]
+    def run(*extra, trigger=TRIGGER, options=True, mode=True):
+        args = ["--compare-checkouts"] if mode else []
         if options:
             args.extend(
                 [
-                    "--base",
+                    "--compare-base",
                     "base",
-                    "--patch",
+                    "--compare-patch",
                     "patch",
-                    "--module",
+                    "--compare-module",
                     "shop",
-                    "--import-root",
+                    "--compare-import-root",
                     "src",
-                    "--control",
+                    "--compare-control",
                     CONTROL,
-                    "--trigger",
+                    "--compare-trigger",
                     trigger,
                 ]
             )
@@ -90,7 +90,9 @@ def test_candidate_has_repeatable_phase_evidence(tmp_path, run_pair):
         assert run["collected"] == [CONTROL, TRIGGER]
         assert run["issue"] is None and run["test_unchanged"]
         assert run["test_sha256"] == report["test_sha256"][run["side"]]
-        assert Path(run["module_origin"]) == tmp_path / run["side"] / "src/shop.py"
+        origin = Path(run["module_origin"])
+        assert origin.parts[-3:] == (run["side"], "src", "shop.py")
+        assert not origin.exists()
         assert [(event["nodeid"], event["phase"]) for event in run["phases"]] == [
             (node, phase) for node in (CONTROL, TRIGGER) for phase in ("setup", "call", "teardown")
         ]
@@ -101,7 +103,9 @@ def test_candidate_has_repeatable_phase_evidence(tmp_path, run_pair):
     [(6, 0, "signature_matched"), (5, 1, "inconclusive")],
 )
 def test_expected_failure_signature(run_pair, line, status, verdict):
-    done = run_pair("--expected-exception", "AssertionError", "--expected-line", str(line))
+    done = run_pair(
+        "--compare-expected-exception", "AssertionError", "--compare-expected-line", str(line)
+    )
     assert done.returncode == status
     assert json.loads(done.stdout)["verdict"] == verdict
 
@@ -109,7 +113,7 @@ def test_expected_failure_signature(run_pair, line, status, verdict):
 def test_both_pass(tmp_path, run_pair):
     (tmp_path / "base/src/shop.py").write_bytes((tmp_path / "patch/src/shop.py").read_bytes())
     done = run_pair()
-    assert done.returncode == 0
+    assert done.returncode == 3
     assert json.loads(done.stdout)["verdict"] == "both_pass"
 
 
@@ -175,7 +179,7 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
         )
     elif change == "timeout":
         (base / "conftest.py").write_text("import time\ntime.sleep(20)\n", encoding="utf-8")
-        extra = ["--timeout", "1"]
+        extra = ["--compare-timeout", "1"]
     done = run_pair(*extra, trigger=trigger)
     assert done.returncode == 1, done.stderr
     report = json.loads(done.stdout)
@@ -184,8 +188,84 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
 
 def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
     assert run_pair(options=False).returncode == 2
-    assert run_pair("--expected-line", "6").returncode == 2
+    assert run_pair(mode=False).returncode == 2
+    assert run_pair("--compare-repeats", "1").returncode == 2
+    assert run_pair("--compare-python", "./missing").returncode == 2
+    assert run_pair("--compare-expected-line", "6").returncode == 2
     assert run_pair("--tasks", "CALC_TAX").returncode == 2
     assert run_pair("--version").returncode == 2
     assert run_pair("--help", options=False).returncode == 0
     assert not (tmp_path / "outputs").exists()
+
+
+def test_child_isolated_from_qikly_secrets_and_originals(tmp_path, run_pair, monkeypatch):
+    monkeypatch.setenv("EXAMPLE_API_KEY", "private")
+    for side in ("base", "patch"):
+        checkout = tmp_path / side
+        (checkout / ".env").write_text("PRIVATE=value")
+        (checkout / "conftest.py").write_text(
+            """import importlib.util
+import os
+from pathlib import Path
+
+assert 'EXAMPLE_API_KEY' not in os.environ
+assert 'PYTHONPATH' not in os.environ
+assert not Path('.env').exists()
+spec = importlib.util.find_spec('jira')
+assert spec is None or Path(spec.origin).parent.name != 'qikly'
+Path('side-effect').touch()
+"""
+        )
+    done = run_pair()
+    assert done.returncode == 0, done.stdout
+    assert not list(tmp_path.glob("*/side-effect"))
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_patch_failure_reason(tmp_path, run_pair, both):
+    good = tmp_path / "patch/src/shop.py"
+    bad = tmp_path / "base/src/shop.py"
+    original = good.read_bytes()
+    good.write_bytes(bad.read_bytes())
+    if not both:
+        bad.write_bytes(original)
+    done = run_pair()
+    assert done.returncode == 1
+    assert json.loads(done.stdout)["reason"] == ("both_fail" if both else "patch_only_failure")
+
+
+def test_explicit_plugins_interpreter_and_repeats(tmp_path, run_pair):
+    for side in ("base", "patch"):
+        checkout = tmp_path / side
+        for name in ("one", "two"):
+            (checkout / f"{name}.py").write_text(
+                f"import pytest\n@pytest.fixture\ndef {name}(): return True\n"
+            )
+        (checkout / TEST_FILE).write_text(
+            TEST_SOURCE.replace("rate, expected):", "rate, expected, one, two):")
+        )
+    done = run_pair(
+        "--compare-python",
+        sys.executable,
+        "-p",
+        "one",
+        "--compare-plugin",
+        "two",
+        "--compare-repeats",
+        "3",
+    )
+    assert done.returncode == 0, done.stdout
+    report = json.loads(done.stdout)
+    assert report["plugins"] == ["one", "two"]
+    assert report["python"] == sys.executable
+    assert [r["attempt"] for r in report["runs"]] == [1, 2, 3, 1, 2, 3]
+
+
+def test_refuse_symlink_in_copy(tmp_path, run_pair):
+    try:
+        (tmp_path / "base/link").symlink_to(tmp_path / "patch/src/shop.py")
+    except OSError:
+        pytest.skip("cannot create symlinks")
+    done = run_pair()
+    assert done.returncode == 2
+    assert "symlink" in done.stderr

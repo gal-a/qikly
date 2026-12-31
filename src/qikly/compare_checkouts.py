@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -13,7 +14,7 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _record(report_path, module, import_root, test_file, control, trigger):
+def _record(report_path, module, import_root, test_file, control, trigger, *plugins):
     """Run only in the child so pytest and the checkout have fresh import state."""
     import pytest
 
@@ -61,6 +62,7 @@ def _record(report_path, module, import_root, test_file, control, trigger):
     exit_code = pytest.main(
         [
             "-q",
+            *(arg for name in plugins for arg in ("-p", name)),
             "--tb=no",
             "-p",
             "no:cacheprovider",
@@ -87,36 +89,64 @@ def _record(report_path, module, import_root, test_file, control, trigger):
     Path(report_path).write_text(json.dumps(evidence), encoding="utf-8")
 
 
-def _run(checkout, import_root, test_file, module, nodes, timeout, report_path):
-    env = dict(os.environ, PYTEST_DISABLE_PLUGIN_AUTOLOAD="1")
-    env.pop("PYTEST_ADDOPTS", None)
-    env.pop("PYTEST_PLUGINS", None)
+def _copy(source, destination):
+    # Do not follow symlinks into the original tree or copy an in-tree TMPDIR recursively.
+    ignore = shutil.ignore_patterns(
+        ".git", ".venv", "venv", ".tox", "__pycache__", ".pytest_cache", ".env", ".env.*"
+    )
+
+    def excluded(folder, names):
+        skipped = ignore(folder, names)
+        for name in names:
+            path = Path(folder) / name
+            if path == destination.parent:
+                skipped.add(name)
+            elif name not in skipped and path.is_symlink():
+                raise ValueError("comparison requires checkouts without symlinks")
+        return skipped
+
+    shutil.copytree(source, destination, ignore=excluded)
+
+
+def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, python, plugins):
+    from qikly.bad_inputs import _kill_tree
+
+    env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL") if k in os.environ}
+    home = report_path.with_suffix(".home")
+    home.mkdir()
+    env.update(PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", HOME=str(home), USERPROFILE=str(home))
     try:
-        run = subprocess.run(
+        # Isolated mode keeps this script's directory (including qikly/jira.py) off sys.path.
+        run = subprocess.Popen(
             [
-                sys.executable,
-                "-E",
+                python,
+                "-I",
                 "-B",
-                "-X",
-                f"pycache_prefix={report_path.parent}",
                 str(Path(__file__).resolve()),
                 str(report_path),
                 module,
                 str(import_root),
                 test_file,
                 *nodes,
+                *plugins,
             ],
             cwd=checkout,
             env=env,
-            timeout=timeout,
+            start_new_session=os.name != "nt",
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-    except subprocess.TimeoutExpired:
-        return {"error": "timeout"}
     except OSError:
         return {"error": "could_not_start_pytest"}
+    try:
+        run.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        _kill_tree(run)
+        return {"error": "timeout"}
+    except KeyboardInterrupt:
+        _kill_tree(run)
+        raise
     if run.returncode:
         return {"error": "pytest_process_failed", "process_exit_code": run.returncode}
     try:
@@ -136,7 +166,7 @@ def _run(checkout, import_root, test_file, module, nodes, timeout, report_path):
     return {"error": "missing_or_invalid_pytest_report"}
 
 
-def _check_run(evidence, nodes, import_root, digest, base):
+def _check_run(evidence, nodes, import_root, digest):
     """Return the trigger fingerprint, or the reason this run is unusable."""
     if "error" in evidence:
         return None, evidence["error"]
@@ -166,13 +196,7 @@ def _check_run(evidence, nodes, import_root, digest, base):
         outcome, exception, line = (event.get(key) for key in ("outcome", "exception", "test_line"))
         if outcome == "passed" and exception is None and line is None:
             continue
-        if (
-            base
-            and trigger_call
-            and outcome == "failed"
-            and isinstance(exception, str)
-            and exception
-        ):
+        if trigger_call and outcome == "failed" and isinstance(exception, str) and exception:
             if type(line) is int and line > 0:
                 signature = {"exception": exception, "test_line": line}
                 continue
@@ -189,7 +213,7 @@ def _check_run(evidence, nodes, import_root, digest, base):
     return signature, None
 
 
-def verify(
+def compare(
     invoked_from,
     base,
     patch,
@@ -200,17 +224,36 @@ def verify(
     expected_exception=None,
     expected_line=None,
     timeout=None,
+    python=None,
+    plugin=None,
+    repeats=None,
 ):
     """Run the comparison and return a local JSON-ready evidence record."""
     if not all(part.isidentifier() for part in module.split(".")):
-        raise ValueError("--module must be a dotted Python module name")
+        raise ValueError("--compare-module must be a dotted Python module name")
     if (expected_exception is None) != (expected_line is None):
-        raise ValueError("give --expected-exception and --expected-line together")
+        raise ValueError("give --compare-expected-exception and --compare-expected-line together")
     if expected_line is not None and (expected_line < 1 or not expected_exception):
         raise ValueError("give a nonempty exception name and a positive test line")
     timeout = 60 if timeout is None else timeout
     if timeout < 1:
-        raise ValueError("--timeout must be a positive number of seconds")
+        raise ValueError("--compare-timeout must be a positive number of seconds")
+
+    repeats = 2 if repeats is None else repeats
+    if repeats < 2:
+        raise ValueError("--compare-repeats must be at least 2")
+    if python is None:
+        python = sys.executable
+    elif os.path.dirname(python):
+        # Resolving a virtualenv's interpreter symlink can silently leave that environment.
+        python = os.path.abspath(os.path.join(invoked_from, python))
+    else:
+        python = shutil.which(python)
+    if not python or not os.path.isfile(python) or not os.access(python, os.X_OK):
+        raise ValueError("--compare-python must name a Python executable")
+    plugins = plugin or []
+    if any(not name or name.startswith(("-", "no:")) for name in plugins):
+        raise ValueError("give a plugin name with --compare-plugin")
 
     nodes = []
     files = []
@@ -231,11 +274,13 @@ def verify(
         nodes.append(f"{path.as_posix()}::{case}")
         files.append(path)
     if files[0] != files[1] or nodes[0] == nodes[1]:
-        raise ValueError("--control and --trigger must name different cases in the same file")
+        raise ValueError(
+            "--compare-control and --compare-trigger must name different cases in the same file"
+        )
     test_file = files[0].as_posix()
     relative_root = Path(import_root or ".")
     if relative_root.anchor or ".." in relative_root.parts:
-        raise ValueError("--import-root must be relative to both checkouts")
+        raise ValueError("--compare-import-root must be relative to both checkouts")
 
     expected = (
         None
@@ -252,6 +297,9 @@ def verify(
         control=nodes[0],
         trigger=nodes[1],
         timeout=timeout,
+        python=python,
+        plugins=plugins,
+        repeats=repeats,
         expected_failure=expected,
         observed_failure=None,
         runs=runs,
@@ -260,7 +308,7 @@ def verify(
         checkouts = [(Path(invoked_from) / path).resolve() for path in (base, patch)]
         result.update(base=str(checkouts[0]), patch=str(checkouts[1]))
         if checkouts[0] == checkouts[1]:
-            raise ValueError("--base and --patch must be different checkouts")
+            raise ValueError("--compare-base and --compare-patch must be different checkouts")
         roots = [(checkout / relative_root).resolve() for checkout in checkouts]
         test_paths = [checkout / test_file for checkout in checkouts]
         for checkout, root, path in zip(checkouts, roots, test_paths):
@@ -278,37 +326,39 @@ def verify(
         return dict(result, reason="different_test_files")
 
     errors = []
-    signatures = []
-    with TemporaryDirectory(prefix="qikly-regression-") as temporary:
-        for side, checkout, root in zip(("base", "patch"), checkouts, roots):
-            repeats = []
-            for attempt in (1, 2):
-                report_path = Path(temporary) / f"{side}-{attempt}.json"
-                evidence = _run(checkout, root, test_file, module, nodes, timeout, report_path)
-                signature, error = _check_run(evidence, nodes, root, digests[0], side == "base")
-                repeats.append(evidence)
-                signatures.append(signature)
-                errors.append(error)
+    signatures = {}
+    with TemporaryDirectory(prefix="qikly-comparison-") as temporary:
+        for side, source in zip(("base", "patch"), checkouts):
+            checkout = Path(temporary).resolve() / side
+            try:
+                _copy(source, checkout)
+            except OSError:
+                return dict(result, reason="checkout_copy_failed")
+            root = checkout / relative_root
+            if not root.is_dir() or not (checkout / test_file).is_file():
+                return dict(result, reason="missing_from_copy")
+            for attempt in range(1, repeats + 1):
+                report_path = checkout.parent / f"{side}-{attempt}.json"
+                evidence = _run(
+                    checkout, root, test_file, module, nodes, timeout, report_path, python, plugins
+                )
+                signature, error = _check_run(evidence, nodes, root, digests[0])
                 runs.append(dict(evidence, side=side, attempt=attempt, issue=error))
-            if repeats[0] != repeats[1]:
-                errors.append("inconsistent_repeats")
-    try:
-        if (
-            any(
-                not path.resolve().is_relative_to(checkout)
-                for path, checkout in zip(test_paths, checkouts)
-            )
-            or [_digest(path) for path in test_paths] != digests
-        ):
-            return dict(result, reason="test_file_changed")
-    except (OSError, RuntimeError):
-        return dict(result, reason="test_file_changed")
-    if any(errors):
-        return dict(result, reason=next(error for error in errors if error))
-    failure = signatures[0]
+                if error:
+                    errors.append(error)
+                if attempt == 1:
+                    first = evidence
+                    signatures[side] = signature
+                elif first != evidence:
+                    errors.append("inconsistent_repeats")
+    if errors:
+        return dict(result, reason=errors[0])
+    failure = signatures["base"]
+    result["observed_failure"] = failure
+    if signatures["patch"] is not None:
+        return dict(result, reason="both_fail" if failure else "patch_only_failure")
     if failure is None:
         return dict(result, verdict="both_pass", reason="both_cases_passed_on_both_checkouts")
-    result["observed_failure"] = failure
     if expected is None:
         return dict(result, verdict="candidate", reason="repeatable_base_trigger_failure")
     if expected == failure:
