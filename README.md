@@ -75,8 +75,7 @@ Commands outside the house picture:
 |---|---|
 | `--explain TASK` | Shows the withheld criteria side by side, so you see what the coding agent is not shown. Free |
 | `--validate FILE` | Checks the task files for problems before any model is called. Free |
-| `--check-draft FILE` | Checks a pytest draft (a `.py` or `.py.txt` file, for example one from `--propose-unit-tests`) without running it, and adds advisory type hints when `ty` is installed. Free, no model call |
-| `--check-collection FILE --expect-case ID` | [Checks the exact cases pytest collects](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#check-which-cases-pytest-collects) in one reviewed `.py` file. Repeat `--expect-case` for each ID. Imports project code with your permissions. Free, no model call |
+| `--check-draft FILE` | Checks a pytest draft (`.py` or `.py.txt`) without running it and adds advisory type hints when `ty` is installed. To [compare the cases pytest collects](https://github.com/gal-a/qikly/blob/main/docs/GUIDE.md#check-which-cases-pytest-collects) from a reviewed `.py` file, add one `expect=ID` per case. Collection imports project code with your permissions. Free, no model call |
 | `--propose-unit-tests --tasks FILE` | Pytest drafts for one module, saved as `.py.txt` files from one paid call on your own key; it prints its provider, model and limits first |
 | `--bad-inputs` | A separate check: it edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself |
 | `--find-candidates [PROJECT] [KEY=VALUE]` | One report from your own pytest run and `--bad-inputs`, with the candidates grouped by the kind of edit and a command to run both checks on each group's example. Free, no model call; it lists candidates, not bugs, and its exit code says whether the run worked, not what it found |

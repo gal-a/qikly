@@ -1,4 +1,4 @@
-"""Compare a reviewed pytest pair in two local checkouts."""
+"""Collect a reviewed pytest file or compare a pair in two local checkouts."""
 
 import hashlib
 import json
@@ -14,14 +14,23 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _record(report_path, module, import_root, test_file, control, trigger, *plugins):
+def _record(
+    report_path, test_file, module=None, import_root=None, control=None, trigger=None, *plugins
+):
     """Run only in the child so pytest and the checkout have fresh import state."""
     import pytest
 
     checkout = Path.cwd()
     test_path = (checkout / test_file).resolve()
-    digest_before = _digest(test_path)
-    sys.path[:0] = [import_root, str(checkout)]
+    collect_only = module is None
+    if collect_only:
+        # Match python -m pytest's import path and keep qikly/jira.py out of it.
+        if sys.path[0] == str(Path(__file__).parent):
+            sys.path[0] = str(checkout)
+    else:
+        digest_before = _digest(test_path)
+        sys.path[:0] = [import_root, str(checkout)]
+    evidence = {}
     collected = []
     collection_errors = []
     phases = []
@@ -33,10 +42,22 @@ def _record(report_path, module, import_root, test_file, control, trigger, *plug
     class Recorder:
         def pytest_collection_finish(self, session):
             collected[:] = [item.nodeid for item in session.items]
+            if collect_only:
+                if any(item.path.resolve() != test_path for item in session.items):
+                    evidence["error"] = "unexpected_test_file"
+                evidence["collected"] = [node.partition("::")[2] for node in collected]
 
         def pytest_collectreport(self, report):
             if not report.passed:
                 collection_errors.append(report.nodeid)
+                if collect_only:
+                    evidence["error"] = (
+                        "collection_skipped" if report.skipped else "collection_failed"
+                    )
+
+        def pytest_exception_interact(self, call):
+            if collect_only:
+                evidence["exception"] = call.excinfo.typename
 
         @pytest.hookimpl(wrapper=True, tryfirst=True)
         def pytest_runtest_makereport(self, item, call):
@@ -59,33 +80,36 @@ def _record(report_path, module, import_root, test_file, control, trigger, *plug
             )
             return report
 
-    exit_code = pytest.main(
-        [
-            "-q",
+    if collect_only:
+        cache = Path(report_path).parent / "cache"
+        args = ["--collect-only", "-o", f"cache_dir={cache}", test_file]
+    else:
+        args = [
             *(arg for name in plugins for arg in ("-p", name)),
-            "--tb=no",
             "-p",
             "no:cacheprovider",
-            "-o",
-            "addopts=",
             "--rootdir",
             str(checkout),
             "--confcutdir",
             str(checkout),
             control,
             trigger,
-        ],
-        plugins=[Recorder()],
-    )
-    evidence = dict(
-        collected=collected,
-        collection_errors=collection_errors,
-        phases=phases,
-        pytest_exit_code=int(exit_code),
-        test_sha256=digest_before,
-        test_unchanged=digest_before == _digest(checkout / test_file),
-        module_origin=module_origin(),
-    )
+        ]
+    exit_code = pytest.main(["-q", "--tb=no", "-o", "addopts=", *args], plugins=[Recorder()])
+    evidence["pytest_exit_code"] = int(exit_code)
+    if collect_only:
+        empty = exit_code == pytest.ExitCode.NO_TESTS_COLLECTED and evidence.get("collected") == []
+        if "collected" not in evidence or (exit_code and not empty) or phases:
+            evidence["error"] = "collection_failed"
+    else:
+        evidence.update(
+            collected=collected,
+            collection_errors=collection_errors,
+            phases=phases,
+            test_sha256=digest_before,
+            test_unchanged=digest_before == _digest(checkout / test_file),
+            module_origin=module_origin(),
+        )
     Path(report_path).write_text(json.dumps(evidence), encoding="utf-8")
 
 
@@ -109,27 +133,39 @@ def _copy(source, destination):
 
 
 def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, python, plugins):
-    from qikly.bad_inputs import _kill_tree
-
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL") if k in os.environ}
     home = report_path.with_suffix(".home")
     home.mkdir()
     env.update(PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", HOME=str(home), USERPROFILE=str(home))
+    return _run_pytest(
+        checkout,
+        report_path,
+        timeout,
+        env,
+        python,
+        test_file,
+        module,
+        str(import_root),
+        *nodes,
+        *plugins,
+    )
+
+
+def collect_cases(path, folder, timeout):
+    with TemporaryDirectory() as tmp:
+        report = Path(tmp) / "collection.json"
+        env = dict(os.environ, PYTEST_ADDOPTS="", PYTHONPYCACHEPREFIX=tmp)
+        return _run_pytest(folder, report, timeout, env, sys.executable, str(path))
+
+
+def _run_pytest(checkout, report_path, timeout, env, python, test_file, *pair):
+    from qikly.bad_inputs import _kill_tree
+
+    # Isolate the checkout comparison. Local collection uses the project's test environment.
+    flags = ["-I", "-B"] if pair else ["-B"]
     try:
-        # Isolated mode keeps this script's directory (including qikly/jira.py) off sys.path.
         run = subprocess.Popen(
-            [
-                python,
-                "-I",
-                "-B",
-                str(Path(__file__).resolve()),
-                str(report_path),
-                module,
-                str(import_root),
-                test_file,
-                *nodes,
-                *plugins,
-            ],
+            [python, *flags, str(Path(__file__).resolve()), str(report_path), test_file, *pair],
             cwd=checkout,
             env=env,
             start_new_session=os.name != "nt",
@@ -151,6 +187,12 @@ def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, 
         return {"error": "pytest_process_failed", "process_exit_code": run.returncode}
     try:
         evidence = json.loads(report_path.read_text(encoding="utf-8"))
+        if (
+            not pair
+            and isinstance(evidence, dict)
+            and ("error" in evidence or isinstance(evidence.get("collected"), list))
+        ):
+            return evidence
         if isinstance(evidence, dict) and evidence.keys() == {
             "collected",
             "collection_errors",

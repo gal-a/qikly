@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from qikly import check_collection, cli
+from qikly import check_draft, cli
 
 
 @pytest.fixture
@@ -16,9 +16,7 @@ def collect(tmp_path, monkeypatch, capsys):
 
     def run(source, *expected):
         path.write_text(source, encoding="utf-8")
-        args = ["qikly", "--check-collection", path.name]
-        for case in expected:
-            args.extend(["--expect-case", case])
+        args = ["qikly", "--check-draft", path.name, *(f"expect={case}" for case in expected)]
         monkeypatch.setattr(sys, "argv", args)
         code = cli.main()
         out, err = capsys.readouterr()
@@ -48,14 +46,14 @@ import pytest
 print("private", "test_cart.py::check_fake")
 
 class TestCart:
-    @pytest.mark.parametrize("price", [0, 1], ids=["free", "paid::one"])
+    @pytest.mark.parametrize("price", [0, 1], ids=["free", "paid::one,price=1"])
     def check_total(self, payment, price):
         Path("ran").touch()
 """
     expected = [
         f"TestCart::check_total[{payment}-{price}]"
         for payment in ("card", "cash")
-        for price in ("paid::one", "free")
+        for price in ("paid::one,price=1", "free")
     ]
     code, result = collect(source, *expected)
     assert code == 0, result
@@ -122,32 +120,42 @@ def test_skipped_module_is_a_collection_error(collect):
 
 
 def test_timeout(collect, monkeypatch):
-    monkeypatch.setattr(check_collection, "TIMEOUT", 0.1)
+    monkeypatch.setattr(check_draft, "COLLECTION_TIMEOUT", 0.1)
     code, result = collect("import time; time.sleep(60)", "test_one")
     assert code == 1
     assert result["error"] == "timeout"
 
 
+def test_default_py_file_stays_static(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "test_cart.py"
+    path.write_text("from pathlib import Path\nPath('imported').touch()\ndef test_one(): pass")
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", path.name])
+    assert cli.main() == 0
+    assert "No tests ran" in capsys.readouterr().out
+    assert not (tmp_path / "imported").exists()
+
+
 @pytest.mark.parametrize(
     "args",
     [
-        ["--expect-case", "test_one"],
-        ["--check-collection", "test.py"],
-        ["--check-collection", "test.py.txt", "--expect-case", "test_one"],
-        ["--check-collection", "test.py", "--expect-case", " "],
-        ["--check-collection", "test.py", "--expect-case", "a", "--expect-case", "a"],
-        ["--check-collection", "test.py", "--expect-case", "a", "--check-collection", "test.py"],
-        ["--check-collection", "test.py", "--expect-case", "a", "--tasks", "PAID"],
-        ["--check-collection", "test.py", "--expect-case", "a", "--check-draft", "test.py"],
-        ["--check-collection", "test.py", "--expect-case", "a", "--compare-checkouts"],
-        ["--check-collection", "test.py", "--expect-case", "a", "--version"],
+        ["test.py.txt", "expect=test_one"],
+        ["test.py", "expect= "],
+        ["test.py", "expect"],
+        ["test.py", "test_one"],
+        ["test.py", "expect=a", "expect=a"],
+        ["test.py", "expect=a", "expected=b"],
+        ["test.py", "expect=a", "--check-draft", "test.py"],
+        ["test.py", "expect=a", "--tasks", "PAID"],
+        ["test.py", "expect=a", "--compare-checkouts"],
+        ["test.py", "expect=a", "--version"],
     ],
 )
 def test_reject_invalid_arguments_before_import(tmp_path, monkeypatch, args):
     for name in ("test.py", "test.py.txt"):
         (tmp_path / name).write_text("from pathlib import Path; Path('imported').touch()")
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["qikly", *args])
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", *args])
     try:
         code = cli.main()
     except SystemExit as error:
