@@ -78,6 +78,8 @@ Commands outside the house picture:
 | `--validate FILE` | Checks the task files for problems before any model is called. Free |
 | `--propose-unit-tests --tasks FILE` | Pytest drafts for one module, saved as `.py.txt` files from one paid call on your own key; it prints its provider, model and limits first |
 | `--bad-inputs` | A separate check: it edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself |
+| `--find-candidates [PROJECT] [KEY=VALUE]` | One report from your own pytest run and `--bad-inputs`, with the candidates grouped by the kind of edit and a command to run both checks on each group's example. Free, no model call; it lists candidates, not bugs, and its exit code says whether the run worked, not what it found |
+| `--find-candidates [PROJECT] [KEY=VALUE]` | One report from your own pytest run and `--bad-inputs`, with the candidates grouped by the kind of edit and a command to run both checks on each group's example. Free, no model call; it lists candidates, not bugs, and its exit code says whether the run worked, not what it found |
 
 ### How passing tests can still miss a change
 

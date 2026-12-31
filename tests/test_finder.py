@@ -52,6 +52,12 @@ def test_classify_edit_names_the_operation_the_position_and_the_characters(edite
     assert finder.classify_edit(SEED, edited) == expected
 
 
+def test_a_repeated_character_that_reaches_both_edges_is_an_edge_not_the_whole_input():
+    assert finder.classify_edit("aa", "aaa") == ("insert", "edge", "letter")
+    assert finder.classify_edit("aa", "a") == ("delete", "edge", "letter")
+    assert finder.classify_edit("ab", "zz")[1] == "whole"
+
+
 def test_a_repeated_character_is_grouped_by_the_edge_it_can_be_read_as():
     # `}}` at the end could be read as a brace inserted before or after the last
     # one: both give the same text, and the edge is what a reader sees.
@@ -83,6 +89,7 @@ def _result(variants, target, reference, seeds=(SEED,)):
         "target": "bwrap:parse",
         "reference": "ref:strict",
         "results_path": "results.jsonl",
+        "aborted": False,
     }
 
 
@@ -123,12 +130,60 @@ def test_the_report_says_candidates_and_never_a_bug_or_a_cause():
     assert "you found a bug" not in text.lower()
 
 
-def test_the_reproduce_commands_call_the_target_and_the_reference_on_the_example():
-    cmd = finder._call_snippet("pkg.mod:parse", "C:\\tmp\\one.txt")
-    assert cmd.startswith('python -c "') and "import_module('pkg.mod')" in cmd and "'parse'" in cmd
-    assert "one.txt" in cmd
-    cmd = finder._call_snippet("my_file.py:check", "/tmp/one.txt")
-    assert "run_path('my_file.py')['check']" in cmd
+def test_the_catalog_marker_counts_the_families_it_marks_reject():
+    variants = [
+        {"seed": 0, "text": SEED + "\x00", "entries": [0]},
+        {"seed": 0, "text": SEED + "\x01", "entries": [1]},
+    ]
+    groups = finder.group_candidates(_result(variants, ["accepted"] * 2, ["rejected"] * 2))
+    assert len(groups) == 1 and groups[0]["reject_families"] == 1
+    text = "\n".join(
+        finder.format_bad_inputs(
+            _result(variants, ["accepted"] * 2, ["rejected"] * 2), groups, ["g.py"]
+        )
+    )
+    assert "the catalog says 1 of these 2 families should be rejected" in text
+
+
+def test_the_report_warns_when_the_reference_rejects_nothing():
+    variants = [{"seed": 0, "text": SEED + "\x00", "entries": [0]}]
+    result = _result(variants, ["accepted"], ["accepted"])
+    result["aborted"] = False
+    text = "\n".join(finder.format_bad_inputs(result, [], []))
+    assert "the reference rejected nothing" in text
+
+
+def test_the_repro_script_runs_both_checks_on_the_exact_example_in_any_path(tmp_path):
+    # A folder with a space and an apostrophe, a lone surrogate and a carriage return in the input:
+    # the printed command must not depend on shell quoting inside it, and the bytes must survive.
+    folder = tmp_path / "it's a folder"
+    folder.mkdir()
+    _write(
+        folder / "mine.py",
+        "def parse(text):\n    if '\\r' in text or '\\ud800' in text:\n        return text\n    raise ValueError('no')\n",
+    )
+    _write(folder / "ref.py", "def check(text):\n    raise ValueError('always')\n")
+    text = "a\r\n\ud800b"
+    variants = [{"seed": 0, "text": text, "entries": [0]}]
+    result = _result(variants, ["accepted"], ["rejected"])
+    result["target"], result["reference"] = "mine:parse", "ref:check"
+    groups = finder.group_candidates(result)
+    out_dir = tmp_path / "out"
+    scripts = finder.write_examples(
+        result,
+        groups,
+        str(out_dir),
+        {"after": None, "reject": ["ValueError"], "sys_path": [str(folder)]},
+    )
+    import subprocess
+
+    done = subprocess.run(
+        [sys.executable, "-I", scripts[0]], capture_output=True, text=True, encoding="utf-8"
+    )
+    assert done.returncode == 0, done.stderr
+    assert "your code:  accepted" in done.stdout
+    assert "reference:  rejected (ValueError: always)" in done.stdout
+    assert finder._command(scripts[0]) == 'python "%s"' % scripts[0]
 
 
 # --------------------------------------------------------------------------
@@ -154,22 +209,53 @@ def test_pytest_failures_are_listed_with_a_command_to_run_each(tmp_path):
     )
     info = finder.run_pytest(root, timeout=120)
     assert info["ran"] and info["counts"]["failures"] == 1
-    text = "\n".join(finder.format_pytest(info))
+    text = "\n".join(finder.format_pytest(info, root))
     assert "1 passed, 1 failed" in text
-    assert "FAILED" in text and "test_broken" in text
-    assert "python -m pytest test_it.py::test_broken" in text
+    assert "FAILED test_it.py::test_broken" in text
+    assert "reproduce: python -m pytest test_it.py::test_broken" in text
+
+
+def test_a_failing_test_in_a_class_keeps_its_class_in_the_reproduce_command(tmp_path):
+    root = _project(
+        tmp_path,
+        """
+        class TestK:
+            def test_m(self):
+                assert False
+        """,
+    )
+    info = finder.run_pytest(root, timeout=120)
+    assert [f["id"] for f in info["failures"]] == ["test_it.py::TestK::test_m"]
+    assert "python -m pytest test_it.py::TestK::test_m" in "\n".join(
+        finder.format_pytest(info, root)
+    )
+
+
+def test_a_collection_error_is_labelled_and_points_at_the_environment(tmp_path):
+    root = _project(tmp_path, "import a_package_that_is_not_installed\n\ndef test_x():\n    pass\n")
+    info = finder.run_pytest(root, timeout=120)
+    text = "\n".join(finder.format_pytest(info, root))
+    assert "ERROR (while collecting) test_it.py" in text
+    assert "run qikly from the environment your tests use" in text
+
+
+def test_running_it_leaves_no_cache_or_bytecode_in_the_project(tmp_path):
+    root = _project(tmp_path, "def test_ok():\n    assert True\n")
+    finder.run_pytest(root, timeout=120)
+    assert not (tmp_path / "__pycache__").exists()
+    assert not (tmp_path / ".pytest_cache").exists()
 
 
 def test_a_project_with_no_tests_says_so(tmp_path):
     info = finder.run_pytest(str(tmp_path), timeout=120)
     assert info["ran"] and info.get("no_tests")
-    assert "no tests were collected" in "\n".join(finder.format_pytest(info))
+    assert "no tests were collected" in "\n".join(finder.format_pytest(info, str(tmp_path)))
 
 
 def test_pytest_that_cannot_run_is_reported_and_is_not_a_finding(tmp_path):
     info = finder.run_pytest(str(tmp_path / "missing"), timeout=120)
     assert not info["ran"]
-    assert "pytest did not run" in "\n".join(finder.format_pytest(info))
+    assert "pytest did not run" in "\n".join(finder.format_pytest(info, str(tmp_path)))
 
 
 # --------------------------------------------------------------------------
@@ -218,6 +304,36 @@ def test_the_exit_code_is_zero_whether_or_not_tests_fail_and_candidates_exist(
     assert "pytest: 0 passed, 1 failed" in text
     assert "candidate rows" in text and "groups" in text
     assert "candidates, not bugs" in text
+
+
+def test_the_exit_code_is_zero_on_a_clean_run_too(tmp_path, monkeypatch, capsys):
+    _write(tmp_path / "test_ok.py", "def test_ok():\n    assert True\n")
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    status, out = _run(monkeypatch, capsys, "--find-candidates")
+    assert status == 0 and "1 passed, 0 failed" in out.out
+
+
+def test_relative_words_are_read_from_the_project_folder(tmp_path, monkeypatch, capsys):
+    project = tmp_path / "proj"
+    project.mkdir()
+    _check_project(project)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    monkeypatch.chdir(elsewhere)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(elsewhere))
+    monkeypatch.syspath_prepend(str(project))
+    status, out = _run(
+        monkeypatch,
+        capsys,
+        "--find-candidates",
+        str(project),
+        "target=lenient:parse",
+        "seeds=seeds",
+        "reference=strict:check",
+    )
+    assert status == 0, out.err
+    assert "candidate rows" in out.out
 
 
 def test_a_run_that_cannot_be_checked_exits_one(tmp_path, monkeypatch, capsys):

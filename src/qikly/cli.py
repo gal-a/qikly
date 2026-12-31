@@ -1150,8 +1150,9 @@ def _parse_args():
         help="One report from your project's own pytest run and from --bad-inputs, "
         "with the candidates grouped by the kind of edit. Optionally start with "
         "the project folder (default: the current folder); any other words are "
-        "the same key=value words or config file that --bad-inputs takes, and "
-        "without them only pytest runs. Reports candidates, never bugs, and the "
+        "the same key=value words or config file that --bad-inputs takes, with "
+        "relative paths read from the project folder, and without them only "
+        "pytest runs. Reports candidates, never bugs, and the "
         "exit code says whether the run worked (0), a run failed (1) or the "
         "words were wrong (2), never what it found. Free, no model call, and "
         "nothing of yours is modified beyond what your own tests do.",
@@ -2168,7 +2169,7 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
     runs = []
     if words:
         try:
-            runs = bi.parse_spec(words, base)
+            runs = bi.parse_spec(words, root)
         except bi.BadInputsError as exc:
             print(str(exc), file=sys.stderr)
             return 2
@@ -2178,7 +2179,7 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
     print()
     status = 0
     info = finder.run_pytest(root)
-    for line in finder.format_pytest(info):
+    for line in finder.format_pytest(info, root):
         print(line)
     if not info["ran"]:
         status = 1
@@ -2188,6 +2189,7 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
         if len(runs) > 1:
             label = f": {run['name']}" if run["name"] else ""
             print(f"=== run {number} of {len(runs)}{label} ===")
+        sys_path = list(dict.fromkeys([run["base"], root, base]))
         try:
             items = bi.starter_catalog()
             if run["catalog"]:
@@ -2201,14 +2203,23 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
                 after=run["after"],
                 reference=run["reference"],
                 timeout=run["timeout"],
-                sys_path=list(dict.fromkeys([run["base"], base])),
+                sys_path=sys_path,
             )
         except bi.BadInputsError as exc:
             print(str(exc), file=sys.stderr)
             status = 1
             continue
         groups = finder.group_candidates(result)
-        paths = finder.write_examples(result, groups, result["out_dir"]) if groups else []
+        paths = (
+            finder.write_examples(
+                result,
+                groups,
+                result["out_dir"],
+                {"after": run["after"], "reject": run["reject"], "sys_path": sys_path},
+            )
+            if groups
+            else []
+        )
         for line in finder.format_bad_inputs(result, groups, paths):
             print(line)
     print()
