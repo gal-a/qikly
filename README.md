@@ -57,7 +57,7 @@ Other flags: what `--score` plants and runs, its report, and what comes next.
 | **Setup** | 📌 Telling the inspector which detectors to check | You name the tests to run, instead of letting qikly find the ones that import your code | `--with-tests PATH` |
 | | 🔨 Only the rooms rebuilt this week | Only the lines changed since `REF`; every fault there is planted, up to 150 | `--changed-since REF` |
 | | ➕ More kinds of smoke | Extra kinds of fault: arguments, None, strings, loops, or all. Off by default so scores compare | `--score-kinds KINDS` |
-| | 🧪 Smoke of your own | Your own faults, one JSON line each, scored apart and not counted by `--max-missed` ([how](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults)) | `--extra-faults FILE` |
+| | 🧪 Smoke of your own | Your own faults, one JSON line each, scored apart and excluded from `--max-missed N` ([how](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#faults-of-your-own---extra-faults)) | `--extra-faults FILE` |
 | **Sample and speed** | 🔢 Fewer or more rooms checked | How many faults are planted | `--score-mutants N` |
 | | 🌫️ Smoke in every room, not a sample | Plant every fault qikly can find; it says how long first. Not with `--score-mutants` | `--score-exhaustive` |
 | | 🎲 The same rooms on every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
@@ -102,21 +102,22 @@ All your tests can pass and still miss a change. Four common ways (qikly shows t
 | `--changed-since REF` | Plants faults only on the lines this branch changed since `REF` (for example `origin/main`), including work not yet committed |
 | `--json` | Prints one JSON document instead of the report: `status`, `planted`, `caught`, `missed`, `files`, and a `comment` ready to post |
 | `--max-missed N` | Exits 3 when more built-in faults are missed than `N`; `0` fails on any miss. Run it as advice first, because some misses are equivalent mutants |
+| `--max-missed extra=0` | Score only the faults in `--extra-faults FILE` and [require a test failure for each](https://github.com/gal-a/qikly/blob/main/docs/EXISTING_CODE_AND_HELPERS.md#require-every-supplied-fault-in-ci). Use `--max-missed N,extra=0` to check both limits |
 
 `--score-seed`, `--score-kinds` and `--score-recheck` work the same in CI; see the flags table above.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | Scored, or nothing to score. Misses do not change this |
+| 0 | Scored, or nothing to score. Any requested checks passed |
 | 1 | Could not score, for example the tests fail before any fault is planted |
 | 2 | The command needs correcting |
-| 3 | More faults were missed than `--max-missed N` allows |
+| 3 | A `--max-missed` limit failed. The JSON field `failed_limits` names each failed limit |
 | 130 | Stopped from the keyboard before anything was planted |
 
 | `status` in the JSON | Meaning |
 |---|---|
 | `scored` | Faults were planted and your tests were run against each one |
-| `nothing_changed` | The changed lines hold nothing the chosen kinds of fault change. Exit 0. `--score-kinds all` may find something to plant |
+| `nothing_changed` | The changed lines hold nothing the chosen kinds of fault change. Exit 0 unless `extra=0` requires faults. `--score-kinds all` may find something to plant |
 | `not_scored` | qikly could not score; `reason` says why |
 
 A failed check does not block a merge by itself. To block one, require the `score` check in your branch rules, and delete the `paths` filter from the workflow: a pull request the filter skips never reports the check.

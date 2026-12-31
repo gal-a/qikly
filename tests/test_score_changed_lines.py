@@ -374,7 +374,9 @@ def test_known_failure():
 def test_max_missed_gates_and_is_off_without_it(project):
     run = SCORE + ("--changed-since", "main")
     assert qikly(project, *run).returncode == 0
-    assert qikly(project, *run, "--max-missed", "0").returncode == 3
+    done = qikly(project, *run, "--max-missed", "0", "--json")
+    assert done.returncode == 3
+    assert json.loads(done.stdout)["failed_limits"] == ["built_in"]
     assert qikly(project, *run, "--max-missed", "100").returncode == 0
     assert qikly(project, *run, "--max-missed", "-1").returncode == 2
 
@@ -931,6 +933,27 @@ def test_an_extra_fault_outside_the_diff_does_not_stop_the_built_in_score(projec
     assert out["status"] == "scored" and out["planted"] > 0
     assert out["extra"]["refused"] == [[1, "does not touch a changed line"]]
     assert not out["extra"]["missed"] and not out["extra"]["caught"]
+
+
+@pytest.mark.parametrize(
+    "since, original, expected",
+    [("main", "return 5", 1), ("HEAD", "return 5", 3), ("main", "return total * 0.9", 0)],
+)
+def test_required_faults_must_touch_the_diff(project, since, original, expected):
+    fault = dict(file="src/shop/pricing.py", original=original, replacement="return 6", why="rate")
+    put(project, "faults.jsonl", json.dumps(fault))
+    done = qikly(
+        project,
+        *SCORE,
+        "--changed-since",
+        since,
+        "--extra-faults",
+        "faults.jsonl",
+        "--max-missed",
+        "extra=0",
+        "--json",
+    )
+    assert done.returncode == json.loads(done.stdout)["exit_code"] == expected
 
 
 def test_a_diff_with_nothing_plantable_and_no_extra_fault_on_it_is_not_an_error(project):

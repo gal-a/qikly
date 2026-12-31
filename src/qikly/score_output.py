@@ -154,6 +154,7 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "tests_changed": (provenance or {}).get("tests_changed"),
         "tests_deleted": (provenance or {}).get("tests_deleted"),
         "max_missed": limit,
+        "failed_limits": record.get("failed_limits", []),
         "planted": (result.get("total", 0) + len(result.get("unstable") or [])) if scored else 0,
         "caught": len(result.get("caught", [])) if scored else 0,
         "missed": len(misses),
@@ -194,6 +195,8 @@ def build(record, exit_code, since, limit, here, provenance=None):
     extra = result.get("extra") or record.get("extra")
     if extra:
         document["extra"] = extra
+    if "required_extra_faults" in record:
+        document["required_extra_faults"] = record["required_extra_faults"]
     if scored and result.get("coverage"):
         document["coverage"] = result["coverage"]
     document["comment"] = comment(document)
@@ -338,7 +341,9 @@ def comment(document):
         # a check built on it fails.
         + (
             " Missed faults are advice here and fail nothing."
-            if document["max_missed"] is None and document["status"] != "not_scored"
+            if document["max_missed"] is None
+            and not document.get("required_extra_faults")
+            and document["status"] != "not_scored"
             else ""
         )
         + "</sub>",
@@ -414,6 +419,12 @@ def comment(document):
         from qikly.extra_faults import headline
 
         lines[2:2] = ["", headline(document["extra"])]
+    if document.get("required_extra_faults"):
+        confirmed = document.get("extra", {}).get("confirmed", 0)
+        lines[2:2] = [
+            "",
+            f"Tests confirmed {confirmed} of {document['required_extra_faults']} required extra faults.",
+        ]
     if document["status"] == "scored":
         # Near the top: the lists below quote names the pull request chose, and a cut takes the end.
         notes = []
