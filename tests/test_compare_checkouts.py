@@ -74,6 +74,7 @@ def test_candidate_has_repeatable_phase_evidence(tmp_path, run_pair):
     report = json.loads(done.stdout)
     assert report["verdict"] == "candidate"
     assert report["observed_failure"] == {"exception": "AssertionError", "test_line": 6}
+    assert report["observed_patch_failure"] is None
     assert [(run["side"], run["attempt"], run["pytest_exit_code"]) for run in report["runs"]] == [
         ("base", 1, 1),
         ("base", 2, 1),
@@ -106,7 +107,10 @@ def test_both_pass(tmp_path, run_pair):
     (tmp_path / "base/src/shop.py").write_bytes((tmp_path / "patch/src/shop.py").read_bytes())
     done = run_pair()
     assert done.returncode == 3
-    assert json.loads(done.stdout)["verdict"] == "both_pass"
+    report = json.loads(done.stdout)
+    assert report["verdict"] == "both_pass"
+    assert report["observed_failure"] is None
+    assert report["observed_patch_failure"] is None
 
 
 @pytest.mark.parametrize(
@@ -176,6 +180,8 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
     assert done.returncode == 1, done.stderr
     report = json.loads(done.stdout)
     assert report["verdict"] == "inconclusive" and report["reason"] == reason
+    assert report["observed_failure"] is None
+    assert report["observed_patch_failure"] is None
 
 
 def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
@@ -249,7 +255,30 @@ def test_patch_failure_reason(tmp_path, run_pair, both):
         bad.write_bytes(original)
     done = run_pair()
     assert done.returncode == 1
-    assert json.loads(done.stdout)["reason"] == ("both_fail" if both else "patch_only_failure")
+    report = json.loads(done.stdout)
+    assert report["reason"] == ("both_fail" if both else "patch_only_failure")
+    failure = {"exception": "AssertionError", "test_line": 6}
+    assert report["observed_failure"] == (failure if both else None)
+    assert report["observed_patch_failure"] == failure
+
+
+def test_both_fail_at_different_operations(tmp_path, run_pair):
+    source = TEST_SOURCE.replace(
+        "    assert shop.checkout(rate) == expected",
+        "    actual = shop.checkout(rate)\n    assert actual == expected",
+    )
+    for side in ("base", "patch"):
+        (tmp_path / side / TEST_FILE).write_text(source, encoding="utf-8")
+    (tmp_path / "patch/src/shop.py").write_text(
+        "def checkout(rate): return 1 / (100 - rate)\n", encoding="utf-8"
+    )
+    done = run_pair()
+    assert done.returncode == 1
+    report = json.loads(done.stdout)
+    assert report["verdict"] == "inconclusive" and report["reason"] == "both_fail"
+    assert report["observed_failure"] == {"exception": "AssertionError", "test_line": 7}
+    assert report["observed_patch_failure"] == {"exception": "ZeroDivisionError", "test_line": 6}
+    assert "division by zero" not in done.stdout + done.stderr
 
 
 def test_explicit_plugins_interpreter_and_repeats(tmp_path, run_pair):

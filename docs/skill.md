@@ -224,6 +224,13 @@ and exception messages and makes no model calls.
 | `both_pass` | 3 | Both cases passed throughout. The trigger did not expose the regression. |
 | `inconclusive` | 1 | Inspect `reason` and each run's `issue`. For a stable failing trigger on the patch, `patch_only_failure` and `both_fail` distinguish whether it also failed on the base. |
 
+Compare `observed_failure` (base) with `observed_patch_failure` (patch).
+Each gives the trigger's exception class and line in the test file, or
+`null` if the trigger passed. If Qikly cannot validate the comparison,
+including when repeats disagree, both fields are `null`. Check `reason`
+before interpreting them. See [how to check backend parity when both
+checkouts fail](examples/compare-backends.md).
+
 Invalid arguments exit 2. Review the failing operation to decide whether it
 shows the reported symptom. Matching a test line and exception cannot tell
 you why the failure occurred.
