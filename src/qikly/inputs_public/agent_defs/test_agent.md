@@ -130,7 +130,7 @@ FORMAT (matches the project's existing test style):
 - Plain functions, one behavior per test, named test_<behavior>.
 - Use straightforward asserts. Use custom assertion helpers only when the
   specification clearly calls for them.
-- Use `pytest.mark.parametrize` for independent examples of the same behavior
+- You may use `pytest.mark.parametrize` for independent examples of the same behavior
   when every case uses the same setup, assertions, and traceability markers
   (`Criteria` and `Requirements`). Use short, descriptive case IDs. Keep
   scenarios that must run together, such as a valid control and its matching
