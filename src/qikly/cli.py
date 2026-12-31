@@ -1185,8 +1185,8 @@ def _parse_args():
         metavar=("FILE", "expect=ID"),
         help="Check a pytest .py or .py.txt draft without running it, with advisory type hints "
         "if ty is installed. Add expect=ID for each case to collect a trusted .py file with "
-        "pytest and compare IDs as JSON. Collection imports code and runs project hooks with "
-        "your permissions. No model calls.",
+        "pytest in a temporary copy. Use plugins=NAME,NAME for explicit plugins. Collection runs "
+        "project code with your permissions and reports IDs as JSON. No model calls.",
     )
     parser.add_argument(
         "--compare-checkouts",

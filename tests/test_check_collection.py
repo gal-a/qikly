@@ -14,9 +14,11 @@ def collect(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("PYTEST_ADDOPTS", "-k nothing_matches")
     path = tmp_path / "test_cart.py"
 
-    def run(source, *expected):
+    def run(source, *expected, plugins=None):
         path.write_text(source, encoding="utf-8")
         args = ["qikly", "--check-draft", path.name, *(f"expect={case}" for case in expected)]
+        if plugins:
+            args.append(f"plugins={plugins}")
         monkeypatch.setattr(sys, "argv", args)
         code = cli.main()
         out, err = capsys.readouterr()
@@ -61,6 +63,35 @@ class TestCart:
     assert result["missing"] == result["extra"] == result["duplicates"] == []
     for name in ("ran", ".pytest_cache", "__pycache__"):
         assert not (tmp_path / name).exists()
+
+
+def test_collection_uses_copy_filtered_environment_and_explicit_plugin(
+    tmp_path, monkeypatch, collect
+):
+    monkeypatch.setenv("PRIVATE_TOKEN", "private")
+    (tmp_path / "cart_plugin.py").write_text("""
+def pytest_generate_tests(metafunc):
+    metafunc.parametrize("price", [0], ids=["free"])
+""")
+    source = """
+import os
+from pathlib import Path
+
+assert "PRIVATE_TOKEN" not in os.environ
+assert os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] == "1"
+Path("imported").touch()
+def test_total(price): pass
+"""
+    code, result = collect(source, "test_total[free]", plugins="cart_plugin")
+    assert code == 0, result
+    assert not (tmp_path / "imported").exists()
+
+
+def test_draft_outside_project_is_rejected(tmp_path):
+    project = tmp_path / "project"
+    project.mkdir()
+    (tmp_path / "test_outside.py").write_text("def test_one(): pass")
+    assert check_draft.check("../test_outside.py", project, ["expect=test_one"]) == 2
 
 
 def test_equal_counts_can_hide_a_missing_case(collect):
@@ -142,6 +173,10 @@ def test_default_py_file_stays_static(tmp_path, monkeypatch, capsys):
         ["test.py.txt", "expect=test_one"],
         ["test.py", "expect= "],
         ["test.py", "expect"],
+        ["test.py", "plugins=one"],
+        ["test.py", "expect=a", "plugins=no:two"],
+        ["test.py", "expect=a", "plugins=one,"],
+        ["test.py", "expect=a", "plugins=one", "plugins=two"],
         ["test.py", "test_one"],
         ["test.py", "expect=a", "expect=a"],
         ["test.py", "expect=a", "expected=b"],

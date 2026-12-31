@@ -308,8 +308,12 @@ has still not been run: run the tests before you rely on them.
 
 Use this only after reviewing the `.py` file and trusting the project. Adding
 `expect=ID` switches `--check-draft` from static checks to pytest collection.
-Imports, plugins, `conftest.py` and collection hooks run with your environment
-and permissions and can have side effects.
+Run it from the project root with the draft inside it. Like `--compare-checkouts`,
+it copies the project to a temporary directory, filters the environment and
+disables plugin autoloading. The copy excludes Git metadata, common virtual
+environments and `.env` files, and rejects symlinks in the files to copy.
+Use `plugins=NAME,NAME` to load specific pytest plugins. Imports, plugins and
+`conftest.py` still run with your permissions and can have side effects.
 
 From the project’s test environment, give each intended case once, in any order.
 Use the exact part of the pytest node ID after `file.py::`, including class and

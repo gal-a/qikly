@@ -14,22 +14,20 @@ def _digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _record(
-    report_path, test_file, module=None, import_root=None, control=None, trigger=None, *plugins
-):
+def _record(report_path, module, import_root, test_file, *args):
     """Run only in the child so pytest and the checkout have fresh import state."""
     import pytest
 
     checkout = Path.cwd()
     test_path = (checkout / test_file).resolve()
-    collect_only = module is None
+    collect_only = not module
     if collect_only:
-        # Match python -m pytest's import path and keep qikly/jira.py out of it.
-        if sys.path[0] == str(Path(__file__).parent):
-            sys.path[0] = str(checkout)
+        nodes = ["--collect-only", str(test_path)]
+        plugins = args
     else:
+        nodes, plugins = args[:2], args[2:]
         digest_before = _digest(test_path)
-        sys.path[:0] = [import_root, str(checkout)]
+    sys.path[:0] = [import_root, str(checkout)]
     evidence = {}
     collected = []
     collection_errors = []
@@ -80,22 +78,23 @@ def _record(
             )
             return report
 
-    if collect_only:
-        cache = Path(report_path).parent / "cache"
-        args = ["--collect-only", "-o", f"cache_dir={cache}", test_file]
-    else:
-        args = [
+    exit_code = pytest.main(
+        [
+            "-q",
             *(arg for name in plugins for arg in ("-p", name)),
+            "--tb=no",
             "-p",
             "no:cacheprovider",
+            "-o",
+            "addopts=",
             "--rootdir",
             str(checkout),
             "--confcutdir",
             str(checkout),
-            control,
-            trigger,
-        ]
-    exit_code = pytest.main(["-q", "--tb=no", "-o", "addopts=", *args], plugins=[Recorder()])
+            *nodes,
+        ],
+        plugins=[Recorder()],
+    )
     evidence["pytest_exit_code"] = int(exit_code)
     if collect_only:
         empty = exit_code == pytest.ExitCode.NO_TESTS_COLLECTED and evidence.get("collected") == []
@@ -133,39 +132,27 @@ def _copy(source, destination):
 
 
 def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, python, plugins):
+    from qikly.bad_inputs import _kill_tree
+
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL") if k in os.environ}
     home = report_path.with_suffix(".home")
     home.mkdir()
     env.update(PYTEST_DISABLE_PLUGIN_AUTOLOAD="1", HOME=str(home), USERPROFILE=str(home))
-    return _run_pytest(
-        checkout,
-        report_path,
-        timeout,
-        env,
-        python,
-        test_file,
-        module,
-        str(import_root),
-        *nodes,
-        *plugins,
-    )
-
-
-def collect_cases(path, folder, timeout):
-    with TemporaryDirectory() as tmp:
-        report = Path(tmp) / "collection.json"
-        env = dict(os.environ, PYTEST_ADDOPTS="", PYTHONPYCACHEPREFIX=tmp)
-        return _run_pytest(folder, report, timeout, env, sys.executable, str(path))
-
-
-def _run_pytest(checkout, report_path, timeout, env, python, test_file, *pair):
-    from qikly.bad_inputs import _kill_tree
-
-    # Isolate the checkout comparison. Local collection uses the project's test environment.
-    flags = ["-I", "-B"] if pair else ["-B"]
     try:
+        # Isolated mode keeps this script's directory (including qikly/jira.py) off sys.path.
         run = subprocess.Popen(
-            [python, *flags, str(Path(__file__).resolve()), str(report_path), test_file, *pair],
+            [
+                python,
+                "-I",
+                "-B",
+                str(Path(__file__).resolve()),
+                str(report_path),
+                module,
+                str(import_root),
+                test_file,
+                *nodes,
+                *plugins,
+            ],
             cwd=checkout,
             env=env,
             start_new_session=os.name != "nt",
@@ -188,7 +175,7 @@ def _run_pytest(checkout, report_path, timeout, env, python, test_file, *pair):
     try:
         evidence = json.loads(report_path.read_text(encoding="utf-8"))
         if (
-            not pair
+            not module
             and isinstance(evidence, dict)
             and ("error" in evidence or isinstance(evidence.get("collected"), list))
         ):
@@ -206,6 +193,40 @@ def _run_pytest(checkout, report_path, timeout, env, python, test_file, *pair):
     except (OSError, ValueError):
         pass
     return {"error": "missing_or_invalid_pytest_report"}
+
+
+def collect_cases(path, folder, timeout, plugins):
+    project = Path(folder).resolve()
+    path = path.resolve()
+    if not path.is_relative_to(project):
+        raise ValueError("collect a file inside the current project")
+    relative = path.relative_to(project)
+    _validate_plugins(plugins)
+    try:
+        with TemporaryDirectory() as tmp:
+            workspace = Path(tmp).resolve()
+            checkout = workspace / "project"
+            _copy(project, checkout)
+            if not (checkout / relative).is_file():
+                return {"error": "test_file_excluded"}
+            return _run(
+                checkout,
+                checkout,
+                relative.as_posix(),
+                "",
+                (),
+                timeout,
+                workspace / "collection.json",
+                sys.executable,
+                plugins,
+            )
+    except (ValueError, OSError):
+        return {"error": "could_not_copy_project"}
+
+
+def _validate_plugins(plugins):
+    if any(not name or name.startswith(("-", "no:")) for name in plugins):
+        raise ValueError("plugins must be comma-separated plugin names")
 
 
 def _check_run(evidence, nodes, import_root, digest):
@@ -324,8 +345,7 @@ def compare(
     if not python or not os.path.isfile(python) or not os.access(python, os.X_OK):
         raise ValueError("python must name a Python executable")
     plugins = plugin or []
-    if any(not name or name.startswith(("-", "no:")) for name in plugins):
-        raise ValueError("plugins must be comma-separated plugin names")
+    _validate_plugins(plugins)
 
     nodes = []
     files = []

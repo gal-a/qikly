@@ -175,13 +175,24 @@ def _check_cases(path, words, folder):
         print("Use expect=ID only with a reviewed .py file.", file=sys.stderr)
         return 2
     cases = set()
+    plugins = []
     for word in words:
         key, sep, case = word.partition("=")
+        if key == "plugins" and sep and not plugins:
+            plugins = [name.strip() for name in case.split(",")]
+            continue
         if key != "expect" or not sep or not case.strip() or case in cases:
             print("Give each expected pytest case once as expect=ID.", file=sys.stderr)
             return 2
         cases.add(case)
-    result = collect_cases(path, folder, COLLECTION_TIMEOUT)
+    if not cases:
+        print("Give at least one expect=ID to collect cases.", file=sys.stderr)
+        return 2
+    try:
+        result = collect_cases(path, folder, COLLECTION_TIMEOUT, plugins)
+    except ValueError as error:
+        print(error, file=sys.stderr)
+        return 2
     if "error" in result:
         print(json.dumps(result, indent=2))
         return 1
