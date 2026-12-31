@@ -1662,13 +1662,16 @@ def test_label():
        private_docs/research/check_upstream_reports.py (in the private repo)
        and update this list the day one changes. Checked 2026-11-20. -->
   <section class="band" id="found">
-    <p class="eyebrow">Found in real code <span class="found-count">25 so far</span></p>
+    <p class="eyebrow">Found in real code <span class="found-count">23 so far</span></p>
     <h2>What it found in other people's libraries</h2>
     <!-- Ordered by reach, 2026-12-22: libraries with the most GitHub stars first
          (then PyPI downloads), and inside each size tier the rows with a
          confirmed maintainer result ahead of open reports. Bugs and test gaps
-         are mixed on purpose. Five rows a page, so 25 rows are five pages. Added 2026-12-31:
-         two EdgarTools fixes, node-semver, utoml and semantic_version.
+         are mixed on purpose. Five rows a page, so 23 rows are five pages. Added 2026-12-31:
+         node-semver, utoml and semantic_version. Two EdgarTools fixes were added and
+         removed the same day: the contributor's own account says they surfaced during
+         API checks in a trial that also used qikly, and qikly's saved output pointed at
+         different gaps, so they are not qikly finds.
          OnlyRead came after the study, so the note under the list says which
          four came from it. -->
     <ul class="found-list">
@@ -1680,14 +1683,6 @@ def test_label():
         <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> README namespace examples that no longer hold.</span>
         <span class="out">The maintainer merged the docs fix.</span></li>
-      <li><a href="https://github.com/dgunning/edgartools/pull/2312" data-goatcounter-click="found-edgartools-forms">EdgarTools</a>
-        <span class="state fixed">fix merged</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Form3, Form4 and Form5 <code>from_xml()</code> raised <code>TypeError</code> on valid filings. Found by a contributor running qikly.</span>
-        <span class="out">The maintainer checked the 1,500-share sale against the filing and merged the fix.</span></li>
-      <li><a href="https://github.com/dgunning/edgartools/pull/2311" data-goatcounter-click="found-edgartools-slice">EdgarTools</a>
-        <span class="state fixed">fix merged</span>
-        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Slicing full-text search results before <code>fetch_more()</code> could repeat a document. Found by a contributor running qikly.</span>
-        <span class="out">The maintainer merged the fix the same day.</span></li>
       <li><a href="https://github.com/ICRAR/ijson/issues/210" data-goatcounter-click="found-ijson">ijson</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With the C backend, an unterminated string after a complete value is accepted with no error.</span>
         <span class="out">Reported in issue #210.</span></li>
