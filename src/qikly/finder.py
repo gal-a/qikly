@@ -25,7 +25,7 @@ import xml.etree.ElementTree as ET
 DEFAULT_PYTEST_TIMEOUT = 900
 MAX_FAILURES_SHOWN = 20
 EXAMPLE_RADIUS = 30
-FAILED_LINE = re.compile(r"^(FAILED|ERROR) (\S+?)(?: - (.*))?$")
+FAILED_LINE = re.compile(r"^(FAILED|ERROR) (.+?)(?: - (.*))?$")
 
 
 def _char_class(ch):
@@ -186,8 +186,8 @@ REPRO_TEMPLATE = """\
 # Written by qikly --find-candidates. Calls your code and the reference on one
 # edited input and prints what each does. Nothing here changes your files.
 import importlib
+import importlib.util
 import os
-import runpy
 import sys
 
 SPEC = %(spec)r
@@ -199,10 +199,23 @@ for entry in reversed(SPEC["sys_path"]):
 
 
 def load(target):
-    where, _, name = target.rpartition(":")
-    if where.lower().endswith(".py"):
-        return runpy.run_path(where)[name]
-    return getattr(importlib.import_module(where), name)
+    # The same lookup as the --bad-inputs worker: a file path or a module name,
+    # then a dotted attribute such as Parser.parse.
+    where, _, attr = target.rpartition(":")
+    if where.endswith(".py") or "/" in where or "\\\\" in where:
+        path = os.path.abspath(where)
+        name = "_qikly_target_" + os.path.splitext(os.path.basename(path))[0]
+        sys.path.insert(0, os.path.dirname(path))
+        found = importlib.util.spec_from_file_location(name, path)
+        mod = importlib.util.module_from_spec(found)
+        sys.modules[name] = mod
+        found.loader.exec_module(mod)
+    else:
+        mod = importlib.import_module(where)
+    obj = mod
+    for part in attr.split("."):
+        obj = getattr(obj, part)
+    return obj
 
 
 def run(target, after=None):
@@ -346,7 +359,7 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
             "no:cacheprovider",
             "--junitxml=" + xml_path,
         ]
-        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONIOENCODING="utf-8")
         try:
             done = subprocess.run(
                 command,
@@ -393,6 +406,7 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
                         "id": nodeid,
                         "message": (m.group(3) or "")[:160],
                         "collection": "::" not in nodeid,
+                        "kind": m.group(1),
                     }
                 )
         if not failures and names:
@@ -400,7 +414,8 @@ def run_pytest(root, timeout=DEFAULT_PYTEST_TIMEOUT, python=None):
             failures = [
                 {"id": n, "message": "", "collection": False, "by_name": True} for n in names
             ]
-        return {"ran": True, "counts": counts, "failures": failures}
+        unlisted = max(0, counts["failures"] + counts["errors"] - len(failures))
+        return {"ran": True, "counts": counts, "failures": failures, "unlisted": unlisted}
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -421,17 +436,26 @@ def format_pytest(info, root):
     )
     shown = info["failures"][:MAX_FAILURES_SHOWN]
     for f in shown:
-        label = "ERROR (while collecting)" if f["collection"] else "FAILED"
+        label = (
+            "ERROR (while collecting)"
+            if f["collection"]
+            else ("ERROR (in setup or teardown)" if f.get("kind") == "ERROR" else "FAILED")
+        )
         out.append("  %s %s" % (label, f["id"]))
         if f["message"]:
             out.append("     %s" % f["message"])
         if f.get("by_name"):
-            out.append('     reproduce: python -m pytest -k "%s"' % f["id"])
+            out.append('     reproduce: python -m pytest -k "%s"' % f["id"].split("[")[0])
         else:
-            out.append("     reproduce: python -m pytest %s" % f["id"])
+            out.append('     reproduce: python -m pytest "%s"' % f["id"])
     if shown:
         out.append(
             "  (run the commands from %s, or the folder pytest reports as its rootdir)" % root
+        )
+    if info.get("unlisted"):
+        out.append(
+            "  %d more failing or erroring tests are not listed because their ids could not be "
+            "read from pytest's summary: run pytest to see them." % info["unlisted"]
         )
     if len(info["failures"]) > MAX_FAILURES_SHOWN:
         out.append("  ... and %d more" % (len(info["failures"]) - MAX_FAILURES_SHOWN))

@@ -153,6 +153,36 @@ def test_the_report_warns_when_the_reference_rejects_nothing():
     assert "the reference rejected nothing" in text
 
 
+def test_the_repro_script_finds_sibling_imports_next_to_the_target_file(tmp_path):
+    sub = tmp_path / "pkg dir"
+    sub.mkdir()
+    _write(sub / "helper.py", "def ok(text):\n    return True\n")
+    _write(
+        sub / "mine.py",
+        "import helper\n\ndef parse(text):\n    return helper.ok(text)\n\n"
+        "def check(text):\n    raise ValueError('no')\n",
+    )
+    variants = [{"seed": 0, "text": "x", "entries": [0]}]
+    result = _result(variants, ["accepted"], ["rejected"])
+    result["target"] = str(sub / "mine.py") + ":parse"
+    result["reference"] = str(sub / "mine.py") + ":check"
+    groups = finder.group_candidates(result)
+    scripts = finder.write_examples(
+        result,
+        groups,
+        str(tmp_path / "out"),
+        {"after": None, "reject": ["ValueError"], "sys_path": []},
+    )
+    import subprocess
+
+    done = subprocess.run(
+        [sys.executable, "-I", scripts[0]], capture_output=True, text=True, encoding="utf-8"
+    )
+    assert done.returncode == 0, done.stderr
+    assert "your code:  accepted" in done.stdout
+    assert "reference:  rejected" in done.stdout
+
+
 def test_the_repro_script_runs_both_checks_on_the_exact_example_in_any_path(tmp_path):
     # A folder with a space and an apostrophe, a lone surrogate and a carriage return in the input:
     # the printed command must not depend on shell quoting inside it, and the bytes must survive.
@@ -212,7 +242,7 @@ def test_pytest_failures_are_listed_with_a_command_to_run_each(tmp_path):
     text = "\n".join(finder.format_pytest(info, root))
     assert "1 passed, 1 failed" in text
     assert "FAILED test_it.py::test_broken" in text
-    assert "reproduce: python -m pytest test_it.py::test_broken" in text
+    assert 'reproduce: python -m pytest "test_it.py::test_broken"' in text
 
 
 def test_a_failing_test_in_a_class_keeps_its_class_in_the_reproduce_command(tmp_path):
@@ -226,9 +256,46 @@ def test_a_failing_test_in_a_class_keeps_its_class_in_the_reproduce_command(tmp_
     )
     info = finder.run_pytest(root, timeout=120)
     assert [f["id"] for f in info["failures"]] == ["test_it.py::TestK::test_m"]
-    assert "python -m pytest test_it.py::TestK::test_m" in "\n".join(
+    assert 'python -m pytest "test_it.py::TestK::test_m"' in "\n".join(
         finder.format_pytest(info, root)
     )
+
+
+def test_a_test_id_with_spaces_and_unicode_is_listed_and_quoted(tmp_path):
+    root = _project(
+        tmp_path,
+        """
+        import pytest
+
+        @pytest.mark.parametrize("value", ["a b", "\u00e9 \u00fc", "ok"])
+        def test_p(value):
+            assert value == "ok"
+        """,
+    )
+    info = finder.run_pytest(root, timeout=120)
+    assert info["counts"]["failures"] == 2 and len(info["failures"]) == 2
+    assert info["unlisted"] == 0
+    text = "\n".join(finder.format_pytest(info, root))
+    assert 'python -m pytest "test_it.py::test_p[a b]"' in text
+
+
+def test_a_failing_fixture_is_labelled_as_an_error_not_a_failure(tmp_path):
+    root = _project(
+        tmp_path,
+        """
+        import pytest
+
+        @pytest.fixture
+        def broken():
+            raise RuntimeError("setup failed")
+
+        def test_x(broken):
+            pass
+        """,
+    )
+    info = finder.run_pytest(root, timeout=120)
+    text = "\n".join(finder.format_pytest(info, root))
+    assert "ERROR (in setup or teardown) test_it.py::test_x" in text
 
 
 def test_a_collection_error_is_labelled_and_points_at_the_environment(tmp_path):
