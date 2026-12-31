@@ -166,6 +166,9 @@ def build(record, exit_code, since, limit, here, provenance=None):
         "unrelated_exit_codes": sorted({u["exit_code"] for u in result.get("unrelated") or []}),
         "kinds": list(result.get("kinds") or []) if scored else [],
         "timed_out": result.get("timed_out", 0),
+        "caught_without_timeouts": (
+            len(result.get("caught") or []) - result.get("timed_out", 0) if scored else None
+        ),
         "possible": result.get("sites") if scored else None,
         "attempted": result.get("attempted") if scored else None,
         "baseline_tests": result.get("baseline_tests"),

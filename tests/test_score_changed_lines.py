@@ -133,9 +133,13 @@ def test_only_extra_faults_touching_the_diff_run_even_without_builtin_sites(proj
         assert out["extra"]["refused"] == [[1, "does not touch a changed line"]]
         assert len(out["extra"]["missed"]) == 1
         assert "all 0" not in out["comment"]
+        assert out["baseline_tests"]["passed"] >= 1
+        with open(os.path.join(str(project), out["report"]), encoding="utf-8") as handle:
+            assert "Your tests before any fault was planted:" in handle.read()
     else:
         assert "Your extra faults: 0 of 1 caught, 1 missed." in done.stdout
         assert "does not touch a changed line" in done.stdout
+        assert "Your tests before any fault was planted:" in done.stdout
 
 
 def test_parse_diff_reads_only_new_lines_and_file_headers():

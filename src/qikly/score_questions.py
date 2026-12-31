@@ -1306,6 +1306,17 @@ BUG_CHECK = (
 )
 
 
+# Said once, after the questions are introduced. Two usage reports found a real
+# behaviour by checking a neighbour of a missed line, not the line itself.
+NEIGHBOURS = (
+    "Look beside each miss as well as at it: another form of the same input (a "
+    "string and a path object, a URI and a local path), the other branch of the "
+    "same condition, and the field the next caller actually reads. In two usage "
+    "reports on qikly's Discussions, checking a neighbour turned up an unexpected "
+    "behaviour."
+)
+
+
 def report_lines(questions, misses, advice_lines):
     """The questions section of the `--score-code` report, grouped by line."""
     count = len(questions)
@@ -1318,6 +1329,8 @@ def report_lines(questions, misses, advice_lines):
         f"will not guess, because tests written from the code can only "
         f"agree with it. Some changes make no difference a test could ever "
         f"see; skip a question with no sensible answer. {BUG_CHECK}",
+        "",
+        NEIGHBOURS,
         "",
     ]
     lines += [line for line in advice_lines] + [""]

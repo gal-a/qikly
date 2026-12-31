@@ -7,6 +7,9 @@ packaging tools would read as `1.1`.
 ## Unreleased
 
 ### Added
+- **The score now says what ran and what timed out.** The console, the report and `--score --json` give how many tests passed and were skipped before any fault was planted, and, when some faults timed out, the caught count without them (`caught_without_timeouts` in the JSON). A score is about the tests that ran, and a timeout counts as caught, so neither has to be worked out by hand.
+- **The questions section sends you to the neighbours of a miss.** One paragraph under the questions suggests checking another form of the same input, the other branch of the same condition, and the field the next caller reads. It does not say a bug is there.
+- **`--score-coverage` and `--check-draft` are in the README and the GUIDE.** They were only in this changelog and the Skill.
 - **Check a test draft locally.** `--check-draft FILE` runs Qikly's generated-test checks and offers advisory findings when ty is installed. For ambiguous rejections, the test prompts ask for a working control before changing the input that should trigger the error.
 - **The Skill checks why a regression test fails.** For a bug fix, it starts with the submitted test and compares the same input before and after the patch. If setup hides the reported problem, the agent explains what stopped the test. The CLI and pull request check are unchanged.
 - **`--score-recheck` names the catches that did not repeat.** Until now the console, the report and `--json` gave only a count, so finding the flaky test meant running the score again. The report has a "Catches that did not repeat" section with the file, the change and the test that failed the first time, and `--score --json` has a new `unstable_catches` list in the same shape as `misses`, plus `test`. The console line says the report names them. The pull request comment is unchanged. Suggested by a reader in a LinkedIn comment.
