@@ -240,6 +240,8 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "ICRAR/ijson",
             "mdomke/schwifty",
             "erikmunkby/yamlium",
+            "dgunning/edgartools",
+            "rbarrois/python-semanticversion",
         }
         wrong = sorted(
             {
