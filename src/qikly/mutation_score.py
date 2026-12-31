@@ -2159,6 +2159,38 @@ def _skipped_everywhere(target, kinds=()):
     return len(left_out)
 
 
+def tests_ran_note(result):
+    """
+    One sentence saying how many tests ran before any fault was planted, or ""
+    when that was not counted. A score is about the tests that ran: five skipped
+    tests once moved a score by eight faults, so the count sits beside it.
+    """
+    counts = result.get("baseline_tests") or {}
+    passed = counts.get("passed")
+    if passed is None:
+        return ""
+    skipped = counts.get("skipped") or 0
+    text = f"Your tests before any fault was planted: {passed} passed"
+    return text + (f", {skipped} skipped." if skipped else ".")
+
+
+def without_timeouts_note(result):
+    """
+    The caught count with the timeouts taken out, or "" when none timed out.
+    A timeout is counted as caught, as mutation testing does, and a reader who
+    wants the stricter number should not have to work it out.
+    """
+    n = result.get("timed_out") or 0
+    total = result.get("total") or 0
+    if not n or not total:
+        return ""
+    caught = len(result["caught"]) - n
+    return (
+        f"Without the {n} timeout{'' if n == 1 else 's'}: {caught} of {total} caught "
+        f"({100 - percent(total - caught, total)}%)."
+    )
+
+
 def skip_note(count):
     """One sentence for the faults left out because the code said to skip them."""
     return (
@@ -2509,6 +2541,9 @@ def render(result, gaps):
         )
         if note:
             lines += [note, ""]
+        ran = tests_ran_note(result)
+        if ran:
+            lines += [ran, ""]
         bound = bound_sentence(result)
         if bound:
             lines += [bound, ""]
@@ -2531,7 +2566,7 @@ def render(result, gaps):
                 f"the tests run on past ten times their usual time, so "
                 f"{'it was' if n == 1 else 'they were'} stopped and "
                 f"counted as caught: the tests did not pass with "
-                f"{'it' if n == 1 else 'them'} in.",
+                f"{'it' if n == 1 else 'them'} in. {without_timeouts_note(result)}",
                 "",
             ]
         if result.get("parallel_fallback"):
@@ -3119,6 +3154,10 @@ def run(
         else f"[{task_id}] no {'built-in ' if result.get('extra') else ''}faults planted."
     )
     site_files = result.get("site_files") or 0
+    if total:
+        for line in (tests_ran_note(result), without_timeouts_note(result)):
+            if line:
+                print(f"[{task_id}] {line}")
     if result.get("coverage"):
         print(f"[{task_id}] {result['coverage']['note']}")
     if total and result.get("skipped"):

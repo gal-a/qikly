@@ -63,7 +63,8 @@ Other flags: what `--score` plants and runs, its report, and what comes next.
 | | 🎲 The same rooms on every visit | The same seed plants the same faults, so two scores compare | `--score-seed N` |
 | | 👷 Several inspectors at once | How many faults run at once, each in its own copy; 1 runs one at a time | `--score-workers N` |
 | **The result** | 🔍 A detector that sounded by chance? | Each caught fault runs again; a catch that does not repeat is listed as unstable, left out of the caught count, and counted as missed in the upper limit on the margin row above. `--max-missed` does not count it. About twice the time when every fault is caught | `--score-recheck` |
-| **The report** | 🤖 The inspector's notes, in a form a machine can read | One JSON document instead of the report, with a `comment` ready to post on a pull request | `--json` |
+| **The report** | 🔬 Which detectors were active when the original lines ran | Experimental. Runs your untouched tests once more under coverage.py (install it first) and adds a trace of the original code to the report. Never skips tests | `--score-coverage` |
+| | 🤖 The inspector's notes, in a form a machine can read | One JSON document instead of the report, with a `comment` ready to post on a pull request | `--json` |
 | | 🛑 Failing the house when too many rooms stayed quiet | Exit 3 when more of the faults qikly planted (not `--extra-faults`) are missed than `N` | `--max-missed N` |
 | **Next** | 🛠️ Add detectors where it stayed quiet | `--scaffold` writes a task file from the questions, `--tasks` writes tests (needs a key), `--take-tests` copies them in and runs them | `--scaffold`, `--tasks`, `--take-tests` |
 | | 🔥 A real fire, possibly | A new test written from the documentation (not one of your existing tests) that fails on your untouched code may be a bug: check it by hand | `--take-tests`; the `--score` report says when to check by hand |
@@ -74,6 +75,7 @@ Commands outside the house picture:
 |---|---|
 | `--explain TASK` | Shows the withheld criteria side by side, so you see what the coding agent is not shown. Free |
 | `--validate FILE` | Checks the task files for problems before any model is called. Free |
+| `--check-draft FILE` | Checks a pytest draft (a `.py` or `.py.txt` file, for example one from `--propose-unit-tests`) without running it, and adds advisory type hints when `ty` is installed. Free, no model call |
 | `--propose-unit-tests --tasks FILE` | Pytest drafts for one module, saved as `.py.txt` files from one paid call on your own key; it prints its provider, model and limits first |
 | `--bad-inputs` | A separate check: it edits valid inputs in small ways and lists broken ones your code still accepts. Runs on its own; accepting one is not a bug by itself |
 
