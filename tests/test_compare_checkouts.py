@@ -159,13 +159,20 @@ test_source: reviewed.py
         )
         done = run_pair("../compare.yaml", cwd=repo, options=False)
     else:
+        test.write_text("raise AssertionError")
         done = run_pair(*SIGNATURE, base=base, patch=patch, cwd=repo)
     assert done.returncode == 0, done.stderr + done.stdout
     report = json.loads(done.stdout)
     assert report["verdict"] == "signature_matched"
     assert report["expected_failure"] == report["observed_failure"]
     assert report["commits"] == {"base": base[4:], "patch": patch[4:]}
-    digest = hashlib.sha256(test.read_bytes()).hexdigest()
+    # Git may normalize line endings when the test is committed.
+    expected = (
+        test.read_bytes()
+        if external
+        else subprocess.check_output(["git", "show", f"{base[4:]}:{TEST_FILE}"], cwd=repo)
+    )
+    digest = hashlib.sha256(expected).hexdigest()
     assert report["test_sha256"] == {"base": digest, "patch": digest}
     assert (repo / ".git/index").read_bytes() == index
     assert (repo / "src/shop.py").read_text() == "raise RuntimeError"
