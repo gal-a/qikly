@@ -360,6 +360,7 @@ def test_the_report_section_renders_a_row_per_criterion():
         )
         html = report._coverage_section_html("T")
         assert "Criteria coverage" in html
+        assert "2 of 4 generated test functions" in html
         assert "fourth" in html
         assert "cov-none" in html, "the uncovered criterion is marked"
     finally:

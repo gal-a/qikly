@@ -50,7 +50,7 @@ def report(result):
     """One task's coverage, as a block a person reads in the terminal."""
     print("=" * 72)
     print(
-        "  %s: %d tests across %d criteria"
+        "  %s: %d test functions across %d criteria"
         % (result["task_id"], result["tests_total"], result["criteria_count"])
     )
     print("=" * 72)

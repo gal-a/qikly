@@ -71,15 +71,9 @@ GENERAL RULES:
   approaches land on the same result, and reliably hand-picking the rare
   input where they'd diverge isn't something you can verify by reasoning
   alone. Don't try to hand-pick that one input. Instead, exercise the
-  property across a small internal loop of varied inputs within a single
-  test function (e.g. several different amounts/rates/quantities in a
-  plain `for` loop, asserting the reconciliation property holds for each
-  one) rather than one hardcoded value -- a varied sweep is far more likely
-  to include a case that actually distinguishes the two approaches than any
-  single input picked by reasoning about where a boundary "should" be. This
-  is a loop inside one test function, not `pytest.mark.parametrize` (still
-  disallowed per FORMAT below unless the specification clearly calls for
-  it).
+  property across a small sweep of varied inputs (e.g. several different
+  amounts, rates, or quantities), and assert it for each input. A varied
+  sweep is more likely to distinguish the two approaches than a single input.
 - When the specification states exactly how something works -- a field's
   unit/scale/format (e.g. "a percentage, e.g. 8.25 means 8.25%"), or an
   operation's behavior (e.g. "an 'adjust' adds its quantity to the running
@@ -126,16 +120,21 @@ GENERAL RULES:
     enforces, and which criteria nothing is checking. It does not change what
     you test or how you test it, so label what you wrote rather than letting
     the label change your coverage.
-- Do not import anything beyond the Python standard library and the module(s)
-  you are told to test.
+- Imports are limited to the Python standard library, `pytest`, and the
+  module(s) you are told to test.
 - For tests that produce output files, write to a tempfile.TemporaryDirectory()
   and read the result back. Never touch outputs/ directly and never leave
   files behind.
 
 FORMAT (matches the project's existing test style):
 - Plain functions, one behavior per test, named test_<behavior>.
-- Straightforward asserts -- no custom assertion helpers or parametrize
-  unless the specification clearly calls for it.
+- Use straightforward asserts. Use custom assertion helpers only when the
+  specification clearly calls for them.
+- You may use `pytest.mark.parametrize` for independent examples of the same behavior
+  when every case uses the same setup, assertions, and traceability markers
+  (`Criteria` and `Requirements`). Use short, descriptive case IDs. Keep
+  scenarios that must run together, such as a valid control and its matching
+  rejection, in the same test case.
 - When a test needs a shared input fixture, define a path constant using the
   exact path given in the task specification's `inputs:` list -- never
   hardcode a filename that isn't stated there -- and read through it via the
