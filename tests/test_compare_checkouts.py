@@ -186,10 +186,34 @@ def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
     assert run_pair("repeats=1").returncode == 2
     assert run_pair("python=./missing").returncode == 2
     assert run_pair("expected_line=6").returncode == 2
-    assert run_pair("--tasks", "CALC_TAX").returncode == 2
-    assert run_pair("--version").returncode == 2
     assert run_pair("--help", options=False).returncode == 0
     assert not (tmp_path / "outputs").exists()
+
+
+@pytest.mark.parametrize(
+    "flag,values",
+    [("--tasks", ["CALC_TAX"]), ("--bad-inputs", []), ("--repeats", ["0"]), ("--version", [])],
+)
+def test_compare_runs_alone(run_pair, flag, values):
+    done = run_pair(flag, *values)
+    assert done.returncode == 2 and not done.stdout
+    assert f"cannot be combined with {flag}" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--version", "--compare-checkouts=compare.yaml"],
+        ["--compare-ch=compare.yaml", "--version"],
+    ],
+)
+def test_version_refuses_attached_config_in_either_order(monkeypatch, args):
+    from qikly import cli
+
+    monkeypatch.setattr(sys, "argv", ["qikly", *args])
+    with pytest.raises(SystemExit) as exc:
+        cli._parse_args()
+    assert exc.value.code == 2
 
 
 def test_child_isolated_from_qikly_secrets_and_originals(tmp_path, run_pair, monkeypatch):

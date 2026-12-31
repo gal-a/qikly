@@ -961,10 +961,10 @@ def parse_spec(words, cwd):
     The words after --bad-inputs, as a list of runs. One word that names a YAML or JSON file is a config file; any
     other words must each be key=value. Raises BadInputsError with the usage text when something is wrong.
     """
-    from qikly.cli_spec import read_spec
+    from qikly import cli_spec
 
     try:
-        raw, base, path = read_spec(words, cwd, SPEC_USAGE)
+        raw, base, path = cli_spec.parse_spec(words, cwd, SPEC_USAGE)
     except ValueError as exc:
         raise BadInputsError(str(exc)) from exc
     runs = raw.pop("runs", None) if path else None

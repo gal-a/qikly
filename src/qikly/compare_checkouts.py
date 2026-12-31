@@ -215,7 +215,7 @@ def _check_run(evidence, nodes, import_root, digest):
 
 def compare_spec(words, cwd):
     """Read one comparison. The checkout paths and Python path share the spec's base."""
-    from qikly.cli_spec import read_spec
+    from qikly.cli_spec import parse_spec
 
     required = ("base", "patch", "module", "control", "trigger")
     numbers = ("timeout", "repeats", "expected_line")
@@ -225,7 +225,7 @@ def compare_spec(words, cwd):
         f"Required: {', '.join(required)}. Optional: {', '.join(optional)}.\n"
         "Use exact pytest node IDs for control and trigger. Separate plugins with commas."
     )
-    options, directory, _ = read_spec(words, cwd, usage)
+    options, directory, _ = parse_spec(words, cwd, usage)
     for key, value in options.items():
         if key not in required + optional:
             raise ValueError(f"Unknown key {key!r}.\n{usage}")

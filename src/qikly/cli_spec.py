@@ -3,7 +3,7 @@
 import os
 
 
-def read_spec(words, cwd, usage):
+def parse_spec(words, cwd, usage):
     """Return the mapping, its base directory and the config path for diagnostics."""
     words = list(words or [])
     if not words:
