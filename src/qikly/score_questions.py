@@ -1311,8 +1311,9 @@ BUG_CHECK = (
 NEIGHBOURS = (
     "Look beside each miss as well as at it: another form of the same input (a "
     "string and a path object, a URI and a local path), the other branch of the "
-    "same condition, and the field the next caller actually reads. Some usage "
-    "reports found a real behaviour this way."
+    "same condition, and the field the next caller actually reads. In two usage "
+    "reports on qikly's Discussions, checking a neighbour turned up an unexpected "
+    "behaviour."
 )
 
 

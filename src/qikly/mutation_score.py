@@ -2562,7 +2562,7 @@ def render(result, gaps):
         if result.get("timed_out"):
             n = result["timed_out"]
             lines += [
-                f"{n} of the caught {'fault' if n == 1 else 'faults'} made "
+                f"{n} of the caught faults made "
                 f"the tests run on past ten times their usual time, so "
                 f"{'it was' if n == 1 else 'they were'} stopped and "
                 f"counted as caught: the tests did not pass with "
@@ -3155,9 +3155,16 @@ def run(
     )
     site_files = result.get("site_files") or 0
     if total:
-        for line in (tests_ran_note(result), without_timeouts_note(result)):
-            if line:
-                print(f"[{task_id}] {line}")
+        ran = tests_ran_note(result)
+        stricter = without_timeouts_note(result)
+        if ran:
+            print(f"[{task_id}] {ran}")
+        if stricter:
+            n = result["timed_out"]
+            print(
+                f"[{task_id}] {n} {'fault' if n == 1 else 'faults'} timed out and "
+                f"{'was' if n == 1 else 'were'} counted as caught. {stricter}"
+            )
     if result.get("coverage"):
         print(f"[{task_id}] {result['coverage']['note']}")
     if total and result.get("skipped"):

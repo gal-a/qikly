@@ -292,12 +292,13 @@ qikly --check-draft drafts/test_pricing.py.txt
 tests once more after scoring and adds a trace of the original code to the Markdown and JSON
 reports, so a missed line shows which tests were active when it ran. It never skips tests and
 does not change a verdict. It reports "unavailable" when another coverage session, such as
-`pytest-cov`, is already running. Without a miss to explain it adds no run.
+`pytest-cov` or a `pytest-xdist` `-n` run, is already active. The extra run repeats whatever side
+effects your tests have. Without a miss to explain it adds no run.
 
 `--check-draft FILE` reads a generated pytest draft, a `.py` file or a `.py.txt` file such as
 the ones `--propose-unit-tests` writes, and checks it with the same rules qikly applies to
 generated tests, without running it. When `ty` is installed it adds advisory type hints from
-a separate run; a hint is not a finding. It makes no model call. A draft that passes this check
+a separate run; the type hints are advisory. It makes no model call. A draft that passes this check
 has still not been run: run the tests before you rely on them.
 
 ## What `--demo` looks like
