@@ -1667,7 +1667,7 @@ def test_label():
     <!-- Ordered by reach, 2026-12-22: libraries with the most GitHub stars first
          (then PyPI downloads), and inside each size tier the rows with a
          confirmed maintainer result ahead of open reports. Bugs and test gaps
-         are mixed on purpose. Five rows a page, so 23 rows are five pages. Added 2026-12-31:
+         are mixed on purpose. Up to five rows a page, balanced (23 rows are 5, 5, 5, 4, 4). Added 2026-12-31:
          node-semver, utoml and semantic_version. Two EdgarTools fixes were added and
          removed the same day: the contributor's own account says they surfaced during
          API checks in a trial that also used qikly, and qikly's saved output pointed at
@@ -2565,6 +2565,12 @@ from your criteria:
     var rows = list.querySelectorAll("li"), per = 5,
         pages = Math.ceil(rows.length / per),
         ctrls = document.querySelector(".found-ctrls");
+    // Balanced pages: at most 5 rows, and no page more than one row shorter than
+    // another, so 23 rows are 5, 5, 5, 4, 4 and the last page is not nearly empty.
+    var pageOf = [], size = Math.floor(rows.length / pages), extra = rows.length % pages, at = 0;
+    for (var pp = 0; pp < pages; pp++) {
+      for (var qq = 0, n = size + (pp < extra ? 1 : 0); qq < n; qq++) { pageOf[at++] = pp; }
+    }
     if (ctrls && pages > 1) {
       var label = ctrls.querySelector(".found-page"),
           btn = ctrls.querySelector(".btn-tour"),
@@ -2572,7 +2578,7 @@ from your criteria:
       var show = function (n) {
         page = (n + pages) % pages;
         [].forEach.call(rows, function (li, i) {
-          var on = Math.floor(i / per) === page;
+          var on = pageOf[i] === page;
           li.classList.toggle("off", !on);
           if (on) { li.classList.add("in", "fade"); }
         });
