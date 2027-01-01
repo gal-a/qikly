@@ -146,7 +146,7 @@ is set and an earlier score raised questions.
 | “Have Qikly write the unit tests for this module.” | Candidate pytest files for review |
 | “Test the import through the CLI.” | A test that runs the command on sample input and checks the saved result |
 | “Use Qikly to score shipping.py with tests/.” | Changes the passing suite missed, or why measurement was unavailable |
-| “Use Qikly to look for candidates in this project.” | One report from the project's own pytest run and `--bad-inputs`, with candidates grouped by the kind of edit (needs qikly 0.7.4 or later) |
+| “Use Qikly to look for candidates in this project.” | One report from the project's own pytest run and `--bad-inputs`, with candidates grouped by the kind of edit, as questions to check by hand. On a large project the Skill adds `pytest_timeout=3600 pytest_args="tests/unit"` (needs qikly 0.7.4 or later) |
 | “Generate and score.” | Review and run the generated tests in the project before scoring them |
 
 Standalone users can also ask for [the full Qikly run](design_3_mechanism.md).

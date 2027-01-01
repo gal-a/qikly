@@ -373,6 +373,8 @@ SKILL_BODY_HASHES = {
     # 0.4.10 adds the security review and private disclosure guide.
     # Unreleased, so the cache and bundle trust guidance updates it in place.
     "0.4.10": "8ce495ca5b180cac7e388763e775ea7aa8455e9d90fc5a889db2682440f3d8ef",
+    # 0.4.11 routes --find-candidates and documents pytest_timeout, pytest_args and its checks.
+    "0.4.11": "e724338da2c686d66a8c1cb6e0776a5bf3fd638f2390d1e79f5d77421700dad4",
 }
 
 

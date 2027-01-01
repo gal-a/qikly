@@ -775,6 +775,7 @@ not visible to it. Relative paths in a config file are relative to the file.
 ```bash
 qikly --find-candidates                       # your own pytest run only
 qikly --find-candidates . target=parser:parse seeds=samples/ reference=ref:check
+qikly --find-candidates . pytest_timeout=3600 pytest_args="tests/unit"   # a large project
 ```
 
 It runs your project's own `pytest`, then `--bad-inputs` on the check you describe (the
@@ -787,15 +788,56 @@ on it, each in its own process, and prints what each did beside what the run rec
 command to run it is printed. Each failing test has a command to run it alone when its id is
 safe to type in any shell, and all failing ids are saved to a rerun file for
 `python -m pytest @FILE` (pytest 8.2 or later). Collection errors do not stop the other tests
-from running. A leading `PROJECT` folder is where pytest runs and where relative paths in
-the words are read from. Without a `reference=` nothing is listed as a candidate, and the
-report shows what the target did (accepted, rejected, other error) so a target that raises
-an unexpected error looks different from one that rejects. Without any check words or config
-file it runs only pytest.
+from running. A leading `PROJECT` folder is what pytest tests and where relative paths in
+the words are read from. pytest starts in the project root: the nearest folder at or above
+`PROJECT` with a pytest configuration (`pytest.ini`, `.pytest.ini`, `pytest.toml`, a
+`[tool.pytest...]` table in `pyproject.toml`, `[pytest]` in `tox.ini`, `[tool:pytest]` in
+`setup.cfg`) or a `.git` folder, or `PROJECT` itself when there is none. The search stops
+below your home folder, so a configuration or `.git` in the home folder or above it is not
+taken as the root. When `PROJECT` is a folder below that root, pytest gets it as the path to
+test, so test ids and the tests' own relative paths are what they are from the root, the
+root's `conftest.py` is loaded as well, and the report says to run the commands from the
+root. Without a
+`reference=` nothing is listed as a candidate, and the report shows what the target did
+(accepted, rejected, other error) so a target that raises an unexpected error looks different
+from one that rejects. Without any check words or config file it runs only pytest.
+
+Two keys are for the pytest run only, on the command line or at the top level of a config
+file:
+
+- `pytest_timeout=SECONDS` is the time limit for the whole pytest run, a whole number, 1
+  or more (default 900). It is not `timeout=`, which is the limit for one edited input in
+  the `--bad-inputs` part. While pytest runs, a line on stderr every 30 seconds says how long
+  it has run and how many tests have finished and failed. If the limit is reached, pytest
+  and everything it started are stopped, and the report says `pytest did not finish in N
+  seconds`, how many tests had finished, the failures seen so far (marked partial) and the
+  next step; the `--bad-inputs` part still runs and the exit code is 1. Ctrl+C stops qikly
+  the same way: pytest and everything it started are killed at once, so the tests' own
+  teardown does not run.
+- `pytest_args="..."` adds arguments at the end of the pytest command, split as a shell
+  would, such as `pytest_args="tests/unit -k parse"` or `pytest_args='-m "not network"'`. On
+  Windows a backslash is kept as typed so paths work, and inside the value use double quotes
+  to group words: a backslash inside single quotes comes out doubled. Paths in it are read from the project root, where
+  pytest starts; when `PROJECT` is a subfolder it is passed as well, so to narrow a run by
+  path, give the folder as `PROJECT` or leave `PROJECT` at the root. `PYTEST_ADDOPTS` still
+  applies. Arguments that would turn off the result file qikly reads are refused:
+  `--junitxml`, `-p no:junitxml`, `-p no:_qikly_finder`, `-o cache_dir=...` and
+  `-o junit_family=...`.
+
+Before pytest starts, everything the `--bad-inputs` part needs is checked: the project
+folder, the seeds, the catalog, and that the target and the reference load. A problem is
+reported with the role it belongs to ("Could not load the reference ...") and no pytest runs.
+Each seed is then run, unedited, through your code and the reference. A seed either one does
+not accept gets a warning before the run, because candidates from it may be artifacts of the
+seed rather than of the edit, and a candidate group whose rows all come from such seeds is
+marked in the report. Nothing is dropped. After the groups, the report lists the edited inputs
+your code neither accepted nor rejected (an exception not named in `reject=`, a crash or a
+time-out), by exception type, each with a count, an example and a script to run it, as
+questions to check by hand. The printed commands use the Python qikly runs on.
 
 It lists candidates, never bugs: a failing test may be out of date, and an accepted edited
 input may be accepted on purpose. The exit code says whether the run worked, never what it
-found: 0 when it ran, 1 when pytest or a check could not run (pytest stopping early counts), 2 when the words were wrong.
+found: 0 when it ran, 1 when pytest or a check could not run (pytest stopping early or reaching `pytest_timeout` counts, and so do seeds or a target that cannot be read or loaded), 2 when the words were wrong (including a first word that is neither a folder nor a config file, which says `folder not found`).
 No model call, and nothing of yours is changed beyond what your own tests do.
 
 ### Static security review with `--audit`

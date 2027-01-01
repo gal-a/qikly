@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.10
+  version: 0.4.11
   requires: qikly >= 0.6.8
 ---
 
@@ -38,6 +38,9 @@ Do not read these by default. Resolve paths relative to this skill folder.
   a private disclosure.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.
+- When the user wants one report from their own pytest run and `--bad-inputs`,
+  use `--find-candidates`. Its candidates are questions, never bugs: check each
+  by hand. Its keys are in `references/STANDALONE.md`.
 - Read `references/TASK_FILE_REFERENCE.md` when you need task fields,
   imports, seed paths or output locations.
 - Read `references/TROUBLESHOOTING.md` when a run has stalled or failed.

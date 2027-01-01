@@ -17,6 +17,9 @@ import pytest
 from qikly import cli, finder
 
 
+PY = finder._quote(sys.executable)
+
+
 def _write(path, text):
     with open(path, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
@@ -253,7 +256,7 @@ def test_the_repro_script_runs_both_checks_on_the_exact_example_in_any_path(tmp_
     assert done.returncode == 0, done.stderr
     assert "your code:  accepted" in done.stdout
     assert "reference:  rejected (ValueError: always)" in done.stdout
-    assert finder._command(scripts[0]).startswith("python ")
+    assert finder._command(scripts[0]).startswith(finder._quote(sys.executable) + " ")
     assert scripts[0].replace("\\", "/") in finder._command(scripts[0]).replace('"', "")
 
 
@@ -283,7 +286,8 @@ def test_pytest_failures_are_listed_with_a_command_to_run_each(tmp_path):
     text = "\n".join(finder.format_pytest(info, root))
     assert "1 passed, 1 failed" in text
     assert "FAILED test_it.py::test_broken" in text
-    assert 'reproduce: python -m pytest "test_it.py::test_broken"' in text
+    assert 'reproduce: %s -m pytest "test_it.py::test_broken"' % PY in text
+    assert "python -m pytest" not in text.replace(PY, "")
 
 
 def test_a_failing_test_in_a_class_keeps_its_class_in_the_reproduce_command(tmp_path):
@@ -297,7 +301,7 @@ def test_a_failing_test_in_a_class_keeps_its_class_in_the_reproduce_command(tmp_
     )
     info = finder.run_pytest(root, timeout=120)
     assert [f["id"] for f in info["failures"]] == ["test_it.py::TestK::test_m"]
-    assert 'python -m pytest "test_it.py::TestK::test_m"' in "\n".join(
+    assert '%s -m pytest "test_it.py::TestK::test_m"' % PY in "\n".join(
         finder.format_pytest(info, root)
     )
 
@@ -317,7 +321,7 @@ def test_a_test_id_with_spaces_and_unicode_is_listed_and_quoted(tmp_path):
     assert info["counts"]["failures"] == 2 and len(info["failures"]) == 2
     assert info["unlisted"] == 0
     text = "\n".join(finder.format_pytest(info, root))
-    assert 'python -m pytest "test_it.py::test_p[a b]"' in text
+    assert '%s -m pytest "test_it.py::test_p[a b]"' % PY in text
 
 
 def test_a_failing_fixture_is_labelled_as_an_error_not_a_failure(tmp_path):
@@ -534,7 +538,7 @@ def test_an_id_a_shell_would_change_is_not_printed_as_a_command_but_reruns_from_
     info = finder.run_pytest(root, timeout=120)
     text = "\n".join(finder.format_pytest(info, root))
     assert "use the rerun file" in text
-    assert 'python -m pytest "test_it.py::test_q[plain]"' not in text  # it passes
+    assert 'pytest "test_it.py::test_q[plain]"' not in text  # it passes
     import subprocess
 
     done = subprocess.run(
@@ -597,13 +601,13 @@ def test_without_a_reference_a_broken_target_looks_different_and_the_path_is_sho
 
 def test_a_script_path_with_spaces_is_quoted_for_the_shell_in_use():
     cmd = finder._command("C:\\a b\\it's\\x.py" if os.name == "nt" else "/tmp/a b/it's/x.py")
-    assert cmd.startswith("python ") and "a b" in cmd
+    assert cmd.startswith(finder._quote(sys.executable) + " ") and "a b" in cmd
     if os.name == "nt":
         assert cmd.endswith('x.py"')
     else:
         import shlex
 
-        assert shlex.split(cmd)[1] == "/tmp/a b/it's/x.py"
+        assert shlex.split(cmd) == [sys.executable, "/tmp/a b/it's/x.py"]
 
 
 def test_a_stopped_pytest_exits_one_and_names_the_reason(tmp_path, monkeypatch, capsys):
@@ -646,13 +650,472 @@ def test_the_rerun_file_line_is_left_out_for_non_ascii_ids_before_python_3_12(
     text = "\n".join(finder.format_pytest(info, "."))
     assert "rerun all of them" not in text and "one per line" in text
     monkeypatch.setattr(finder.sys, "version_info", (3, 12, 0))
-    assert "rerun all of them" in "\n".join(finder.format_pytest(info, "."))
+    text = "\n".join(finder.format_pytest(info, "."))
+    assert "rerun all of them: %s -m pytest @" % PY in text
 
 
 def test_windows_paths_in_printed_commands_use_forward_slashes(monkeypatch):
     monkeypatch.setattr(finder.os, "name", "nt")
+    monkeypatch.setattr(finder.sys, "executable", "C:\\Py\\python.exe")
     assert (
         finder._command("C:\\Users\\x\\finder\\repro_group_1.py")
-        == "python C:/Users/x/finder/repro_group_1.py"
+        == "C:/Py/python.exe C:/Users/x/finder/repro_group_1.py"
     )
     assert finder._quote("@C:\\Users\\x\\rerun.txt") == "@C:/Users/x/rerun.txt"
+
+
+# --------------------------------------------------------------------------
+# Usability: the pytest keys, the heartbeat, a partial result on a time
+# limit, the checks before pytest, seeds the checks reject, unexpected
+# errors, the interpreter in commands and a PROJECT below the project root
+# --------------------------------------------------------------------------
+
+
+def _record_pytest(monkeypatch):
+    """Replace the pytest run with one that records its arguments and runs nothing."""
+    calls = []
+
+    def fake(project, timeout=finder.DEFAULT_PYTEST_TIMEOUT, python=None, args=(), say=None):
+        calls.append({"project": project, "timeout": timeout, "args": list(args)})
+        return {"ran": True, "root": project, "counts": {}, "failures": [], "no_tests": True}
+
+    monkeypatch.setattr(finder, "run_pytest", fake)
+    return calls
+
+
+def test_pytest_timeout_and_pytest_args_reach_the_pytest_run(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(
+        monkeypatch,
+        capsys,
+        "--find-candidates",
+        "pytest_timeout=3600",
+        'pytest_args=tests/unit -k "parse and not slow"',
+    )
+    assert status == 0, out.err
+    assert calls == [
+        {
+            "project": str(tmp_path),
+            "timeout": 3600,
+            "args": ["tests/unit", "-k", "parse and not slow"],
+        }
+    ]
+
+
+def test_the_pytest_keys_are_read_from_a_config_file_too(tmp_path):
+    _write(tmp_path / "check.yaml", "pytest_timeout: 60\npytest_args: [-m, not network]\n")
+    runs, options = finder.parse_words(["check.yaml"], str(tmp_path))
+    assert runs == [] and options == {"timeout": 60, "args": ["-m", "not network"]}
+
+
+@pytest.mark.parametrize("value", ["0", "-5", "1.5", "ten", ""])
+def test_a_pytest_timeout_that_is_not_a_positive_whole_number_exits_two(
+    tmp_path, monkeypatch, capsys, value
+):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(monkeypatch, capsys, "--find-candidates", "pytest_timeout=" + value)
+    assert status == 2 and not calls
+    assert "pytest_timeout needs a whole number of seconds" in out.err
+    assert "timeout= limits one edited input" in out.err
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        "--junitxml=out.xml",
+        "--junit-xml out.xml",
+        "-p no:junitxml",
+        "-pno:_qikly_finder",
+        "-o cache_dir=.cache",
+        "--override-ini=junit_family=xunit2",
+    ],
+)
+def test_pytest_args_that_would_break_the_result_file_are_refused(
+    tmp_path, monkeypatch, capsys, args
+):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(monkeypatch, capsys, "--find-candidates", "pytest_args=" + args)
+    assert status == 2 and not calls
+    assert "pytest_args cannot include" in out.err and "--junitxml" in out.err
+
+
+def test_ordinary_pytest_args_are_allowed():
+    for args in (["-x"], ["-p", "no:cacheprovider"], ["-o", "addopts="], ["-k", "cache_dir"]):
+        assert finder.pytest_args_problem(args) is None
+
+
+def test_pytest_args_split_like_a_shell_and_keep_windows_backslashes():
+    assert finder.split_pytest_args('tests/unit -m "not network"', windows=False) == [
+        "tests/unit",
+        "-m",
+        "not network",
+    ]
+    assert finder.split_pytest_args(
+        "tests\\unit -k 'a or b' --deselect=\"tests\\x y.py::t\"", windows=True
+    ) == ["tests\\unit", "-k", "a or b", "--deselect=tests\\x y.py::t"]
+
+
+def test_pytest_args_narrow_the_real_run_and_pytest_addopts_still_applies(tmp_path, monkeypatch):
+    root = _project(
+        tmp_path,
+        "def test_parse():\n    assert False\n\ndef test_other():\n    assert False\n"
+        "\ndef test_third():\n    assert False\n",
+    )
+    info = finder.run_pytest(root, timeout=120, args=["-k", "parse or other"], say=lambda _: None)
+    assert sorted(f["id"] for f in info["failures"]) == [
+        "test_it.py::test_other",
+        "test_it.py::test_parse",
+    ]
+    monkeypatch.setenv("PYTEST_ADDOPTS", "-k parse")
+    info = finder.run_pytest(root, timeout=120, say=lambda _: None)
+    assert [f["id"] for f in info["failures"]] == ["test_it.py::test_parse"]
+
+
+def test_a_long_pytest_run_says_it_is_alive_on_a_short_interval(tmp_path, monkeypatch):
+    monkeypatch.setattr(finder, "HEARTBEAT_SECONDS", 0.5)
+    root = _project(
+        tmp_path,
+        """
+        import time
+
+        def test_fails():
+            assert False
+
+        def test_slow():
+            time.sleep(2.5)
+        """,
+    )
+    import time
+
+    lines, times = [], []
+
+    def say(line):
+        lines.append(line)
+        times.append(time.monotonic())
+
+    info = finder.run_pytest(root, timeout=120, say=say)
+    assert info["ran"]
+    assert lines[0].startswith("pytest started in ")
+    assert "pytest_timeout=SECONDS" in lines[0]
+    beats = [line for line in lines if line.startswith("pytest still running: ")]
+    assert len(beats) >= 2, lines
+    # One line per interval, never a flood, however slowly pytest starts.
+    assert all(b - a >= 0.45 for a, b in zip(times[1:], times[2:])), times
+    assert any("1 failed so far" in line for line in beats), beats
+    assert all("(limit 120 s, change with pytest_timeout=SECONDS)" in line for line in beats)
+
+
+def test_a_pytest_run_past_its_limit_is_stopped_and_keeps_what_it_saw(tmp_path):
+    import time
+
+    root = _project(
+        tmp_path,
+        """
+        import subprocess, sys, time
+
+        def test_a_fails():
+            assert False, "seen before the stop"
+
+        def test_b_hangs():
+            # A grandchild too, which a plain kill would leave running.
+            subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+            time.sleep(120)
+        """,
+    )
+    started = time.monotonic()
+    info = finder.run_pytest(root, timeout=4, say=lambda _: None)
+    assert time.monotonic() - started < 60
+    assert not info["ran"] and info["timed_out"]
+    assert info["finished"] == 1 and info["failed"] == 1
+    assert [f["id"] for f in info["failures"]] == ["test_it.py::test_a_fails"]
+    text = "\n".join(finder.format_pytest(info, root))
+    assert "pytest did not finish in 4 seconds: 1 tests had finished, 1 failed so far." in text
+    assert "did not run" not in text
+    assert "partial" in text and "FAILED test_it.py::test_a_fails" in text
+    assert "pytest_timeout=SECONDS" in text and "pytest_args=" in text and "PROJECT" in text
+
+
+def test_a_timed_out_pytest_exits_one_and_the_bad_inputs_part_still_runs(
+    tmp_path, monkeypatch, capsys
+):
+    _check_project(tmp_path)
+    _write(tmp_path / "test_it.py", "import time\n\ndef test_hangs():\n    time.sleep(120)\n")
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    status, out = _run(
+        monkeypatch,
+        capsys,
+        "--find-candidates",
+        ".",
+        "target=lenient:parse",
+        "seeds=seeds",
+        "reference=strict:check",
+        "pytest_timeout=3",
+    )
+    assert status == 1
+    assert "pytest did not finish in 3 seconds" in out.out
+    assert "candidate rows" in out.out
+
+
+def test_a_missing_seeds_folder_is_reported_before_pytest_starts(tmp_path, monkeypatch, capsys):
+    _check_project(tmp_path)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(
+        monkeypatch, capsys, "--find-candidates", "target=lenient:parse", "seeds=no_seeds"
+    )
+    assert status == 1 and not calls
+    assert "Seeds not found: %s" % os.path.join(str(tmp_path), "no_seeds") in out.err
+
+
+def test_a_reference_that_will_not_load_is_named_as_the_reference(tmp_path, monkeypatch, capsys):
+    _check_project(tmp_path)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(
+        monkeypatch,
+        capsys,
+        "--find-candidates",
+        "target=lenient:parse",
+        "seeds=seeds",
+        "reference=strict:no_such_function",
+    )
+    assert status == 1 and not calls
+    assert "Could not load the reference strict:no_such_function" in out.err
+    status, out = _run(
+        monkeypatch, capsys, "--find-candidates", "target=missing_mod:parse", "seeds=seeds"
+    )
+    assert status == 1 and not calls
+    assert "Could not load the target missing_mod:parse" in out.err
+
+
+def test_a_first_word_that_is_not_a_folder_or_a_config_says_folder_not_found(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    status, out = _run(monkeypatch, capsys, "--find-candidates", "no_such_dir", "target=a:b")
+    assert status == 2 and not calls
+    assert "folder not found: %s" % os.path.join(str(tmp_path), "no_such_dir") in out.err
+    assert "Expected key=value" not in out.err
+
+
+def test_a_seed_the_reference_rejects_is_warned_about_and_its_groups_are_marked(
+    tmp_path, monkeypatch, capsys
+):
+    _check_project(tmp_path)
+    # Valid for the lenient target, but not JSON, so the strict reference rejects the seed itself.
+    _write(tmp_path / "seeds" / "two.json", "{not json")
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    monkeypatch.syspath_prepend(str(tmp_path))
+    status, out = _run(
+        monkeypatch,
+        capsys,
+        "--find-candidates",
+        ".",
+        "target=lenient:parse",
+        "seeds=seeds",
+        "reference=strict:check",
+    )
+    assert status == 0, out.err
+    seed = os.path.join(str(tmp_path), "seeds", "two.json")
+    warning = (
+        "Warning: the reference did not accept the seed %s before any edit (rejected). "
+        "Candidates from this seed may be artifacts of the seed, not of the edit." % seed
+    )
+    assert warning in out.out
+    assert out.out.index(warning) < out.out.index("pytest: ")
+    assert "may be artifacts of the seed, not the edit" in out.out.split("pytest: ", 1)[1]
+
+
+def test_a_group_is_marked_only_when_every_row_comes_from_a_flagged_seed():
+    variants = [
+        {"seed": 0, "text": SEED + "\x00", "entries": [0]},
+        {"seed": 1, "text": SEED + "\x01", "entries": [0]},
+    ]
+    result = _result(variants, ["accepted"] * 2, ["rejected"] * 2, seeds=(SEED, SEED))
+    groups = finder.group_candidates(result)
+    mark = "artifacts of the seed"
+    assert mark in "\n".join(finder.format_bad_inputs(result, groups, ["g.py"], flagged={0, 1}))
+    assert mark not in "\n".join(finder.format_bad_inputs(result, groups, ["g.py"], flagged={0}))
+
+
+def test_unexpected_target_errors_are_listed_by_exception_type():
+    variants = [{"seed": 0, "text": SEED + chr(c), "entries": [0]} for c in range(7)]
+    result = _result(
+        variants,
+        [
+            "other_error",
+            "other_error",
+            "crashed",
+            "timeout",
+            "other_error",
+            "other_error",
+            "accepted",
+        ],
+        ["rejected"] * 7,
+    )
+    result["target_errors"] = ["KeyError", "KeyError", None, None, "IndexError", "TypeError", None]
+    errors = finder.error_groups(result)
+    assert [(g["key"], len(g["rows"])) for g in errors][0] == (("other_error", "KeyError"), 2)
+    text = "\n".join(finder.format_bad_inputs(result, [], [], errors, ["e1.py", "e2.py", "e3.py"]))
+    assert "neither accepted nor rejected 6 edited input(s), in 5 kind(s)" in text
+    assert "E1. raised KeyError: 2 rows, 1 seed(s)" in text
+    assert "run it on the example: %s" % finder._command("e1.py") in text
+    assert "... and 2 more kinds, see the results file" in text
+    assert "bug" not in text.lower()
+
+
+def test_the_run_records_the_exception_type_of_an_unexpected_error(tmp_path):
+    from qikly import bad_inputs as bi
+
+    target = _write(
+        tmp_path / "picky.py",
+        "def parse(text):\n    if '\\x00' in text:\n        raise KeyError('k')\n",
+    )
+    result = bi.run_bad_inputs(
+        target + ":parse", ['{"a": 1}'], bi.starter_catalog(), out_dir=str(tmp_path / "out")
+    )
+    assert "KeyError" in result["target_errors"]
+    import json
+
+    rows = [json.loads(line) for line in open(result["results_path"], encoding="utf-8")]
+    passes = [r for r in rows if r.get("pass") == "target"]
+    assert {r.get("error") for r in passes if r["status"] == "other_error"} == {"KeyError"}
+    assert all("error" not in r for r in passes if r["status"] != "other_error")
+
+
+def test_a_project_root_is_found_above_the_project_folder(tmp_path):
+    sub = tmp_path / "pkg" / "tests"
+    sub.mkdir(parents=True)
+    assert finder.find_project_root(str(sub)) == str(sub)
+    _write(tmp_path / "pyproject.toml", "[project]\nname = 'x'\n")
+    assert finder.find_project_root(str(sub)) == str(sub)  # no pytest section
+    _write(tmp_path / "setup.cfg", "[tool:pytest]\n")
+    assert finder.find_project_root(str(sub)) == str(tmp_path)
+    (tmp_path / "pkg" / ".git").mkdir()
+    assert finder.find_project_root(str(sub)) == str(tmp_path / "pkg")
+    _write(sub / "tox.ini", "[pytest]\n")
+    assert finder.find_project_root(str(sub)) == str(sub)
+
+
+def test_a_subfolder_project_runs_pytest_from_the_project_root(tmp_path, monkeypatch, capsys):
+    _write(tmp_path / "pytest.ini", "[pytest]\n")
+    os.makedirs(tmp_path / "data")
+    _write(tmp_path / "data" / "x.txt", "x")
+    sub = tmp_path / "tests"
+    sub.mkdir()
+    _write(
+        sub / "test_sub.py",
+        "def test_reads_a_root_relative_path():\n    assert open('data/x.txt').read() == 'x'\n"
+        "\ndef test_fails():\n    assert False\n",
+    )
+    _write(tmp_path / "test_outside.py", "def test_outside():\n    assert False\n")
+    info = finder.run_pytest(str(sub), timeout=120, say=lambda _: None)
+    assert info["root"] == str(tmp_path)
+    assert info["counts"]["tests"] == 2
+    assert [f["id"] for f in info["failures"]] == ["tests/test_sub.py::test_fails"]
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    status, out = _run(monkeypatch, capsys, "--find-candidates", "tests")
+    assert status == 0
+    assert "pytest runs from the project root %s" % tmp_path in out.out
+    assert "(run the commands from %s," % tmp_path in out.out
+
+
+def test_printed_target_and_seed_paths_are_normalised(tmp_path, monkeypatch, capsys):
+    _check_project(tmp_path)
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    _record_pytest(monkeypatch)
+    status, out = _run(
+        monkeypatch, capsys, "--find-candidates", "target=./lenient.py:parse", "seeds=./x/../none"
+    )
+    assert status == 1
+    assert "Seeds not found: %s" % os.path.join(str(tmp_path), "none") in out.err
+    status, out = _run(
+        monkeypatch, capsys, "--find-candidates", "target=./lenient.py:parse", "seeds=./seeds"
+    )
+    assert status == 0, out.err
+    assert "--bad-inputs: %s:parse" % os.path.join(str(tmp_path), "lenient.py") in out.out
+
+
+def test_a_pytest_timeout_with_unicode_digits_exits_two(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    calls = _record_pytest(monkeypatch)
+    for value in ("\u00b2", "\u0661\u0662"):
+        status, out = _run(monkeypatch, capsys, "--find-candidates", "pytest_timeout=" + value)
+        assert status == 2 and not calls
+        assert "pytest_timeout needs a whole number of seconds" in out.err
+
+
+def test_the_project_root_search_stops_at_the_home_folder(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    sub = home / "work" / "proj" / "tests"
+    sub.mkdir(parents=True)
+    real = os.path.expanduser
+
+    def fake(path):
+        return str(home) if path == "~" else real(path)
+
+    monkeypatch.setattr(finder.os.path, "expanduser", fake)
+    # A marker in the home folder or above it is nobody's project root.
+    _write(home / "pytest.ini", "[pytest]\n")
+    _write(tmp_path / "pytest.ini", "[pytest]\n")
+    assert finder.find_project_root(str(sub)) == str(sub)
+    # One below the home folder still counts.
+    (home / "work" / ".git").mkdir()
+    assert finder.find_project_root(str(sub)) == str(home / "work")
+
+
+def test_a_timeout_under_xdist_does_not_report_the_killed_worker_as_a_failure(tmp_path):
+    pytest.importorskip("xdist")
+    root = _project(
+        tmp_path,
+        """
+        import time
+
+        def test_1_fails():
+            assert False
+
+        def test_9_slow():
+            time.sleep(120)
+        """,
+    )
+    info = finder.run_pytest(root, timeout=8, args=["-n", "2"], say=lambda _: None)
+    assert info.get("timed_out"), info
+    ids = [f["id"] for f in info["failures"]]
+    assert "test_it.py::test_9_slow" not in ids, info["failures"]
+    assert info["failed"] == len(set(ids)) <= 1
+
+
+def test_rows_written_while_the_run_is_being_killed_are_not_counted(tmp_path, monkeypatch):
+    # Under pytest-xdist the main process can record the test a killed worker was running
+    # as an error before it dies itself. Here the kill writes such a row on purpose.
+    import json
+
+    from qikly import bad_inputs as bi
+
+    real = bi._kill_tree
+
+    def kill_that_records_a_crash(proc):
+        xml = next(a for a in proc.args if a.startswith("--junitxml="))
+        folder = os.path.dirname(xml.split("=", 1)[1])
+        row = {"id": "test_it.py::test_slow", "kind": "ERROR", "collection": False, "message": ""}
+        with open(os.path.join(folder, "_qikly_finder.failures.jsonl"), "a") as handle:
+            handle.write(json.dumps(row) + "\n")
+        with open(os.path.join(folder, "_qikly_finder.progress.json"), "w") as handle:
+            json.dump({"finished": 2, "failed": 2}, handle)
+        real(proc)
+
+    monkeypatch.setattr(bi, "_kill_tree", kill_that_records_a_crash)
+    root = _project(
+        tmp_path,
+        "import time\n\ndef test_fails():\n    assert False\n\n"
+        "def test_slow():\n    time.sleep(120)\n",
+    )
+    info = finder.run_pytest(root, timeout=4, say=lambda _: None)
+    assert info["timed_out"]
+    assert [f["id"] for f in info["failures"]] == ["test_it.py::test_fails"]
+    assert info["finished"] == 1 and info["failed"] == 1
