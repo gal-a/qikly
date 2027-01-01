@@ -230,13 +230,17 @@ def run(side):
             result = getattr(result, after[1:])() if after.startswith(".") else load(after)(result)
     except BaseException as exc:
         names = {cls.__name__ for cls in type(exc).__mro__}
-        shown = "(%%s: %%s)" %% (type(exc).__name__, str(exc)[:80])
+        message = " ".join(str(exc)[:80].split())
+        shown = "(%%s: %%s)" %% (type(exc).__name__, message)
         return ("rejected " if names & set(SPEC["reject"]) else "other error ") + shown
     return "accepted"
 
 
 if len(sys.argv) > 1:
-    print(run(sys.argv[1]))
+    # Keep the result pipe private even if a parser writes to stdout at shutdown.
+    with os.fdopen(os.dup(1), "w", encoding="utf-8", errors="backslashreplace") as report:
+        os.dup2(2, 1)
+        print(run(sys.argv[1]), file=report)
 else:
     env = dict(os.environ, PYTHONIOENCODING="utf-8")
     for side, label in (("target", "your code:"), ("reference", "reference:")):
@@ -244,14 +248,19 @@ else:
             continue
         done = subprocess.run(
             [sys.executable, os.path.abspath(__file__), side],
-            capture_output=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
             text=True,
             encoding="utf-8",
             errors="replace",
             env=env,
         )
-        lines = done.stdout.strip().splitlines() or done.stderr.strip().splitlines()[-1:]
-        shown = lines[-1] if lines else "no output"
+        shown = done.stdout.strip() or "no output"
+        if done.returncode:
+            shown = f"replay failed (exit {done.returncode})"
+        if done.returncode or not done.stdout.strip():
+            print(f"For diagnostics, run this script by hand with {side} as its only argument.",
+                  file=sys.stderr)
         print(label.ljust(11), shown, "(recorded in the run: " + SPEC["recorded"][side] + ")")
 """
 
