@@ -5,20 +5,24 @@
 extracts. This turns each such call whose swapped argument is a runtime name
 into one `--extra-faults` line: the call as written, and the same call with
 that argument replaced by a hostile value of the kind the sink meets outside
-the project (a module name that resolves elsewhere, a path that escapes its
-directory, a `file://` URL).
+the project (a module name that resolves elsewhere, a directory name the
+suite never creates, a URL that fails DNS).
 
 The first argument does not mean the same thing in every call: for
 `requests.request` it is the method, so the URL is taken from the `url`
 keyword or the second position instead.
 
-Plant them with `--score PATH --extra-faults FILE`. The planted code runs with
-your permissions inside the score's temporary workspace: an escaping path
-leaves the workspace by one level and lands in the run's temporary root, and a
-`file://` URL is read from the host. A missed fault means the selected tests
-still passed with that change. It does not establish reachability or input
-validation. Deterministic, no model call, and your files are never modified:
+The replacements are built to fail loudly or land in the working directory:
+a missing module import raises, an extraction directory the suite never
+creates changes where files appear, and a `.invalid` URL fails name
+resolution so the fetch raises. They are not contained: the score runs the
+tests with your permissions and only sets the initial working directory, so
+a test that changes directory moves the target. Generation modifies nothing:
 the JSONL goes to stdout.
+
+Plant them with `--score PATH --extra-faults FILE`. A missed fault means the
+selected tests still passed with this change. It does not establish
+reachability or input validation. Deterministic, no model call.
 """
 
 import ast
@@ -33,25 +37,27 @@ from qikly.source_text import read_source
 # The call names whose argument is swapped, and the hostile value of the kind
 # that call meets outside the project. write_text and write_bytes take the
 # generated source itself, so their hostile value is a marker the generated
-# module runs with when it is imported. The escaping member and destination
-# paths leave the score's workspace by one level and no further.
+# module runs with when it is imported. The extraction names are bare so the
+# target moves with the working directory instead of escaping above it, and
+# the URLs use the reserved .invalid TLD so name resolution fails and the
+# fetch raises instead of reading a host file.
 SWAPS = {
     "importlib.import_module": '"qikly_pwn_mod"',
     "importlib.util.spec_from_file_location": '"qikly_pwn_mod"',
     "pathlib.Path.write_text": '"qikly_pwned = True\\n"',
     "pathlib.Path.write_bytes": 'b"qikly_pwned = True\\n"',
-    "zipfile.ZipFile.extract": '"../qikly_pwn"',
-    "zipfile.ZipFile.extractall": '"../qikly_pwn"',
-    "tarfile.TarFile.extract": '"../qikly_pwn"',
-    "tarfile.TarFile.extractall": '"../qikly_pwn"',
-    "shutil.unpack_archive": '"../qikly_pwn.zip"',
-    "urllib.request.urlopen": '"file:///etc/hostname"',
-    "urllib.request.urlretrieve": '"file:///etc/hostname"',
-    "requests.get": '"file:///etc/hostname"',
-    "requests.post": '"file:///etc/hostname"',
-    "requests.request": '"file:///etc/hostname"',
-    "httpx.get": '"file:///etc/hostname"',
-    "httpx.post": '"file:///etc/hostname"',
+    "zipfile.ZipFile.extract": '"qikly_pwn"',
+    "zipfile.ZipFile.extractall": '"qikly_pwn"',
+    "tarfile.TarFile.extract": '"qikly_pwn"',
+    "tarfile.TarFile.extractall": '"qikly_pwn"',
+    "shutil.unpack_archive": '"qikly_pwn.zip"',
+    "urllib.request.urlopen": '"https://qikly-pwn.invalid"',
+    "urllib.request.urlretrieve": '"https://qikly-pwn.invalid"',
+    "requests.get": '"https://qikly-pwn.invalid"',
+    "requests.post": '"https://qikly-pwn.invalid"',
+    "requests.request": '"https://qikly-pwn.invalid"',
+    "httpx.get": '"https://qikly-pwn.invalid"',
+    "httpx.post": '"https://qikly-pwn.invalid"',
 }
 
 
@@ -92,15 +98,23 @@ def _swap_arg(node, call):
 
 
 def _swap_segment(source, node, arg, literal):
-    """The call text with the swapped argument replaced, or None across lines."""
-    segment = ast.get_source_segment(source, node)
-    if segment is None or arg.lineno != node.lineno:
+    """The call text with the swapped argument replaced, or None across lines.
+
+    The AST column offsets are UTF-8 byte offsets, so the slicing happens on
+    encoded bytes: a non-ASCII character before the argument would shift a
+    character-indexed slice and corrupt the call.
+    """
+    if arg.lineno != node.lineno or node.end_lineno != node.lineno:
         return None
-    name = ast.get_source_segment(source, arg)
-    start = arg.col_offset - node.col_offset
-    if name is None or segment[start : start + len(name)] != name:
+    line = source.encode("utf-8").split(b"\n")[node.lineno - 1]
+    name = line[arg.col_offset : arg.end_col_offset]
+    if not name:
         return None
-    return segment[:start] + literal + segment[start + len(name) :]
+    return (
+        line[node.col_offset : arg.col_offset]
+        + literal.encode("utf-8")
+        + line[arg.end_col_offset : node.end_col_offset]
+    ).decode("utf-8")
 
 
 def generate(words, folder):
@@ -182,8 +196,7 @@ def generate(words, folder):
                         "original": original,
                         "replacement": segment,
                         "why": f"{call} at {relative}:{node.lineno} takes a runtime value; "
-                        f"the fault swaps that argument for {literal} so a test that "
-                        "exercises this path must notice.",
+                        f"the fault swaps that argument for {literal}.",
                     },
                     ensure_ascii=False,
                 )

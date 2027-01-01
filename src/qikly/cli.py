@@ -1217,11 +1217,12 @@ def _parse_args():
         "fetches a URL at runtime, with that argument swapped for a hostile "
         "value of the kind the sink meets outside the project. Plant them with "
         "--score PATH --extra-faults FILE. A missed fault means the selected "
-        "tests still passed with that change; it does not establish reachability "
-        "or input validation. The planted code runs with your permissions inside "
-        "the score's temporary workspace. No model calls, nothing is modified. "
-        "Exit 0 when faults were printed, 1 if nothing parseable or swappable "
-        "was found, 2 for usage errors.",
+        "tests still passed with this change; it does not establish "
+        "reachability or input validation. The planted code runs with your "
+        "permissions; the replacements fail loudly or land in the working "
+        "directory, and a test that changes directory moves the target. "
+        "Generation modifies nothing. Exit 0 when faults were printed, 1 if "
+        "nothing parseable or swappable was found, 2 for usage errors.",
     )
     parser.add_argument(
         "--propose-fixtures",

@@ -45,8 +45,8 @@ def test_generate_swaps_the_first_argument_of_runtime_calls(project, capsys):
     ]
     assert [fault["replacement"] for fault in faults] == [
         'importlib.import_module("qikly_pwn_mod")',
-        'urllib.request.urlopen("file:///etc/hostname")',
-        'zipfile.ZipFile(archive).extractall("../qikly_pwn")',
+        'urllib.request.urlopen("https://qikly-pwn.invalid")',
+        'zipfile.ZipFile(archive).extractall("qikly_pwn")',
     ]
     source = (project / "app.py").read_text(encoding="utf-8")
     for fault in faults:
@@ -80,8 +80,8 @@ def test_generated_faults_are_plantable_extra_faults(project, tmp_path, capsys):
         assert described["why"]
     mutants = [mutant for _, _, _, _, mutant, _ in candidates]
     assert any('importlib.import_module("qikly_pwn_mod")' in m for m in mutants)
-    assert any('urlopen("file:///etc/hostname")' in m for m in mutants)
-    assert any('extractall("../qikly_pwn")' in m for m in mutants)
+    assert any('urlopen("https://qikly-pwn.invalid")' in m for m in mutants)
+    assert any('extractall("qikly_pwn")' in m for m in mutants)
 
 
 def test_usage_errors_and_missing_folder(project, tmp_path, capsys):
@@ -117,9 +117,22 @@ def test_requests_request_swaps_the_url_not_the_method(tmp_path, capsys):
     assert faults_mod.entry([str(tmp_path)], tmp_path) == 0
     faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [fault["replacement"] for fault in faults] == [
-        'requests.request(method, "file:///etc/hostname")',
-        'requests.request("GET", url="file:///etc/hostname")',
+        'requests.request(method, "https://qikly-pwn.invalid")',
+        'requests.request("GET", url="https://qikly-pwn.invalid")',
     ]
+
+
+def test_unicode_before_the_argument_does_not_corrupt_the_call(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import zipfile\n"
+        "def unpack(archive, into):\n"
+        '    return zipfile.ZipFile("café.zip").extractall(into)\n',
+        encoding="utf-8",
+    )
+    assert faults_mod.entry([str(tmp_path)], tmp_path) == 0
+    fault = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert fault["original"] == 'zipfile.ZipFile("café.zip").extractall(into)'
+    assert fault["replacement"] == 'zipfile.ZipFile("café.zip").extractall("qikly_pwn")'
 
 
 def test_cli_prints_faults_and_refuses_combinations(project, monkeypatch, capsys):
