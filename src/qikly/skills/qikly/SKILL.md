@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.9
+  version: 0.4.10
   requires: qikly >= 0.6.8
 ---
 
@@ -34,6 +34,8 @@ Do not read these by default. Resolve paths relative to this skill folder.
 - Read `references/SCORE.md` when checking a regression test against a bug
   fix or scoring an existing passing pytest suite. Use only the section
   for the requested check.
+- Read `references/SECURITY.md` when reviewing a security finding or preparing
+  a private disclosure.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.
 - Read `references/TASK_FILE_REFERENCE.md` when you need task fields,
