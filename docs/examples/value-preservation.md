@@ -29,7 +29,7 @@ from customers import read_ids
 
 
 def test_ordinary_ids():
-    assert read_ids('[17, null, 18]') == [17, None, 18]
+    assert read_ids("[17, null, 18]") == [17, None, 18]
 
 
 def test_large_ids():
