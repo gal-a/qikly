@@ -1,8 +1,4 @@
-"""Static call candidates and optional isolated checks of library behavior.
-
-No project code, expression, path or argument is copied into a probe.
-The checks use fixed examples and never establish project reachability.
-"""
+"""List static review candidates or export proposed changes without importing the project."""
 
 import ast
 import json
@@ -10,9 +6,9 @@ import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+from qikly.security_faults import fault_for_call
 from qikly.source_text import read_source
 
 # Caches, builds and virtualenvs: code there is not yours to audit.
@@ -34,7 +30,6 @@ SKIP_DIRS = {
     ".eggs",
 }
 
-PROBE_TIMEOUT = 120
 THIRD_PARTY_TIMEOUT = 300
 
 # Category, description and call names.
@@ -178,7 +173,7 @@ def _scope(node, parents):
 
 
 def _import_aliases(tree, parents):
-    """Conflicting bindings in one scope are unsuitable for isolated probes."""
+    """Ignore names with conflicting bindings in one scope."""
     aliases = {}
 
     def bind(node, local, target):
@@ -235,9 +230,9 @@ def _enclosing_target(node, parents):
     return func.name
 
 
-def scan_project(folder):
+def scan_project(folder, *, sink_filter=None, faults_relative_to=None):
     """
-    Every catalog call in the .py files under folder, sorted by file and line.
+    Collect catalog matches or exportable faults, sorted by file and line.
 
     Files that cannot be read or parsed are skipped: a syntax error is not a
     sink, and one broken file must not stop the sweep of the rest.
@@ -261,7 +256,7 @@ def scan_project(folder):
             for child in ast.iter_child_nodes(parent):
                 parents[child] = parent
         aliases = _import_aliases(tree, parents)
-        relative = path.relative_to(root).as_posix()
+        relative = _relative(path, faults_relative_to or root)
         calls = sorted(
             (node for node in ast.walk(tree) if isinstance(node, ast.Call)),
             key=lambda node: (node.lineno, node.col_offset),
@@ -276,7 +271,12 @@ def scan_project(folder):
             if resolved is None:
                 continue
             sink = _SINK_BY_NAME.get(resolved)
-            if sink is None:
+            if sink is None or (sink_filter and sink != sink_filter):
+                continue
+            if faults_relative_to is not None:
+                fault = fault_for_call(source, relative, node, resolved)
+                if fault:
+                    hits.append(fault)
                 continue
             args = list(node.args) + [keyword.value for keyword in node.keywords]
             nonliteral = any(not isinstance(arg, ast.Constant) for arg in args)
@@ -303,115 +303,10 @@ def scan_project(folder):
                     "segment": segment,
                     "nonliteral": nonliteral,
                     "argnames": argnames,
-                    "simple": all(isinstance(arg, (ast.Name, ast.Constant)) for arg in args),
+                    "verdict": "static candidate",
                 }
             )
     return hits, {"parsed": parsed, "skipped": len(skipped), "omissions": skipped}
-
-
-# --------------------------------------------------------------------------
-# Isolated checks
-# --------------------------------------------------------------------------
-
-
-# Only the lookup key comes from the scanner. Each check ends in one assertion.
-_EXAMPLES = {
-    "eval": 'assert eval("1 + 1") == 2',
-    "exec": 'scope = {}\nexec("value = 2", scope)\nassert scope["value"] == 2',
-    "pickle.loads": "import pickle\nassert pickle.loads(pickle.dumps(42)) == 42",
-    "marshal.loads": "import marshal\nassert marshal.loads(marshal.dumps(42)) == 42",
-    "subprocess.run": (
-        "import subprocess, sys\n"
-        'result = subprocess.run([sys.executable, "-I", "-c", "pass"])\n'
-        "assert result.returncode == 0"
-    ),
-    "urllib.request.urlopen": (
-        "import urllib.request\n"
-        'with urllib.request.urlopen("data:text/plain,example") as response:\n'
-        "    data = response.read()\n"
-        'assert data == b"example"'
-    ),
-    "shutil.unpack_archive": (
-        "import shutil, zipfile\nfrom pathlib import Path\n"
-        'with zipfile.ZipFile("example.zip", "w") as archive:\n'
-        '    archive.writestr("example.txt", b"example")\n'
-        'shutil.unpack_archive("example.zip", "out")\n'
-        'assert Path("out/example.txt").read_bytes() == b"example"'
-    ),
-    "re.compile": 'import re\nassert re.compile("a+").fullmatch("aaa")',
-    "importlib.import_module": (
-        "import importlib, sys, tempfile\nfrom pathlib import Path\n"
-        "with tempfile.TemporaryDirectory() as temp:\n"
-        '    (Path(temp) / "qikly_probe_mod.py").write_text("value = 2\\n", encoding="utf-8")\n'
-        "    sys.path.insert(0, temp)\n"
-        '    module = importlib.import_module("qikly_probe_mod")\n'
-        "    assert module.value == 2"
-    ),
-    "importlib.util.spec_from_file_location": (
-        "import importlib.util, tempfile\nfrom pathlib import Path\n"
-        "with tempfile.TemporaryDirectory() as temp:\n"
-        '    path = Path(temp) / "qikly_probe_mod.py"\n'
-        '    path.write_text("value = 2\\n", encoding="utf-8")\n'
-        '    spec = importlib.util.spec_from_file_location("qikly_probe_mod", path)\n'
-        "    module = importlib.util.module_from_spec(spec)\n"
-        "    spec.loader.exec_module(module)\n"
-        "    assert module.value == 2"
-    ),
-    "pathlib.Path.write_text": (
-        "import tempfile\nfrom pathlib import Path\n"
-        "with tempfile.TemporaryDirectory() as temp:\n"
-        '    path = Path(temp) / "example.txt"\n'
-        '    path.write_text("example", encoding="utf-8")\n'
-        '    assert path.read_text(encoding="utf-8") == "example"'
-    ),
-    "pathlib.Path.write_bytes": (
-        "import tempfile\nfrom pathlib import Path\n"
-        "with tempfile.TemporaryDirectory() as temp:\n"
-        '    path = Path(temp) / "example.bin"\n'
-        '    path.write_bytes(b"example")\n'
-        '    assert path.read_bytes() == b"example"'
-    ),
-    **{
-        f"{name}.decompress": (
-            f'import {name}\nassert {name}.decompress({name}.compress(b"example")) == b"example"'
-        )
-        for name in ("zlib", "bz2", "lzma")
-    },
-}
-
-
-def _run_probe(source):
-    """Require one complete pytest run and distinguish the final assertion from errors."""
-    from qikly.compare_checkouts import _check_run, _digest, _run
-
-    try:
-        with tempfile.TemporaryDirectory(prefix="qikly-audit-run-") as temp:
-            root = Path(temp).resolve()
-            probe = root / "test_audit_probe.py"
-            probe.write_text(source, encoding="utf-8")
-            digest = _digest(probe)
-            nodes = [f"{probe.name}::test_probe"]
-            evidence = _run(
-                root,
-                root,
-                probe.name,
-                probe.stem,
-                nodes,
-                PROBE_TIMEOUT,
-                root / "evidence.json",
-                sys.executable,
-                (),
-            )
-            failure, error = _check_run(evidence, nodes, root, digest)
-    except OSError:
-        return "probe error"
-    if error:
-        return "probe error"
-    if failure is None:
-        return "isolated check passed"
-    if failure == {"exception": "AssertionError", "test_line": len(source.rstrip().splitlines())}:
-        return "isolated check failed"
-    return "probe error"
 
 
 # --------------------------------------------------------------------------
@@ -512,43 +407,27 @@ def _parse_words(words, folder):
     base = Path(folder or os.getcwd())
     project = None
     sink = None
-    probes = None
-    as_json = False
+    output = None
     for word in words or []:
-        if word == "json":
-            as_json = True
-            continue
-        if "=" in word:
-            key, _, value = word.partition("=")
-            if key == "sink":
-                if value not in SINK_IDS:
-                    raise _UsageError(f"Unknown sink {value!r}. Use one of: {', '.join(SINK_IDS)}.")
-                sink = value
-            elif key == "probes":
-                if probes is not None:
-                    raise _UsageError("Give probes= once.")
-                if value not in ("auto", "none"):
-                    raise _UsageError(f"probes must be auto or none, not {value!r}.")
-                probes = value
-            else:
-                raise _UsageError(
-                    f"Unknown key {key!r}. --audit takes sink=ID, probes=auto|none, and json."
-                )
+        if word in ("json", "output=faults"):
+            if output is not None:
+                raise _UsageError("Choose one output for --audit (json or output=faults).")
+            output = word
+        elif word.startswith("sink="):
+            if sink is not None:
+                raise _UsageError("Give sink= once.")
+            sink = word.partition("=")[2]
+            if sink not in SINK_IDS:
+                raise _UsageError(f"Unknown sink {sink!r}. Use one of: {', '.join(SINK_IDS)}.")
+        elif "=" in word:
+            raise _UsageError(
+                f"Unknown key or value {word!r}. --audit takes sink=ID and json or output=faults."
+            )
+        elif not word or project is not None:
+            raise _UsageError(f"Unexpected word {word!r}. --audit takes one project folder.")
         else:
-            if word == "":
-                raise _UsageError("Empty word after --audit.")
-            if project is not None:
-                raise _UsageError(
-                    f"Unexpected word {word!r}. --audit takes one project folder, "
-                    "sink=ID, probes=auto|none, and json."
-                )
             project = word
-    if project is None:
-        path = base
-    else:
-        candidate = Path(project)
-        path = candidate if candidate.is_absolute() else base / candidate
-    return path.resolve(), sink, probes or "none", as_json
+    return (base / (project or ".")).resolve(), sink, output
 
 
 def _format_report(report):
@@ -586,21 +465,8 @@ def _format_report(report):
                 lines.append(f"  [{item['rule']}] {item['file']}:{item['line']}  {item['message']}")
             if len(group) > 10:
                 lines.append(f"  ... {len(group) - 10} more")
-    probes = report["probes"]
-    if probes:
-        lines.extend(
-            ["", "Isolated library checks using fixed inputs. Project functions did not run."]
-        )
-        for item in probes:
-            lines.append(f"  {item['call']}: {item['verdict']}")
-    passed = sum(item["verdict"] == "isolated check passed" for item in probes)
-    failed = sum(item["verdict"] == "isolated check failed" for item in probes)
     lines.append("")
-    lines.append(
-        f"Summary: {len(hits)} static {'candidate' if len(hits) == 1 else 'candidates'}. "
-        f"Isolated checks: {passed} passed, "
-        f"{failed} failed, {len(probes) - passed - failed} errors."
-    )
+    lines.append(f"Summary: {len(hits)} static {'candidate' if len(hits) == 1 else 'candidates'}.")
     return "\n".join(lines)
 
 
@@ -610,48 +476,40 @@ def _format_report(report):
 
 
 def audit(words, folder):
-    """
-    `--audit`: scan, probe, report. Returns the process exit code: 0 when the
-    run worked, 1 when the folder was missing or held no parseable Python files, 2 when
-    the words were wrong.
-    """
+    """Exit 2 on usage errors and 1 if no files parsed or the requested export is empty."""
     try:
-        project, sink_filter, probes_mode, as_json = _parse_words(words, folder)
+        project, sink_filter, output = _parse_words(words, folder)
     except _UsageError as error:
         print(str(error), file=sys.stderr)
         return 2
     if not project.is_dir():
         print(f"No such project folder: {project}", file=sys.stderr)
         return 1
-    hits, scan = scan_project(project)
+    export = output == "output=faults"
+    hits, scan = scan_project(
+        project,
+        sink_filter=sink_filter,
+        faults_relative_to=Path(folder or ".").resolve() if export else None,
+    )
     if not scan["parsed"] and not scan["skipped"]:
         print(f"No .py files found under {project} to audit.", file=sys.stderr)
         return 1
-    if sink_filter:
-        hits = [hit for hit in hits if hit["sink"] == sink_filter]
-    probes = []
-    checked = set()
-    for hit in hits:
-        call = hit["call"]
-        simple = hit.pop("simple")
-        hit["verdict"] = "static candidate"
-        if probes_mode == "none" or not hit["nonliteral"]:
-            continue
-        if not simple or call not in _EXAMPLES:
-            hit["verdict"] = "manual review"
-        elif call not in checked:
-            checked.add(call)
-            body = _EXAMPLES[call]
-            source = "def test_probe():\n    " + body.replace("\n", "\n    ") + "\n"
-            probes.append({"call": call, "example": body, "verdict": _run_probe(source)})
+    if export:
+        for item in scan["omissions"]:
+            print(f"Skipped {item['file']} ({item['reason']})", file=sys.stderr)
+        if not hits:
+            print(f"No swappable call found under {project}.", file=sys.stderr)
+            return 1
+        for fault in hits:
+            print(json.dumps(fault))
+        return 0
     report = {
-        "probes": probes,
         "project": str(project),
         "hits": hits,
         "scan": scan,
         "third_party": _third_party(project) if scan["parsed"] else [],
     }
-    if as_json:
+    if output == "json":
         print(json.dumps(report, indent=2))
     else:
         print(_format_report(report))

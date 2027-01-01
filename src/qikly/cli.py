@@ -937,11 +937,6 @@ def _parse_args():
                 for arg in sys.argv[1:]
             ):
                 parser.error("--audit cannot be combined with --version")
-            if any(
-                arg.startswith("--sec") and "--security-faults".startswith(arg.partition("=")[0])
-                for arg in sys.argv[1:]
-            ):
-                parser.error("--security-faults cannot be combined with --version")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1199,30 +1194,13 @@ def _parse_args():
         metavar="[PROJECT] [KEY=VALUE]",
         help="List static candidates for security review in a Python project "
         "(default: current folder). Use sink=ID to filter and json for structured output. "
-        "The default probes=none runs no probes. Explicit probes=auto checks supported "
-        "library calls with fixed examples in temporary folders with your permissions "
-        "and a filtered environment. Isolated results do not establish project behavior. "
         "Bandit is optional. Semgrep needs local .semgrep.yml rules. No model calls. "
-        "Exit 0 for a completed scan, 1 if no files could be parsed, 2 for usage errors.",
-    )
-    parser.add_argument(
-        "--security-faults",
-        action="append",
-        nargs="*",
-        default=None,
-        metavar="[PROJECT]",
-        help="Derive plantable faults from a Python project's own calls "
-        "(default: current folder) and print them as --extra-faults JSONL: each "
-        "call that loads a module, writes text or bytes, extracts an archive or "
-        "fetches a URL at runtime, with that argument swapped for a hostile "
-        "value of the kind the sink meets outside the project. Plant them with "
-        "--score PATH --extra-faults FILE. A missed fault means the selected "
-        "tests still passed with this change; it does not establish "
-        "reachability or input validation. Scoring runs project code with your "
-        "permissions; relative paths use the working directory at the call and "
-        "network clients may still contact configured proxies. Generation "
-        "modifies nothing. Exit 0 when faults were printed, 1 if "
-        "nothing parseable or swappable was found, 2 for usage errors.",
+        "Use output=faults instead of json to export proposed changes as JSONL "
+        "without modifying the project. Review before using --score PATH --extra-faults FILE. "
+        "Scoring runs project code with your permissions. Relative paths use the working "
+        "directory at the call and network clients may still contact configured proxies. "
+        "Exit 0 for success, 1 if no files could be parsed or the requested fault export "
+        "is empty, 2 for usage errors.",
     )
     parser.add_argument(
         "--propose-fixtures",
@@ -4131,7 +4109,6 @@ def main() -> int | None:
         "find_candidates",
         "check_draft",
         "audit",
-        "security_faults",
     ):
         if getattr(args, mode) is None:
             continue
@@ -4170,13 +4147,6 @@ def main() -> int | None:
             print("Give --audit once.", file=sys.stderr)
             return 2
         return audit(args.audit[0], INVOKED_FROM)
-    if args.security_faults is not None:
-        from qikly.security_faults import entry
-
-        if len(args.security_faults) != 1:
-            print("Give --security-faults once.", file=sys.stderr)
-            return 2
-        return entry(args.security_faults[0], INVOKED_FROM)
     if args.check_draft is not None:
         from qikly.check_draft import check
 

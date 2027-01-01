@@ -158,7 +158,6 @@ def _run(checkout, import_root, test_file, module, nodes, timeout, report_path, 
             cwd=checkout,
             env=env,
             start_new_session=os.name != "nt",
-            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
@@ -251,7 +250,7 @@ def _check_run(evidence, nodes, import_root, digest):
             phase,
         ):
             return None, "unexpected_pytest_phase"
-        trigger_call = (node, phase) == (nodes[-1], "call")
+        trigger_call = (node, phase) == (nodes[1], "call")
         origin = event.get("module_origin")
         if origin is not None and (
             not isinstance(origin, str) or not Path(origin).is_relative_to(import_root)

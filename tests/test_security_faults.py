@@ -6,7 +6,7 @@ import pytest
 
 from qikly import cli
 from qikly import extra_faults
-from qikly import security_faults as faults_mod
+from qikly import audit as audit_mod
 
 FIXTURE = """\
 import importlib
@@ -36,7 +36,7 @@ def project(tmp_path):
 
 
 def test_generate_swaps_the_first_argument_of_runtime_calls(project, capsys):
-    assert faults_mod.entry([str(project)], project) == 0
+    assert audit_mod.audit(["output=faults", str(project)], project) == 0
     faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [fault["original"] for fault in faults] == [
         "importlib.import_module(name)",
@@ -62,12 +62,12 @@ def test_literal_first_arguments_are_left_alone(tmp_path, capsys):
         '    return urllib.request.urlopen("https://example.org").read()\n',
         encoding="utf-8",
     )
-    assert faults_mod.entry([str(tmp_path)], tmp_path) == 1
+    assert audit_mod.audit(["output=faults", str(tmp_path)], tmp_path) == 1
     assert "No swappable call" in capsys.readouterr().err
 
 
 def test_generated_faults_are_plantable_extra_faults(project, tmp_path, capsys):
-    assert faults_mod.entry([str(project)], project) == 0
+    assert audit_mod.audit(["output=faults", str(project)], project) == 0
     path = tmp_path / "faults.jsonl"
     path.write_text(capsys.readouterr().out, encoding="utf-8")
     entries = extra_faults.load(str(path))
@@ -85,11 +85,11 @@ def test_generated_faults_are_plantable_extra_faults(project, tmp_path, capsys):
 
 
 def test_usage_errors_and_missing_folder(project, tmp_path, capsys):
-    assert faults_mod.entry(["sink=eval"], project) == 2
+    assert audit_mod.audit(["output=faults", "bad=key"], project) == 2
     assert "Unknown key" in capsys.readouterr().err
-    assert faults_mod.entry(["a", "b"], project) == 2
+    assert audit_mod.audit(["output=faults", "a", "b"], project) == 2
     assert "Unexpected word" in capsys.readouterr().err
-    assert faults_mod.entry([str(tmp_path / "absent")], str(tmp_path)) == 1
+    assert audit_mod.audit(["output=faults", str(tmp_path / "absent")], str(tmp_path)) == 1
 
 
 def test_subfolder_scan_keeps_paths_relative_to_the_invocation_folder(tmp_path, capsys):
@@ -100,7 +100,7 @@ def test_subfolder_scan_keeps_paths_relative_to_the_invocation_folder(tmp_path, 
         "import importlib\ndef load(name):\n    return importlib.import_module(name)\n",
         encoding="utf-8",
     )
-    assert faults_mod.entry(["pkg/sub"], str(root)) == 0
+    assert audit_mod.audit(["output=faults", "pkg/sub"], str(root)) == 0
     fault = json.loads(capsys.readouterr().out.splitlines()[0])
     assert fault["file"] == "pkg/sub/app.py"
 
@@ -114,7 +114,7 @@ def test_requests_request_swaps_the_url_not_the_method(tmp_path, capsys):
         '    return requests.request("GET", url=url)\n',
         encoding="utf-8",
     )
-    assert faults_mod.entry([str(tmp_path)], tmp_path) == 0
+    assert audit_mod.audit(["output=faults", str(tmp_path)], tmp_path) == 0
     faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert [fault["replacement"] for fault in faults] == [
         'requests.request(method, "https://qikly-pwn.invalid")',
@@ -129,7 +129,7 @@ def test_unicode_before_the_argument_does_not_corrupt_the_call(tmp_path, capsys)
         '    return zipfile.ZipFile("café.zip").extractall(into)\n',
         encoding="utf-8",
     )
-    assert faults_mod.entry([str(tmp_path)], tmp_path) == 0
+    assert audit_mod.audit(["output=faults", str(tmp_path)], tmp_path) == 0
     fault = json.loads(capsys.readouterr().out.splitlines()[0])
     assert fault["original"] == 'zipfile.ZipFile("café.zip").extractall(into)'
     assert fault["replacement"] == 'zipfile.ZipFile("café.zip").extractall("qikly_pwn")'
@@ -138,12 +138,62 @@ def test_unicode_before_the_argument_does_not_corrupt_the_call(tmp_path, capsys)
 def test_cli_prints_faults_and_refuses_combinations(project, monkeypatch, capsys):
     monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
     monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
-    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--security-faults", str(project)])
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--audit", "output=faults", str(project)])
     assert cli.main() == 0
     faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
     assert len(faults) == 3
 
     capsys.readouterr()
-    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--security-faults", str(project), "--json"])
+    monkeypatch.setattr(
+        cli.sys, "argv", ["qikly", "--audit", "output=faults", str(project), "--json"]
+    )
     assert cli.main() == 2
-    assert "--security-faults" in capsys.readouterr().err
+    assert "--audit" in capsys.readouterr().err
+
+
+@pytest.fixture(autouse=True)
+def no_external_tools(monkeypatch):
+    monkeypatch.setattr(audit_mod, "_third_party", lambda *_: pytest.fail("started tool"))
+
+
+def test_export_honors_sink_filter(project, capsys):
+    assert audit_mod.audit(["sink=extract", "output=faults"], project) == 0
+    assert (
+        json.loads(capsys.readouterr().out)["original"]
+        == "zipfile.ZipFile(archive).extractall(into)"
+    )
+
+
+@pytest.mark.parametrize(
+    ("call", "literal"),
+    [
+        ("importlib.util.spec_from_file_location(name, dest)", '"qikly_missing.py"'),
+        ("importlib.util.spec_from_file_location('mod', location=dest)", '"qikly_missing.py"'),
+        ("zipfile.ZipFile(src).extract(member, dest)", '"qikly_pwn"'),
+        ("tarfile.TarFile(src).extract(member, path=dest)", '"qikly_pwn"'),
+        ("zipfile.ZipFile.extract(archive, member, dest)", '"qikly_pwn"'),
+    ],
+)
+def test_export_changes_only_the_location_or_destination(tmp_path, capsys, call, literal):
+    (tmp_path / "app.py").write_text(
+        "import importlib.util, zipfile, tarfile\n" + call, encoding="utf-8"
+    )
+    assert audit_mod.audit(["output=faults"], tmp_path) == 0
+    fault = json.loads(capsys.readouterr().out)
+    assert fault["original"] == call
+    assert fault["replacement"] == call.replace("dest", literal)
+
+
+def test_skip_missing_literal_or_ambiguous_destinations(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import importlib.util, zipfile, tarfile\n"
+        "importlib.util.spec_from_file_location(name)\n"
+        "importlib.util.spec_from_file_location(name, 'fixed.py')\n"
+        "zipfile.ZipFile(src).extract(member)\n"
+        "tarfile.TarFile(src).extract(member, path='fixed')\n"
+        "zipfile.ZipFile(src).extract(*args, member)\n"
+        "zipfile.ZipFile.extract(archive, member)\n",
+        encoding="utf-8",
+    )
+    assert audit_mod.audit(["output=faults"], tmp_path) == 1
+    assert not capsys.readouterr().out
