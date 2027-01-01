@@ -33,6 +33,11 @@ def constant():
 """
 
 
+@pytest.fixture(autouse=True)
+def no_installed_tools(monkeypatch):
+    monkeypatch.setattr(audit_mod.shutil, "which", lambda name: None)
+
+
 @pytest.fixture
 def project(tmp_path):
     root = tmp_path / "fixture"
@@ -200,3 +205,37 @@ def test_reject_ambiguous_audit_before_scanning(args, project, monkeypatch, caps
     else:
         assert cli.main() == 2
     assert capsys.readouterr().err
+
+
+def test_no_implicit_semgrep_registry_scan(project, monkeypatch):
+    monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
+    monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name if name == "semgrep" else None)
+    monkeypatch.setattr(audit_mod.subprocess, "run", lambda *a, **kw: pytest.fail("started tool"))
+    assert audit_mod.audit(["probes=none"], project) == 0
+
+
+def test_offline_tools_keep_original_rule_ids(project, monkeypatch, capsys):
+    rules = project / ".semgrep.yml"
+    rules.write_text("rules: []\n", encoding="utf-8")
+    monkeypatch.setenv("SEMGREP_RULES", "auto")
+    monkeypatch.setenv("SEMGREP_APP_TOKEN", "private")
+    monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name)
+    ids = ["B301", "B102", "unmapped"]
+
+    def run(cmd, **kwargs):
+        key = "test_id"
+        if cmd[0] == "semgrep":
+            assert cmd[cmd.index("--config") + 1] == str(rules)
+            assert "--metrics=off" in cmd and "--disable-version-check" in cmd
+            assert not any(name.startswith("SEMGREP_") for name in kwargs["env"])
+            key = "check_id"
+        data = {"results": [{key: code} for code in ids]}
+        return audit_mod.subprocess.CompletedProcess(cmd, 0, json.dumps(data), "")
+
+    monkeypatch.setattr(audit_mod.subprocess, "run", run)
+    assert audit_mod.audit(["json", "probes=none"], project) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert [item["rule"] for item in report["third_party"]] == ids * 2
+    text = audit_mod._format_report(report)
+    for code in ids:
+        assert text.count(f"[{code}]") == 2

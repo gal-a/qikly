@@ -199,17 +199,6 @@ _PROBE_MODULES = (
 # A group ending in + or * followed by another quantifier, e.g. (a+)+.
 _NESTED_QUANTIFIER = re.compile(r"\([^()]*[+*]\)\s*[+*{]")
 
-_BANDIT_RULES = {
-    "B307": "eval",
-    "B102": "process",
-    "B602": "process",
-    "B603": "process",
-    "B605": "process",
-    "B506": "deserialize",
-    "B310": "url-fetch",
-    "B301": "compile",
-}
-
 _BOMB_CACHE = {}
 
 
@@ -825,17 +814,34 @@ def _third_party(folder):
                         "source": "bandit",
                         "file": _relative(item.get("filename", ""), folder),
                         "line": int(item.get("line_number") or 0),
-                        "rule": _BANDIT_RULES.get(test_id, test_id),
+                        "rule": test_id,
                         "message": str(item.get("issue_text") or ""),
                     }
                 )
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
             pass
     semgrep = shutil.which("semgrep")
-    if semgrep:
+    # Never allow implicit registry configuration, even when logged in.
+    rules = Path(folder) / ".semgrep.yml"
+    if semgrep and rules.is_file() and not rules.is_symlink():
         try:
             run = subprocess.run(
-                [semgrep, "scan", "--json", "--quiet", folder],
+                [
+                    semgrep,
+                    "scan",
+                    "--json",
+                    "--quiet",
+                    "--metrics=off",
+                    "--disable-version-check",
+                    "--config",
+                    str(rules),
+                    folder,
+                ],
+                env={
+                    k: os.environ[k]
+                    for k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL")
+                    if k in os.environ
+                },
                 capture_output=True,
                 text=True,
                 timeout=THIRD_PARTY_TIMEOUT,
@@ -850,7 +856,7 @@ def _third_party(folder):
                         "source": "semgrep",
                         "file": _relative(item.get("path", ""), folder),
                         "line": int(start.get("line") or 0),
-                        "rule": _BANDIT_RULES.get(check, check),
+                        "rule": check,
                         "message": str(extra.get("message") or ""),
                     }
                 )
