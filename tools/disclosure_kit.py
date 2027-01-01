@@ -135,14 +135,17 @@ def check(repo, files):
 # Preserve the line, including who wrote it and what the test observed.
 # A labelled value can be quoted (with spaces) or a single unquoted token.
 CREDENTIAL = re.compile(
-    r"""(?P<label>\b(?:bearer|authorization:[ \t]*basic)[ \t]+|"""
+    r"""(?P<label>\b(?:bearer|authorization:[ \t]*(?:basic|token))[ \t]+|"""
     r"""\b(?:[\w-]+[_-])?(?:token|api[_-]?key|password|secret)["']?[ \t]*[=:][ \t]*)"""
-    r"""(?!bearer[ \t])(?:"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|[^\s&<>"'\x60,;]+)"""
+    r"""(?!bearer[ \t])(?:(?P<quote>["'\x60])(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*(?P=quote)"""
+    r"""|[^\s&<>"'\x60,;]+(?<![.)]))"""
     r"""|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}""",
     re.IGNORECASE,
 )
 EMAIL = re.compile(r"(?<![\w.+%-])[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}\b")
-LOCAL_ROOT = r"(?:/(?:tmp|var/tmp|private/tmp|home|Users|root|mnt/[a-z]/Users)/|[a-z]:[\\/])"
+LOCAL_ROOT = (
+    r"(?:file://)?(?:/(?:tmp|var/tmp|private/tmp|home|Users|root|mnt/[a-z]/Users)/|[a-z]:[\\/])"
+)
 LOCAL_PATH = re.compile(
     rf"""(?P<quote>["'\x60]){LOCAL_ROOT}[^\r\n]*?(?P=quote)"""
     rf"""|(?<![\w/]){LOCAL_ROOT}[^\s"'\x60()\[\]<>:]+(?<![.,;])""",
@@ -152,8 +155,7 @@ LOCAL_PATH = re.compile(
 
 def mask_credential(match):
     label = match["label"] or ""
-    value = match[0][len(label) :]
-    quote = value[0] if value.startswith(("'", '"')) else ""
+    quote = match["quote"] or ""
     return f"{label}{quote}<credential>{quote}"
 
 

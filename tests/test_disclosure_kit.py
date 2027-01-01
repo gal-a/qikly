@@ -161,6 +161,10 @@ def test_scrub_previews_each_file_then_replaces_only_on_request(kit, tmp_path, c
     "text, expected",
     [
         ("Authorization: Bearer example.value", "Authorization: Bearer <credential>"),
+        ("Authorization: token sample", "Authorization: token <credential>"),
+        ("token=`example`", "token=`<credential>`"),
+        ("AI review (token=example).", "AI review (token=<credential>)."),
+        ("See file:///home/person/report.txt", "See <local-path>"),
         ("Basic evidence follows", "Basic evidence follows"),
         ("token=Bearer sample", "token=Bearer <credential>"),
         ("Authorization: Basic dGVzdA==", "Authorization: Basic <credential>"),
