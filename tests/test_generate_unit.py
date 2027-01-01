@@ -77,7 +77,7 @@ def test_candidates_exercise_checkout(project, capsys):
     assert TASK in report and "shipping.py" in report and "2/2" in report
     first_draft = (OUT / "test_shipping_verify_1.py.txt").resolve()
     assert first_draft.is_absolute()
-    assert f'qikly --check-draft "{first_draft}"' in report
+    assert f'qikly --check-tests "{first_draft}"' in report
     assert "python -m pytest tests/" in report and f"Move {OUT} aside" in report
     assert [mode for mode, _, _ in calls] == ["test_unit"] * 3
     assert all("return total > 50" in p and "# private" not in p for _, p, _ in calls)

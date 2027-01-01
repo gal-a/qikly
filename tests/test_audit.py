@@ -183,11 +183,13 @@ def test_audit_cannot_be_combined_with_a_paid_command(monkeypatch, tmp_path, cap
 @pytest.mark.parametrize(
     "args",
     [
-        ["--audit", "--audit", "json"],
+        ["--audit", "--audit", "--json"],
+        ["--audit", "json"],
+        ["--audit", ".", "json"],
         ["--audit", "probes=auto"],
         ["--audit", "probes=none"],
-        ["--audit", "json", "output=faults"],
-        ["--audit", "output=faults", "json"],
+        ["--json", "--audit", "output=faults"],
+        ["--audit", "output=faults", "--json"],
         ["--audit", "output=faults", "output=faults"],
         ["--audit", "sink=extract", "sink=eval"],
         ["--audit", "--version"],
@@ -237,7 +239,7 @@ def test_offline_tools_keep_original_rule_ids(project, monkeypatch, capsys):
         return audit_mod.subprocess.CompletedProcess(cmd, 0, json.dumps(data), "")
 
     monkeypatch.setattr(audit_mod.subprocess, "run", run)
-    assert audit_mod.audit(["json"], project) == 0
+    assert audit_mod.audit([], project, as_json=True) == 0
     report = json.loads(capsys.readouterr().out)
     assert [item["rule"] for item in report["third_party"]] == ids * 2
     text = audit_mod._format_report(report)
@@ -251,7 +253,7 @@ def test_scan_coverage_and_status(tmp_path, valid, broken, capsys):
         (tmp_path / "good.py").write_text("x = 1\n", encoding="utf-8")
     if broken:
         (tmp_path / "bad.py").write_text("def incomplete(", encoding="utf-8")
-    assert audit_mod.audit(["json"], tmp_path) == (0 if valid else 1)
+    assert audit_mod.audit([], tmp_path, as_json=True) == (0 if valid else 1)
     report = json.loads(capsys.readouterr().out)
     assert report["hits"] == []
     assert report["scan"] == {
@@ -276,7 +278,7 @@ def test_imports_are_local_and_override_builtins(tmp_path, capsys):
         "    return lib.urlopen(value)\n",
         encoding="utf-8",
     )
-    assert audit_mod.audit(["json"], tmp_path) == 0
+    assert audit_mod.audit([], tmp_path, as_json=True) == 0
     report = json.loads(capsys.readouterr().out)
     hits = report["hits"]
     assert all(hit["verdict"] == "static candidate" for hit in hits)
@@ -287,7 +289,7 @@ def test_imports_are_local_and_override_builtins(tmp_path, capsys):
     ]
 
 
-@pytest.mark.parametrize("words", [[], ["json"]])
+@pytest.mark.parametrize("words", [[], ["--json"]])
 def test_static_cli_does_not_run_project_code(words, tmp_path, monkeypatch, capsys):
     app = tmp_path / "app.py"
     source = "raise RuntimeError()\ndef never(source):\n    return eval(source, dict())\n"
@@ -299,7 +301,7 @@ def test_static_cli_does_not_run_project_code(words, tmp_path, monkeypatch, caps
     )
     assert cli.main() == 0
     out = capsys.readouterr().out
-    if "json" in words:
+    if "--json" in words:
         report = json.loads(out)
         assert "probes" not in report
         assert report["hits"][0]["verdict"] == "static candidate"
@@ -343,7 +345,7 @@ def test_symlink_is_omitted_before_reading_or_invoking_tools(
     monkeypatch.setattr(audit_mod, "read_source", read_inside)
     monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name)
     monkeypatch.setattr(audit_mod.subprocess, "run", run)
-    assert audit_mod.audit(["json"], project) == 0
+    assert audit_mod.audit([], project, as_json=True) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["scan"] == {
         "parsed": 1,
@@ -386,3 +388,18 @@ def test_linked_folder_is_skipped_and_its_files_are_not_read(project, tmp_path):
     assert all("linked_dir" not in str(hit["file"]) for hit in hits)
     assert {"file": "linked_dir", "reason": "linked folder"} in scan["omissions"]
     assert scan["parsed"] == 1
+
+
+def test_bare_json_word_points_to_the_flag(tmp_path, capsys):
+    (tmp_path / "app.py").write_text("x = 1\n", encoding="utf-8")
+    assert audit_mod.audit(["json"], tmp_path) == 2
+    assert "--json" in capsys.readouterr().err
+
+
+def test_a_folder_named_json_is_a_project(tmp_path, capsys):
+    folder = tmp_path / "json"
+    folder.mkdir()
+    (folder / "app.py").write_text("x = 1\n", encoding="utf-8")
+    assert audit_mod.audit(["json"], tmp_path, as_json=True) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["project"] == str(folder.resolve())

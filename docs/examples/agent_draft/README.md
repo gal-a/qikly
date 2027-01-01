@@ -57,7 +57,7 @@ from your working tests. Save `source` to a caller-chosen staging file such
 as `drafts/test_pricing.py.txt` and run Qikly's local draft check.
 
 ```bash
-qikly --check-draft drafts/test_pricing.py.txt
+qikly --check-tests drafts/test_pricing.py.txt
 ```
 
 Review the Python before collection. Pytest imports test modules during

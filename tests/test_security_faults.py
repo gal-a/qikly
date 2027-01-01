@@ -148,7 +148,7 @@ def test_cli_prints_faults_and_refuses_combinations(project, monkeypatch, capsys
         cli.sys, "argv", ["qikly", "--audit", "output=faults", str(project), "--json"]
     )
     assert cli.main() == 2
-    assert "--audit" in capsys.readouterr().err
+    assert "--json or output=faults, not both" in capsys.readouterr().err
 
 
 @pytest.fixture(autouse=True)

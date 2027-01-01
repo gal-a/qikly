@@ -36,7 +36,7 @@ def run_pair(tmp_path):
         (checkout / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
 
     def run(*extra, trigger=TRIGGER, options=True, base="base", patch="patch", cwd=tmp_path):
-        args = ["--compare-checkouts"]
+        args = ["--check-tests"]
         if options:
             args.extend(
                 [
@@ -130,7 +130,7 @@ def _revisions(tmp_path):
     base = _commit(repo)
     (repo / "src/shop.py").write_bytes((tmp_path / "patch/src/shop.py").read_bytes())
     patch = _commit(repo)
-    return repo, f"rev:{base}", f"rev:{patch}"
+    return repo, f"commit:{base}", f"commit:{patch}"
 
 
 @pytest.mark.parametrize("external", [False, True])
@@ -166,12 +166,12 @@ test_source: reviewed.py
     report = json.loads(done.stdout)
     assert report["verdict"] == "signature_matched"
     assert report["expected_failure"] == report["observed_failure"]
-    assert report["commits"] == {"base": base[4:], "patch": patch[4:]}
+    assert report["commits"] == {"base": base[7:], "patch": patch[7:]}
     # Git may normalize line endings when the test is committed.
     expected = (
         test.read_bytes()
         if external
-        else subprocess.check_output(["git", "show", f"{base[4:]}:{TEST_FILE}"], cwd=repo)
+        else subprocess.check_output(["git", "show", f"{base[7:]}:{TEST_FILE}"], cwd=repo)
     )
     digest = hashlib.sha256(expected).hexdigest()
     assert report["test_sha256"] == {"base": digest, "patch": digest}
@@ -182,10 +182,10 @@ test_source: reviewed.py
 
 
 def test_revisions_require_full_commits_and_signature(run_pair):
-    a, b = "rev:" + "a" * 40, "rev:" + "b" * 40
+    a, b = "commit:" + "a" * 40, "commit:" + "b" * 40
     assert run_pair(base=a, patch=b).returncode == 2
     assert run_pair("test_source=reviewed.py", *SIGNATURE).returncode == 2
-    for value in ("patch", "rev:HEAD", a, b[:12]):
+    for value in ("patch", "commit:HEAD", a, b[:12]):
         assert run_pair(*SIGNATURE, base=a, patch=value).returncode == 2
 
 
@@ -193,7 +193,7 @@ def test_revisions_reject_missing_commit_tree_and_wrong_signature(tmp_path, run_
     repo, base, patch = _revisions(tmp_path)
     tree = subprocess.check_output(["git", "rev-parse", "HEAD^{tree}"], cwd=repo, text=True).strip()
     for invalid in (tree, "a" * 40):
-        done = run_pair(*SIGNATURE, base=base, patch="rev:" + invalid, cwd=repo)
+        done = run_pair(*SIGNATURE, base=base, patch="commit:" + invalid, cwd=repo)
         assert done.returncode == 1
         report = json.loads(done.stdout)
         assert report["reason"] == "invalid_commit" and report["side"] == "patch"
@@ -210,7 +210,7 @@ def test_revisions_refuse_tracked_symlinks_before_pytest(tmp_path, run_pair):
     except OSError:
         pytest.skip("cannot create symlinks")
     patch = _commit(repo)
-    done = run_pair(*SIGNATURE, base=base, patch="rev:" + patch, cwd=repo)
+    done = run_pair(*SIGNATURE, base=base, patch="commit:" + patch, cwd=repo)
     assert done.returncode == 1
     report = json.loads(done.stdout)
     assert report["reason"] == "unsupported_git_entry" and report["runs"] == []
@@ -299,13 +299,17 @@ def test_unusable_comparisons(tmp_path, run_pair, change, reason):
 
 def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
     empty = run_pair(options=False)
-    assert empty.returncode == 2 and "plugins" in empty.stderr
-    assert run_pair("base=base", options=False).returncode == 2
+    assert empty.returncode == 2 and not empty.stdout
+    for text in ("FILE [case=ID", "base=DIR patch=DIR", "CONFIG.yaml", "plugins", "test_source"):
+        assert text in empty.stderr
+    partial = run_pair("base=base", options=False)
+    assert partial.returncode == 2 and "requires patch, module" in partial.stderr
+    assert "plugins" in partial.stderr
     assert run_pair("--compare-base", "base").returncode == 2
     assert run_pair("repeats=1").returncode == 2
     assert run_pair("python=./missing").returncode == 2
     assert run_pair("expected_line=6").returncode == 2
-    assert run_pair("--help", options=False).returncode == 0
+    assert run_pair("--help").returncode == 0
     assert not (tmp_path / "outputs").exists()
 
 
@@ -316,14 +320,15 @@ def test_cli_requires_explicit_and_compatible_options(tmp_path, run_pair):
 def test_compare_runs_alone(run_pair, flag, values):
     done = run_pair(flag, *values)
     assert done.returncode == 2 and not done.stdout
-    assert f"cannot be combined with {flag}" in done.stderr
+    # --bad-inputs is checked first, so it names itself and --check-tests.
+    assert "cannot be combined with" in done.stderr and flag in done.stderr
 
 
 @pytest.mark.parametrize(
     "args",
     [
-        ["--version", "--compare-checkouts=compare.yaml"],
-        ["--compare-ch=compare.yaml", "--version"],
+        ["--version", "--check-tests=compare.yaml"],
+        ["--check-t=compare.yaml", "--version"],
     ],
 )
 def test_version_refuses_attached_config_in_either_order(monkeypatch, args):
@@ -333,6 +338,73 @@ def test_version_refuses_attached_config_in_either_order(monkeypatch, args):
     with pytest.raises(SystemExit) as exc:
         cli._parse_args()
     assert exc.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "flag",
+    ["--compare-checkouts", "--compare-ch", "--compare-checkouts=a.yaml", "--check-draft"],
+)
+def test_old_flag_is_unrecognized(tmp_path, flag):
+    # Neither name shipped, so neither has an alias.
+    done = subprocess.run(
+        [sys.executable, "-m", "qikly", flag, "base=base", "patch=patch"],
+        cwd=tmp_path,
+        env=dict(os.environ, PYTHONPATH=str(SRC)),
+        capture_output=True,
+        text=True,
+        timeout=25,
+    )
+    assert done.returncode == 2 and not done.stdout
+    assert "unrecognized arguments" in done.stderr
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        ["tests/test_checkout.py", "base=base", "patch=patch"],
+        ["tests/test_checkout.py", "case=test_checkout[paid]", "patch=patch"],
+        ["base=base", "patch=patch", "case=test_checkout[paid]"],
+        ["compare.yaml", "case=test_checkout[paid]"],
+    ],
+)
+def test_test_file_and_replay_words_cannot_mix(tmp_path, run_pair, words):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / TEST_FILE).write_text(TEST_SOURCE, encoding="utf-8")
+    done = run_pair(*words, options=False)
+    assert done.returncode == 2 and not done.stdout
+    assert "either a test FILE" in done.stderr and "not both" in done.stderr
+
+
+@pytest.mark.parametrize("name", ["compare.yaml", "compare.YML", "compare.json", "base=x.yaml"])
+def test_config_file_name_means_replay(tmp_path, run_pair, name):
+    # A config named like a key is still a config, read from the file.
+    (tmp_path / name).write_text('{"base": "base"}', encoding="utf-8")
+    done = run_pair(name, options=False)
+    assert done.returncode == 2 and "The replay requires patch" in done.stderr
+
+
+@pytest.mark.parametrize("name", ["test_shop.py", "base=x.py", "eq=dir/test_in.py"])
+def test_existing_file_is_checked_even_with_equals(tmp_path, run_pair, name):
+    (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+    (tmp_path / name).write_text(TEST_SOURCE, encoding="utf-8")
+    done = run_pair(name, options=False)
+    assert done.returncode == 0, done.stderr
+    assert "No tests ran." in done.stdout and "verdict" not in done.stdout
+
+
+@pytest.mark.parametrize("name", ["missing.py", "compare.cfg", "dir/"])
+def test_missing_or_other_file_is_reported_as_a_test_file(tmp_path, run_pair, name):
+    # compare.cfg exists, but a config must be named .yaml, .yml or .json.
+    (tmp_path / "compare.cfg").write_text("base: base\n", encoding="utf-8")
+    done = run_pair(name, options=False)
+    assert done.returncode == 2 and "one existing .py or .py.txt file" in done.stderr
+    assert "must end in .yaml, .yml or .json" in done.stderr
+
+
+def test_key_word_without_a_file_is_a_replay(run_pair):
+    # base=x.py does not exist here, so it is a replay word, not a test file.
+    done = run_pair("base=x.py", options=False)
+    assert done.returncode == 2 and "The replay requires patch" in done.stderr
 
 
 def test_child_isolated_from_qikly_secrets_and_originals(tmp_path, run_pair, monkeypatch):
@@ -472,3 +544,10 @@ def test_bad_config_names_the_key(tmp_path, run_pair, entry):
     done = run_pair("compare.yaml", options=False)
     assert done.returncode == 2
     assert entry.split(":")[0] in done.stderr and "Traceback" not in done.stderr
+
+
+def test_the_old_rev_prefix_gets_a_clear_message(run_pair):
+    sha = "a" * 40
+    done = run_pair(*SIGNATURE, base=f"rev:{sha}", patch=f"rev:{'b' * 40}")
+    assert done.returncode == 2
+    assert "the prefix is commit:, not rev:" in done.stderr

@@ -16,7 +16,8 @@ it later. Check the owner and permissions of the directory itself and its
 parents. Keep names and versions within their intended path components and
 subdirectories within the storage root.
 
-Run `qikly --audit PROJECT` for static candidates. On older installations
+Run `qikly --audit PROJECT` for static candidates, adding `--json` for the
+report as data. On older installations
 without `--audit`, work from the review notes and code.
 For each candidate, identify the public caller and the operation that
 consumes the input (the sink). A match alone says nothing about reachability.
@@ -71,7 +72,8 @@ Keep a separate pytest regression for the project's promised behavior.
 When a fix exists, run the same pytest cases in both trusted checkouts.
 The control must pass on both. Check that the trigger fails for the reported
 reason on the base and passes with the fix. If your installed `qikly --help`
-lists `--compare-checkouts`, you can use it to repeat the comparison.
+shows `--check-tests` taking `base=` and `patch=` words, you can use it to
+repeat the comparison.
 Record missing evidence if there is no patch yet.
 
 ## 6. Report privately
