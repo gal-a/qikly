@@ -1201,6 +1201,21 @@ def _parse_args():
         "Exit 0 for a completed scan, 1 if no files could be parsed, 2 for usage errors.",
     )
     parser.add_argument(
+        "--security-faults",
+        action="append",
+        nargs="*",
+        default=None,
+        metavar="[PROJECT]",
+        help="Derive plantable faults from a Python project's own calls "
+        "(default: current folder) and print them as --extra-faults JSONL: each "
+        "call whose first argument is a runtime name, with that argument swapped "
+        "for a hostile value of the kind the sink meets outside the project. "
+        "Plant them with --score PATH --extra-faults FILE to see which swapped "
+        "calls no test notices. No model calls, nothing is modified. "
+        "Exit 0 when faults were printed, 1 if nothing parseable or swappable "
+        "was found, 2 for usage errors.",
+    )
+    parser.add_argument(
         "--propose-fixtures",
         action="store_true",
         help="For each acceptance criterion, ask whether any row in your input "
@@ -4101,7 +4116,14 @@ def main() -> int | None:
 
     args = _parse_args()
     # Refuse mixed modes before dispatch. Some other modes can spend a model budget.
-    for mode in ("compare_checkouts", "bad_inputs", "find_candidates", "check_draft", "audit"):
+    for mode in (
+        "compare_checkouts",
+        "bad_inputs",
+        "find_candidates",
+        "check_draft",
+        "audit",
+        "security_faults",
+    ):
         if getattr(args, mode) is None:
             continue
         others = sorted(
@@ -4139,6 +4161,13 @@ def main() -> int | None:
             print("Give --audit once.", file=sys.stderr)
             return 2
         return audit(args.audit[0], INVOKED_FROM)
+    if args.security_faults is not None:
+        from qikly.security_faults import entry
+
+        if len(args.security_faults) != 1:
+            print("Give --security-faults once.", file=sys.stderr)
+            return 2
+        return entry(args.security_faults[0], INVOKED_FROM)
     if args.check_draft is not None:
         from qikly.check_draft import check
 

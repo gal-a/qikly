@@ -1,0 +1,106 @@
+"""Security faults come from the project's own calls and plant as extra faults."""
+
+import json
+
+import pytest
+
+from qikly import cli
+from qikly import extra_faults
+from qikly import security_faults as faults_mod
+
+FIXTURE = """\
+import importlib
+import urllib.request
+import zipfile
+
+
+def load(name):
+    return importlib.import_module(name)
+
+
+def fetch(url):
+    return urllib.request.urlopen(url).read()
+
+
+def unpack(archive, into):
+    return zipfile.ZipFile(archive).extractall(into)
+"""
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "fixture"
+    root.mkdir()
+    (root / "app.py").write_text(FIXTURE, encoding="utf-8")
+    return root
+
+
+def test_generate_swaps_the_first_argument_of_runtime_calls(project, capsys):
+    assert faults_mod.entry([str(project)], project) == 0
+    faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [fault["original"] for fault in faults] == [
+        "importlib.import_module(name)",
+        "urllib.request.urlopen(url)",
+        "zipfile.ZipFile(archive).extractall(into)",
+    ]
+    assert [fault["replacement"] for fault in faults] == [
+        'importlib.import_module("qikly_pwn_mod")',
+        'urllib.request.urlopen("file:///etc/hostname")',
+        'zipfile.ZipFile(archive).extractall("../../qikly_pwn")',
+    ]
+    source = (project / "app.py").read_text(encoding="utf-8")
+    for fault in faults:
+        assert fault["file"] == "app.py"
+        assert source.count(fault["original"]) == 1
+        assert fault["why"]
+
+
+def test_literal_first_arguments_are_left_alone(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import urllib.request\n"
+        "def fetch():\n"
+        '    return urllib.request.urlopen("https://example.org").read()\n',
+        encoding="utf-8",
+    )
+    assert faults_mod.entry([str(tmp_path)], tmp_path) == 1
+    assert "No swappable call" in capsys.readouterr().err
+
+
+def test_generated_faults_are_plantable_extra_faults(project, tmp_path, capsys):
+    assert faults_mod.entry([str(project)], project) == 0
+    path = tmp_path / "faults.jsonl"
+    path.write_text(capsys.readouterr().out, encoding="utf-8")
+    entries = extra_faults.load(str(path))
+    app = project / "app.py"
+    candidates, refused = extra_faults.candidates(entries, [(app, "app.py")], str(project))
+    assert refused == []
+    assert len(candidates) == 3
+    for _, _, _, family, mutant, described in candidates:
+        assert family == extra_faults.FAMILY
+        assert described["why"]
+    mutants = [mutant for _, _, _, _, mutant, _ in candidates]
+    assert any('importlib.import_module("qikly_pwn_mod")' in m for m in mutants)
+    assert any('urlopen("file:///etc/hostname")' in m for m in mutants)
+    assert any('extractall("../../qikly_pwn")' in m for m in mutants)
+
+
+def test_usage_errors_and_missing_folder(project, tmp_path, capsys):
+    assert faults_mod.entry(["sink=eval"], project) == 2
+    assert "Unknown key" in capsys.readouterr().err
+    assert faults_mod.entry(["a", "b"], project) == 2
+    assert "Unexpected word" in capsys.readouterr().err
+    assert faults_mod.entry([str(tmp_path / "absent")], str(tmp_path)) == 1
+
+
+def test_cli_prints_faults_and_refuses_combinations(project, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
+    monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--security-faults", str(project)])
+    assert cli.main() == 0
+    faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert len(faults) == 3
+
+    capsys.readouterr()
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--security-faults", str(project), "--json"])
+    assert cli.main() == 2
+    assert "--security-faults" in capsys.readouterr().err
