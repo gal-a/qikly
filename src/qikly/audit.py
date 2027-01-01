@@ -4,6 +4,7 @@ import ast
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -138,30 +139,41 @@ class _UsageError(ValueError):
 # --------------------------------------------------------------------------
 
 
-def _python_files(folder):
-    """Every .py file under folder, skipping caches, builds and virtualenvs."""
+def _python_files(folder, skipped=None):
+    """Regular Python files under folder, excluding links, caches and builds."""
     root = Path(folder)
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(name for name in dirnames if name not in SKIP_DIRS)
         for name in sorted(filenames):
-            if name.endswith(".py"):
-                yield Path(dirpath) / name
+            if not name.endswith(".py"):
+                continue
+            path = Path(dirpath) / name
+            try:
+                mode = path.lstat().st_mode
+            except OSError as error:
+                reason = type(error).__name__
+            else:
+                if stat.S_ISREG(mode):
+                    yield path
+                    continue
+                reason = "symlink" if stat.S_ISLNK(mode) else "not a regular file"
+            if skipped is not None:
+                skipped.append({"file": path.relative_to(root).as_posix(), "reason": reason})
 
 
 def _dotted_name(node):
-    """The dotted name of a call target, or None for anything more complex."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute):
-        base = node.value
-        if isinstance(base, ast.Call):
-            # A method on a call result keeps the callee's name chain, so
-            # Path(name).write_text(...) reads as Path.write_text.
-            base = _dotted_name(base.func)
-        else:
-            base = _dotted_name(base)
-        return f"{base}.{node.attr}" if base else None
-    return None
+    """Walk long attribute chains without consuming the Python call stack."""
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr)
+        node = node.value
+        # Keep the constructor name in calls such as Path(name).write_text(...).
+        if isinstance(node, ast.Call):
+            node = node.func
+    if not isinstance(node, ast.Name):
+        return None
+    parts.append(node.id)
+    return ".".join(reversed(parts))
 
 
 def _scope(node, parents):
@@ -241,7 +253,7 @@ def scan_project(folder, *, sink_filter=None, faults_relative_to=None):
     hits = []
     skipped = []
     parsed = 0
-    for path in _python_files(root):
+    for path in _python_files(root, skipped):
         try:
             source = read_source(str(path))
             tree = ast.parse(source, filename=str(path))
@@ -334,10 +346,18 @@ def _third_party(folder):
     findings = []
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "LANG", "LC_ALL") if k in os.environ}
     bandit = shutil.which("bandit")
+    semgrep = shutil.which("semgrep")
+    rules = Path(folder) / ".semgrep.yml"
+    if not bandit and not semgrep:
+        return findings
+    # Pass explicit files so neither tool can rediscover skipped symlinks.
+    files = [str(path) for path in _python_files(folder)]
+    if not files:
+        return findings
     if bandit:
         try:
             run = subprocess.run(
-                [bandit, "-r", folder, "-f", "json", "-q"],
+                [bandit, "-f", "json", "-q", *files],
                 env=env,
                 capture_output=True,
                 text=True,
@@ -357,10 +377,8 @@ def _third_party(folder):
                 )
         except (OSError, subprocess.SubprocessError, ValueError, TypeError, AttributeError):
             pass
-    semgrep = shutil.which("semgrep")
     # Never allow implicit registry configuration, even when logged in.
-    rules = Path(folder) / ".semgrep.yml"
-    if semgrep and rules.is_file() and not rules.is_symlink():
+    if semgrep and not rules.is_symlink() and rules.is_file():
         try:
             run = subprocess.run(
                 [
@@ -372,7 +390,7 @@ def _third_party(folder):
                     "--disable-version-check",
                     "--config",
                     str(rules),
-                    folder,
+                    *files,
                 ],
                 env=env,
                 capture_output=True,

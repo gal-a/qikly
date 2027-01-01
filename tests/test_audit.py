@@ -305,3 +305,56 @@ def test_static_cli_does_not_run_project_code(words, tmp_path, monkeypatch, caps
         assert "1 static candidate" in out
     assert list(tmp_path.iterdir()) == [app]
     assert app.read_text(encoding="utf-8") == source
+
+
+def test_deep_attribute_chain_does_not_stop_the_scan(tmp_path):
+    source = "import os\nos" + ".a" * 1200 + ".system()\nos.system(command)\n"
+    (tmp_path / "app.py").write_text(source, encoding="utf-8")
+    hits, scan = audit_mod.scan_project(tmp_path)
+    assert scan["parsed"] == 1
+    assert [(hit["call"], hit["line"]) for hit in hits] == [("os.system", 3)]
+
+
+def test_symlink_is_omitted_before_reading_or_invoking_tools(
+    project, tmp_path, monkeypatch, capsys
+):
+    outside = tmp_path / "outside.py"
+    outside.write_text("import importlib\nimportlib.import_module(name)\n", encoding="utf-8")
+    link = project / "linked.py"
+    try:
+        link.symlink_to(outside)
+    except OSError as error:
+        pytest.skip(f"symlinks unavailable: {error}")
+    read = audit_mod.read_source
+
+    def read_inside(path):
+        assert path == str(project / "app.py")
+        return read(path)
+
+    commands = []
+
+    def run(cmd, **kwargs):
+        commands.append(cmd)
+        return audit_mod.subprocess.CompletedProcess(cmd, 0, "{}", "")
+
+    (project / ".semgrep.yml").write_text("rules: []\n", encoding="utf-8")
+    monkeypatch.setattr(audit_mod, "read_source", read_inside)
+    monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name)
+    monkeypatch.setattr(audit_mod.subprocess, "run", run)
+    assert audit_mod.audit(["json"], project) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["scan"] == {
+        "parsed": 1,
+        "skipped": 1,
+        "omissions": [{"file": "linked.py", "reason": "symlink"}],
+    }
+    assert [cmd[0] for cmd in commands] == ["bandit", "semgrep"]
+    for cmd in commands:
+        assert str(project / "app.py") in cmd
+        assert not {str(link), str(outside), str(project)}.intersection(cmd)
+
+    assert audit_mod.audit(["output=faults"], project) == 1
+    output = capsys.readouterr()
+    assert not output.out
+    assert "Skipped linked.py (symlink)" in output.err
+    assert len(commands) == 2
