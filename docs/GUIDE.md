@@ -802,8 +802,8 @@ No model call, and nothing of yours is changed beyond what your own tests do.
 
 If a coding agent declines a security review, `qikly --audit PROJECT` can still
 list calls for you to inspect. It runs locally without a model and does not
-import the project. Add `json` to see the call sites and skipped files, including
-symlinked Python files. A match alone tells you neither who controls the input
+import the project. Add `json` to see the call sites as data. The report lists any files or
+folders it skipped, including links. A match alone tells you neither who controls the input
 nor whether the project checks it.
 
 The built-in scan recognizes direct calls such as `Path(p).write_text(t)`.

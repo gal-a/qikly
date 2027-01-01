@@ -10,22 +10,22 @@ import sys
 
 # Position, parameter name and replacement. Method positions exclude self.
 SWAPS = {
-    "importlib.import_module": (0, "name", '"qikly_pwn_mod"'),
+    "importlib.import_module": (0, "name", '"qikly_fault_mod"'),
     "importlib.util.spec_from_file_location": (1, "location", '"qikly_missing.py"'),
-    "pathlib.Path.write_text": (0, "data", '"qikly_pwned = True\\n"'),
-    "pathlib.Path.write_bytes": (0, "data", 'b"qikly_pwned = True\\n"'),
-    "zipfile.ZipFile.extract": (1, "path", '"qikly_pwn"'),
-    "zipfile.ZipFile.extractall": (0, "path", '"qikly_pwn"'),
-    "tarfile.TarFile.extract": (1, "path", '"qikly_pwn"'),
-    "tarfile.TarFile.extractall": (0, "path", '"qikly_pwn"'),
-    "shutil.unpack_archive": (0, "filename", '"qikly_pwn.zip"'),
-    "urllib.request.urlopen": (0, "url", '"https://qikly-pwn.invalid"'),
-    "urllib.request.urlretrieve": (0, "url", '"https://qikly-pwn.invalid"'),
-    "requests.get": (0, "url", '"https://qikly-pwn.invalid"'),
-    "requests.post": (0, "url", '"https://qikly-pwn.invalid"'),
-    "requests.request": (1, "url", '"https://qikly-pwn.invalid"'),
-    "httpx.get": (0, "url", '"https://qikly-pwn.invalid"'),
-    "httpx.post": (0, "url", '"https://qikly-pwn.invalid"'),
+    "pathlib.Path.write_text": (0, "data", '"qikly_fault_ran = True\\n"'),
+    "pathlib.Path.write_bytes": (0, "data", 'b"qikly_fault_ran = True\\n"'),
+    "zipfile.ZipFile.extract": (1, "path", '"qikly_fault"'),
+    "zipfile.ZipFile.extractall": (0, "path", '"qikly_fault"'),
+    "tarfile.TarFile.extract": (1, "path", '"qikly_fault"'),
+    "tarfile.TarFile.extractall": (0, "path", '"qikly_fault"'),
+    "shutil.unpack_archive": (0, "filename", '"qikly_fault.zip"'),
+    "urllib.request.urlopen": (0, "url", '"https://qikly-fault.invalid"'),
+    "urllib.request.urlretrieve": (0, "url", '"https://qikly-fault.invalid"'),
+    "requests.get": (0, "url", '"https://qikly-fault.invalid"'),
+    "requests.post": (0, "url", '"https://qikly-fault.invalid"'),
+    "requests.request": (1, "url", '"https://qikly-fault.invalid"'),
+    "httpx.get": (0, "url", '"https://qikly-fault.invalid"'),
+    "httpx.post": (0, "url", '"https://qikly-fault.invalid"'),
 }
 
 

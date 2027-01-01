@@ -1,6 +1,8 @@
 """The audit lists static candidates without running project code."""
 
 import json
+import os
+import subprocess
 
 import pytest
 
@@ -358,3 +360,29 @@ def test_symlink_is_omitted_before_reading_or_invoking_tools(
     assert not output.out
     assert "Skipped linked.py (symlink)" in output.err
     assert len(commands) == 2
+
+
+def _link_folder(link, target):
+    """A folder symlink, or a junction on Windows where symlinks need more rights."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return
+    except (OSError, NotImplementedError) as error:
+        if os.name != "nt":
+            pytest.skip(f"folder links unavailable: {error}")
+    made = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(target)], capture_output=True, text=True
+    )
+    if made.returncode:
+        pytest.skip(f"folder links unavailable: {made.stderr or made.stdout}")
+
+
+def test_linked_folder_is_skipped_and_its_files_are_not_read(project, tmp_path):
+    outside = tmp_path / "outside_dir"
+    outside.mkdir()
+    (outside / "evil.py").write_text("import os\nos.system(command)\n", encoding="utf-8")
+    _link_folder(project / "linked_dir", outside)
+    hits, scan = audit_mod.scan_project(project)
+    assert all("linked_dir" not in str(hit["file"]) for hit in hits)
+    assert {"file": "linked_dir", "reason": "linked folder"} in scan["omissions"]
+    assert scan["parsed"] == 1

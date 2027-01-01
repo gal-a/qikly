@@ -139,11 +139,37 @@ class _UsageError(ValueError):
 # --------------------------------------------------------------------------
 
 
+def _is_linked_dir(path):
+    """A symbolic link or, on Windows, a junction or other reparse point to a folder."""
+    if os.path.islink(path):
+        return True
+    isjunction = getattr(os.path, "isjunction", None)
+    if isjunction is not None:
+        return isjunction(path)
+    try:
+        attributes = os.lstat(path).st_file_attributes
+    except (AttributeError, OSError):
+        return False
+    return bool(attributes & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+
+
 def _python_files(folder, skipped=None):
     """Regular Python files under folder, excluding links, caches and builds."""
     root = Path(folder)
     for dirpath, dirnames, filenames in os.walk(root):
-        dirnames[:] = sorted(name for name in dirnames if name not in SKIP_DIRS)
+        kept = []
+        for name in sorted(dirnames):
+            if name in SKIP_DIRS:
+                continue
+            full = Path(dirpath) / name
+            if _is_linked_dir(full):
+                if skipped is not None:
+                    skipped.append(
+                        {"file": full.relative_to(root).as_posix(), "reason": "linked folder"}
+                    )
+                continue
+            kept.append(name)
+        dirnames[:] = kept
         for name in sorted(filenames):
             if not name.endswith(".py"):
                 continue
