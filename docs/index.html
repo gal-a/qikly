@@ -1662,16 +1662,17 @@ def test_label():
        private_docs/research/check_upstream_reports.py (in the private repo)
        and update this list the day one changes. Checked 2026-11-20. -->
   <section class="band" id="found">
-    <p class="eyebrow">Found in real code <span class="found-count">23 so far</span></p>
+    <p class="eyebrow">Found in real code <span class="found-count">26 so far</span></p>
     <h2>What it found in other people's libraries</h2>
     <!-- Ordered by reach, 2026-12-22: libraries with the most GitHub stars first
          (then PyPI downloads), and inside each size tier the rows with a
          confirmed maintainer result ahead of open reports. Bugs and test gaps
-         are mixed on purpose. Up to five rows a page, balanced (23 rows are 5, 5, 5, 4, 4). Added 2026-12-31:
+         are mixed on purpose. Up to five rows a page, balanced (26 rows are 5, 5, 4, 4, 4, 4). Added 2026-12-31:
          node-semver, utoml and semantic_version. Two EdgarTools fixes were added and
-         removed the same day: the contributor's own account says they surfaced during
-         API checks in a trial that also used qikly, and qikly's saved output pointed at
-         different gaps, so they are not qikly finds.
+         removed on 2026-12-31 and re-added on 2026-01-01 as one row, worded as the issues
+         word it (found in a trial that combined API checks with a qikly run): the
+         maintainer fixed both in 6.9.0 and an independent offline run reproduced both on
+         6.8.0. Resk-LLM and rkn-block-checker are test-gap pull requests with no reply yet.
          OnlyRead came after the study, so the note under the list says which
          four came from it. -->
     <ul class="found-list">
@@ -1683,6 +1684,13 @@ def test_label():
         <span class="state fixed">fix merged</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Docs bug</b> README namespace examples that no longer hold.</span>
         <span class="out">The maintainer merged the docs fix.</span></li>
+      <li><a href="https://github.com/dgunning/edgartools/issues/2310" data-goatcounter-click="found-edgartools">EdgarTools</a>
+        <span class="state fixed">fixed in 6.9.0</span>
+        <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Two: Form4.from_xml() raised a TypeError on XML that parse_xml() reads fine, and fetch_more() after a slice repeated a document.</span>
+        <span class="out">Found in a trial that combined API checks with a qikly run. The maintainer fixed both in 6.9.0.</span></li>
+      <li><a href="https://github.com/MayersScott/rkn-block-checker/pull/12" data-goatcounter-click="found-rkn-block-checker">rkn-block-checker</a>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> The README's command-line defaults (port, workers, -v levels, --white) had no test.</span>
+        <span class="out">A pull request with six tests.</span></li>
       <li><a href="https://github.com/ICRAR/ijson/issues/210" data-goatcounter-click="found-ijson">ijson</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> With the C backend, an unterminated string after a complete value is accepted with no error.</span>
         <span class="out">Reported in issue #210.</span></li>
@@ -1760,6 +1768,9 @@ def test_label():
         <span class="state fixed">fixed</span>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> Strings containing <code>#</code>, a comma or <code>=</code> were parsed wrongly.</span>
         <span class="out">The maintainer answered &#8220;Good catches&#8221; and fixed it the same day.</span></li>
+      <li><a href="https://github.com/Resk-Security/Resk-LLM/pull/1" data-goatcounter-click="found-resk-llm">Resk-LLM</a>
+        <span class="what"><b class="kind"><svg class="ki gap" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3v18"/><path d="M21.5 3v18"/><path d="M7 12h10"/><path d="m11 8-4 4 4 4"/><path d="m13 8 4 4-4 4"/></svg>Test gap</b> The default of running every scanner, which keeps PII redaction on, had no test.</span>
+        <span class="out">A pull request with two tests.</span></li>
       <li><a href="https://github.com/sn/ydnatl/issues/12" data-goatcounter-click="found-ydnatl">ydnatl</a>
         <span class="what"><b class="kind"><svg class="ki bug" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 2 1.88 1.88"/><path d="M14.12 3.88 16 2"/><path d="M9 7.13v-1a3.003 3.003 0 1 1 6 0v1"/><path d="M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6"/><path d="M12 20v-9"/><path d="M6.53 9C4.6 8.8 3 7.1 3 5"/><path d="M6 13H2"/><path d="M3 21c0-2.1 1.7-3.9 3.8-4"/><path d="M20.97 5c0 2.1-1.6 3.8-3.5 4"/><path d="M22 13h-4"/><path d="M17.2 17c2.1.1 3.8 1.9 3.8 4"/></svg>Bug</b> pop() removes the first child, while its guide says the last.</span>
         <span class="out">Reported in issue #12.</span></li>
@@ -2566,7 +2577,7 @@ from your criteria:
         pages = Math.ceil(rows.length / per),
         ctrls = document.querySelector(".found-ctrls");
     // Balanced pages: at most 5 rows, and no page more than one row shorter than
-    // another, so 23 rows are 5, 5, 5, 4, 4 and the last page is not nearly empty.
+    // another, so 26 rows are 5, 5, 4, 4, 4, 4 and the last page is not nearly empty.
     var pageOf = [], size = Math.floor(rows.length / pages), extra = rows.length % pages, at = 0;
     for (var pp = 0; pp < pages; pp++) {
       for (var qq = 0, n = size + (pp < extra ? 1 : 0); qq < n; qq++) { pageOf[at++] = pp; }
