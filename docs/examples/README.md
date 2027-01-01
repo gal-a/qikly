@@ -16,6 +16,8 @@ For headless CI or local scripts, see [Deliver a pytest draft from a headless co
 
 To compare a regression test on two checkouts, see [Check backend parity when both checkouts fail](compare-backends.md).
 
+To check whether tests catch two IDs becoming one, see [Check that values survive an import](value-preservation.md).
+
 ## Try one
 
 Copy the example folder somewhere outside this repository, leaving out
