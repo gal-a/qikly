@@ -1181,7 +1181,12 @@ def _parse_args():
         "the project folder (default: the current folder); any other words are "
         "the same key=value words or config file that --bad-inputs takes, with "
         "relative paths read from the project folder, and without them only "
-        "pytest runs. Reports candidates, never bugs, and the "
+        "pytest runs. Two more keys are for the pytest run: pytest_timeout=SECONDS "
+        "limits the whole run (default 900; timeout= is the limit for one edited "
+        'input) and pytest_args="..." adds arguments, such as '
+        'pytest_args="tests/unit -k parse". The words are checked, and the seeds '
+        "run through your code and the reference, before pytest starts. "
+        "Reports candidates, never bugs, and the "
         "exit code says whether the run worked (0), a run failed (1) or the "
         "words were wrong (2), never what it found. Free, no model call, and "
         "nothing of yours is modified beyond what your own tests do.",
@@ -2259,45 +2264,105 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
     """
     `--find-candidates`: see finder.py. Your own pytest run, then --bad-inputs
     on whatever check you describe, in one report. Exit 0 whenever the run
-    worked, whatever it found.
+    worked, whatever it found; 1 when pytest or a check could not run; 2 when
+    the words were wrong.
+
+    Everything the --bad-inputs part needs (seeds, catalog, target and
+    reference loading) is checked before pytest starts, so a mistyped name
+    costs seconds rather than a whole test run.
     """
     from qikly import bad_inputs as bi
     from qikly import finder
 
+    def error(text):
+        # stdout first, so the message never lands above the report header.
+        sys.stdout.flush()
+        print(text, file=sys.stderr, flush=True)
+
     base = os.path.abspath(INVOKED_FROM)
     words = list(args.find_candidates)
-    root = base
-    if words and "=" not in words[0] and os.path.isdir(os.path.join(base, words[0])):
-        root = os.path.abspath(os.path.join(base, words.pop(0)))
-    runs = []
-    if words:
-        try:
-            runs = bi.parse_spec(words, root)
-        except bi.BadInputsError as exc:
-            print(str(exc), file=sys.stderr)
+    project = base
+    if words and "=" not in words[0]:
+        first = os.path.normpath(os.path.join(base, words[0]))
+        if os.path.isdir(first):
+            project = first
+            words.pop(0)
+        elif not (os.path.isfile(first) or first.lower().endswith((".yaml", ".yml", ".json"))):
+            error(
+                "folder not found: %s. The first word is the project folder, a config file or a "
+                "key=value word.\n%s" % (first, finder.usage())
+            )
             return 2
+    try:
+        runs, options = finder.parse_words(words, project)
+    except bi.BadInputsError as exc:
+        error(str(exc))
+        return 2
 
     stamp(project_root_matters=False)
-    print("qikly --find-candidates: %s" % root)
+    print("qikly --find-candidates: %s" % project)
+    root = finder.find_project_root(project)
+    if root != project:
+        print(
+            "pytest runs from the project root %s, on this folder only; relative paths in the "
+            "words are read from %s" % (root, project)
+        )
+
+    # Check everything the --bad-inputs part needs before pytest starts.
+    prepared = []
+    for number, run in enumerate(runs, 1):
+        label = ""
+        if len(runs) > 1:
+            label = "run %d%s: " % (number, f" ({run['name']})" if run["name"] else "")
+        sys_path = list(dict.fromkeys([run["base"], project, base]))
+        try:
+            items = bi.starter_catalog()
+            if run["catalog"]:
+                items = items + bi.load_catalog(run["catalog"])
+            bi.check_catalog(items)
+            files = bi.seed_files(run["seeds"])
+            seeds = bi.read_seeds(run["seeds"])
+            checked = bi.check_seeds(
+                run["target"],
+                seeds,
+                reject=run["reject"],
+                after=run["after"],
+                reference=run["reference"],
+                timeout=run["timeout"],
+                sys_path=sys_path,
+            )
+        except bi.BadInputsError as exc:
+            error(
+                label + str(exc) + "\nNothing was run: pytest starts only once the words check out."
+            )
+            return 1
+        flagged = set()
+        for side in ("target", "reference"):
+            for i, status in enumerate(checked[side] or []):
+                if status == "accepted":
+                    continue
+                flagged.add(i)
+                print(
+                    "%sWarning: the %s did not accept the seed %s before any edit (%s). "
+                    "Candidates from this seed may be artifacts of the seed, not of the edit."
+                    % (label, side, os.path.normpath(files[i]), status.replace("_", " "))
+                )
+        prepared.append((run, items, seeds, sys_path, flagged))
     print()
+
     status = 0
-    info = finder.run_pytest(root)
+    info = finder.run_pytest(project, timeout=options["timeout"], args=options["args"])
     for line in finder.format_pytest(info, root):
         print(line)
     if not info["ran"]:
         status = 1
 
-    for number, run in enumerate(runs, 1):
+    for number, (run, items, seeds, sys_path, flagged) in enumerate(prepared, 1):
         print()
         if len(runs) > 1:
             label = f": {run['name']}" if run["name"] else ""
             print(f"=== run {number} of {len(runs)}{label} ===")
-        sys_path = list(dict.fromkeys([run["base"], root, base]))
         try:
-            items = bi.starter_catalog()
-            if run["catalog"]:
-                items = items + bi.load_catalog(run["catalog"])
-            seeds = bi.read_seeds(run["seeds"])
             result = bi.run_bad_inputs(
                 run["target"],
                 seeds,
@@ -2309,21 +2374,20 @@ def _do_find_candidates(args: argparse.Namespace) -> int:
                 sys_path=sys_path,
             )
         except bi.BadInputsError as exc:
-            print(str(exc), file=sys.stderr)
+            error(str(exc))
             status = 1
             continue
+        spec = {"after": run["after"], "reject": run["reject"], "sys_path": sys_path}
         groups = finder.group_candidates(result)
-        paths = (
-            finder.write_examples(
-                result,
-                groups,
-                result["out_dir"],
-                {"after": run["after"], "reject": run["reject"], "sys_path": sys_path},
-            )
-            if groups
+        paths = finder.write_examples(result, groups, result["out_dir"], spec) if groups else []
+        errors = finder.error_groups(result)
+        shown = errors[: finder.MAX_ERROR_GROUPS]
+        error_paths = (
+            finder.write_examples(result, shown, result["out_dir"], spec, prefix="error")
+            if shown
             else []
         )
-        for line in finder.format_bad_inputs(result, groups, paths):
+        for line in finder.format_bad_inputs(result, groups, paths, errors, error_paths, flagged):
             print(line)
     print()
     print(finder.NOTE)
