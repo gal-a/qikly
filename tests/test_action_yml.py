@@ -242,6 +242,7 @@ def test_every_documented_repo_url_points_at_the_real_one():
             "erikmunkby/yamlium",
             "dgunning/edgartools",
             "rbarrois/python-semanticversion",
+            "apache/airflow",
             "MayersScott/rkn-block-checker",
             "Resk-Security/Resk-LLM",
         }
