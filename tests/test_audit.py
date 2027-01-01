@@ -89,6 +89,79 @@ def test_from_imported_and_renamed_calls_resolve_to_their_catalog_sink(tmp_path)
     assert by_sink["process"]["target"] == "run"
 
 
+def test_source_gen_sink_covers_assembled_source_and_loading(tmp_path):
+    root = tmp_path / "gen"
+    root.mkdir()
+    (root / "app.py").write_text(
+        "import importlib\n"
+        "from pathlib import Path\n"
+        "\n"
+        "\n"
+        "def emit(name, body):\n"
+        "    Path(name + '.py').write_text(f'value = {body}\\n', encoding='utf-8')\n"
+        "\n"
+        "\n"
+        "def load(name):\n"
+        "    return importlib.import_module(name)\n",
+        encoding="utf-8",
+    )
+    hits, _ = audit_mod.scan_project(root)
+    assert [(h["line"], h["sink"], h["call"]) for h in hits] == [
+        (6, "source-gen", "pathlib.Path.write_text"),
+        (10, "source-gen", "importlib.import_module"),
+    ]
+    emit, load = hits
+    assert emit["target"] == "emit"
+    assert emit["nonliteral"] is True
+    # An f-string argument is neither a name nor a constant.
+    assert emit["argnames"] == []
+    assert emit["simple"] is False
+    assert load["target"] == "load"
+    assert load["nonliteral"] is True
+    assert load["argnames"] == ["name"]
+
+
+def test_source_gen_names_resolve_through_imports(tmp_path):
+    (tmp_path / "app.py").write_text(
+        "from importlib import import_module\n"
+        "import importlib.util\n"
+        "import pathlib\n"
+        "def run(name):\n"
+        "    return import_module(name)\n"
+        "def locate(path):\n"
+        "    return importlib.util.spec_from_file_location('mod', path)\n"
+        "def write(path):\n"
+        "    return pathlib.Path(path).write_bytes(b'example')\n",
+        encoding="utf-8",
+    )
+    hits, _ = audit_mod.scan_project(tmp_path)
+    assert [(h["line"], h["call"]) for h in hits] == [
+        (5, "importlib.import_module"),
+        (7, "importlib.util.spec_from_file_location"),
+        (9, "pathlib.Path.write_bytes"),
+    ]
+
+
+def test_source_gen_isolated_checks_use_fixed_examples(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import importlib\n"
+        "import pathlib\n"
+        "def load(name):\n"
+        "    return importlib.import_module(name)\n"
+        "def emit(path, body):\n"
+        "    return pathlib.Path(path).write_text(body, encoding='utf-8')\n",
+        encoding="utf-8",
+    )
+    assert audit_mod.audit(["probes=auto", "json"], tmp_path) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert [item["call"] for item in report["probes"]] == [
+        "importlib.import_module",
+        "pathlib.Path.write_text",
+    ]
+    assert [item["verdict"] for item in report["probes"]] == ["isolated check passed"] * 2
+    assert all(hit["verdict"] == "static candidate" for hit in report["hits"])
+
+
 def test_unknown_word_or_key_is_a_usage_error(project, capsys):
     assert audit_mod.audit([str(project), "sink=nope"], str(project)) == 2
     assert "Unknown sink" in capsys.readouterr().err

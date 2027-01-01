@@ -42,6 +42,17 @@ SINKS = (
     ("eval", "code evaluation", ("eval", "exec")),
     ("compile", "source compilation", ("compile",)),
     (
+        "source-gen",
+        "generated source assembly",
+        (
+            "importlib.import_module",
+            "importlib.util.spec_from_file_location",
+            "importlib.machinery.SourceFileLoader",
+            "pathlib.Path.write_text",
+            "pathlib.Path.write_bytes",
+        ),
+    ),
+    (
         "deserialize",
         "deserialization",
         (
@@ -147,7 +158,13 @@ def _dotted_name(node):
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
-        base = _dotted_name(node.value)
+        base = node.value
+        if isinstance(base, ast.Call):
+            # A method on a call result keeps the callee's name chain, so
+            # Path(name).write_text(...) reads as Path.write_text.
+            base = _dotted_name(base.func)
+        else:
+            base = _dotted_name(base)
         return f"{base}.{node.attr}" if base else None
     return None
 
@@ -318,6 +335,38 @@ _EXAMPLES = {
         'assert Path("out/example.txt").read_bytes() == b"example"'
     ),
     "re.compile": 'import re\nassert re.compile("a+").fullmatch("aaa")',
+    "importlib.import_module": (
+        "import importlib, sys, tempfile\nfrom pathlib import Path\n"
+        "with tempfile.TemporaryDirectory() as temp:\n"
+        '    (Path(temp) / "qikly_probe_mod.py").write_text("value = 2\\n", encoding="utf-8")\n'
+        "    sys.path.insert(0, temp)\n"
+        '    module = importlib.import_module("qikly_probe_mod")\n'
+        "    assert module.value == 2"
+    ),
+    "importlib.util.spec_from_file_location": (
+        "import importlib.util, tempfile\nfrom pathlib import Path\n"
+        "with tempfile.TemporaryDirectory() as temp:\n"
+        '    path = Path(temp) / "qikly_probe_mod.py"\n'
+        '    path.write_text("value = 2\\n", encoding="utf-8")\n'
+        '    spec = importlib.util.spec_from_file_location("qikly_probe_mod", path)\n'
+        "    module = importlib.util.module_from_spec(spec)\n"
+        "    spec.loader.exec_module(module)\n"
+        "    assert module.value == 2"
+    ),
+    "pathlib.Path.write_text": (
+        "import tempfile\nfrom pathlib import Path\n"
+        "with tempfile.TemporaryDirectory() as temp:\n"
+        '    path = Path(temp) / "example.txt"\n'
+        '    path.write_text("example", encoding="utf-8")\n'
+        '    assert path.read_text(encoding="utf-8") == "example"'
+    ),
+    "pathlib.Path.write_bytes": (
+        "import tempfile\nfrom pathlib import Path\n"
+        "with tempfile.TemporaryDirectory() as temp:\n"
+        '    path = Path(temp) / "example.bin"\n'
+        '    path.write_bytes(b"example")\n'
+        '    assert path.read_bytes() == b"example"'
+    ),
     **{
         f"{name}.decompress": (
             f'import {name}\nassert {name}.decompress({name}.compress(b"example")) == b"example"'
