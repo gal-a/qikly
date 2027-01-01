@@ -73,7 +73,7 @@
         fill="#98a5a3">should happen, and test against that.</text>
 
   <!-- ================= right: two files, kept apart ================= -->
-  <g transform="translate(880, 96) rotate(-2.2)">
+  <g transform="translate(940, 468) rotate(1.8)">
     <rect x="-190" y="52" width="150" height="12" rx="6" fill="url(#trailP)"/>
     <rect x="-150" y="104" width="110" height="12" rx="6" fill="url(#trailP)" opacity="0.7"/>
     <rect x="-120" y="156" width="80" height="12" rx="6" fill="url(#trailP)" opacity="0.4"/>
@@ -82,7 +82,7 @@
     <text x="58" y="46" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="26"
           font-weight="700" fill="#e9d8ff">calc.py</text>
     <text x="596" y="46" text-anchor="end" font-family="Consolas, 'DejaVu Sans Mono', monospace"
-          font-size="20" fill="#a78bda">CODING AGENT</text>
+          font-size="20" fill="#a78bda">CODE-WRITING AGENT</text>
     <line x1="24" y1="66" x2="596" y2="66" stroke="#3b2b57" stroke-width="1.5"/>
     <text x="34" y="112" xml:space="preserve" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="23" fill="#b9a7d6">def transform(rows):</text>
     <text x="34" y="150" xml:space="preserve" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="23" fill="#b9a7d6">    rate = _parse(row)</text>
@@ -97,7 +97,7 @@
           font-size="23" letter-spacing="1.5" fill="#98a5a3">kept apart</text>
   </g>
 
-  <g transform="translate(940, 468) rotate(1.8)">
+  <g transform="translate(880, 96) rotate(-2.2)">
     <rect x="-190" y="52" width="150" height="12" rx="6" fill="url(#trailT)"/>
     <rect x="-150" y="104" width="110" height="12" rx="6" fill="url(#trailT)" opacity="0.7"/>
     <rect x="-120" y="156" width="80" height="12" rx="6" fill="url(#trailT)" opacity="0.4"/>
@@ -106,7 +106,7 @@
     <text x="58" y="46" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="26"
           font-weight="700" fill="#c7f0ef">test_calc.py</text>
     <text x="596" y="46" text-anchor="end" font-family="Consolas, 'DejaVu Sans Mono', monospace"
-          font-size="20" fill="#6fb9bd">TEST AGENT</text>
+          font-size="20" fill="#6fb9bd">TEST-WRITING AGENT</text>
     <line x1="24" y1="66" x2="596" y2="66" stroke="#1e4144" stroke-width="1.5"/>
     <text x="34" y="112" xml:space="preserve" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="23" fill="#9dc7c8">def test_tax_rate(rows):</text>
     <text x="34" y="150" xml:space="preserve" font-family="Consolas, 'DejaVu Sans Mono', monospace" font-size="23" fill="#9dc7c8">    for row in accepted:</text>
