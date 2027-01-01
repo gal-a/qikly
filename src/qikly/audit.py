@@ -43,7 +43,7 @@ SINKS = (
     ("compile", "source compilation", ("compile",)),
     (
         "source-gen",
-        "generated source assembly",
+        "module loads and selected file writes",
         (
             "importlib.import_module",
             "importlib.util.spec_from_file_location",
@@ -271,7 +271,11 @@ def scan_project(folder):
             if not dotted:
                 continue
             resolved = _resolve_call(node, dotted, parents, aliases)
-            sink = _SINK_BY_NAME.get(resolved or dotted)
+            # A name bound to something local (a parameter, a reassignment, a
+            # conflicting import) is not the catalog call, however it is spelt.
+            if resolved is None:
+                continue
+            sink = _SINK_BY_NAME.get(resolved)
             if sink is None:
                 continue
             args = list(node.args) + [keyword.value for keyword in node.keywords]

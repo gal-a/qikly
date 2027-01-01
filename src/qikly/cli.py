@@ -937,6 +937,11 @@ def _parse_args():
                 for arg in sys.argv[1:]
             ):
                 parser.error("--audit cannot be combined with --version")
+            if any(
+                arg.startswith("--sec") and "--security-faults".startswith(arg.partition("=")[0])
+                for arg in sys.argv[1:]
+            ):
+                parser.error("--security-faults cannot be combined with --version")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1208,10 +1213,13 @@ def _parse_args():
         metavar="[PROJECT]",
         help="Derive plantable faults from a Python project's own calls "
         "(default: current folder) and print them as --extra-faults JSONL: each "
-        "call whose first argument is a runtime name, with that argument swapped "
-        "for a hostile value of the kind the sink meets outside the project. "
-        "Plant them with --score PATH --extra-faults FILE to see which swapped "
-        "calls no test notices. No model calls, nothing is modified. "
+        "call that loads a module, writes text or bytes, extracts an archive or "
+        "fetches a URL at runtime, with that argument swapped for a hostile "
+        "value of the kind the sink meets outside the project. Plant them with "
+        "--score PATH --extra-faults FILE. A missed fault means the selected "
+        "tests still passed with that change; it does not establish reachability "
+        "or input validation. The planted code runs with your permissions inside "
+        "the score's temporary workspace. No model calls, nothing is modified. "
         "Exit 0 when faults were printed, 1 if nothing parseable or swappable "
         "was found, 2 for usage errors.",
     )

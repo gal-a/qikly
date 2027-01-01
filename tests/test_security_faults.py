@@ -46,7 +46,7 @@ def test_generate_swaps_the_first_argument_of_runtime_calls(project, capsys):
     assert [fault["replacement"] for fault in faults] == [
         'importlib.import_module("qikly_pwn_mod")',
         'urllib.request.urlopen("file:///etc/hostname")',
-        'zipfile.ZipFile(archive).extractall("../../qikly_pwn")',
+        'zipfile.ZipFile(archive).extractall("../qikly_pwn")',
     ]
     source = (project / "app.py").read_text(encoding="utf-8")
     for fault in faults:
@@ -81,7 +81,7 @@ def test_generated_faults_are_plantable_extra_faults(project, tmp_path, capsys):
     mutants = [mutant for _, _, _, _, mutant, _ in candidates]
     assert any('importlib.import_module("qikly_pwn_mod")' in m for m in mutants)
     assert any('urlopen("file:///etc/hostname")' in m for m in mutants)
-    assert any('extractall("../../qikly_pwn")' in m for m in mutants)
+    assert any('extractall("../qikly_pwn")' in m for m in mutants)
 
 
 def test_usage_errors_and_missing_folder(project, tmp_path, capsys):
@@ -90,6 +90,38 @@ def test_usage_errors_and_missing_folder(project, tmp_path, capsys):
     assert faults_mod.entry(["a", "b"], project) == 2
     assert "Unexpected word" in capsys.readouterr().err
     assert faults_mod.entry([str(tmp_path / "absent")], str(tmp_path)) == 1
+
+
+def test_subfolder_scan_keeps_paths_relative_to_the_invocation_folder(tmp_path, capsys):
+    root = tmp_path / "repo"
+    inner = root / "pkg" / "sub"
+    inner.mkdir(parents=True)
+    (inner / "app.py").write_text(
+        "import importlib\n"
+        "def load(name):\n"
+        "    return importlib.import_module(name)\n",
+        encoding="utf-8",
+    )
+    assert faults_mod.entry(["pkg/sub"], str(root)) == 0
+    fault = json.loads(capsys.readouterr().out.splitlines()[0])
+    assert fault["file"] == "pkg/sub/app.py"
+
+
+def test_requests_request_swaps_the_url_not_the_method(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import requests\n"
+        "def call(method, url):\n"
+        '    return requests.request(method, url)\n'
+        "def call_kw(url):\n"
+        '    return requests.request("GET", url=url)\n',
+        encoding="utf-8",
+    )
+    assert faults_mod.entry([str(tmp_path)], tmp_path) == 0
+    faults = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    assert [fault["replacement"] for fault in faults] == [
+        'requests.request(method, "file:///etc/hostname")',
+        'requests.request("GET", url="file:///etc/hostname")',
+    ]
 
 
 def test_cli_prints_faults_and_refuses_combinations(project, monkeypatch, capsys):
