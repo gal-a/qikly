@@ -932,6 +932,11 @@ def _parse_args():
                 for arg in sys.argv[1:]
             ):
                 parser.error("--check-draft cannot be combined with --version")
+            if any(
+                arg.startswith("--au") and "--audit".startswith(arg.partition("=")[0])
+                for arg in sys.argv[1:]
+            ):
+                parser.error("--audit cannot be combined with --version")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1183,6 +1188,7 @@ def _parse_args():
     )
     parser.add_argument(
         "--audit",
+        action="append",
         nargs="*",
         default=None,
         metavar="[PROJECT] [KEY=VALUE]",
@@ -4135,7 +4141,10 @@ def main() -> int | None:
     if args.audit is not None:
         from qikly.audit import audit
 
-        return audit(args.audit, INVOKED_FROM)
+        if len(args.audit) != 1:
+            print("Give --audit once.", file=sys.stderr)
+            return 2
+        return audit(args.audit[0], INVOKED_FROM)
     if args.check_draft is not None:
         from qikly.check_draft import check
 

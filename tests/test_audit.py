@@ -174,3 +174,29 @@ def test_audit_cannot_be_combined_with_a_paid_command(monkeypatch, tmp_path, cap
     monkeypatch.setattr(cli.sys, "argv", ["qikly", "--audit", str(tmp_path), "--tasks", "X"])
     assert cli.main() == 2
     assert "--audit" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--audit", "probes=none", "--audit", "json"],
+        ["--audit", "--audit", "probes=auto"],
+        ["--audit", "probes=none", "probes=auto"],
+        ["--audit", "--version"],
+        ["--version", "--audit"],
+        ["--version", "--au=."],
+    ],
+)
+def test_reject_ambiguous_audit_before_scanning(args, project, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(project))
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", *args])
+    monkeypatch.setattr(audit_mod, "scan_project", lambda *_: pytest.fail("scanned"))
+    monkeypatch.setattr(audit_mod, "_third_party", lambda *_: pytest.fail("started tool"))
+    monkeypatch.setattr(audit_mod, "_run_probe", lambda *_: pytest.fail("started probe"))
+    if "--version" in args:
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 2
+    else:
+        assert cli.main() == 2
+    assert capsys.readouterr().err

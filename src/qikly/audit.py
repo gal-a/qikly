@@ -868,7 +868,7 @@ def _parse_words(words, folder):
     base = Path(folder or os.getcwd())
     project = None
     sink = None
-    probes = "auto"
+    probes = None
     as_json = False
     for word in words or []:
         if word == "json":
@@ -881,6 +881,8 @@ def _parse_words(words, folder):
                     raise _UsageError(f"Unknown sink {value!r}. Use one of: {', '.join(SINK_IDS)}.")
                 sink = value
             elif key == "probes":
+                if probes is not None:
+                    raise _UsageError("Give probes= once.")
                 if value not in ("auto", "none"):
                     raise _UsageError(f"probes must be auto or none, not {value!r}.")
                 probes = value
@@ -902,7 +904,7 @@ def _parse_words(words, folder):
     else:
         candidate = Path(project)
         path = candidate if candidate.is_absolute() else base / candidate
-    return path.resolve(), sink, probes, as_json
+    return path.resolve(), sink, probes or "auto", as_json
 
 
 def _format_report(report):
