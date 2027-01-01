@@ -372,8 +372,8 @@ SKILL_BODY_HASHES = {
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
     # 0.4.10 adds the security review and private disclosure guide.
     # Unreleased, so the cache and bundle trust guidance, the --find-candidates route, the replay moving
-    # into --check-tests and --audit taking --json all update it in place.
-    "0.4.10": "a8197744c10e3a8e294ddb6d556109631eb4748d9c91796959c72e5cad6ef9f3",
+    # into --check-tests, --audit taking --json and the optional call-graph check update it in place.
+    "0.4.10": "8a1fd74623137d2afeb98eaa38f009ef60400e2421570f41d0d86ccfac3af997",
 }
 
 

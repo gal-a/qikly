@@ -34,6 +34,24 @@ consumes the input (the sink). A match alone says nothing about reachability.
   revision from trusted settings. For Git, include the effective remote and
   any local configuration that can run commands.
 
+Before choosing test targets for a concrete finding, it helps to know who
+else shares the behavior. Start with a source search for the symbol.
+
+Optionally, a call-graph tool such as Graphify can list other callers and
+inheritors, which helps when a finding sits in a shared operation or base
+class. Treat any such tool as a way to navigate, not as evidence:
+
+- Build the graph fresh from the revision under review. A `graph.json` that
+  already sits in the checkout is committed state, so treat it as untrusted and
+  possibly stale, as in section 1.
+- Use the tool's own commands for callers and paths, and check their names
+  against its documentation for the version you installed.
+- Check each inheritor and consumer in the current source, including
+  registrations a graph may miss.
+- Take the confirmed callers to `references/GENERATE.md`. Start with the
+  smallest real workflow and check what the next component or user receives.
+  Derive requirements and expected results independently of the graph.
+
 ## 2. Probe with a control
 
 Choose a small, harmless fixture and a nearby valid control. State what
