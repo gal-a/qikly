@@ -559,5 +559,5 @@ carrying.
 
 Tests keep the bundled task reference and troubleshooting guide in sync with
 the docs. The version check covers the instructions in `SKILL.md`,
-`INVOCATION.md`, `GENERATE.md`, `STANDALONE.md` and `SCORE.md`, so an edit
-to one of those guides requires a new skill version.
+`INVOCATION.md`, `GENERATE.md`, `STANDALONE.md`, `SCORE.md` and `SECURITY.md`.
+An edit to one of those guides requires a new skill version.

@@ -79,6 +79,7 @@ def test_the_plugin_ships_only_the_skill_text():
         "qikly/references/GENERATE.md",
         "qikly/references/INVOCATION.md",
         "qikly/references/SCORE.md",
+        "qikly/references/SECURITY.md",
         "qikly/references/STANDALONE.md",
         "qikly/references/TASK_FILE_REFERENCE.md",
         "qikly/references/TROUBLESHOOTING.md",
@@ -369,6 +370,8 @@ SKILL_BODY_HASHES = {
     "0.4.8": "0c79958d20d86ddf40da9fa43fc1a34f75d7248e55a54c94e8df138dc3ba57a6",
     # 0.4.9 adds the --find-candidates row to the command table.
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
+    # 0.4.10 adds the security review and disclosure guide.
+    "0.4.10": "0f980c552df5225b36e2d4a0eef1fce26bb8b83e0dd4aa49c9ec043023e8468d",
 }
 
 
@@ -386,7 +389,7 @@ def test_the_skill_version_moves_when_the_instructions_move():
     version = str((front.get("metadata") or {}).get("version"))
     instructions = text.split("---", 2)[2]
     # Older versions held these instructions in SKILL.md itself.
-    for name in ("STANDALONE.md", "SCORE.md", "GENERATE.md", "INVOCATION.md"):
+    for name in ("STANDALONE.md", "SCORE.md", "GENERATE.md", "INVOCATION.md", "SECURITY.md"):
         reference = Path(SKILL_DIR) / "references" / name
         if reference.is_file():
             instructions += f"\n--- {name} ---\n{_read(reference)}"
@@ -1055,7 +1058,7 @@ def test_installed_routing_guides(tmp_path, host):
         relative = path.relative_to(SKILL_DIR)
         assert (root / relative).read_bytes() == (repo / relative).read_bytes() == path.read_bytes()
     entry = _read(root / "SKILL.md")
-    for route in ("GENERATE", "INVOCATION", "SCORE", "STANDALONE"):
+    for route in ("GENERATE", "INVOCATION", "SCORE", "SECURITY", "STANDALONE"):
         assert f"references/{route}.md" in entry
     refs = root / "references"
     invocation = _read(refs / "INVOCATION.md")
