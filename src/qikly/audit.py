@@ -447,15 +447,18 @@ def _third_party(folder):
 # --------------------------------------------------------------------------
 
 
-def _parse_words(words, folder):
+def _parse_words(words, folder, as_json=False):
     base = Path(folder or os.getcwd())
     project = None
     sink = None
-    output = None
+    output = "json" if as_json else None
     for word in words or []:
-        if word in ("json", "output=faults"):
+        if word == "output=faults":
             if output is not None:
-                raise _UsageError("Choose one output for --audit (json or output=faults).")
+                raise _UsageError(
+                    "Choose one output for --audit: --json or output=faults, not both. "
+                    "output=faults already prints one JSON object per line."
+                )
             output = word
         elif word.startswith("sink="):
             if sink is not None:
@@ -465,7 +468,14 @@ def _parse_words(words, folder):
                 raise _UsageError(f"Unknown sink {sink!r}. Use one of: {', '.join(SINK_IDS)}.")
         elif "=" in word:
             raise _UsageError(
-                f"Unknown key or value {word!r}. --audit takes sink=ID and json or output=faults."
+                f"Unknown key or value {word!r}. --audit takes sink=ID and output=faults, "
+                "and the --json flag."
+            )
+        elif word == "json" and not (project is None and (base / word).is_dir()):
+            # A folder named json is still a project folder; any other json means --json.
+            raise _UsageError(
+                "The word json is not an --audit option. For the JSON report, use the "
+                "--json flag: qikly --audit [PROJECT] --json."
             )
         elif not word or project is not None:
             raise _UsageError(f"Unexpected word {word!r}. --audit takes one project folder.")
@@ -519,10 +529,10 @@ def _format_report(report):
 # --------------------------------------------------------------------------
 
 
-def audit(words, folder):
+def audit(words, folder, as_json=False):
     """Exit 2 on usage errors and 1 if no files parsed or the requested export is empty."""
     try:
-        project, sink_filter, output = _parse_words(words, folder)
+        project, sink_filter, output = _parse_words(words, folder, as_json)
     except _UsageError as error:
         print(str(error), file=sys.stderr)
         return 2

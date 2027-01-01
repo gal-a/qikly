@@ -171,13 +171,17 @@ same relative path in each. Choose a passing control, a trigger and the
 symptom you expect on the base. Use exact pytest node IDs.
 
 ```sh
-qikly --compare-checkouts base=./before patch=./after module=shop import_root=src \
+qikly --check-tests base=./before patch=./after module=shop import_root=src \
   'control=tests/test_shop.py::test_checkout[paid]' \
   'trigger=tests/test_shop.py::test_checkout[free]'
 ```
 
 To repeat the comparison, save the same keys in `compare.yaml` and run
-`qikly --compare-checkouts compare.yaml`.
+`qikly --check-tests compare.yaml`. The first word decides what
+`--check-tests` does: a name ending in `.yaml`, `.yml` or `.json` is a replay
+config; otherwise an existing file is a test file to check, even if its name
+contains `=`; otherwise a word such as `base=./before` starts a replay; anything
+else is read as a test file.
 
 ```yaml
 base: ./before
@@ -243,13 +247,13 @@ distinct full commit IDs from trusted job inputs and the expected exception
 class and line in the reviewed test. For an assertion on line 6, run
 
 ```sh
-qikly --compare-checkouts base=rev:"$BASE_SHA" patch=rev:"$PATCH_SHA" module=shop import_root=src \
+qikly --check-tests base=commit:"$BASE_SHA" patch=commit:"$PATCH_SHA" module=shop import_root=src \
   'control=tests/test_shop.py::test_checkout[paid]' \
   'trigger=tests/test_shop.py::test_checkout[free]' \
   expected_exception=AssertionError expected_line=6 > evidence.json
 ```
 
-With `rev:`, only `signature_matched` exits 0. Qikly reads both trees directly
+With `commit:`, only `signature_matched` exits 0. Qikly reads both trees directly
 from the current repository’s object store, even when the config lives
 elsewhere. The working tree, index and checkout filters have no effect.
 Submodule contents are omitted. A missing commit stops the comparison
@@ -346,11 +350,11 @@ draft attempts per batch. The default is one batch. A positive
 splits the criteria. Allow for [transport retries](../src/qikly/agent_api/retry.py)
 and SDK retries. Use provider controls for a hard spending limit.
 
-If `qikly --help` lists `--check-draft`, inspect a proposed test locally.
+If `qikly --help` lists `--check-tests`, inspect a proposed test locally.
 For example, run the following command from the project root.
 
 ```bash
-qikly --check-draft .qikly-unit-SHIPPING_VERIFY/test_shipping_verify_1.py.txt
+qikly --check-tests .qikly-unit-SHIPPING_VERIFY/test_shipping_verify_1.py.txt
 ```
 
 This accepts one `.py` or `.py.txt` file of plain pytest functions. It runs

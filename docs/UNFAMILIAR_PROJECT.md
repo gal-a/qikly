@@ -79,7 +79,7 @@ def test_free_order_needs_approval(rate):
         apply_discount(100, rate)
 ```
 
-Run `qikly --check-draft tests/test_checkout.py` first. It checks the draft
+Run `qikly --check-tests tests/test_checkout.py` first. It checks the test file
 without executing it. Now run the tests against the original code.
 
 ```bash

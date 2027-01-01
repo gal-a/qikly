@@ -284,11 +284,11 @@ resolve, and that criteria name values instead of adjectives. It is also
 available as a pre-commit hook, `qikly-validate`, deliberately the free check
 rather than the paid one.
 
-## Two more free checks: `--score-coverage` and `--check-draft`
+## Two more free checks: `--score-coverage` and `--check-tests`
 
 ```bash
 qikly --score pricing.py --with-tests tests/ --score-coverage
-qikly --check-draft drafts/test_pricing.py.txt
+qikly --check-tests drafts/test_pricing.py.txt
 ```
 
 `--score-coverage` is experimental. With coverage.py installed, it runs your untouched
@@ -298,19 +298,32 @@ does not change a verdict. It reports "unavailable" when another coverage sessio
 `pytest-cov` or a `pytest-xdist` `-n` run, is already active. The extra run repeats whatever side
 effects your tests have. Without a miss to explain it adds no run.
 
-`--check-draft FILE` reads a generated pytest draft, a `.py` file or a `.py.txt` file such as
+`--check-tests FILE` reads a pytest test file, a `.py` file or a `.py.txt` draft such as
 the ones `--propose-unit-tests` writes, and checks it with the same rules qikly applies to
 generated tests, without running it. When `ty` is installed it adds advisory type hints from
-a separate run; the type hints are advisory. It makes no model call. A draft that passes this check
-has still not been run: run the tests before you rely on them.
+a separate run; the type hints are advisory. It makes no model call. A file that passes this
+check has still not been run: run the tests before you rely on them.
+
+`--check-tests` can also replay a pytest control and trigger on two checkouts, as in
+`qikly --check-tests base=../base patch=. module=pricing control=ID trigger=ID`
+(see [the local workflow](LOCAL_WORKFLOWS.md)). The first word decides which:
+
+1. A name ending in `.yaml`, `.yml` or `.json` (any case) is a replay config file.
+2. Otherwise, an existing file is a test file to check, even if its name contains `=`.
+3. Otherwise, a word that starts with a key and `=`, such as `base=../base`, starts a replay.
+4. Anything else is read as a test file, so a missing file is reported as missing.
+
+Mixing the two, such as a test file with `base=` or a replay with `case=`, exits 2.
+Run `qikly --check-tests` with no words to see both forms and the replay keys.
 
 ### Check which cases pytest collects
 
 Use this only after reviewing the `.py` file and trusting the project. Adding
-`expect=ID` switches `--check-draft` from static checks to pytest collection.
-Run it from the project root with the draft inside it. Like `--compare-checkouts`,
-it copies the project to a temporary directory, filters the environment and
-disables plugin autoloading. The copy excludes Git metadata, common virtual
+`case=ID` switches `--check-tests` from static checks to pytest collection.
+Run it from the project root with the test file inside it. Like the replay of
+two checkouts (`--check-tests base=DIR patch=DIR ...`), it copies the project
+to a temporary directory, filters the environment and disables plugin
+autoloading. The copy excludes Git metadata, common virtual
 environments and `.env` files, and rejects symlinks in the files to copy.
 Use `plugins=NAME,NAME` to load specific pytest plugins. Imports, plugins and
 `conftest.py` still run with your permissions and can have side effects.
@@ -320,9 +333,9 @@ Use the exact part of the pytest node ID after `file.py::`, including class and
 parameter IDs. Quote each word so the shell leaves brackets and spaces alone.
 
 ```bash
-qikly --check-draft tests/test_pricing.py \
-  'expect=TestCart::test_total[free]' \
-  'expect=TestCart::test_total[paid]'
+qikly --check-tests tests/test_pricing.py \
+  'case=TestCart::test_total[free]' \
+  'case=TestCart::test_total[paid]'
 ```
 
 For two prices and two payment fixtures, expect all four combinations. The JSON
@@ -844,7 +857,8 @@ No model call, and nothing of yours is changed beyond what your own tests do.
 
 If a coding agent declines a security review, `qikly --audit PROJECT` can still
 list calls for you to inspect. It runs locally without a model and does not
-import the project. Add `json` to see the call sites as data. The report lists any files or
+import the project. Add `--json` to see the call sites as data.
+A folder named `json` is still read as the project folder. The report lists any files or
 folders it skipped, including links. A match alone tells you neither who controls the input
 nor whether the project checks it.
 

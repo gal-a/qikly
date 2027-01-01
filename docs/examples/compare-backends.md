@@ -47,7 +47,7 @@ Run the same test file on both versions.
 
 ```sh
 cp before/test_catalog.py after/
-qikly --compare-checkouts base=before patch=after module=catalog \
+qikly --check-tests base=before patch=after module=catalog \
   control=test_catalog.py::test_control trigger=test_catalog.py::test_exact_id
 ```
 

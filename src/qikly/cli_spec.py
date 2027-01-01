@@ -3,12 +3,15 @@
 import os
 
 
-def parse_spec(words, cwd, usage):
-    """Return the mapping, its base directory and the config path for diagnostics."""
+def parse_spec(words, cwd, usage, config=False):
+    """Return the mapping, its base directory and the config path for diagnostics.
+
+    config=True reads a single word as a config path even when it contains =.
+    """
     words = list(words or [])
     if not words:
         raise ValueError(usage)
-    if len(words) == 1 and "=" not in words[0]:
+    if len(words) == 1 and (config or "=" not in words[0]):
         path = os.path.join(cwd, words[0])
         if not (words[0].lower().endswith((".yaml", ".yml", ".json")) or os.path.isfile(path)):
             raise ValueError(

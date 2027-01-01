@@ -922,16 +922,10 @@ def _parse_args():
 
         def __call__(self, parser, namespace, values, option_string=None):
             if any(
-                arg.startswith("--compare-ch")
-                and "--compare-checkouts".startswith(arg.partition("=")[0])
+                arg.startswith("--check-t") and "--check-tests".startswith(arg.partition("=")[0])
                 for arg in sys.argv[1:]
             ):
-                parser.error("--compare-checkouts cannot be combined with --version")
-            if any(
-                arg.startswith("--check-d") and "--check-draft".startswith(arg.partition("=")[0])
-                for arg in sys.argv[1:]
-            ):
-                parser.error("--check-draft cannot be combined with --version")
+                parser.error("--check-tests cannot be combined with --version")
             if any(
                 arg.startswith("--au") and "--audit".startswith(arg.partition("=")[0])
                 for arg in sys.argv[1:]
@@ -1198,11 +1192,11 @@ def _parse_args():
         default=None,
         metavar="[PROJECT] [KEY=VALUE]",
         help="List static candidates for security review in a Python project "
-        "(default: current folder). Use sink=ID to filter and json for structured output. "
+        "(default: current folder). Use sink=ID to filter and --json for structured output. "
         "The built-in scan skips symlinked .py files and does not track objects "
         "through assignments or context managers (with ... as). "
         "Bandit is optional. Semgrep needs local .semgrep.yml rules. No model calls. "
-        "Use output=faults instead of json to export proposed changes as JSONL "
+        "Use output=faults instead of --json to export proposed changes as JSONL "
         "without modifying the project. Review before using --score PATH --extra-faults FILE. "
         "Scoring runs project code with your permissions. Relative paths use the working "
         "directory at the call and network clients may still contact configured proxies. "
@@ -1220,26 +1214,25 @@ def _parse_args():
         "provider API call per task that may cost money.",
     )
     parser.add_argument(
-        "--check-draft",
+        "--check-tests",
         action="append",
-        nargs="+",
-        metavar=("FILE", "expect=ID"),
-        help="Check a pytest .py or .py.txt draft without running it, with advisory type hints "
-        "if ty is installed. Add expect=ID for each case to collect a trusted .py file with "
-        "pytest in a temporary copy. Use plugins=NAME,NAME for explicit plugins. Collection runs "
-        "project code with your permissions and reports IDs as JSON. No model calls.",
-    )
-    parser.add_argument(
-        "--compare-checkouts",
         nargs="*",
-        metavar="KEY=VALUE | CONFIG",
-        help="Compare a pytest control and trigger. Give base=DIR patch=DIR module=NAME "
-        "control=NODEID trigger=NODEID or a YAML config file. Run with no arguments to list keys. "
-        "Use base=rev:SHA patch=rev:SHA for two commits in the current repository. "
+        metavar=("FILE|KEY=VALUE", "WORD"),
+        help="Check a pytest .py or .py.txt test file without running it, with advisory type "
+        "hints if ty is installed. Add case=ID for each case to collect a trusted .py file with "
+        "pytest in a temporary copy. Use plugins=NAME,NAME for explicit plugins. Collection runs "
+        "project code with your permissions and reports IDs as JSON. "
+        "Or replay a pytest control and trigger on two checkouts: give "
+        "base=DIR patch=DIR module=NAME control=NODEID trigger=NODEID, or one .yaml, .yml "
+        "or .json config file. The first word decides: a .yaml, .yml or .json name is a "
+        "config, an existing file is a test file, a word such as base=DIR starts a replay, "
+        "and anything else is read as a test file. "
+        "Use base=commit:SHA patch=commit:SHA for two full commit IDs in the current "
+        "repository. "
         "A config can choose the Python interpreter and pytest plugins, so write your own "
         "and never use one from the checkout under review. "
-        "Runs trusted code from both checkouts in temporary copies with your permissions "
-        "and a filtered environment. Prints JSON evidence. No model calls.",
+        "The replay runs trusted code from both checkouts in temporary copies with your "
+        "permissions and a filtered environment, and prints JSON evidence. No model calls.",
     )
     parser.add_argument(
         "--propose-unit-tests",
@@ -1398,7 +1391,7 @@ def _parse_args():
         action="store_true",
         help="Emit the result as one JSON object on stdout instead of prose. Works "
         "with --explain, --validate, and a normal run. Human output moves to "
-        "stderr, so stdout stays parseable.",
+        "stderr, so stdout stays parseable. With --audit it prints the audit report.",
     )
     parser.add_argument(
         "--dry-run",
@@ -4170,18 +4163,19 @@ def main() -> int | None:
     args = _parse_args()
     # Refuse mixed modes before dispatch. Some other modes can spend a model budget.
     for mode in (
-        "compare_checkouts",
         "bad_inputs",
         "find_candidates",
-        "check_draft",
+        "check_tests",
         "audit",
     ):
         if getattr(args, mode) is None:
             continue
+        # --audit prints its report as JSON with the global --json flag.
+        allowed = {mode, "json"} if mode == "audit" else {mode}
         others = sorted(
             flag
             for dest, (default, flag) in args._qikly_options.items()
-            if dest != mode and getattr(args, dest, default) != default
+            if dest not in allowed and getattr(args, dest, default) != default
         )
         if others:
             flag = args._qikly_options[mode][1]
@@ -4190,11 +4184,47 @@ def main() -> int | None:
                 file=sys.stderr,
             )
             return 2
-    if args.compare_checkouts is not None:
+    # --check-tests has two forms, told apart by the first word: a test FILE, or
+    # a replay of a control and trigger on two checkouts given as key=value words
+    # or one .yaml, .yml or .json config file.
+    replay = config = False
+    if args.check_tests is not None and len(args.check_tests) == 1:
+        from qikly.compare_checkouts import OPTIONAL, REQUIRED
+
+        words = args.check_tests[0]
+        if not words:
+            print(
+                "Give --check-tests a test file or replay words:\n"
+                "  qikly --check-tests FILE [case=ID ...] [plugins=NAME,NAME]\n"
+                "  qikly --check-tests base=DIR patch=DIR module=NAME control=NODEID "
+                "trigger=NODEID [KEY=VALUE ...]\n"
+                "  qikly --check-tests CONFIG.yaml\n"
+                f"Replay keys, required: {', '.join(REQUIRED)}. "
+                f"Optional: {', '.join(OPTIONAL)}.",
+                file=sys.stderr,
+            )
+            return 2
+        first = words[0]
+        config = first.lower().endswith((".yaml", ".yml", ".json"))
+        replay = config or (
+            not os.path.isfile(os.path.join(INVOKED_FROM, first))
+            and re.match(r"[A-Za-z_][A-Za-z0-9_]*=", first) is not None
+        )
+        keys = {word.partition("=")[0] for word in words[1:] if "=" in word}
+        if replay and not config:
+            keys.add(first.partition("=")[0])
+        if (replay and "case" in keys) or (not replay and keys & {"base", "patch"}):
+            print(
+                "Give --check-tests either a test FILE with optional case=ID words, or "
+                "replay words with base= and patch= (or one config file), not both.",
+                file=sys.stderr,
+            )
+            return 2
+    if replay:
         from qikly.compare_checkouts import compare_spec
 
         try:
-            report = compare_spec(args.compare_checkouts, INVOKED_FROM)
+            report = compare_spec(args.check_tests[0], INVOKED_FROM, config=config)
         except ValueError as error:
             print(str(error), file=sys.stderr)
             return 2
@@ -4212,14 +4242,14 @@ def main() -> int | None:
         if len(args.audit) != 1:
             print("Give --audit once.", file=sys.stderr)
             return 2
-        return audit(args.audit[0], INVOKED_FROM)
-    if args.check_draft is not None:
+        return audit(args.audit[0], INVOKED_FROM, as_json=args.json)
+    if args.check_tests is not None:
         from qikly.check_draft import check
 
-        if len(args.check_draft) != 1:
-            print("Give --check-draft once.", file=sys.stderr)
+        if len(args.check_tests) != 1:
+            print("Give --check-tests once.", file=sys.stderr)
             return 2
-        filename, *words = args.check_draft[0]
+        filename, *words = args.check_tests[0]
         return check(filename, INVOKED_FROM, words)
     if args.propose_unit_tests:
         from qikly.generate_unit import generate
@@ -4473,7 +4503,7 @@ def main() -> int | None:
         (
             "--json",
             args.json,
-            "--score, --validate, --explain, --trends or --compare-criteria",
+            "--score, --validate, --explain, --trends, --compare-criteria or --audit",
             "qikly --validate --json",
         ),
         # The fourth, found by the audit of the test written to catch the

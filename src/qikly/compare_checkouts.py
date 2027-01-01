@@ -339,26 +339,25 @@ def _export_commit(repo, sha, destination):
                 target.chmod(0o755)
 
 
-def compare_spec(words, cwd):
+NUMBERS = ("timeout", "repeats", "expected_line")
+REQUIRED = ("base", "patch", "module", "control", "trigger")
+OPTIONAL = ("import_root", "python", "plugins", "expected_exception", "test_source") + NUMBERS
+
+
+def compare_spec(words, cwd, config=False):
     """Read one comparison. All external paths share the spec's base."""
     from qikly.cli_spec import parse_spec
 
-    required = ("base", "patch", "module", "control", "trigger")
-    numbers = ("timeout", "repeats", "expected_line")
-    optional = (
-        "import_root",
-        "python",
-        "plugins",
-        "expected_exception",
-        "test_source",
-    ) + numbers
+    required, optional, numbers = REQUIRED, OPTIONAL, NUMBERS
     usage = (
-        "Give key=value words or a YAML or JSON file, e.g. qikly --compare-checkouts compare.yaml.\n"
+        "To replay, give --check-tests key=value words or one .yaml, .yml or .json file,\n"
+        "e.g. qikly --check-tests compare.yaml.\n"
         f"Required: {', '.join(required)}. Optional: {', '.join(optional)}.\n"
         "Use exact pytest node IDs for control and trigger. Separate plugins with commas.\n"
-        "For CI, use base=rev:SHA patch=rev:SHA with expected_exception and expected_line."
+        "For CI, use base=commit:SHA patch=commit:SHA (full commit IDs) with "
+        "expected_exception and expected_line."
     )
-    options, directory, _ = parse_spec(words, cwd, usage)
+    options, directory, _ = parse_spec(words, cwd, usage, config=config)
     for key, value in options.items():
         if key not in required + optional:
             raise ValueError(f"Unknown key {key!r}.\n{usage}")
@@ -370,7 +369,7 @@ def compare_spec(words, cwd):
             raise ValueError(f"{key} must be nonempty text")
     missing = [key for key in required if key not in options]
     if missing:
-        raise ValueError("--compare-checkouts requires " + ", ".join(missing))
+        raise ValueError(f"The replay requires {', '.join(missing)}.\n{usage}")
     if "plugins" in options:
         options["plugin"] = [name.strip() for name in options.pop("plugins").split(",")]
     return compare(directory, repo=cwd, **options)
@@ -400,16 +399,21 @@ def compare(
         raise ValueError("give expected_exception and expected_line together")
     if expected_line is not None and (expected_line < 1 or not expected_exception):
         raise ValueError("give a nonempty exception name and a positive test line")
-    revisions = base.startswith("rev:") or patch.startswith("rev:")
+    if base.startswith("rev:") or patch.startswith("rev:"):
+        raise ValueError("the prefix is commit:, not rev:, as in base=commit:SHA patch=commit:SHA")
+    revisions = base.startswith("commit:") or patch.startswith("commit:")
     if revisions:
         if base == patch or not all(
-            re.fullmatch(r"rev:(?:[0-9a-f]{40}|[0-9a-f]{64})", value) for value in (base, patch)
+            re.fullmatch(r"commit:(?:[0-9a-f]{40}|[0-9a-f]{64})", value) for value in (base, patch)
         ):
-            raise ValueError("give two distinct full Git commit IDs as base=rev:SHA patch=rev:SHA")
+            raise ValueError(
+                "give two distinct full Git commit IDs (40 or 64 hex characters, not a "
+                "branch, tag or short ID) as base=commit:SHA patch=commit:SHA"
+            )
         if not expected_exception or not expected_exception.isidentifier():
-            raise ValueError("rev: requires an expected_exception class and expected_line")
+            raise ValueError("commit: requires an expected_exception class and expected_line")
     elif test_source is not None:
-        raise ValueError("test_source requires two rev: commits")
+        raise ValueError("test_source requires two commit: IDs")
     timeout = 60 if timeout is None else timeout
     if timeout < 1:
         raise ValueError("timeout must be a positive number of seconds")
@@ -485,7 +489,7 @@ def compare(
         try:
             if revisions:
                 checkouts = [workspace / side for side in sides]
-                result["commits"] = {"base": base[4:], "patch": patch[4:]}
+                result["commits"] = {"base": base[7:], "patch": patch[7:]}
                 for side, checkout in zip(sides, checkouts):
                     try:
                         error = _export_commit(repo, result["commits"][side], checkout)

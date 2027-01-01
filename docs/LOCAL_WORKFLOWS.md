@@ -98,7 +98,7 @@ trigger. Both copies need the same test file. Only run this on trusted
 code. Tests in both copies run with your permissions.
 
 ```bash
-qikly --compare-checkouts base=../base patch=. \
+qikly --check-tests base=../base patch=. \
   module=pricing \
   'control=tests/test_checkout.py::test_paid_order' \
   'trigger=tests/test_checkout.py::test_free_order_needs_approval[at-limit]' > ../comparison.json
