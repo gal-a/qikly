@@ -27,7 +27,7 @@ packaging tools would read as `1.1`.
 - **General test drafts start with a real caller.** The coding-agent skill follows a requirement through the smallest workflow that exercises it and checks what reaches the next component or user. The integration prompt follows the producer’s output into the consumer. The system prompt checks the saved result against expectations derived from the inputs at run time. Contributed by @Dev-iL in #222.
 
 ### Fixed
-- **`--find-candidates` replay scripts keep the result when a parser prints or raises a multiline error.** A replay could show just the last line of an error, or a message printed at shutdown, beside the recorded result. New scripts show the live outcome on one line and report a failed child process by exit code.
+- **`--find-candidates` replay scripts keep the result when a parser prints or raises a multiline error.** A replay could show just the last line of an error, or a message printed at shutdown, beside the recorded result. New scripts show the live outcome on one line and report a failed child process by exit code. If a child fails or returns no result, the script tells you how to rerun that side by hand for diagnostics. Contributed by @Dev-iL in #255.
 
 ## 0.7.3
 

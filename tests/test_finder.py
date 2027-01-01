@@ -166,8 +166,9 @@ def test_the_report_warns_when_the_reference_rejects_nothing():
         ),
         ("os.write(1, b'rejected')\n    return False", "accepted"),
         ("os.write(1, b'accepted')\n    os._exit(7)", "replay failed (exit 7)"),
+        ("os._exit(0)", "no output"),
     ],
-    ids=["multiline", "shutdown", "changed-outcome", "process-exit"],
+    ids=["multiline", "shutdown", "changed-outcome", "process-exit", "empty-result"],
 )
 def test_replay_reports_the_live_outcome_even_with_noisy_parsers(tmp_path, body, expected):
     import subprocess
@@ -184,6 +185,12 @@ def test_replay_reports_the_live_outcome_even_with_noisy_parsers(tmp_path, body,
         "your code:  accepted (recorded in the run: accepted)",
         f"reference:  {expected} (recorded in the run: rejected)",
     ]
+    if "exit" in expected or expected == "no output":
+        assert done.stderr.strip() == (
+            "For diagnostics, run this script by hand with reference as its only argument."
+        )
+    else:
+        assert not done.stderr
 
 
 def test_the_repro_script_finds_sibling_imports_next_to_the_target_file(tmp_path):

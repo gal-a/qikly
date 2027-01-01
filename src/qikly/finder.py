@@ -258,6 +258,9 @@ else:
         shown = done.stdout.strip() or "no output"
         if done.returncode:
             shown = f"replay failed (exit {done.returncode})"
+        if done.returncode or not done.stdout.strip():
+            print(f"For diagnostics, run this script by hand with {side} as its only argument.",
+                  file=sys.stderr)
         print(label.ljust(11), shown, "(recorded in the run: " + SPEC["recorded"][side] + ")")
 """
 
