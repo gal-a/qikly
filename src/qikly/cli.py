@@ -1192,19 +1192,13 @@ def _parse_args():
         nargs="*",
         default=None,
         metavar="[PROJECT] [KEY=VALUE]",
-        help="Scan a Python project for security-relevant call sinks (code from "
-        "strings, object graphs from bytes, shell commands, URL fetches, "
-        "uncapped decompression, archive extraction, source read back after "
-        "import, evaluated type hints, untrusted regex patterns), emit a pytest "
-        "probe that exercises each hit with a hostile value, and report each "
-        "as confirmed, not confirmed or probe error. Optionally start with the "
-        "project folder (default: the current folder); other words are "
-        "sink=ID to keep one class, probes=auto|none, or json for a "
-        "machine-readable report. The exit code says whether the run worked "
-        "(0), a run failed (1) or the words were wrong (2), never what it "
-        "found. Probes run with your permissions in temporary folders; "
-        "bandit and semgrep findings are merged in when installed. Free, no "
-        "model call, and nothing of yours is modified.",
+        help="List static candidates for security review in a Python project "
+        "(default: current folder). Use sink=ID to filter and json for structured output. "
+        "The default probes=none runs no probes. Explicit probes=auto checks supported "
+        "library calls with fixed examples in temporary folders with your permissions "
+        "and a filtered environment. Isolated results do not establish project behavior. "
+        "Bandit is optional. Semgrep needs local .semgrep.yml rules. No model calls. "
+        "Exit 0 for a completed scan, 1 if no files could be parsed, 2 for usage errors.",
     )
     parser.add_argument(
         "--propose-fixtures",

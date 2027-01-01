@@ -1,13 +1,7 @@
-"""
-`--audit`: a deterministic sink scan plus generated pytest probes.
-
-These pin the pieces that are easy to get quietly wrong: a literal-only call is
-not a candidate, a probe only runs when one was asked for, the eval probe
-leaves its marker and is reported confirmed end to end, and optional
-third-party tools never break an audit when they are absent or noisy.
-"""
+"""Audit reports distinguish static candidates from isolated library checks."""
 
 import json
+import time
 
 import pytest
 
@@ -95,54 +89,6 @@ def test_from_imported_and_renamed_calls_resolve_to_their_catalog_sink(tmp_path)
     assert by_sink["process"]["target"] == "run"
 
 
-def test_a_hit_with_name_args_gets_a_probe(project):
-    hit = next(h for h in audit_mod.scan_project(project)[0] if h["sink"] == "eval")
-    source = audit_mod.PROBE_EMITTERS["eval"](hit)
-    assert "def test_probe():" in source
-    assert "eval('eval(source)', ns)" in source
-
-
-def test_probes_none_runs_no_probes(project, monkeypatch, capsys):
-    calls = []
-    monkeypatch.setattr(
-        audit_mod, "_run_probe", lambda source, folder: calls.append(source) or "confirmed"
-    )
-    assert audit_mod.audit([str(project), "probes=none"], str(project)) == 0
-    assert calls == []
-    out = capsys.readouterr().out
-    assert "no probe" in out
-    assert "confirmed" not in out.split("Summary:")[0]
-
-
-def test_probes_auto_runs_emitted_probes_once_per_eligible_hit(project, monkeypatch, capsys):
-    calls = []
-    monkeypatch.setattr(
-        audit_mod, "_run_probe", lambda source, folder: calls.append(source) or "confirmed"
-    )
-    assert audit_mod.audit([str(project), "sink=eval"], str(project)) == 0
-    assert len(calls) == 1
-    assert "def test_probe():" in calls[0]
-
-
-def test_end_to_end_eval_probe_is_reported_confirmed(project, capsys):
-    assert audit_mod.audit([str(project), "sink=eval", "probes=auto"], str(project)) == 0
-    out = capsys.readouterr().out
-    assert "[eval]" in out
-    assert "app.py:5" in out
-    assert "confirmed" in out
-    assert "Summary: 1 confirmed" in out
-
-
-def test_end_to_end_json_report(project, monkeypatch, capsys):
-    monkeypatch.setattr(audit_mod, "_third_party", lambda folder: [])
-    assert audit_mod.audit([str(project), "probes=none", "json"], str(project)) == 0
-    report = json.loads(capsys.readouterr().out)
-    assert set(report) == {"project", "hits", "third_party", "scan"}
-    assert len(report["hits"]) == 3
-    assert all("verdict" in hit for hit in report["hits"])
-    assert report["third_party"] == []
-
-
 def test_unknown_word_or_key_is_a_usage_error(project, capsys):
     assert audit_mod.audit([str(project), "sink=nope"], str(project)) == 2
     assert "Unknown sink" in capsys.readouterr().err
@@ -211,18 +157,20 @@ def test_no_implicit_semgrep_registry_scan(project, monkeypatch):
     monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
     monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name if name == "semgrep" else None)
     monkeypatch.setattr(audit_mod.subprocess, "run", lambda *a, **kw: pytest.fail("started tool"))
-    assert audit_mod.audit(["probes=none"], project) == 0
+    assert audit_mod.audit([], project) == 0
 
 
 def test_offline_tools_keep_original_rule_ids(project, monkeypatch, capsys):
     rules = project / ".semgrep.yml"
     rules.write_text("rules: []\n", encoding="utf-8")
+    monkeypatch.setenv("DUMMY_SECRET", "hidden")
     monkeypatch.setenv("SEMGREP_RULES", "auto")
     monkeypatch.setenv("SEMGREP_APP_TOKEN", "private")
     monkeypatch.setattr(audit_mod.shutil, "which", lambda name: name)
     ids = ["B301", "B102", "unmapped"]
 
     def run(cmd, **kwargs):
+        assert "DUMMY_SECRET" not in kwargs["env"]
         key = "test_id"
         if cmd[0] == "semgrep":
             assert cmd[cmd.index("--config") + 1] == str(rules)
@@ -272,10 +220,125 @@ def test_imports_are_local_and_override_builtins(tmp_path, capsys):
         "    return lib.urlopen(value)\n",
         encoding="utf-8",
     )
-    assert audit_mod.audit(["probes=none", "json"], tmp_path) == 0
-    hits = json.loads(capsys.readouterr().out)["hits"]
+    assert audit_mod.audit(["probes=auto", "json"], tmp_path) == 0
+    report = json.loads(capsys.readouterr().out)
+    hits = report["hits"]
+    assert [item["verdict"] for item in report["probes"]] == ["isolated check passed"] * 2
+    assert [item["call"] for item in report["probes"]] == ["re.compile", "urllib.request.urlopen"]
+    assert all(hit["verdict"] == "static candidate" for hit in hits)
     assert [(hit["sink"], hit["call"]) for hit in hits] == [
         ("regex", "re.compile"),
         ("regex", "re.compile"),
         ("url-fetch", "urllib.request.urlopen"),
     ]
+
+
+@pytest.mark.parametrize("words", [[], ["json"], ["probes=none", "json"]])
+def test_static_cli_never_starts_a_probe(words, tmp_path, monkeypatch, capsys):
+    app = tmp_path / "app.py"
+    source = "def never(source):\n    return eval(source, dict())\n"
+    app.write_text(source, encoding="utf-8")
+    monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
+    monkeypatch.setattr(cli.sys, "argv", ["qikly", "--audit", *words])
+    monkeypatch.setattr(audit_mod, "_run_probe", lambda *_: pytest.fail("started probe"))
+    assert cli.main() == 0
+    out = capsys.readouterr().out
+    if "json" in words:
+        report = json.loads(out)
+        assert report["probes"] == []
+        assert report["hits"][0]["verdict"] == "static candidate"
+    else:
+        assert "1 static candidate" in out
+    assert list(tmp_path.iterdir()) == [app]
+    assert app.read_text(encoding="utf-8") == source
+
+
+def test_explicit_checks_are_separate_from_project_behavior(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "import marshal\n"
+        "def guarded(source):\n"
+        "    if source != '1 + 1':\n"
+        "        return None\n"
+        "    return eval(source)\n"
+        "def plain(source):\n"
+        "    return eval(source)\n"
+        "def unpack(data):\n"
+        "    return marshal.loads(data)\n"
+        "def nested(source):\n"
+        "    return eval(source, dict())\n",
+        encoding="utf-8",
+    )
+    assert audit_mod.audit(["probes=auto", "json"], tmp_path) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert [hit["verdict"] for hit in report["hits"]] == ["static candidate"] * 3 + [
+        "manual review"
+    ]
+    assert [item["call"] for item in report["probes"]] == ["eval", "marshal.loads"]
+    for item in report["probes"]:
+        assert item["verdict"] == "isolated check passed"
+        assert "target" not in item
+        assert "exec(" not in item["example"]
+        assert "source" not in item["example"]
+    text = audit_mod._format_report(report)
+    assert "confirmed" not in text
+    assert "Isolated checks: 2 passed" in text
+
+
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        ("assert True", "isolated check passed"),
+        ("assert False", "isolated check failed"),
+        ("raise RuntimeError()", "probe error"),
+        ("import pytest; pytest.skip()", "probe error"),
+        ("assert False\n    assert True", "probe error"),
+        ("raise NameError()", "probe error"),
+    ],
+)
+def test_probe_requires_call_evidence(body, expected, monkeypatch):
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--collect-only")
+    assert audit_mod._run_probe(f"def test_probe():\n    {body}\n") == expected
+
+
+def test_filtered_probe_environment(monkeypatch):
+    monkeypatch.setenv("DUMMY_SECRET", "hidden")
+    source = """def test_probe():
+    import os
+    from pathlib import Path
+    assert 'DUMMY_SECRET' not in os.environ
+    assert os.environ['PYTEST_DISABLE_PLUGIN_AUTOLOAD'] == '1'
+    assert Path.cwd().name.startswith('qikly-audit-run-')
+"""
+    assert audit_mod._run_probe(source) == "isolated check passed"
+
+
+def test_timeout_cleans_up_the_process_tree_and_workspace(tmp_path, monkeypatch):
+    marker = tmp_path / "finished"
+    ready = tmp_path / "ready"
+    monkeypatch.setattr(audit_mod.tempfile, "tempdir", str(tmp_path))
+    # Start the short timeout after the child is ready, even on slow CI machines.
+    wait = audit_mod.subprocess.Popen.wait
+
+    def wait_until_ready(proc, timeout=None):
+        if timeout == audit_mod.PROBE_TIMEOUT:
+            deadline = time.monotonic() + 15
+            while not ready.exists() and time.monotonic() < deadline and proc.poll() is None:
+                time.sleep(0.02)
+            timeout = 0.05
+        return wait(proc, timeout=timeout)
+
+    monkeypatch.setattr(audit_mod.subprocess.Popen, "wait", wait_until_ready)
+    child = (
+        "from pathlib import Path; import time; "
+        f"Path({str(ready)!r}).touch(); time.sleep(1); Path({str(marker)!r}).touch()"
+    )
+    source = f"""def test_probe():
+    import subprocess, sys
+    subprocess.run([sys.executable, "-I", "-c", {child!r}])
+    assert True
+"""
+    assert audit_mod._run_probe(source) == "probe error"
+    assert ready.exists()
+    time.sleep(1.1)
+    assert not marker.exists()
+    assert not list(tmp_path.glob("qikly-audit-run-*"))
