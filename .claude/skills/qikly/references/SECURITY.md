@@ -33,6 +33,9 @@ consumes the input (the sink). A match alone says nothing about reachability.
   revision from trusted settings. For Git, include the effective remote and
   any local configuration that can run commands.
 
+Before choosing test targets for a concrete finding, see
+[Confirm the scope of a finding](../SKILL.md#confirm-the-scope-of-a-finding).
+
 ## 2. Probe with a control
 
 Choose a small, harmless fixture and a nearby valid control. State what

@@ -371,8 +371,8 @@ SKILL_BODY_HASHES = {
     # 0.4.9 adds the --find-candidates row to the command table.
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
     # 0.4.10 adds the security review and private disclosure guide.
-    # Unreleased, so the cache and bundle trust guidance updates it in place.
-    "0.4.10": "8ce495ca5b180cac7e388763e775ea7aa8455e9d90fc5a889db2682440f3d8ef",
+    # Unreleased, so the cache, bundle and graph navigation guidance update it in place.
+    "0.4.10": "37f9a8c1dc00141f1f9c5cce147c3106dedb33bed78ec079f8cabeae766643c8",
 }
 
 
