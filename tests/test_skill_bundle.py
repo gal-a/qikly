@@ -372,6 +372,8 @@ SKILL_BODY_HASHES = {
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
     # 0.4.10 adds the security review and disclosure guide.
     "0.4.10": "0f980c552df5225b36e2d4a0eef1fce26bb8b83e0dd4aa49c9ec043023e8468d",
+    # 0.4.11 requires approval before sending a private report.
+    "0.4.11": "82f7d9c2303fdc2309de1245dc1bbf7b67368285e8ef28e0d0d2fd6e4e4bbfe4",
 }
 
 

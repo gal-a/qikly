@@ -28,18 +28,16 @@ consumes the input (the sink). A match alone says nothing about reachability.
 
 ## 2. Probe with a control
 
-If the installed command supports `probes=auto`, review the checks before
-opting in with `qikly --audit PROJECT probes=auto`. They run with your
-permissions. These deterministic checks use fixed library examples.
-A result describes the library call alone. Record skipped, unsupported and
-failed checks separately. None establishes what the project does.
+Choose a small, harmless fixture and a nearby valid control. State what
+each should do according to the project's contract. Pick an observable
+result that would distinguish the suspected problem from a setup error.
+Keep both cases local and use synthetic data.
 
 ## 3. Verify the project behavior
 
-Use an existing safe reproduction or a harmless fixture through the real
-public interface. Compare with a nearby valid case. For cached state,
-repeat the read in a fresh process. Record the expected and observed
-results, including relevant byte counts, elapsed time or peak memory.
+Run both cases through the public interface and compare their results.
+For cached state, repeat the read in a fresh process. Record expected and
+observed results, including byte counts, elapsed time or peak memory.
 Mark any untested delivery assumption explicitly.
 
 ## 4. Refute before reporting
@@ -73,8 +71,16 @@ is no patch yet.
 
 ## 6. Report privately
 
-Follow the project's security policy. Give each finding its own section
-with the affected revision, rule, required access, reproduction steps,
+Follow the project's security policy.
+
+- Before sending anything, ask the user to approve the recipients, final
+  text and attachments.
+- If there is no private channel, ask for one without posting exploit details
+  or other sensitive evidence publicly.
+- Disclose AI assistance when the project or reporting policy requires it.
+
+Give each finding its own section with the affected revision, rule,
+required access, reproduction steps,
 measurements, cap check, regression result and proposed fix. Rate severity
 by reachability and impact. For equal impact, a verified path through
 shared CI state or a dependency upgrade outranks a direct caller that
@@ -83,12 +89,14 @@ already needs equivalent access.
 From a qikly clone, `python tools/disclosure_kit.py check OWNER/REPO` checks
 reporting options. File owners and recent committers are leads only. Verify
 the private channel before sharing details. Preview documents with `scrub`,
-review the output for remaining sensitive data, then use `email` with the
-approved text. It prints a draft and a list of attachments. It sends nothing.
+which masks common credentials, emails and local paths. Compare the preview
+with the original. Check for missed secrets and confirm that the evidence
+and AI disclosures remain accurate. Use `email` with the approved text.
+It prints a draft and a list of attachments. It sends nothing.
 
 ## Provider note
 
-The scan and probes need no model. OpenAI may reject briefs containing
+The static scan and local tests need no model. OpenAI may reject briefs containing
 exploit payloads. Keep any authorized brief to reviewed scanner output and
 safe reproduction steps. Omit payloads, private paths and credentials.
 If a provider declines, continue the checks locally without a model.
