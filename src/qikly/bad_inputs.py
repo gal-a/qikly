@@ -383,7 +383,7 @@ def _work_main(spec_path, variants_path, start):
         real_out.write(json.dumps(obj) + "\n")
         real_out.flush()
 
-    what, name = "target", spec["target"]
+    what, name = spec.get("role") or "target", spec["target"]
     try:
         func = _resolve(spec["target"], spec.get("sys_path"))
         after = spec.get("after")
@@ -406,6 +406,9 @@ def _work_main(spec_path, variants_path, start):
             status = (
                 "rejected" if any(c.__name__ in names for c in type(exc).__mro__) else "other_error"
             )
+            if status == "other_error":
+                say({"i": i, "r": status, "e": type(exc).__name__})
+                continue
         say({"i": i, "r": status})
     return 0
 
@@ -444,12 +447,15 @@ def _kill_tree(proc):
         pass
 
 
-def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, progress=None):
+def run_pass(
+    spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, progress=None, errors=None
+):
     """
     One status per input: accepted, rejected, other_error, crashed, timeout or
     not_run. A hang or a crash is charged to the input that caused it and the
     worker is started again at the next one. After MAX_WORKER_RESTARTS of them
-    the rest are not_run and the second value is True.
+    the rest are not_run and the second value is True. When `errors` is a dict,
+    it receives the exception class name of each other_error, by input index.
 
     The worker says "ready" once the target is imported. Loading gets
     FIRST_RESULT_GRACE seconds and every input gets `timeout`, so how long an
@@ -458,6 +464,7 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
     """
     statuses = [None] * len(texts)
     aborted = False
+    role = spec.get("role") or "target"
     with _scratch_folder("qikly-bad-run-") as tmp:
         spec_path, var_path = os.path.join(tmp, "spec.json"), os.path.join(tmp, "variants.json")
         workdir = os.path.join(tmp, "cwd")
@@ -497,15 +504,16 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                     except queue.Empty:
                         if not ready:
                             raise BadInputsError(
-                                "%s took longer than %d seconds to load."
-                                % (spec["target"], FIRST_RESULT_GRACE)
+                                "The %s %s took longer than %d seconds to load."
+                                % (role, spec["target"], FIRST_RESULT_GRACE)
                             )
                         problem = "timeout"
                         break
                     if raw is None:
                         if not ready:
                             raise BadInputsError(
-                                "The worker exited while loading %s." % spec["target"]
+                                "The worker exited while loading the %s %s."
+                                % (role, spec["target"])
                             )
                         problem = "crashed"
                         break
@@ -519,7 +527,7 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                         raise BadInputsError(
                             "Could not load the %s %s: %s"
                             % (
-                                msg.get("what", "target"),
+                                msg.get("what", role),
                                 msg.get("name", spec["target"]),
                                 msg["fatal"],
                             )
@@ -530,6 +538,8 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
                     if "i" not in msg:
                         continue
                     statuses[msg["i"]] = msg["r"]
+                    if errors is not None and msg.get("e"):
+                        errors[msg["i"]] = msg["e"]
                     if on_result:
                         on_result(msg["i"], msg["r"])
                     i = msg["i"] + 1
@@ -557,8 +567,8 @@ def run_pass(spec, texts, python=None, timeout=DEFAULT_TIMEOUT, on_result=None, 
 # --------------------------------------------------------------------------
 
 
-def read_seeds(path):
-    """One seed per file in a folder (sorted, not recursive), or the one file itself. UTF-8 only."""
+def seed_files(path):
+    """The seed files read_seeds reads, in the same order."""
     if os.path.isdir(path):
         files = sorted(
             os.path.join(path, n) for n in os.listdir(path) if os.path.isfile(os.path.join(path, n))
@@ -573,8 +583,13 @@ def read_seeds(path):
         raise BadInputsError(
             "%d seed files in %s: at most 200, so the run stays readable." % (len(files), path)
         )
+    return files
+
+
+def read_seeds(path):
+    """One seed per file in a folder (sorted, not recursive), or the one file itself. UTF-8 only."""
     seeds = []
-    for file in files:
+    for file in seed_files(path):
         with open(file, "rb") as handle:
             raw = handle.read(MAX_SEED_BYTES + 1)
         if len(raw) > MAX_SEED_BYTES:
@@ -587,6 +602,44 @@ def read_seeds(path):
         except UnicodeDecodeError:
             raise BadInputsError("%s is not UTF-8 text." % file)
     return seeds
+
+
+def _full_sys_path(sys_path):
+    # The worker runs isolated, which drops PYTHONPATH, so the user's own
+    # entries are passed in by hand.
+    extra = [os.path.abspath(p) for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
+    return list(sys_path or []) + [p for p in extra if p not in (sys_path or [])]
+
+
+def check_seeds(
+    target,
+    seeds,
+    reject=("ValueError",),
+    after=None,
+    reference=None,
+    timeout=DEFAULT_TIMEOUT,
+    python=None,
+    sys_path=None,
+):
+    """
+    Run the unedited seeds through the target and the reference, each the way
+    run_bad_inputs runs them, before anything else. A name that will not load
+    raises BadInputsError naming its role. Returns {"target": statuses,
+    "reference": statuses or None}, one status per seed.
+    """
+    sys_path = _full_sys_path(sys_path)
+    out = {"target": None, "reference": None}
+    sides = [("target", target, after)] + ([("reference", reference, None)] if reference else [])
+    for role, name, hook in sides:
+        spec = {
+            "target": name,
+            "role": role,
+            "after": hook,
+            "reject": list(reject),
+            "sys_path": sys_path,
+        }
+        out[role], _ = run_pass(spec, list(seeds), python, timeout)
+    return out
 
 
 def run_bad_inputs(
@@ -613,10 +666,7 @@ def run_bad_inputs(
     # The build always runs on qikly's own interpreter (it is qikly's code);
     # `python` chooses only the interpreter that runs your target.
     variants = build_in_subprocess(seeds, items, python=None)
-    # The worker runs isolated, which drops PYTHONPATH, so the user's own
-    # entries are passed in by hand.
-    extra = [os.path.abspath(p) for p in os.environ.get("PYTHONPATH", "").split(os.pathsep) if p]
-    sys_path = list(sys_path or []) + [p for p in extra if p not in (sys_path or [])]
+    sys_path = _full_sys_path(sys_path)
     if not out_dir:
         parent = os.path.join(tempfile.gettempdir(), "qikly-bad-inputs")
         os.makedirs(parent, exist_ok=True)
@@ -638,9 +688,15 @@ def run_bad_inputs(
                 + "\n"
             )
 
-        def writer(label):
+        t_errors, r_errors = {}, {}
+
+        def writer(label, errors):
             def write(i, status):
-                sink.write(json.dumps({"pass": label, "i": i, "status": status}) + "\n")
+                row = {"pass": label, "i": i, "status": status}
+                # Added later, and only on other_error rows, so older readers still work.
+                if errors.get(i):
+                    row["error"] = errors[i]
+                sink.write(json.dumps(row) + "\n")
                 sink.flush()
 
             return write
@@ -656,13 +712,15 @@ def run_bad_inputs(
             texts,
             python,
             timeout,
-            writer("target"),
+            writer("target", t_errors),
             (lambda d, n: progress("target", d, n)) if progress else None,
+            t_errors,
         )
         r_status, r_aborted = None, False
         if reference:
             rspec = {
                 "target": reference,
+                "role": "reference",
                 "after": None,
                 "reject": list(reject),
                 "sys_path": sys_path or [],
@@ -672,8 +730,9 @@ def run_bad_inputs(
                 texts,
                 python,
                 timeout,
-                writer("reference"),
+                writer("reference", r_errors),
                 (lambda d, n: progress("reference", d, n)) if progress else None,
+                r_errors,
             )
     return {
         "target": target,
@@ -684,6 +743,7 @@ def run_bad_inputs(
         "variants": variants,
         "target_status": t_status,
         "reference_status": r_status,
+        "target_errors": [t_errors.get(i) for i in range(len(texts))],
         "aborted": aborted or r_aborted,
         "out_dir": out_dir,
         "results_path": results_path,
@@ -905,7 +965,7 @@ def _resolve_run(raw, base):
             raise BadInputsError("%s must be text, not %r." % (key, raw[key]))
 
     def where(path):
-        return path if os.path.isabs(path) else os.path.join(base, path)
+        return os.path.normpath(path if os.path.isabs(path) else os.path.join(base, path))
 
     target = str(raw["target"])
     if _looks_like_path(target):
@@ -967,6 +1027,11 @@ def parse_spec(words, cwd):
         raw, base, path = cli_spec.parse_spec(words, cwd, SPEC_USAGE)
     except ValueError as exc:
         raise BadInputsError(str(exc)) from exc
+    return runs_from_mapping(raw, base, path)
+
+
+def runs_from_mapping(raw, base, path=None):
+    """The runs in a mapping of keys; `path` is the config file it came from, if any."""
     runs = raw.pop("runs", None) if path else None
     if runs is None:
         return [_resolve_run(raw, base)]

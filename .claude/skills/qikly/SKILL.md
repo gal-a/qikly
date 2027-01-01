@@ -38,32 +38,12 @@ Do not read these by default. Resolve paths relative to this skill folder.
   a private disclosure.
 - Read `references/STANDALONE.md` when clarifying a specification, working
   through a qikly run, or interpreting its results.
+- When the user wants one report from their own pytest run and `--bad-inputs`,
+  use `--find-candidates`. Its candidates are questions, never bugs: check each
+  by hand. Its keys are in `references/STANDALONE.md`.
 - Read `references/TASK_FILE_REFERENCE.md` when you need task fields,
   imports, seed paths or output locations.
 - Read `references/TROUBLESHOOTING.md` when a run has stalled or failed.
-
-## Confirm the scope of a finding
-
-When an audit or bug hunt points to a specific operation or shared base
-class, use source search first. If Graphify is available, use it before
-proposing test targets to check which other callers share the behavior.
-
-1. Search for the symbol to narrow the affected directories.
-2. If `graphify-out/graph.json` exists, query it. Otherwise use the Graphify
-   skill to build an AST-only graph of code in those directories, with
-   structural extraction only. That step uses no model calls.
-3. Run `graphify explain SYMBOL --all` and use `graphify path SYMBOL CONSUMER`
-   to trace indirect paths. Follow inheritance through intermediate classes.
-   Check inheritors and consumers in the current source, including
-   registrations the graph may miss.
-4. Take the confirmed callers to `references/GENERATE.md`. Start with the
-   smallest real workflow and check what the next component or user receives.
-
-Use the graph only to navigate. Choose the suite through real callers and
-derive requirements and expected results independently of the graph. Before
-using the graph more widely, compare with source search on live changes and
-record which tests reviewers accept, whether failures came from the intended
-behavior, and how long review took.
 
 ## Who sees what
 
