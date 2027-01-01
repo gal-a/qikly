@@ -49,7 +49,7 @@ def project(tmp_path):
 
 
 def test_scan_finds_sinks_with_lines_targets_and_literal_flags(project):
-    hits = audit_mod.scan_project(project)
+    hits, _ = audit_mod.scan_project(project)
     assert [(h["file"], h["line"], h["sink"]) for h in hits] == [
         ("app.py", 5, "eval"),
         ("app.py", 10, "decompress"),
@@ -84,7 +84,7 @@ def test_from_imported_and_renamed_calls_resolve_to_their_catalog_sink(tmp_path)
         "    return sp.run(cmd, shell=True)\n",
         encoding="utf-8",
     )
-    hits = audit_mod.scan_project(root)
+    hits, _ = audit_mod.scan_project(root)
     by_sink = {h["sink"]: h for h in hits}
     # Bare name from a from-import resolves to the dotted catalog entry.
     assert by_sink["url-fetch"]["line"] == 6
@@ -96,7 +96,7 @@ def test_from_imported_and_renamed_calls_resolve_to_their_catalog_sink(tmp_path)
 
 
 def test_a_hit_with_name_args_gets_a_probe(project):
-    hit = next(h for h in audit_mod.scan_project(project) if h["sink"] == "eval")
+    hit = next(h for h in audit_mod.scan_project(project)[0] if h["sink"] == "eval")
     source = audit_mod.PROBE_EMITTERS["eval"](hit)
     assert "def test_probe():" in source
     assert "eval('eval(source)', ns)" in source
@@ -137,7 +137,7 @@ def test_end_to_end_json_report(project, monkeypatch, capsys):
     monkeypatch.setattr(audit_mod, "_third_party", lambda folder: [])
     assert audit_mod.audit([str(project), "probes=none", "json"], str(project)) == 0
     report = json.loads(capsys.readouterr().out)
-    assert set(report) == {"project", "hits", "third_party"}
+    assert set(report) == {"project", "hits", "third_party", "scan"}
     assert len(report["hits"]) == 3
     assert all("verdict" in hit for hit in report["hits"])
     assert report["third_party"] == []
@@ -239,3 +239,43 @@ def test_offline_tools_keep_original_rule_ids(project, monkeypatch, capsys):
     text = audit_mod._format_report(report)
     for code in ids:
         assert text.count(f"[{code}]") == 2
+
+
+@pytest.mark.parametrize("valid,broken", [(False, True), (True, True), (True, False)])
+def test_scan_coverage_and_status(tmp_path, valid, broken, capsys):
+    if valid:
+        (tmp_path / "good.py").write_text("x = 1\n", encoding="utf-8")
+    if broken:
+        (tmp_path / "bad.py").write_text("def incomplete(", encoding="utf-8")
+    assert audit_mod.audit(["json"], tmp_path) == (0 if valid else 1)
+    report = json.loads(capsys.readouterr().out)
+    assert report["hits"] == []
+    assert report["scan"] == {
+        "parsed": int(valid),
+        "skipped": int(broken),
+        "omissions": [{"file": "bad.py", "reason": "SyntaxError"}] if broken else [],
+    }
+    text = audit_mod._format_report(report)
+    assert f"{int(valid)} parsed, {int(broken)} skipped" in text
+    assert ("Skipped bad.py (SyntaxError)" in text) == broken
+
+
+def test_imports_are_local_and_override_builtins(tmp_path, capsys):
+    (tmp_path / "app.py").write_text(
+        "from re import compile\n"
+        "pattern = compile('x')\n"
+        "def first(value):\n"
+        "    import re as lib\n"
+        "    return lib.compile(value)\n"
+        "def second(value):\n"
+        "    import urllib.request as lib\n"
+        "    return lib.urlopen(value)\n",
+        encoding="utf-8",
+    )
+    assert audit_mod.audit(["probes=none", "json"], tmp_path) == 0
+    hits = json.loads(capsys.readouterr().out)["hits"]
+    assert [(hit["sink"], hit["call"]) for hit in hits] == [
+        ("regex", "re.compile"),
+        ("regex", "re.compile"),
+        ("url-fetch", "urllib.request.urlopen"),
+    ]

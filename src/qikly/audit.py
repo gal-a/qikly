@@ -231,59 +231,53 @@ def _dotted_name(node):
     return None
 
 
-def _import_aliases(tree):
-    """
-    Bindings that let a catalog call appear under a bare or renamed name.
+def _scope(node, parents):
+    while node in parents:
+        node = parents[node]
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            break
+    return node
 
-    ``from urllib.request import urlopen`` makes ``urlopen(...)`` mean
-    ``urllib.request.urlopen(...)``; ``import numpy as np`` makes ``np.load``
-    mean ``numpy.load``. Without this the sweep only sees the dotted spelling
-    and misses the from-import idiom, which is how a project actually writes
-    it.
-    """
+
+def _import_aliases(tree, parents):
+    """Conflicting bindings in one scope are unsuitable for isolated probes."""
     aliases = {}
+
+    def bind(node, local, target):
+        key = (_scope(node, parents), local)
+        aliases[key] = target if aliases.get(key, target) == target else None
+
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
-            module = node.module or ""
+            module = "." * node.level + (node.module or "")
             for alias in node.names:
-                local = alias.asname or alias.name
-                aliases[local] = f"{module}.{alias.name}" if module else alias.name
+                bind(node, alias.asname or alias.name, f"{module}.{alias.name}")
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.asname:
-                    aliases[alias.asname] = alias.name
+                head = alias.name.partition(".")[0]
+                bind(node, alias.asname or head, alias.name if alias.asname else head)
+        elif isinstance(node, ast.arg):
+            bind(node, node.arg, None)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            bind(node, node.id, None)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            bind(node, node.name, None)
     return aliases
 
 
-def _resolve_aliases(dotted, aliases):
-    """Rewrite a dotted name's leading segment(s) through the import aliases."""
-    if not dotted or not aliases:
-        return dotted
-    if dotted in aliases:
-        return aliases[dotted]
-    head, _, tail = dotted.partition(".")
-    if head in aliases:
-        resolved = aliases[head]
-        return f"{resolved}.{tail}" if tail else resolved
-    return dotted
-
-
-def _sink_for(dotted, aliases=None):
-    if not dotted:
-        return None
-    sink = _SINK_BY_NAME.get(dotted)
-    if sink:
-        return sink
-    if aliases:
-        resolved = _resolve_aliases(dotted, aliases)
-        if resolved != dotted:
-            sink = _SINK_BY_NAME.get(resolved)
-            if sink:
-                return sink
-    last = dotted.rsplit(".", 1)[-1]
-    if "." in dotted and last in _BARE_BUILTINS:
-        return _SINK_BY_NAME.get(last)
-    return None
+def _resolve_call(node, dotted, parents, aliases):
+    head, dot, tail = dotted.partition(".")
+    scope = _scope(node, parents)
+    while True:
+        if (scope, head) in aliases:
+            target = aliases[scope, head]
+            return target + dot + tail if target else None
+        if scope not in parents:
+            return dotted
+        scope = _scope(scope, parents)
+        # Class locals are not visible as bare names inside methods.
+        while isinstance(scope, ast.ClassDef):
+            scope = _scope(scope, parents)
 
 
 def _enclosing_target(node, parents):
@@ -324,17 +318,23 @@ def scan_project(folder):
     """
     root = Path(folder)
     hits = []
+    skipped = []
+    parsed = 0
     for path in _python_files(root):
         try:
             source = read_source(str(path))
             tree = ast.parse(source, filename=str(path))
-        except (OSError, SyntaxError, ValueError, UnicodeError, RecursionError):
+        except (OSError, SyntaxError, ValueError, LookupError, RecursionError) as error:
+            skipped.append(
+                {"file": path.relative_to(root).as_posix(), "reason": type(error).__name__}
+            )
             continue
+        parsed += 1
         parents = {}
         for parent in ast.walk(tree):
             for child in ast.iter_child_nodes(parent):
                 parents[child] = parent
-        aliases = _import_aliases(tree)
+        aliases = _import_aliases(tree, parents)
         relative = os.path.relpath(str(path), str(root)).replace(os.sep, "/")
         calls = sorted(
             (node for node in ast.walk(tree) if isinstance(node, ast.Call)),
@@ -342,7 +342,10 @@ def scan_project(folder):
         )
         for node in calls:
             dotted = _dotted_name(node.func)
-            sink = _sink_for(dotted, aliases)
+            if not dotted:
+                continue
+            resolved = _resolve_call(node, dotted, parents, aliases)
+            sink = _SINK_BY_NAME.get(resolved or dotted)
             if sink is None:
                 continue
             args = list(node.args) + [keyword.value for keyword in node.keywords]
@@ -364,6 +367,7 @@ def scan_project(folder):
                     "file": relative,
                     "line": node.lineno,
                     "sink": sink,
+                    "call": resolved,
                     "label": _LABEL_FOR[sink],
                     "target": _enclosing_target(node, parents),
                     "segment": segment,
@@ -372,7 +376,7 @@ def scan_project(folder):
                     "pattern": _literal_pattern(node) if sink == "regex" else None,
                 }
             )
-    return hits
+    return hits, {"parsed": parsed, "skipped": len(skipped), "omissions": skipped}
 
 
 # --------------------------------------------------------------------------
@@ -916,6 +920,10 @@ def _parse_words(words, folder):
 def _format_report(report):
     hits = report["hits"]
     lines = [f"qikly --audit {report['project']}"]
+    scan = report["scan"]
+    lines.append(f"Files: {scan['parsed']} parsed, {scan['skipped']} skipped.")
+    for item in scan["omissions"]:
+        lines.append(f"  Skipped {item['file']} ({item['reason']})")
     files = {hit["file"] for hit in hits}
     lines.append(f"{len(hits)} hit(s) in {len(files)} file(s).")
     for sink_id, label, _names, _emitter in SINKS:
@@ -975,17 +983,17 @@ def audit(words, folder):
     if not project.is_dir():
         print(f"No such project folder: {project}", file=sys.stderr)
         return 1
-    if not any(True for _ in _python_files(project)):
+    hits, scan = scan_project(project)
+    if not scan["parsed"] and not scan["skipped"]:
         print(f"No .py files found under {project} to audit.", file=sys.stderr)
         return 1
-    hits = scan_project(project)
     if sink_filter:
         hits = [hit for hit in hits if hit["sink"] == sink_filter]
     for hit in hits:
         emitter_name = _EMITTER_FOR[hit["sink"]]
         if emitter_name is None:
             hit["verdict"] = "handwrite"
-        elif probes_mode == "none" or not hit["argnames"]:
+        elif probes_mode == "none" or not hit["argnames"] or not hit["call"]:
             hit["verdict"] = "no probe"
         else:
             source = PROBE_EMITTERS[emitter_name](hit)
@@ -993,10 +1001,11 @@ def audit(words, folder):
     report = {
         "project": str(project),
         "hits": hits,
-        "third_party": _third_party(project),
+        "scan": scan,
+        "third_party": _third_party(project) if scan["parsed"] else [],
     }
     if as_json:
         print(json.dumps(report, indent=2))
     else:
         print(_format_report(report))
-    return 0
+    return 0 if scan["parsed"] else 1
