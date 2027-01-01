@@ -798,6 +798,19 @@ input may be accepted on purpose. The exit code says whether the run worked, nev
 found: 0 when it ran, 1 when pytest or a check could not run (pytest stopping early counts), 2 when the words were wrong.
 No model call, and nothing of yours is changed beyond what your own tests do.
 
+### Static security review with `--audit`
+
+If a coding agent declines a security review, `qikly --audit PROJECT` can still
+list calls for you to inspect. It runs locally without a model and does not
+import the project. Add `json` to see the call sites and skipped files, including
+symlinked Python files. A match alone tells you neither who controls the input
+nor whether the project checks it.
+
+The built-in scan recognizes direct calls such as `Path(p).write_text(t)`.
+It does not follow objects through assignments or context managers, so it
+misses `q.write_text(t)` after `q = Path(p)` and `zf.extractall(d)` inside
+`with zipfile.ZipFile(p) as zf:`. The same limit applies to `output=faults`.
+
 ## The Skill, where it has been seen to load
 
 It loads, and is then used correctly, in **Claude Code, Gemini CLI, Codex and

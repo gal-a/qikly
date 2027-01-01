@@ -1194,6 +1194,8 @@ def _parse_args():
         metavar="[PROJECT] [KEY=VALUE]",
         help="List static candidates for security review in a Python project "
         "(default: current folder). Use sink=ID to filter and json for structured output. "
+        "The built-in scan skips symlinked .py files and does not track objects "
+        "through assignments or context managers (with ... as). "
         "Bandit is optional. Semgrep needs local .semgrep.yml rules. No model calls. "
         "Use output=faults instead of json to export proposed changes as JSONL "
         "without modifying the project. Review before using --score PATH --extra-faults FILE. "
