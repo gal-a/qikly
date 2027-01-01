@@ -932,6 +932,11 @@ def _parse_args():
                 for arg in sys.argv[1:]
             ):
                 parser.error("--check-draft cannot be combined with --version")
+            if any(
+                arg.startswith("--au") and "--audit".startswith(arg.partition("=")[0])
+                for arg in sys.argv[1:]
+            ):
+                parser.error("--audit cannot be combined with --version")
             print("qikly %s" % __version__)
             print("  package  %s" % os.path.dirname(os.path.abspath(_qikly.__file__)))
             print("  python   %s" % sys.executable)
@@ -1180,6 +1185,24 @@ def _parse_args():
         "exit code says whether the run worked (0), a run failed (1) or the "
         "words were wrong (2), never what it found. Free, no model call, and "
         "nothing of yours is modified beyond what your own tests do.",
+    )
+    parser.add_argument(
+        "--audit",
+        action="append",
+        nargs="*",
+        default=None,
+        metavar="[PROJECT] [KEY=VALUE]",
+        help="List static candidates for security review in a Python project "
+        "(default: current folder). Use sink=ID to filter and json for structured output. "
+        "The built-in scan skips symlinked .py files and does not track objects "
+        "through assignments or context managers (with ... as). "
+        "Bandit is optional. Semgrep needs local .semgrep.yml rules. No model calls. "
+        "Use output=faults instead of json to export proposed changes as JSONL "
+        "without modifying the project. Review before using --score PATH --extra-faults FILE. "
+        "Scoring runs project code with your permissions. Relative paths use the working "
+        "directory at the call and network clients may still contact configured proxies. "
+        "Exit 0 for success, 1 if no files could be parsed or the requested fault export "
+        "is empty, 2 for usage errors.",
     )
     parser.add_argument(
         "--propose-fixtures",
@@ -4082,7 +4105,13 @@ def main() -> int | None:
 
     args = _parse_args()
     # Refuse mixed modes before dispatch. Some other modes can spend a model budget.
-    for mode in ("compare_checkouts", "bad_inputs", "find_candidates", "check_draft"):
+    for mode in (
+        "compare_checkouts",
+        "bad_inputs",
+        "find_candidates",
+        "check_draft",
+        "audit",
+    ):
         if getattr(args, mode) is None:
             continue
         others = sorted(
@@ -4113,6 +4142,13 @@ def main() -> int | None:
     from qikly.orchestrator.orchestrator import discover_task_ids
     from qikly.agent_api.providers.router import validate_config
 
+    if args.audit is not None:
+        from qikly.audit import audit
+
+        if len(args.audit) != 1:
+            print("Give --audit once.", file=sys.stderr)
+            return 2
+        return audit(args.audit[0], INVOKED_FROM)
     if args.check_draft is not None:
         from qikly.check_draft import check
 
