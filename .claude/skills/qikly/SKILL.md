@@ -5,7 +5,7 @@ license: Apache-2.0
 metadata:
   author: Gal Arav
   homepage: https://github.com/gal-a/qikly
-  version: 0.4.12
+  version: 0.4.10
   requires: qikly >= 0.6.8
 ---
 

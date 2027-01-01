@@ -125,27 +125,31 @@ def check(repo, files):
         commits, _ = github(f"{root}/commits?{query}")
         names = []
         for commit in commits:
-            login = (commit["committer"] or {}).get("login")
-            name = f"@{login}" if login else commit["commit"]["committer"]["name"]
+            login = (commit["author"] or {}).get("login")
+            name = f"@{login}" if login else commit["commit"]["author"]["name"]
             names.append(" ".join(name.split()))
         print(f"owners[{path}]: {' '.join(owners(rules, path)) or 'none'}")
-        print(f"recent_committers[{path}]: {', '.join(dict.fromkeys(names)) or 'none'}")
+        print(f"recent_authors[{path}]: {', '.join(dict.fromkeys(names)) or 'none'}")
 
 
 PRIVATE_KEY = re.compile(
-    r"-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----.*?-----END \1-----", re.DOTALL
+    r"-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?)-----"
+    # A pasted excerpt may stop before the footer. Keep any prose after the encoded lines.
+    r"(?:.*?-----END \1-----|(?:\r?\n[ \t]*[A-Za-z0-9+/=]+[ \t]*(?=\r?$))*)",
+    re.DOTALL | re.MULTILINE,
 )
 # Keep calls and lookups such as token = headers.get("X-Token") intact.
 CREDENTIAL = re.compile(
     r"""(?P<label>\b(?:bearer|authorization:[ \t]*(?:basic|token))[ \t]+|"""
-    r"""\b(?:[\w-]+[_-])?(?:token|api[_-]?key|password|secret)["']?[ \t]*[=:][ \t]*)"""
+    r"""\b(?:(?:[\w-]+[_-])?(?:token|api[_-]?key|password)|[\w-]*secret|[\w-]+_key)["']?[ \t]*"""
+    r"""(?:(?::[ \t]*[\w.]+[ \t]*)?=(?!=)|:)[ \t]*)"""
     r"""(?!bearer[ \t])(?:(?P<quote>["'\x60])(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*(?P=quote)"""
-    r"""|(?![\w.]+[ \t]*[(\[])[^\s&<>"'\x60,;]+(?<![.)]))"""
-    r"""|\b(?:(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}|AKIA[A-Z0-9]{16}\b|xoxb-[\w-]+)""",
+    r"""|(?P<bare>(?![\w.]+[ \t]*[(\[])[^\s&<>"'\x60,;]+(?<![.)])))"""
+    r"""|\b(?:(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}|(?:AKIA|ASIA)[A-Z0-9]{16}\b|xox[bp]-[\w-]+)""",
     re.IGNORECASE,
 )
 EMAIL = re.compile(
-    r"(?<![\w.+%-])(?!git@github\.com:)[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}\b", re.IGNORECASE
+    r"(?<![\w.+%-])(?!git@[\w.-]+:\S+\.git\b)[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}\b", re.IGNORECASE
 )
 HOME_USER = re.compile(
     r"(?<![\w/])((?:file://)?(?:/(?:home|Users|mnt/[a-z]/Users)/|/?[a-z]:[\\/]Users[\\/]))"
@@ -154,16 +158,34 @@ HOME_USER = re.compile(
 )
 
 
-def mask_credential(match):
-    label = match["label"] or ""
-    quote = match["quote"] or ""
-    return f"{label}{quote}<credential>{quote}"
+def mask_credentials(text):
+    count = 0
+
+    def replace(match):
+        nonlocal count
+        label = match["label"] or ""
+        bare = match["bare"]
+        if bare:
+            # Keep prose like "reset token: expired" and references like config.secret.
+            if label.rstrip().endswith(":") and bare.isalpha() and len(bare) < 16:
+                return match[0]
+            if (
+                label.rstrip().endswith("=")
+                and "." in bare
+                and all(part.isidentifier() and len(part) < 32 for part in bare.split("."))
+            ):
+                return match[0]
+        quote = match["quote"] or ""
+        count += 1
+        return f"{label}{quote}<credential>{quote}"
+
+    return CREDENTIAL.sub(replace, text), count
 
 
 def scrub(path, in_place):
     original = path.read_bytes().decode("utf-8")
     cleaned, keys = PRIVATE_KEY.subn("<credential>", original)
-    cleaned, credentials = CREDENTIAL.subn(mask_credential, cleaned)
+    cleaned, credentials = mask_credentials(cleaned)
     cleaned, emails = EMAIL.subn("<email>", cleaned)
     cleaned, paths = HOME_USER.subn(r"\1<user>", cleaned)
     if not in_place:
@@ -200,7 +222,7 @@ def main(argv=None):
         nargs="+",
         type=single_line,
         default=[],
-        help="show owners and committers of the last five commits per file",
+        help="show owners and authors of the last five commits per file",
     )
     edit = commands.add_parser(
         "scrub",
@@ -208,6 +230,7 @@ def main(argv=None):
         help="preview redactions on stdout",
         description=(
             "Mask common credentials, email addresses and home directory usernames in UTF-8 text. "
+            "Short words after colons and dotted code references can remain visible. "
             "Review the preview for missed secrets and changes to evidence before sharing."
         ),
     )

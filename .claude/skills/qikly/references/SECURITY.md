@@ -11,8 +11,8 @@ files, directories restored by CI and environment variables that select
 storage as untrusted inputs. Record who can write the state and which
 user or CI job later trusts it.
 
-Check `qikly --help` first. If it lists `--audit`, run `qikly --audit PROJECT`
-for static candidates. Otherwise work from the review notes and code.
+Run `qikly --audit PROJECT` for static candidates. On older installations
+without `--audit`, work from the review notes and code.
 For each candidate, identify the public caller and the operation that
 consumes the input (the sink). A match alone says nothing about reachability.
 
@@ -81,17 +81,17 @@ shared CI state or a dependency upgrade outranks a direct caller that
 already needs equivalent access.
 
 From a qikly clone, `python tools/disclosure_kit.py check OWNER/REPO` checks
-reporting options. File owners and recent committers are leads only. Verify
+reporting options. File owners and recent commit authors are leads only. Verify
 the private channel before sharing details. Preview documents with `scrub`,
 which masks common credentials, emails and usernames in home directories.
 It leaves temporary paths and filenames visible. Compare the preview with
-the original. Check for missed secrets and confirm that the evidence and
+the original. Check for missed secrets, especially short words after colons
+and values that look like code. Confirm that the evidence and
 AI disclosures remain accurate. Use `email` with the approved text and
 optional `--cc`. It prints a draft and a list of attachments. It sends nothing.
 
 ## Provider note
 
-The static scan and local tests need no model. OpenAI may reject briefs containing
-exploit payloads. Keep any authorized brief to reviewed scanner output and
-safe reproduction steps. Omit payloads, private paths and credentials.
-If a provider declines, continue the checks locally without a model.
+The static scan and local tests need no model. Keep any authorized brief
+to reviewed scanner output and safe reproduction steps. Omit payloads,
+private paths and credentials.

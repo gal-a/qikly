@@ -370,8 +370,8 @@ SKILL_BODY_HASHES = {
     "0.4.8": "0c79958d20d86ddf40da9fa43fc1a34f75d7248e55a54c94e8df138dc3ba57a6",
     # 0.4.9 adds the --find-candidates row to the command table.
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
-    # 0.4.12 adds the security review and private disclosure guide.
-    "0.4.12": "318c1871bb3cf2be82d8640babeae7437da49e5ca5f3cff149b320bdb98726b3",
+    # 0.4.10 adds the security review and private disclosure guide.
+    "0.4.10": "19fa4d6c22cd04858fffcc72f430b0bcc91b11802f360a2969d0285486733fa8",
 }
 
 
