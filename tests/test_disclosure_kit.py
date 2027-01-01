@@ -190,8 +190,8 @@ def test_scrub_previews_each_file_then_replaces_only_on_request(kit, tmp_path, c
             "<credential>\nEvidence",
         ),
         (
-            "-----BEGIN PRIVATE KEY-----\nZXhhbXBsZQ==\nAI disclosure: assisted",
-            "<credential>\nAI disclosure: assisted",
+            "-----BEGIN PRIVATE KEY-----\r\nZXhhbXBsZQ==\r\nAI disclosure: assisted",
+            "<credential>\r\nAI disclosure: assisted",
         ),
         ("-----BEGIN EC PRIVATE KEY-----\nZXhhbXBsZQ", "<credential>"),
         ("Basic evidence follows", "Basic evidence follows"),
@@ -216,10 +216,10 @@ def test_scrub_previews_each_file_then_replaces_only_on_request(kit, tmp_path, c
 )
 def test_scrub_redacts_values_and_preserves_context(kit, tmp_path, capsys, text, expected):
     path = tmp_path / "draft"
-    path.write_text(text, encoding="utf-8")
+    path.write_bytes(text.encode("utf-8"))
     assert kit.main(["scrub", str(path)]) == 0
     assert capsys.readouterr().out == expected
-    path.write_text(expected, encoding="utf-8")
+    path.write_bytes(expected.encode("utf-8"))
     assert kit.main(["scrub", str(path)]) == 0
     assert capsys.readouterr().out == expected
 
