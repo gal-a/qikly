@@ -132,23 +132,24 @@ def check(repo, files):
         print(f"recent_committers[{path}]: {', '.join(dict.fromkeys(names)) or 'none'}")
 
 
-# Preserve the line, including who wrote it and what the test observed.
-# A labelled value can be quoted (with spaces) or a single unquoted token.
+PRIVATE_KEY = re.compile(
+    r"-----BEGIN ((?:[A-Z0-9]+ )*PRIVATE KEY)-----.*?-----END \1-----", re.DOTALL
+)
+# Keep calls and lookups such as token = headers.get("X-Token") intact.
 CREDENTIAL = re.compile(
     r"""(?P<label>\b(?:bearer|authorization:[ \t]*(?:basic|token))[ \t]+|"""
     r"""\b(?:[\w-]+[_-])?(?:token|api[_-]?key|password|secret)["']?[ \t]*[=:][ \t]*)"""
     r"""(?!bearer[ \t])(?:(?P<quote>["'\x60])(?:\\[^\r\n]|(?!(?P=quote))[^\\\r\n])*(?P=quote)"""
-    r"""|[^\s&<>"'\x60,;]+(?<![.)]))"""
-    r"""|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}""",
+    r"""|(?![\w.]+[ \t]*[(\[])[^\s&<>"'\x60,;]+(?<![.)]))"""
+    r"""|\b(?:(?:gh[pousr]_|github_pat_|sk-)[\w-]{12,}|AKIA[A-Z0-9]{16}\b|xoxb-[\w-]+)""",
     re.IGNORECASE,
 )
-EMAIL = re.compile(r"(?<![\w.+%-])[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}\b")
-LOCAL_ROOT = (
-    r"(?:file://)?(?:/(?:tmp|var/tmp|private/tmp|home|Users|root|mnt/[a-z]/Users)/|[a-z]:[\\/])"
+EMAIL = re.compile(
+    r"(?<![\w.+%-])(?!git@github\.com:)[\w.+%-]+@[\w.-]+\.[a-zA-Z]{2,}\b", re.IGNORECASE
 )
-LOCAL_PATH = re.compile(
-    rf"""(?P<quote>["'\x60]){LOCAL_ROOT}[^\r\n]*?(?P=quote)"""
-    rf"""|(?<![\w/]){LOCAL_ROOT}[^\s"'\x60()\[\]<>:]+(?<![.,;])""",
+HOME_USER = re.compile(
+    r"(?<![\w/])((?:file://)?(?:/(?:home|Users|mnt/[a-z]/Users)/|/?[a-z]:[\\/]Users[\\/]))"
+    r"[\w.-]+(?:(?: +[\w.-]+)+(?=[\\/]))?(?<!\.)",
     re.IGNORECASE,
 )
 
@@ -161,11 +162,12 @@ def mask_credential(match):
 
 def scrub(path, in_place):
     original = path.read_bytes().decode("utf-8")
-    cleaned, credentials = CREDENTIAL.subn(mask_credential, original)
+    cleaned, keys = PRIVATE_KEY.subn("<credential>", original)
+    cleaned, credentials = CREDENTIAL.subn(mask_credential, cleaned)
     cleaned, emails = EMAIL.subn("<email>", cleaned)
-    cleaned, paths = LOCAL_PATH.subn(r"\g<quote><local-path>\g<quote>", cleaned)
+    cleaned, paths = HOME_USER.subn(r"\1<user>", cleaned)
     if not in_place:
-        sys.stdout.write(cleaned)
+        sys.stdout.buffer.write(cleaned.encode("utf-8"))
     elif cleaned != original:
         if path.is_symlink():
             raise ValueError(f"Will not replace a symlink: {path}")
@@ -175,7 +177,7 @@ def scrub(path, in_place):
             shutil.copymode(path, temp)
             temp.replace(path)
     print(
-        f"{path.name}: credentials={credentials}, emails={emails}, local paths={paths}",
+        f"{path.name}: credentials={credentials + keys}, emails={emails}, local paths={paths}",
         file=sys.stderr,
     )
 
@@ -205,15 +207,16 @@ def main(argv=None):
         allow_abbrev=False,
         help="preview redactions on stdout",
         description=(
-            "Mask common credentials, email addresses and local paths in UTF-8 text. "
+            "Mask common credentials, email addresses and home directory usernames in UTF-8 text. "
             "Review the preview for missed secrets and changes to evidence before sharing."
         ),
     )
     edit.add_argument("files", type=Path, nargs="+")
     edit.add_argument("--in-place", action="store_true", help="replace the source files")
     mail = commands.add_parser("email", help="print the reviewed draft without sending")
-    for field in ("--to", "--cc", "--subject"):
-        mail.add_argument(field, required=True, type=single_line)
+    mail.add_argument("--to", required=True, type=single_line)
+    mail.add_argument("--cc", type=single_line)
+    mail.add_argument("--subject", required=True, type=single_line)
     mail.add_argument("--body", type=Path, required=True)
     mail.add_argument(
         "--attach",
@@ -234,7 +237,10 @@ def main(argv=None):
         else:
             body = args.body.read_text(encoding="utf-8")
             attachments = ", ".join(Path(item).name for item in args.attach) or "none"
-            print(f"To: {args.to}\nCc: {args.cc}\nSubject: {args.subject}\n")
+            print(f"To: {args.to}")
+            if args.cc:
+                print(f"Cc: {args.cc}")
+            print(f"Subject: {args.subject}\n")
             print(body, end="" if body.endswith("\n") else "\n")
             print(f"\nAttachments: {attachments}")
     except (OSError, ValueError, subprocess.TimeoutExpired) as error:

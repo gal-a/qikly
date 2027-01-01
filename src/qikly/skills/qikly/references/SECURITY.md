@@ -8,9 +8,8 @@ without credentials or access to shared caches for any tests you run.
 
 Start with state one run writes and another reads. Treat caches, committed
 files, directories restored by CI and environment variables that select
-storage as untrusted inputs. Three of eight confirmed findings in the
-retrospective involved this boundary. Record who can write the state and
-which user or CI job later trusts it.
+storage as untrusted inputs. Record who can write the state and which
+user or CI job later trusts it.
 
 Check `qikly --help` first. If it lists `--audit`, run `qikly --audit PROJECT`
 for static candidates. Otherwise work from the review notes and code.
@@ -56,18 +55,11 @@ small synthetic fixture and assert the expected classification or result.
 Include a guarded case so a tool that flags everything cannot pass.
 
 Keep a separate pytest regression for the project's promised behavior.
-When a fix exists, put the same tests in both trusted checkouts and adapt
-this example to the module and node IDs under review.
-
-```bash
-qikly --compare-checkouts base=../before patch=../after module=store \
-  control=tests/test_store.py::test_fresh_entry \
-  trigger=tests/test_store.py::test_future_entry_expires
-```
-
+When a fix exists, run the same pytest cases in both trusted checkouts.
 The control must pass on both. Check that the trigger fails for the reported
-reason on the base and passes with the fix. Record missing evidence if there
-is no patch yet.
+reason on the base and passes with the fix. If your installed `qikly --help`
+lists `--compare-checkouts`, you can use it to repeat the comparison.
+Record missing evidence if there is no patch yet.
 
 ## 6. Report privately
 
@@ -78,6 +70,8 @@ Follow the project's security policy.
 - If there is no private channel, ask for one without posting exploit details
   or other sensitive evidence publicly.
 - Disclose AI assistance when the project or reporting policy requires it.
+- Cite a CVE ID only if assigned. Give a CVSS score only if you can justify
+  the vector and version.
 
 Give each finding its own section with the affected revision, rule,
 required access, reproduction steps,
@@ -89,10 +83,11 @@ already needs equivalent access.
 From a qikly clone, `python tools/disclosure_kit.py check OWNER/REPO` checks
 reporting options. File owners and recent committers are leads only. Verify
 the private channel before sharing details. Preview documents with `scrub`,
-which masks common credentials, emails and local paths. Compare the preview
-with the original. Check for missed secrets and confirm that the evidence
-and AI disclosures remain accurate. Use `email` with the approved text.
-It prints a draft and a list of attachments. It sends nothing.
+which masks common credentials, emails and usernames in home directories.
+It leaves temporary paths and filenames visible. Compare the preview with
+the original. Check for missed secrets and confirm that the evidence and
+AI disclosures remain accurate. Use `email` with the approved text and
+optional `--cc`. It prints a draft and a list of attachments. It sends nothing.
 
 ## Provider note
 
