@@ -68,6 +68,10 @@ exit 0. With the fault in place, the last ID is `9007199254740992.0`
 instead of `9007199254740993`. Converting the expected IDs to floats
 would hide the error.
 
+The catch shows that this test notices this one conversion. It does not
+show that the importer is correct, or that other conversions (strings,
+missing values, normalization) are checked.
+
 ## Apply it to your pipeline
 
 - Keep a copy of the original values. Write them through the real exporter
