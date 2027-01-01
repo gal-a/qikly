@@ -2,23 +2,21 @@
 `--security-faults PROJECT`: plantable faults derived from the project's own calls.
 
 `--audit` lists where runtime values reach a call that executes, fetches or
-extracts. This turns each such call whose swapped argument is a runtime name
-into one `--extra-faults` line: the call as written, and the same call with
-that argument replaced by a hostile value of the kind the sink meets outside
-the project (a module name that resolves elsewhere, a directory name the
-suite never creates, a URL that fails DNS).
+extracts. This turns each eligible single-line call whose swapped argument is
+a runtime name into one `--extra-faults` line: the call as written, and the
+same call with that argument replaced by a hostile value of the kind the sink
+meets outside the project (a module name that resolves elsewhere, a directory
+name the suite never creates, a URL that fails DNS).
 
 The first argument does not mean the same thing in every call: for
 `requests.request` it is the method, so the URL is taken from the `url`
 keyword or the second position instead.
 
-The replacements are built to fail loudly or land in the working directory:
-a missing module import raises, an extraction directory the suite never
-creates changes where files appear, and a `.invalid` URL fails name
-resolution so the fetch raises. They are not contained: the score runs the
-tests with your permissions and only sets the initial working directory, so
-a test that changes directory moves the target. Generation modifies nothing:
-the JSONL goes to stdout.
+Scoring runs project code with your permissions. Relative paths use the
+working directory at the call, so a test that changes directory moves the
+target, and network clients may still contact configured proxies before the
+swapped URL is resolved. Generation modifies nothing: the JSONL goes to
+stdout.
 
 Plant them with `--score PATH --extra-faults FILE`. A missed fault means the
 selected tests still passed with this change. It does not establish
