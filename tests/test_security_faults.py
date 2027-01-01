@@ -97,9 +97,7 @@ def test_subfolder_scan_keeps_paths_relative_to_the_invocation_folder(tmp_path, 
     inner = root / "pkg" / "sub"
     inner.mkdir(parents=True)
     (inner / "app.py").write_text(
-        "import importlib\n"
-        "def load(name):\n"
-        "    return importlib.import_module(name)\n",
+        "import importlib\ndef load(name):\n    return importlib.import_module(name)\n",
         encoding="utf-8",
     )
     assert faults_mod.entry(["pkg/sub"], str(root)) == 0
@@ -111,7 +109,7 @@ def test_requests_request_swaps_the_url_not_the_method(tmp_path, capsys):
     (tmp_path / "app.py").write_text(
         "import requests\n"
         "def call(method, url):\n"
-        '    return requests.request(method, url)\n'
+        "    return requests.request(method, url)\n"
         "def call_kw(url):\n"
         '    return requests.request("GET", url=url)\n',
         encoding="utf-8",
