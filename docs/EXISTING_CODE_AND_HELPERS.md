@@ -163,6 +163,9 @@ confirmation for every supplied fault. In this form, `--score-mutants 0`
 keeps the automatic built-in sample and `--score-recheck` rechecks only
 built-in catches. Omit built-in sampling options with `--max-missed extra=0`.
 
+See [how to check that values survive an import](examples/value-preservation.md)
+for a worked example where two distinct customer IDs round to the same number.
+
 ## One thing worth knowing before you start
 
 The loop reruns pytest on every iteration, so it suits the deterministic layer
