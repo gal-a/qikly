@@ -297,13 +297,14 @@ in this order:
 
 ### Keep the command line small
 
-qikly already has about 75 command-line flags, and each new one makes the
+qikly already has about 55 command-line flags, and each new one makes the
 tool harder to describe in a sentence. So before you add a flag or a top-level
 mode, check whether one of these fits instead:
 
 - **A key on an existing mode.** `--bad-inputs`, `--find-candidates` and
-  `--compare-checkouts` take `key=value` words or a YAML file, so a new option
-  there is a new key, not a new flag.
+  `--check-tests` take `key=value` words or a YAML file, so a new option
+  there is a new key, not a new flag. `--check-tests` shows how: a test file
+  is checked, and `base=` and `patch=` words replay two checkouts.
 - **A section or a field in an existing report**, or one more value of an
   option that exists.
 - **A prototype outside the package** first, with a measured result, if the

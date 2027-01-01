@@ -221,12 +221,12 @@ def _generate(task_id: str, seed: int | None) -> int:
                 print("Cost estimate unavailable for the recorded model.")
         else:
             print("No provider usage was recorded.")
-    # Absolute, because qikly runs from the project root while --check-draft
+    # Absolute, because qikly runs from the project root while --check-tests
     # reads a relative name from the folder the user is in, so a relative path
     # printed here fails when the command is pasted in a subfolder.
     first_draft = (folder / f"test_{task_id.lower()}_1.py.txt").resolve()
     print(
-        f'Check drafts locally, starting with\n  qikly --check-draft "{first_draft}"\n'
+        f'Check drafts locally, starting with\n  qikly --check-tests "{first_draft}"\n'
         "Review each .py.txt draft, then save accepted drafts under tests/ as new test_*.py "
         "files. Run python -m pytest tests/ or your project's pytest command. "
         f"Move {folder} aside before proposing tests for this task again."

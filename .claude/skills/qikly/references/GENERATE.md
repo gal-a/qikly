@@ -74,8 +74,8 @@ change only the timestamp. An entry missing its body can fail before the
 timestamp is read. If the control fails or the cause is unclear, report the
 result as inconclusive. Recheck both cases after a repair.
 
-If the installed CLI lists `--check-draft`, run
-`qikly --check-draft tests/test_shipping.py` on a proposed module before
+If the installed CLI lists `--check-tests`, run
+`qikly --check-tests tests/test_shipping.py` on a proposed module before
 execution. It also accepts a generated `.py.txt` file. Treat ty findings as
 repair hints. Verify a missing attribute against the actual object in the
 checkout. A clean static check leaves the runtime control outstanding.

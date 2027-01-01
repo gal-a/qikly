@@ -172,7 +172,7 @@ def _check_cases(path, words, folder):
     from qikly.compare_checkouts import collect_cases
 
     if path.suffix != ".py" or "::" in str(path):
-        print("Use expect=ID only with a reviewed .py file.", file=sys.stderr)
+        print("Use case=ID only with a reviewed .py file.", file=sys.stderr)
         return 2
     cases = set()
     plugins = []
@@ -181,12 +181,12 @@ def _check_cases(path, words, folder):
         if key == "plugins" and sep and not plugins:
             plugins = [name.strip() for name in case.split(",")]
             continue
-        if key != "expect" or not sep or not case.strip() or case in cases:
-            print("Give each expected pytest case once as expect=ID.", file=sys.stderr)
+        if key != "case" or not sep or not case.strip() or case in cases:
+            print("Give each expected pytest case once as case=ID.", file=sys.stderr)
             return 2
         cases.add(case)
     if not cases:
-        print("Give at least one expect=ID to collect cases.", file=sys.stderr)
+        print("Give at least one case=ID to collect cases.", file=sys.stderr)
         return 2
     try:
         result = collect_cases(path, folder, COLLECTION_TIMEOUT, plugins)
@@ -207,7 +207,11 @@ def _check_cases(path, words, folder):
 def check(filename, folder, words=()):
     path = Path(folder) / filename
     if not path.is_file() or not path.name.endswith((".py", ".py.txt")):
-        print("Give --check-draft one existing .py or .py.txt file.", file=sys.stderr)
+        print(
+            "Give --check-tests one existing .py or .py.txt file. "
+            "A replay config must end in .yaml, .yml or .json.",
+            file=sys.stderr,
+        )
         return 2
     if words:
         return _check_cases(path, words, folder)
@@ -216,7 +220,7 @@ def check(filename, folder, words=()):
             source = handle.read()
             reason = _validate_generated_tests(source, "draft")
     except (OSError, SyntaxError, UnicodeError, LookupError):
-        print("Cannot read the draft as Python source.", file=sys.stderr)
+        print("Cannot read the test file as Python source.", file=sys.stderr)
         return 2
     if reason:
         # The retry prompt quotes the assertion, which can contain fixture data.
@@ -246,9 +250,9 @@ def check(filename, folder, words=()):
         for line, rule in hints[:10]:
             print(f"  line {line}  {rule}")
         if len(hints) > 10:
-            print(f"  {len(hints) - 10} more. Run ty check on the draft for details.")
+            print(f"  {len(hints) - 10} more. Run ty check on the file for details.")
     else:
-        print("ty reported no findings in the draft.")
+        print("ty reported no findings in the test file.")
     print(
         "For an ambiguous rejection, run a valid control, then change only the trigger "
         "and check the specific outcome."

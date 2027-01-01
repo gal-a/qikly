@@ -16,7 +16,7 @@ def collect(tmp_path, monkeypatch, capsys):
 
     def run(source, *expected, plugins=None):
         path.write_text(source, encoding="utf-8")
-        args = ["qikly", "--check-draft", path.name, *(f"expect={case}" for case in expected)]
+        args = ["qikly", "--check-tests", path.name, *(f"case={case}" for case in expected)]
         if plugins:
             args.append(f"plugins={plugins}")
         monkeypatch.setattr(sys, "argv", args)
@@ -91,7 +91,7 @@ def test_draft_outside_project_is_rejected(tmp_path):
     project = tmp_path / "project"
     project.mkdir()
     (tmp_path / "test_outside.py").write_text("def test_one(): pass")
-    assert check_draft.check("../test_outside.py", project, ["expect=test_one"]) == 2
+    assert check_draft.check("../test_outside.py", project, ["case=test_one"]) == 2
 
 
 def test_equal_counts_can_hide_a_missing_case(collect):
@@ -161,7 +161,7 @@ def test_default_py_file_stays_static(tmp_path, monkeypatch, capsys):
     path = tmp_path / "test_cart.py"
     path.write_text("from pathlib import Path\nPath('imported').touch()\ndef test_one(): pass")
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", path.name])
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-tests", path.name])
     assert cli.main() == 0
     assert "No tests ran" in capsys.readouterr().out
     assert not (tmp_path / "imported").exists()
@@ -170,27 +170,28 @@ def test_default_py_file_stays_static(tmp_path, monkeypatch, capsys):
 @pytest.mark.parametrize(
     "args",
     [
-        ["test.py.txt", "expect=test_one"],
-        ["test.py", "expect= "],
-        ["test.py", "expect"],
+        ["test.py.txt", "case=test_one"],
+        ["test.py", "case= "],
+        ["test.py", "case"],
         ["test.py", "plugins=one"],
-        ["test.py", "expect=a", "plugins=no:two"],
-        ["test.py", "expect=a", "plugins=one,"],
-        ["test.py", "expect=a", "plugins=one", "plugins=two"],
+        ["test.py", "case=a", "plugins=no:two"],
+        ["test.py", "case=a", "plugins=one,"],
+        ["test.py", "case=a", "plugins=one", "plugins=two"],
         ["test.py", "test_one"],
-        ["test.py", "expect=a", "expect=a"],
-        ["test.py", "expect=a", "expected=b"],
-        ["test.py", "expect=a", "--check-draft", "test.py"],
-        ["test.py", "expect=a", "--tasks", "PAID"],
-        ["test.py", "expect=a", "--compare-checkouts"],
-        ["test.py", "expect=a", "--version"],
+        ["test.py", "case=a", "case=a"],
+        ["test.py", "case=a", "cases=b"],
+        ["test.py", "case=a", "--check-tests", "test.py"],
+        ["test.py", "case=a", "--tasks", "PAID"],
+        ["test.py", "case=a", "base=base", "patch=patch"],
+        ["test.py", "base=base"],
+        ["test.py", "case=a", "--version"],
     ],
 )
 def test_reject_invalid_arguments_before_import(tmp_path, monkeypatch, args):
     for name in ("test.py", "test.py.txt"):
         (tmp_path / name).write_text("from pathlib import Path; Path('imported').touch()")
     monkeypatch.setattr(cli, "INVOKED_FROM", str(tmp_path))
-    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", *args])
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-tests", *args])
     try:
         code = cli.main()
     except SystemExit as error:

@@ -336,7 +336,7 @@ def test_require_needs_score_and_a_nonempty_file(project, args):
         "--help",
         "--runs",
         "--score-suite",
-        "--compare-checkouts=compare.yaml",
+        "--check-tests=compare.yaml",
         "--extra-faults=other.jsonl",
         "--max-missed=2",
         "--score-mutants=1",

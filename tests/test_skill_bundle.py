@@ -371,9 +371,9 @@ SKILL_BODY_HASHES = {
     # 0.4.9 adds the --find-candidates row to the command table.
     "0.4.9": "ae2cb8c05427d4def5ff6f89babf966c2136a7b3358f1fbc9b1f553b7ed8bd12",
     # 0.4.10 adds the security review and private disclosure guide.
-    # Unreleased, so the cache and bundle trust guidance, the --find-candidates route and the
-    # optional call-graph check update it in place.
-    "0.4.10": "d400ed9d7aa2a80e6157dca811a7b28c3a8fefcad392b24571f663160f89374c",
+    # Unreleased, so the cache and bundle trust guidance, the --find-candidates route, the replay moving
+    # into --check-tests, --audit taking --json and the optional call-graph check update it in place.
+    "0.4.10": "8a1fd74623137d2afeb98eaa38f009ef60400e2421570f41d0d86ccfac3af997",
 }
 
 
@@ -1078,7 +1078,7 @@ def test_installed_routing_guides(tmp_path, host):
     assert "--propose-unit-tests" not in harness
     assert "--propose-unit-tests --tasks" in direct and "provider API key" in direct
     assert "passing control" in harness and "trigger and check the promised" in harness
-    assert "--check-draft" in harness and "inconclusive" in harness
+    assert "--check-tests" in harness and "inconclusive" in harness
     score = _read(refs / "SCORE.md")
     assert "`qikly_score`" in score and "`qikly_score_result`" in score
     assert "--with-tests" in score and "nothing_changed" in score and "not_scored" in score

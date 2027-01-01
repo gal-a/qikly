@@ -26,7 +26,7 @@ def draft(tmp_path, monkeypatch):
     (tmp_path / "shipping.py").write_text("class Driver: pass\n")
 
     def run(*extra):
-        monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", path.name, *extra])
+        monkeypatch.setattr(sys, "argv", ["qikly", "--check-tests", path.name, *extra])
         return cli.main()
 
     return path, run
@@ -114,14 +114,14 @@ def test_quoted_async_example_does_not_reject_a_real_test(draft, monkeypatch, ca
 def test_an_absolute_path_works_from_another_folder(draft, tmp_path, monkeypatch, capsys):
     """
     The command printed after `--propose-unit-tests` names the draft by its
-    absolute path, because qikly runs from the project root while --check-draft
+    absolute path, because qikly runs from the project root while --check-tests
     reads a relative name from the folder the user is in.
     """
     path, _ = draft
     elsewhere = tmp_path / "docs" / "notes"
     elsewhere.mkdir(parents=True)
     monkeypatch.setattr(cli, "INVOKED_FROM", str(elsewhere))
-    monkeypatch.setattr(sys, "argv", ["qikly", "--check-draft", str(path)])
+    monkeypatch.setattr(sys, "argv", ["qikly", "--check-tests", str(path)])
     assert cli.main() == 0
     assert "No tests ran" in capsys.readouterr().out
 
