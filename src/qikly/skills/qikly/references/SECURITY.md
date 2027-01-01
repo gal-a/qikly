@@ -11,6 +11,11 @@ files, directories restored by CI and environment variables that select
 storage as untrusted inputs. Record who can write the state and which
 user or CI job later trusts it.
 
+For a cache or bundle, record who creates the directory and who can change
+it later. Check the owner and permissions of the directory itself and its
+parents. Keep names and versions within their intended path components and
+subdirectories within the storage root.
+
 Run `qikly --audit PROJECT` for static candidates. On older installations
 without `--audit`, work from the review notes and code.
 For each candidate, identify the public caller and the operation that
@@ -24,6 +29,9 @@ consumes the input (the sink). A match alone says nothing about reachability.
   age can keep a future-dated entry fresh indefinitely in practice. Reject
   malformed dates and treat future entries as expired. Clamping a negative
   age to zero still accepts the entry.
+- Before reuse, check the stored content against the expected source and
+  revision from trusted settings. For Git, include the effective remote and
+  any local configuration that can run commands.
 
 ## 2. Probe with a control
 
@@ -35,7 +43,9 @@ Keep both cases local and use synthetic data.
 ## 3. Verify the project behavior
 
 Run both cases through the public interface and compare their results.
-For cached state, repeat the read in a fresh process. Record expected and
+For cached state, repeat the read in a fresh process. Compare a valid
+entry with one whose metadata is missing or malformed. Record separately
+what the next reader accepts and what cleanup removes. Record expected and
 observed results, including byte counts, elapsed time or peak memory.
 Mark any untested delivery assumption explicitly.
 
@@ -47,6 +57,9 @@ For example, a `BUFFER_SIZE` check rejected an oversized request before
 allocation, ruling out the claimed memory exhaustion on that path. For
 decompression, check whether the limit applies to expanded bytes before
 allocation. A size check after allocation cannot bound peak memory.
+A check at creation applies to reuse only if it still protects the later
+read. Distinguish access to create a directory from access to change an
+existing one.
 
 ## 5. Regress both the project and the audit tool
 
@@ -79,6 +92,9 @@ measurements, cap check, regression result and proposed fix. Rate severity
 by reachability and impact. For equal impact, a verified path through
 shared CI state or a dependency upgrade outranks a direct caller that
 already needs equivalent access.
+
+Keep each project's evidence separate. Carry the question to the next
+review and establish access and impact there independently.
 
 From a qikly clone, `python tools/disclosure_kit.py check OWNER/REPO` checks
 reporting options. File owners and recent commit authors are leads only. Verify
