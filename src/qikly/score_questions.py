@@ -679,7 +679,8 @@ def expand_answers(text, keep_dropped=False):
     as the string DROPPED, instead of vanishing, so a reader that numbers the
     items by their position in the file, as the problems here do, still can.
     """
-    lines = (text or "").split("\n")
+    # Import and drafting keep the original bytes for the concurrent edit check.
+    lines = (text or "").replace("\r\n", "\n").split("\n")
     start = next(
         (
             i

@@ -212,6 +212,8 @@ def write_criteria(path, original, values, *, proposals=False, create=False):
         block = prefix + "".join(f"{note}{indent}- {json.dumps(c)}\n" for c in values)
         if start and original[start - 1] != "\n":
             block = "\n" + block
+    if "\r\n" in original:
+        block = block.replace("\n", "\r\n")
     updated = original[:start] + block + original[end:]
     expected["acceptance_criteria"] = (before if proposals else []) + values
     if yaml.safe_load(updated) != expected:
