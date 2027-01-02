@@ -201,7 +201,7 @@ The four that matter most, most valuable first:
    `outputs/` for review; nothing is written to your source tree.
 
 3. **You have #1 and #2, and want a first draft of the bar.**
-   `--generate-criteria` drafts #3 from the requirements alone, or
+   `--generate-criteria` drafts #3 for review before a run, or
    `--criteria-from` lifts it out of the ticket where you already wrote it.
    Then the run proceeds as above, and the draft is yours to correct.
 

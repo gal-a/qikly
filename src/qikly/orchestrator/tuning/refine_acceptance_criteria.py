@@ -1,16 +1,9 @@
 import sys
 
 """
-Iteratively refines auto-generated acceptance_criteria by actually running
-convergence against them and asking the model to adversarially review the
-resulting real implementation for gaps a naive-but-plausible implementation
-could still get away with (see
-agent_defs/acceptance_criteria_review_prompt.md). This mirrors the
-real, iterative human-tuning history behind ETL_ADDRESS/ETL_EMAIL's actual
-acceptance_criteria far more closely than the one-shot MVP
-(orchestrator/tuning/gen_and_eval_acceptance_criteria.py) can -- one-shot generation
-only has the spec text to reason from; this loop gets to react to a real
-implementation choice each round.
+Review proposals against an implementation built from the original task.
+Only the reviewer receives unaccepted proposals. The repair loop always
+uses the same eligible criteria as a normal run.
 
 Each round runs a full convergence (orchestrator.orchestrate(), unchanged,
 as a black box) against a scratch task file
@@ -61,7 +54,7 @@ def _draft_task_id(task_id):
     return f"{task_id}_DRAFT"
 
 
-def _write_draft_task(task_id, criteria):
+def _write_draft_task(task_id, draft_id):
     """
     Rewrites the real task file as text (not a yaml parse/dump round-trip,
     which would lose comments and reflow the multi-line requirement
@@ -71,31 +64,25 @@ def _write_draft_task(task_id, criteria):
     writes to outputs/agent_src/code/<task_id>_DRAFT/ and
     outputs/data/<task_id>_DRAFT/ -- never the real task's own directories.
     inputs_private/data/<task_id>/ is deliberately left untouched: those fixtures
-    are read-only and reusing them is the point. Replaces the
-    acceptance_criteria: section with the criteria accumulated so far.
+    are read-only and reusing them is the point.
     """
-    from qikly.agent_api.agent_interface import (
-        task_config_path,
-        _ACCEPTANCE_CRITERIA_RE,
-        _format_criteria_block,
-    )
+    from qikly.agent_api.agent_interface import task_config_path
 
-    draft_id = _draft_task_id(task_id)
     with open(task_config_path(task_id), encoding="utf-8") as fh:
         text = fh.read()
 
-    text = text.replace(f'task_id: "{task_id}"', f'task_id: "{draft_id}"')
+    from qikly.agent_api.agent_interface import _key_span
+
+    start, end = _key_span(text, "task_id", to_next_key=False)
+    text = text[:start] + f'task_id: "{draft_id}"' + text[end:]
     text = text.replace(f"outputs/data/{task_id}/", f"outputs/data/{draft_id}/")
     text = text.replace(f"outputs.agent_src.code.{task_id}.", f"outputs.agent_src.code.{draft_id}.")
-
-    criteria_block = _format_criteria_block(criteria)
-    text = _ACCEPTANCE_CRITERIA_RE.sub(lambda m: criteria_block, text.rstrip() + "\n")
 
     # Scratch DRAFT task, written into inputs_private/ rather than wherever
     # the source task resolved from -- that may be inside the installed
     # package. See paths.private_input_path().
     draft_path = private_input_path(f"config/tasks/{draft_id}.yaml")
-    with open(draft_path, "w", encoding="utf-8", newline="\n") as fh:
+    with open(draft_path, "x", encoding="utf-8", newline="\n") as fh:
         fh.write(text)
     return draft_path
 
@@ -119,9 +106,12 @@ def refine(task_id, rounds, f, seed=None):
     category_totals = {}
 
     for round_num in range(1, rounds + 1):
-        draft_path = _write_draft_task(task_id, criteria)
+        draft_path = _write_draft_task(task_id, draft_id)
         try:
-            _out(f, f"\n--- round {round_num}: converging against {len(criteria)} criteria ---")
+            _out(
+                f,
+                f"\n--- round {round_num}: running the original task to review {len(criteria)} proposals ---",
+            )
             try:
                 # This convergence exists only to produce an implementation
                 # for the reviewer to read. The suite that gets it there is
@@ -201,7 +191,7 @@ def refine(task_id, rounds, f, seed=None):
 
 def _parse_args():
     parser = argparse.ArgumentParser(
-        description="Iteratively refine auto-generated acceptance criteria by actually converging against them."
+        description="Review proposed criteria against code built from the original task."
     )
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument(

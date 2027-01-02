@@ -279,23 +279,19 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
 
     from qikly.orchestrator.orchestrator import (
         orchestrate,
-        generate_and_write_acceptance_criteria_if_missing,
+        NothingToTest,
     )
     from qikly.orchestrator.reports.report import generate_report
     from qikly.orchestrator.reports.metrics_report import generate_metrics_report
     from qikly.orchestrator.run_summary import record
 
-    # Explicit opt-in only (--generate-criteria) -- without it, a task
-    # missing acceptance_criteria just gets orchestrate()'s own warning and
-    # runs as-is. See generate_and_write_acceptance_criteria_if_missing()'s
-    # docstring for why writing to the real task file is the right call
-    # here specifically, unlike the read-only orchestrator/tuning/ scripts.
-    if generate_criteria:
-        generate_and_write_acceptance_criteria_if_missing(task_id, seed=seed)
-
     failed = False
     try:
-        orchestrate(task_id, seed=seed, resume=resume)
+        orchestrate(task_id, seed=seed, resume=resume, generate_criteria=generate_criteria)
+    except NothingToTest as e:
+        heartbeat.set()
+        print(e)
+        sys.exit(2)
     except RuntimeError as e:
         print(f"Run failed: {e}")
         failed = True
@@ -324,6 +320,7 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
     # log found" errors would only bury the one message that matters.
     from qikly.orchestrator import orchestrator as _orch
 
+    decision_report = []
     log_path = getattr(_orch, "TRANSACTIONS_PATH", None)
     if not (log_path and os.path.exists(log_path)):
         if failed:
@@ -331,13 +328,32 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
         sys.exit(1 if failed else 0)
 
     try:
-        report_path = generate_report(task_id)
+        from qikly.orchestrator.reports.report import (
+            build_blocks,
+            compute_summary,
+            decision_lines,
+            load_events,
+        )
+        from qikly.orchestrator.run_summary import _criteria_coverage
+
+        summary = compute_summary(build_blocks(load_events(log_path)))
+        if summary["decisions"] and summary["decisions"]["generated"]:
+            groups = summary["decisions"]
+            counts = _criteria_coverage(task_id, groups["generated"], len(groups["eligible"]))
+            _orch.log_transaction({"action": "coverage", "counts": counts})
+            summary["criteria_coverage"] = counts
+        decision_report = decision_lines(summary)
+    except Exception:
+        print("Decision report unavailable.")
+
+    try:
+        report_path = generate_report(task_id, _orch.RUN_TIMESTAMP)
         print(f"Report: {report_path}")
     except Exception as e:
         print(f"Report generation failed: {e}")
 
     try:
-        metrics_path = generate_metrics_report(task_id)
+        metrics_path = generate_metrics_report(task_id, _orch.RUN_TIMESTAMP)
         print(f"Metrics: {metrics_path}")
     except Exception as e:
         print(f"Metrics report generation failed: {e}")
@@ -348,7 +364,7 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
     # isn't -- there's no network call in this codebase), and gating a local
     # file write behind consent implied there was something to consent to.
     try:
-        summary_path = record(task_id)
+        summary_path = record(task_id, _orch.RUN_TIMESTAMP)
         if summary_path:
             print(f"Run summary: {summary_path}")
     except Exception as e:
@@ -384,6 +400,8 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
         pass
 
     if failed:
+        for line in decision_report:
+            print(line)
         sys.exit(1)
 
     from qikly.pass_note import PASS_NOTE
@@ -391,6 +409,8 @@ def _run_task_process(task_id, seed, generate_criteria, resume=False):
     print("All tests passed.")
     print(PASS_NOTE)
     _say_where_the_new_tests_are(task_id)
+    for line in decision_report:
+        print(line)
 
 
 def _say_where_the_new_tests_are(task_id):
@@ -416,10 +436,8 @@ def _say_where_the_new_tests_are(task_id):
 
     print(f"Your new tests: {os.path.abspath(os.path.join(TEST_ROOT, task_id))}")
     print(
-        "  They add to any tests you already have. The integration and "
-        "system tests cover what your acceptance criteria name, the unit "
-        "tests are written from the code, and all of them import qikly's "
-        "copy of your code under outputs/agent_src/."
+        "  Review the integration and system checks against your eligible criteria. "
+        "Generated unit tests also use qikly's copy of your code under outputs/agent_src/."
     )
     print(
         f"  See how many planted faults the integration and system tests "
@@ -952,11 +970,9 @@ def _parse_args():
     parser.add_argument(
         "--generate-criteria",
         action="store_true",
-        help="For any task with no acceptance_criteria yet, generate a one-shot first draft "
-        "from requirements alone and write it into that task's config file before running. "
-        "Explicit opt-in only -- without this flag, such a task just runs with a warning "
-        "(see docs/TASK_FILE_REFERENCE.md#auto-generating-acceptance-criteria). Never touches a task that "
-        "already has acceptance_criteria.",
+        help="Draft CHECK proposals from requirements when acceptance_criteria are absent "
+        "or all TODO. Review the saved answers and remove their #? CHECK lines to use them. "
+        "An explicit task with no eligible criteria stops before tests and repairs (exit 2).",
     )
     parser.add_argument(
         "--init",
@@ -3444,61 +3460,26 @@ def _seed_module(task_id):
     return implementation if str(implementation or "").endswith(".py") else None
 
 
-def _read_expanded(task_id):
-    """
-    A task file as both agents read it: short answers written out and the
-    items answered "doesn't matter" removed. Returns (expanded, text), where
-    `expanded` is expand_answers's (answer, criterion) pairs, or None when the
-    file cannot be read.
-    """
-    from qikly.agent_api.agent_interface import task_config_path
-    from qikly.score_questions import expand_answers
-
-    try:
-        with open(task_config_path(task_id), "rb") as handle:
-            data = handle.read()
-        try:
-            text = data.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            import locale
-
-            text = data.decode(locale.getpreferredencoding(False), errors="replace")
-    except OSError:
-        return None
-    text, expanded, _ = expand_answers(text.replace("\r\n", "\n"))
-    return expanded, text
-
-
 def _all_todo(task_ids, decided_only=False):
-    """
-    The tasks among these with no real acceptance criterion: each is still a
-    TODO, or was answered "doesn't matter". Judged on the file as the agents
-    read it (the same text --validate checks), not on the raw YAML, where a
-    bare `3` or `either` looks like an answer. With `decided_only`, only
-    those holding an answer of "doesn't matter" (see --generate-criteria).
-    """
+    """Skip tasks without a usable answer. Only placeholders can be drafted over."""
     import yaml
-
-    from qikly.score_questions import is_todo
+    from qikly.agent_api.agent_interface import read_task_text
+    from qikly.criteria import items
 
     out = []
     for task_id in task_ids:
-        read = _read_expanded(task_id)
-        if read is None:
-            continue
-        expanded, text = read
         try:
+            text = read_task_text(task_id)
+            rows = items(text)
             criteria = (yaml.safe_load(text) or {}).get("acceptance_criteria")
-        except Exception:
+        except (OSError, yaml.YAMLError, AttributeError, RuntimeError):
             continue
-        decided = any(criterion is None for _, criterion in expanded)
-        if decided_only and not decided:
+        if any(row.number for row in rows):
             continue
-        if criteria is None and not decided:
+        if decided_only and all(row.status == "todo" for row in rows):
             continue
-        if not criteria or (isinstance(criteria, list) and all(is_todo(c) for c in criteria)):
-            if criteria is None or isinstance(criteria, list):
-                out.append(task_id)
+        if rows or criteria == []:
+            out.append(task_id)
     return out
 
 
@@ -3646,10 +3627,10 @@ def _say_draft(drafted, dest, target):
         tag = spec_draft.CHECK if answer["check"] else "docs "
         print(f"    {tag}  {answer['criterion']}")
     print(
-        f"  {spec_draft.CHECK}: qikly's guess, so read it before you run; "
-        f"docs: quoted from your README, docs or docstrings."
+        f"  {spec_draft.CHECK} guesses and flagged quotes are skipped. "
+        "To accept an answer, keep or correct it and remove its #? CHECK lines."
     )
-    print(f"  To run it as it is:  qikly --tasks {target}")
+    print(f"  To run the settled answers only:  qikly --tasks {target}")
     print(f"  To change an answer, edit:  {os.path.abspath(dest)}")
 
 
@@ -3923,8 +3904,7 @@ def _scaffold_one(source, task_id, doc, fresh, brief=False):
         drafted = "#? CHECK:" in text or "#? Drafted from" in text
         if drafted:
             print("  Each answer is a first draft by the spec agent, written without")
-            print("  your code. Run it as it is, or read the ones marked CHECK first")
-            print("  and change any that are wrong.")
+            print("  your code. Only eligible answers go into new tests and repairs.")
         criteria_part = (
             text[text.index("acceptance_criteria:") :] if "acceptance_criteria:" in text else ""
         )
@@ -3969,8 +3949,7 @@ def _scaffold_one(source, task_id, doc, fresh, brief=False):
     )
     if drafted_answers and drafted_answers.get("answers"):
         steps.append(
-            "read the draft above, CHECK first, and change any answer you "
-            "disagree with in the task file"
+            "review CHECK answers and remove the marks for answers you accept"
             + ("; answer or leave the ones left as TODO" if left else "")
         )
     else:
@@ -4072,7 +4051,7 @@ def _append_criteria_to_task(task_id, criteria):
         print(f"  No such task: {shown(dest)}", file=sys.stderr)
         print("  Create it with --init or --scaffold first, then run this again.", file=sys.stderr)
         return 2
-    with open(dest, encoding="utf-8") as handle:
+    with open(dest, encoding="utf-8", newline="") as handle:
         text = handle.read()
     # Read as both agents read it, with short answers written out and the
     # questions answered "doesn't matter" removed; raw, a bare `3` looked like
@@ -4114,26 +4093,6 @@ def _append_criteria_to_task(task_id, criteria):
     from qikly.score_questions import is_todo
 
     placeholder = bool(existing) and all(is_todo(c) for c in existing)
-    if placeholder:
-        # Drop the placeholder block so the new criteria are the file's only
-        # bar, rather than being appended under a TODO nobody meant to keep.
-        kept, skipping = [], False
-        for line in text.splitlines():
-            if line.startswith("acceptance_criteria:"):
-                skipping = True
-                continue
-            # Every indented line belongs to the block, not only the "  - "
-            # that opens an item: --scaffold's placeholder wraps onto a second
-            # line, and skipping just the first left that continuation behind
-            # as a stray scalar, so the file stopped being valid YAML.
-            if skipping and (not line.strip() or line[:1] in (" ", "\t")):
-                continue
-            skipping = False
-            kept.append(line)
-        text = "\n".join(kept).rstrip("\n") + "\n"
-        with open(dest, "w", encoding="utf-8", newline="\n") as handle:
-            handle.write(text)
-
     if existing and not placeholder:
         print(file=sys.stderr)
         print(
@@ -4143,11 +4102,13 @@ def _append_criteria_to_task(task_id, criteria):
         print("  wins. Paste what you want from the list above.", file=sys.stderr)
         return 2
 
-    block = "acceptance_criteria:\n" + "".join(
-        '  - "%s"\n' % item.replace("\\", "\\\\").replace('"', '\\"') for item in criteria
-    )
-    with open(dest, "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(("" if text.endswith("\n") else "\n") + "\n" + block)
+    from qikly.criteria import write_criteria
+
+    try:
+        write_criteria(dest, text, criteria)
+    except (OSError, ValueError, yaml.YAMLError):
+        print("Could not safely update the task. Nothing written.", file=sys.stderr)
+        return 2
     print(file=sys.stderr)
     print(f"  Written into {shown(dest)}.", file=sys.stderr)
     print("  Read them before you run. They are the standard the code is judged", file=sys.stderr)
@@ -4637,21 +4598,16 @@ def main() -> int | None:
     # one holding "doesn't matter" answers is never generated over, so it is
     # still a run with nothing to test.
     unanswered = _all_todo(task_ids, decided_only=args.generate_criteria)
-    if unanswered and args.tasks:
-        print(
-            f"Nothing to test yet in {', '.join(unanswered)}: every "
-            f"acceptance criterion is still a TODO or was answered \"doesn't "
-            f'matter", and a run skips both. Pick a behaviour or write an '
-            f"answer for at least one, then run it again.",
-            file=sys.stderr,
-        )
-        sys.exit(2)
     if unanswered:
-        print(
-            f"Leaving out {', '.join(unanswered)}: nothing to test in it yet, "
-            f"since every acceptance criterion is still a TODO or answered "
-            f'"doesn\'t matter".'
-        )
+        from qikly import criteria
+        from qikly.agent_api.agent_interface import read_task_text
+
+        for task_id in unanswered:
+            print(f"[{task_id}] Nothing to test yet. No authoritative checks ran.", file=sys.stderr)
+            for line in criteria.describe(
+                criteria.decisions(criteria.items(read_task_text(task_id)))
+            ):
+                print(f"[{task_id}] {line}", file=sys.stderr)
         task_ids = [t for t in task_ids if t not in unanswered]
         if not task_ids:
             sys.exit(2)
@@ -4786,13 +4742,19 @@ def main() -> int | None:
             print("Stopped. Anything already written is under outputs/.")
         sys.exit(130)
 
-    failed = [p.name for p in processes if p.exitcode != 0]
-    _say_take_tests(task_ids)
+    failed = [p.name for p in processes if p.exitcode not in (0, 2)]
+    skipped = unanswered + [p.name for p in processes if p.exitcode == 2]
+    passed = [p.name for p in processes if p.exitcode == 0]
+    _say_take_tests(passed)
+    if skipped:
+        print(f"No authoritative checks ran for: {', '.join(skipped)}")
     if failed:
         print(f"Task(s) failed: {', '.join(failed)}")
         sys.exit(1)
 
-    print("All tasks passed.")
+    if skipped and (args.tasks or not passed):
+        sys.exit(2)
+    print("All tasks passed." if not skipped else "All runnable tasks passed.")
 
 
 if __name__ == "__main__":

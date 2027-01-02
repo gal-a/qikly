@@ -27,7 +27,7 @@ inside the copy:
 ```bash
 qikly --score pricing.py              # shop_folder: qikly --score shop
 qikly --scaffold pricing.py           # drafts inputs_private/config/tasks/PRICING_VERIFY.yaml
-# read the draft, especially anything marked CHECK, and change what you disagree with
+# keep or correct each answer you accept and remove its #? CHECK lines
 qikly --validate pricing.py           # free
 qikly --tasks pricing.py              # about $0.002 on Gemini
 qikly --take-tests pricing.py         # the new tests, run on your own pricing.py
@@ -52,8 +52,8 @@ not what it does. Each answer says where it came from:
 ```
 
 or, where nothing written decides it, `#? CHECK: your docs don't say. The
-answer below is qikly's guess from what the module is for. Read it before you
-run.`, for you to read first. `pricing.py` accepts a discount rate of exactly 100,
+answer below is qikly's guess from what the module is for. Keep or correct it,
+then remove these CHECK lines.` A CHECK answer stays out of tests and repairs until you remove its CHECK lines. `pricing.py` accepts a discount rate of exactly 100,
 so that drafted answer is what step 3 finds: the copied tests fail on it.
 
 ## Answering what the draft leaves

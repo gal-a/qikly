@@ -679,7 +679,8 @@ def expand_answers(text, keep_dropped=False):
     as the string DROPPED, instead of vanishing, so a reader that numbers the
     items by their position in the file, as the problems here do, still can.
     """
-    lines = (text or "").split("\n")
+    # Import and drafting keep the original bytes for the concurrent edit check.
+    lines = (text or "").replace("\r\n", "\n").split("\n")
     start = next(
         (
             i
@@ -1053,8 +1054,31 @@ def drop_question_lines(text):
     criterion, and sent as one it asked test generation to test "TODO: your
     answer to the question above". Idempotent.
     """
-    text = expand_answers(text or "")[0]
-    return _REQUIREMENT_MARK.sub(r"\1", drop_todo_criteria(_MARKED.sub("", text)))
+    import yaml
+
+    from qikly.criteria import items
+
+    text = (text or "").lstrip("\ufeff")
+    try:
+        rows = items(text)
+    except yaml.YAMLError:
+        rows = []  # The caller reports the YAML error.
+    text = expand_answers(text)[0]
+    if any(row.number is None for row in rows) or (rows and "#?" in _MARKED.sub("", text)):
+        from qikly.agent_api.agent_interface import _criteria_span, _format_criteria_block
+
+        span = _criteria_span(text)
+        if not span or len({row.position for row in rows}) != len(rows):
+            raise RuntimeError("Use one acceptance_criteria list so answers can be separated.")
+        start, end = span
+        from qikly.agent_api.agent_interface import _surviving_criteria
+
+        remainder = _MARKED.sub("", text[:start] + text[end:])
+        if _surviving_criteria(text, remainder):
+            raise RuntimeError("This task cannot be stripped safely. Keep criteria in one list.")
+        block = _format_criteria_block([row.value for row in rows if row.number])
+        text = text[:start] + block + text[end:]
+    return _REQUIREMENT_MARK.sub(r"\1", _MARKED.sub("", text))
 
 
 # A placeholder starts with TODO and a colon, a space or nothing: "TODO:
@@ -1179,7 +1203,10 @@ def _answer_header(behaviours):
         return _comment(
             "Write a sentence that names the value, or the words  doesn't matter  to skip it."
         )
-    return _comment("To answer with a number, replace the answer line below with one of these:")
+    return _comment(
+        "To answer with a number, replace the answer line below with your choice. "
+        "Remove this item's #? CHECK lines, if any, to use your answer."
+    )
 
 
 def _pick_line(count):

@@ -166,6 +166,7 @@ def trace_source(source):
     # sits outside it. The marker is usually exactly that, a comment after the
     # final assert, so each function's text runs to the next top-level node.
     lines = source.splitlines()
+    batch = re.search(r"\n# qikly criterion range: ([0-9]{1,9})-([0-9]{1,9})\s*\Z", source)
     starts = [n.lineno for n in tree.body]
     out = {}
     for position, node in enumerate(tree.body):
@@ -196,6 +197,10 @@ def trace_source(source):
                 # the bare-statement form above.
                 body = [l for l in lines[node.lineno - 1 : stop] if l.lstrip().startswith("#")]
                 indices = criteria_in_docstring(chr(10).join(body))
+            if batch and isinstance(indices, list):
+                first, last = map(int, batch.groups())
+                # A bad local number must not point into the next batch.
+                indices = [first + i - 1 if 1 <= i <= last - first + 1 else 0 for i in indices]
             out[node.name] = indices
     return out
 

@@ -50,20 +50,15 @@ def build(task_id):
     )
 
     full = _read_task(task_id)
-    # Read the way the run reads it, including a file saved in the old local
-    # encoding, which a plain utf-8 read would stop on.
-    from qikly.cli import _read_expanded
-    from qikly.score_questions import is_todo
+    from qikly.agent_api.agent_interface import read_task_text
+    from qikly.criteria import items, decisions
 
-    decided, pending = 0, 0
-    got = _read_expanded(task_id)
-    if got is not None:
-        decided = sum(1 for _, c in got[0] if c is None)
-        try:
-            items = (yaml.safe_load(got[1]) or {}).get("acceptance_criteria") or []
-        except yaml.YAMLError:
-            items = []
-        pending = sum(1 for c in items if isinstance(c, str) and is_todo(c))
+    try:
+        groups = decisions(items(read_task_text(task_id)))
+    except OSError:
+        groups = {"eligible": []}
+    decided = len(groups.get("unconstrained", []))
+    pending = len(groups.get("todo", []))
     withheld = _task_without_acceptance_criteria(task_id)
     criteria = (yaml.safe_load(full) or {}).get("acceptance_criteria") or []
 
@@ -87,6 +82,7 @@ def build(task_id):
         "decided": decided,
         # Questions still left as a TODO: skipped, so nothing to test either.
         "pending": pending,
+        "decisions": groups,
         "criteria": criteria,
         "test_generation_chars": len(full),
         "coding_agent_chars": len(withheld),
@@ -117,12 +113,9 @@ def _restated_lines(task_id):
     # the whole body once hid a NameError in this very function and returned
     # "nothing restated", which is the shape of guard this project exists to
     # argue against: it reported a clean result while checking nothing.
-    from qikly.cli import _read_expanded
+    from qikly.agent_api.agent_interface import _read_task
 
-    got = _read_expanded(task_id)
-    if got is None:
-        return []
-    raw = got[1]
+    raw = _read_task(task_id)
     task = yaml.safe_load(raw) or {}
     return [
         {"line": line, "criterion": crit, "score": score}
@@ -141,6 +134,16 @@ def render(facts):
     lines.append("=" * 72)
     lines.append("")
 
+    from qikly.criteria import describe, PENDING
+
+    groups = facts.get("decisions", {"eligible": []})
+    lines.extend(describe(groups))
+    if not count and (
+        any(groups.get(k) for k in (*PENDING, "invalid"))
+        or (groups.get("todo") and not facts.get("decided"))
+    ):
+        lines.append("No eligible criteria. There is nothing to show until you resolve an item.")
+        return "\n".join(lines)
     if not count and facts.get("decided"):
         if facts.get("pending"):
             lines.append(f"  No question in {task_id} has an answer to test: each is")
@@ -159,7 +162,10 @@ def render(facts):
         lines.append("  has some, or write them first.")
         return "\n".join(lines)
 
-    lines.append(f"  This task declares {count} acceptance criteria.")
+    if describe(groups):
+        lines.append(f"  This task has {count} eligible acceptance criteria.")
+    else:
+        lines.append(f"  This task declares {count} acceptance criteria.")
     lines.append("")
     # The label has to agree with what is printed below it. It said "The first
     # three" unconditionally until 2026-09-07, and `qikly --init` writes a
@@ -385,7 +391,13 @@ def render_html(facts):
         '<p class="brand">qikly --explain</p>',
         "<h1>What each agent sees: %s</h1>" % esc(task_id),
     ]
-    if not count:
+    from qikly.criteria import describe
+
+    groups = facts.get("decisions", {"eligible": []})
+    parts.extend(f'<p class="lede">{esc(line)}</p>' for line in describe(groups))
+    if not count and describe(groups):
+        parts.append('<p class="lede">No eligible criteria.</p>')
+    elif not count:
         parts.append(
             '<p class="lede">%s declares no acceptance criteria, so there is '
             "nothing to withhold and nothing to show.</p>" % esc(task_id)

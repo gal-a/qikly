@@ -197,3 +197,30 @@ def test_explain_reads_a_task_file_saved_in_the_old_local_encoding(task, monkeyp
     facts = explain.build("X_VERIFY")
     assert facts["decided"] == 1
     assert "Every question" in explain.render(facts)
+
+
+@pytest.mark.parametrize(
+    ("write", "answer", "reason"),
+    [(_write, "3", "doesn't matter"), (_write_value_question, "1", "could not be read")],
+)
+def test_import_reads_windows_answers_without_changing_the_file(
+    task, capsys, write, answer, reason
+):
+    path = write(task, answer)
+    before = path.read_text(encoding="utf-8").replace("\n", "\r\n").encode()
+    path.write_bytes(before)
+    assert cli._append_criteria_to_task("X_VERIFY", ["a ticket criterion"]) == 2
+    assert reason in capsys.readouterr().err
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("proposals", [False, True])
+def test_criteria_edits_keep_windows_line_endings(task, proposals):
+    from qikly.criteria import write_criteria
+
+    path = _write(task, '"TODO"')
+    original = path.read_text(encoding="utf-8").replace("\n", "\r\n")
+    path.write_bytes(original.encode())
+    write_criteria(path, original, ["a new criterion"], proposals=proposals)
+    assert path.read_bytes().endswith(b'  - "a new criterion"\r\n')
+    assert b"\n" not in path.read_bytes().replace(b"\r\n", b"")

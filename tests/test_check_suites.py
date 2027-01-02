@@ -339,13 +339,16 @@ def test_rejected_rewrite_keeps_the_whole_previous_suite(
     monkeypatch.setitem(orch.TEST_GENERATORS, "integration", (generate, "test_integration.py"))
     monkeypatch.setattr(orch, "log_transaction", events.append)
     orch.generate_and_write_tests("integration", str(tmp_path), "T")
+    stage = tmp_path / "integration"
+    before = {p.name: p.read_bytes() for p in stage.iterdir()}
+    assert len(before) == len(batches)
+    assert all(data.startswith(original.encode()) for data in before.values())
     events.clear()
     with pytest.raises(failure):
         orch.check_and_repair_suites(
             "T", str(tmp_path), ["integration"], checker=lambda *a, **k: [FINDING]
         )
-    files = sorted((tmp_path / "integration").iterdir())
-    assert [p.read_bytes() for p in files] == [original.encode()] * len(batches)
+    assert {p.name: p.read_bytes() for p in stage.iterdir()} == before
     assert not any(e["action"] in ("tests_generated", "suite_regenerated") for e in events)
     if failure is RuntimeError:
         assert events[-1]["action"] == "tests_generation_invalid_failed"

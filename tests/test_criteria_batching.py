@@ -332,3 +332,23 @@ def test_forcing_zero_is_the_same_as_disabling(monkeypatch):
     with orch.criteria_batching(0):
         assert orch.criteria_per_batch() == 0
     assert orch.criteria_per_batch() == 4
+
+
+def test_batch_local_labels_refer_to_the_right_eligible_criterion(tmp_path, monkeypatch):
+    from qikly.traceability import coverage
+
+    path = tmp_path / "SHIP.yaml"
+    path.write_text(
+        "acceptance_criteria:\n  - below\n  #? CHECK: review\n  - boundary\n  - above\n"
+    )
+    monkeypatch.setattr(ai, "task_config_path", lambda _: str(path))
+    monkeypatch.setattr(orch, "criteria_per_batch", lambda: 1)
+    monkeypatch.setattr(orch, "log_transaction", lambda event: None)
+    monkeypatch.setattr(
+        ai,
+        "call_llm",
+        lambda *a, **kw: 'def test_local():\n    """Criteria: 1"""\n    assert 1 + 1 == 2\n',
+    )
+    orch.generate_and_write_tests("integration", str(tmp_path), "SHIP")
+    suites = {p.name: p.read_text() for p in (tmp_path / "integration").glob("*.py")}
+    assert coverage(suites, 2)["per_criterion"] == {1: 1, 2: 1}

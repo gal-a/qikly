@@ -373,8 +373,8 @@ def _warn_if_no_acceptance_criteria(task_id):
             f"only has `requirements` to work with, so this run will likely converge "
             f"on the first attempt instead of exercising the FIX/PATCH loop. See "
             f"docs/TASK_FILE_REFERENCE.md#auto-generating-acceptance-criteria. Re-run with "
-            f"--generate-criteria to have run.py generate and write a first draft "
-            f"before this run."
+            f"--generate-criteria to have run.py generate and save a first draft for "
+            f"you to review. That run stops after drafting (exit 2)."
         )
 
 
@@ -399,57 +399,39 @@ def generate_and_write_acceptance_criteria_if_missing(task_id, seed=None):
     present, so a hand-tuned bar is never clobbered. Returns True if it
     generated and wrote a draft.
     """
-    from qikly.agent_api.agent_interface import (
-        agent_generate_acceptance_criteria,
-        _ACCEPTANCE_CRITERIA_RE,
-        _format_criteria_block,
-    )
-
-    path = task_config_path(task_id)
-    with open(path, "r", encoding="utf-8") as f:
-        text = f.read()
-    from qikly.score_questions import drop_question_lines
-
-    task_config = yaml.safe_load(drop_question_lines(text)) or {}
-    if task_config.get("acceptance_criteria"):
-        return False
-    # Questions the person answered "doesn't matter" are gone from that view,
-    # but they are decisions, not a missing bar: a draft written over them
-    # would replace the block and undo the choices.
+    from pathlib import Path
+    from qikly.agent_api.agent_interface import agent_generate_acceptance_criteria
+    from qikly.criteria import items, write_criteria
     from qikly.score_questions import expand_answers
 
-    if any(criterion is None for _, criterion in expand_answers(text)[1]):
+    path = Path(task_config_path(task_id))
+    text = path.read_bytes().decode("utf-8")
+    rows = items(text.lstrip("\ufeff"))
+    if any(row.status == "unconstrained" for row in rows):
         print(
-            f"[{task_id}] --generate-criteria: some questions are answered "
-            f"\"doesn't matter\", so this file's criteria are the person's "
-            f"own decisions: nothing was generated."
+            f'[{task_id}] Questions answered "doesn\'t matter" are decisions, so nothing was generated.'
         )
+        return False
+    if any(row.status != "todo" for row in rows) or expand_answers(text)[2]:
+        return False
+    if not rows and (yaml.safe_load(text) or {}).get("acceptance_criteria"):
         return False
 
     print(
         f"[{task_id}] --generate-criteria: no acceptance_criteria yet, generating a first draft from requirements alone..."
     )
-    criteria = agent_generate_acceptance_criteria(task_id, seed=seed)
+    try:
+        criteria = agent_generate_acceptance_criteria(task_id, seed=seed)
+    except Exception as exc:
+        raise RuntimeError(
+            "Draft failed. No authoritative checks ran. Review the task and retry."
+        ) from exc
     if not criteria:
-        print(
-            f"[{task_id}] --generate-criteria: generation returned nothing -- proceeding without acceptance_criteria."
-        )
+        print(f"[{task_id}] No proposals returned. The task file is unchanged.")
         return False
 
-    criteria_block = _format_criteria_block(criteria)
-    if _ACCEPTANCE_CRITERIA_RE.search(text):
-        new_text = _ACCEPTANCE_CRITERIA_RE.sub(lambda m: criteria_block, text.rstrip() + "\n")
-    else:
-        new_text = text.rstrip() + "\n\n" + criteria_block
-
-    # Written to inputs_private/, even when the task it read was a bundled
-    # example -- see paths.private_input_path(). For a bundled task this
-    # creates your own overriding copy, which from here on is the one that
-    # runs; the packaged original stays untouched.
     out_path = private_input_path(f"config/tasks/{task_id}.yaml")
-    with open(out_path, "w", encoding="utf-8", newline="\n") as f:
-        f.write(new_text)
-
+    write_criteria(out_path, text, criteria, proposals=True, create=Path(out_path) != path)
     print(
         f"[{task_id}] --generate-criteria: wrote {len(criteria)} auto-generated "
         f"acceptance_criteria to {out_path}. This is a first draft, not hand-tuned "
@@ -868,8 +850,13 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
     # A rejected later batch must not leave a half-rewritten suite for --resume.
     with tempfile.TemporaryDirectory(dir=tests_dir) as pending:
         names = []
+        offset = 0
         for index, batch in enumerate(batches, start=1):
             source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
+            if batch is not None:
+                # Each prompt numbers its own slice from one.
+                source += f"\n# qikly criterion range: {offset + 1}-{offset + len(batch)}\n"
+                offset += len(batch)
             # Separate modules let pytest collect same-named tests from different batches.
             name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
             test_path = os.path.join(stage_dir, name)
@@ -1468,10 +1455,27 @@ def check_and_repair_suites(
     return remaining
 
 
-def orchestrate(task_id, seed=None, resume=False):
+class NothingToTest(RuntimeError):
+    """No authoritative checks can run yet."""
+
+
+def orchestrate(task_id, seed=None, resume=False, generate_criteria=False):
+    from qikly import criteria
+    from qikly.agent_api.agent_interface import read_task_text
+
     global TRANSACTIONS_PATH, SAVE_TRANSACTIONS, RUN_TIMESTAMP, RUN_STAGES
 
     task_id = verify_task_id(task_id)
+    drafted = generate_criteria and generate_and_write_acceptance_criteria_if_missing(task_id, seed)
+    text = read_task_text(task_id)
+    rows = criteria.items(text)
+    groups = criteria.decisions(rows, drafted=drafted)
+    for line in criteria.describe(groups):
+        print(f"[{task_id}] {line}")
+    if not groups["eligible"] and (rows or generate_criteria):
+        raise NothingToTest(
+            "Nothing to test yet. No authoritative checks ran. Review the task and rerun."
+        )
     _say_what_validate_finds(task_id)
     _warn_if_no_acceptance_criteria(task_id)
     # Before anything reads the spec: the generated code will open this
@@ -1513,6 +1517,13 @@ def orchestrate(task_id, seed=None, resume=False):
 
     ensure_dirs(run_patch_dir)
 
+    log_transaction(
+        {
+            "action": "task_decisions",
+            "items": groups,
+            "task_digest": hashlib.sha256(text.encode()).hexdigest(),
+        }
+    )
     seed_implementation, seed_tests = load_seed_spec(task_id)
     if seed_implementation or seed_tests:
         seeded = (["implementation"] if seed_implementation else []) + sorted(seed_tests)
@@ -1552,6 +1563,14 @@ def orchestrate(task_id, seed=None, resume=False):
     # gets better by being generated again.
     reusable = resumable(task_id) if resume else {"tests": {}, "implementation": False}
     if reusable["tests"] or reusable["implementation"]:
+        if not criteria.suite_receipt(tests_dir, text):
+            log_transaction({"action": "repair_held"})
+            raise RuntimeError(
+                "Repair held. Cannot verify saved suites against this task. "
+                "Run again without --resume to generate fresh tests."
+            )
+        for stage in seed_tests:
+            reusable["tests"].pop(stage, None)
         log_transaction(
             {
                 "action": "resuming",
@@ -1567,10 +1586,16 @@ def orchestrate(task_id, seed=None, resume=False):
     else:
         backup_and_clear_generated_tests(run_timestamp, tests_dir)
 
+    if not reusable["implementation"]:
+        backup_and_clear_agent_src(run_timestamp, agent_src_dir)
+    os.makedirs(tests_dir, exist_ok=True)
+    criteria.suite_receipt(tests_dir, text, save=True)
+
     for stage, path in seed_tests.items():
         _, canonical_filename = TEST_GENERATORS[stage]
         installed = install_seed(path, os.path.join(tests_dir, stage), canonical_filename)
         validate_seed_tests(stage, installed)
+        criteria.suite_receipt(tests_dir, text, save=True)
         log_transaction(
             {
                 "action": "seed_installed",
@@ -1594,6 +1619,7 @@ def orchestrate(task_id, seed=None, resume=False):
             f"generating {stage} tests from the spec ({number} of {len(pending)}) ...", flush=True
         )
         generate_and_write_tests(stage, tests_dir, task_id, seed=seed)
+        criteria.suite_receipt(tests_dir, text, save=True)
         print(f"{stage} tests written, before any code exists", flush=True)
 
     # Before the first line of code: a generated test that contradicts a
@@ -1608,8 +1634,6 @@ def orchestrate(task_id, seed=None, resume=False):
         )
         check_and_repair_suites(task_id, tests_dir, pending, seed=seed)
 
-    if not reusable["implementation"]:
-        backup_and_clear_agent_src(run_timestamp, agent_src_dir)
     # A directory seed is a package: it keeps its folder name, and the task's
     # code directory becomes importable so that name resolves. Only then, so
     # that a file seed and an unseeded run behave exactly as they always have
@@ -1645,6 +1669,7 @@ def orchestrate(task_id, seed=None, resume=False):
     # what the task means and is visible in the config either way.
     import_roots = [agent_src_dir] if seeded_package else None
 
+    criteria.suite_receipt(tests_dir, text, save=True)
     if not agent_src_has_code(agent_src_dir):
         # No implementation: outputs/agent_src/code/<task_id>/ was just reset
         # and no `seed.implementation` was supplied to refill it. So this
@@ -1732,13 +1757,14 @@ def orchestrate(task_id, seed=None, resume=False):
     blocked_files = []
 
     for stage_number, stage in enumerate(stages, start=1):
-        if stage == "unit" and stage not in seed_tests:
+        if stage == "unit" and stage not in seed_tests and stage not in reusable["tests"]:
             # Only generated now, from the code that just cleared the
             # integration/system stages -- this is the one point in the
             # pipeline where test generation is allowed to see the
             # implementation it's testing. A seeded unit stage was already
             # installed before the run started, and is skipped here.
             generate_and_write_tests("unit", tests_dir, task_id, seed=seed)
+            criteria.suite_receipt(tests_dir, text, save=True)
 
         attempts = 0
         previous_patch = None

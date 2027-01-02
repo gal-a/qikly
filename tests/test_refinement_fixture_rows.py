@@ -177,5 +177,9 @@ def test_refinement_still_writes_no_fixture():
     """
     with open(_REFINE_SOURCE, encoding="utf-8") as handle:
         source = handle.read()
-    writes = [line.strip() for line in source.splitlines() if "open(" in line and '"w"' in line]
+    writes = [
+        line.strip()
+        for line in source.splitlines()
+        if "open(" in line and ('"w"' in line or '"x"' in line)
+    ]
     assert len(writes) == 2, writes

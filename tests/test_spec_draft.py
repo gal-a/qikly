@@ -257,7 +257,7 @@ def test_the_draft_is_shown_on_screen_check_first(scored, monkeypatch, capsys):
     out = capsys.readouterr().out
     draft = out[out.index("The draft:") :]
     assert draft.index("CHECK  ") < draft.index("docs   apply_discount(100, 0) returns 100.0")
-    assert "To run it as it is:  qikly --tasks pricing.py" in out
+    assert "To run the settled answers only:  qikly --tasks pricing.py" in out
     assert "To change an answer, edit:" in out
 
 

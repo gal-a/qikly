@@ -143,10 +143,12 @@ folder, and every step takes the same path:
    your README, docs folder and docstrings and never your code, so a test written from its
    draft can disagree with the code. Each answer says where it came from: a
    quote from your README, docs or docstrings, checked word for word, or `CHECK`
-   where your docs don't say and the answer is qikly's guess, to read before
-   you run. Run the draft as it is, or change any answer.
+   for guesses and flagged quotes. Only eligible answers go into new
+   tests and repairs. A pass can still leave open choices. Keep or correct
+   each answer you accept and remove its `#? CHECK` lines before rerunning.
+   With nothing eligible, an explicit task stops with exit code 2.
 
-   What the documentation cannot decide is left as a TODO. Answer it, with
+   A TODO is an unanswered question. Answer it, with
    or without quotes, by an option's number where qikly lists them (`- 2`),
    a number and your value (`- 1: 0.0`), the number of "doesn't matter" to
    drop the question (or write `doesn't matter`), `N: <sentence>` for the

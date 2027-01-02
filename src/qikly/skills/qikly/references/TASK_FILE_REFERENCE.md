@@ -62,11 +62,11 @@ for permissions, validation and adoption.
 | Just looking | | | | `qikly --demo` | A bundled task end to end in a throwaway folder. Thirty seconds, under a cent. **You get:** a working implementation, three test suites, and the full record of every FIX and PATCH, in a directory you can delete. |
 | Code someone else wrote, and you want **that code** verified | | Y | | `qikly --scaffold <MY_MODULE>.py` | Scaffold reads the real signatures out of the file you point it at and fills in **#2** for you. **#1** and **#3** stay yours to write: criteria read out of an implementation can only describe what that implementation already does, which is a bar it passes by construction. **You get:** one task file that tests the code you already have. Add `--fresh` for one that writes a fresh implementation of the same interface instead. |
 | You know what it must do, not yet how to check it | Y | | | `qikly --init` | Creates the directory layout and one starter task to edit. Its criteria show the habit that matters most: name the value, not the quality. "100 is accepted and 101 is rejected" forces a test at the boundary; "amounts must be reasonable" does not. **You get:** a task file to fill in, with your fixtures where a run will look for them. |
-| Same, but you want a first draft of the bar | Y | Y | | `qikly --tasks <MY_TASKS>`<br>`--generate-criteria` | Drafts **#3** from **#1** alone, then runs. **You get:** a first draft of the bar written into your task file for you to correct, plus the implementation and suites. |
+| Same, but you want a first draft of the bar | Y | Y | | `qikly --tasks <MY_TASKS>`<br>`--generate-criteria` | Drafts **#3** from **#1** alone. **You get:** proposals in your task file. Review at least one before running tests or repairs. |
 | The rules are written, but in a ticket | Y | Y | Y | `qikly --criteria-from ticket.md --task-id <MY_TASK>` | Reads **#3** out of a ticket you saved to a file: a bullet list, an "Acceptance Criteria" heading, or Gherkin scenarios. Only that section is read, so pasting a whole ticket does not turn its description into part of the bar, and prose is never split into rules nobody wrote. **You get:** acceptance criteria you already had, in the task file, ready to read over before the first run. |
-| You have written all three | Y | Y | Y | `qikly --tasks <MY_TASKS>` | Everything you wrote is used, and nothing is drafted on your behalf. **You get:** an implementation, integration, system and unit suites, a convergence report, and a run summary recording the model and settings that produced them. |
+| You have written all three | Y | Y | Y | `qikly --tasks <MY_TASKS>` | Runs eligible criteria and reports open questions separately. **You get:** an implementation, integration, system and unit suites, a convergence report, and a run summary recording the model and settings that produced them. |
 | You have all three but doubt they agree | Y | Y | Y | `qikly --check-criteria`<br>`--tasks <MY_TASKS>` | One model call asking whether any implementation could satisfy the description, **#1** and **#3** at once, and whether any two of **#3** agree with each other. Advisory, and exits non-zero on a contradiction so a pipeline can gate on it. **You get:** a list of the pairs that cannot both hold, before spending a stage budget on them. Two criteria setting different numbers on the same quantity are always reported, since that is a typo rather than a tighter bar. |
-| A previous run stopped before finishing | Y | Y | Y | `qikly --tasks <MY_TASKS>`<br>`--resume` | Generating the tests and the first implementation already cost model calls, and they are still on disk. This keeps them and picks up where it stopped, instead of paying for them twice. **You get:** the same outputs as a full run, without paying for the parts already built. |
+| A previous run stopped before finishing | Y | Y | Y | `qikly --tasks <MY_TASKS>`<br>`--resume` | Generating the tests and the first implementation already cost model calls, and they are still on disk. This keeps reusable work. If qikly cannot verify it, start fresh without `--resume`. **You get:** the same outputs as a full run, without paying for the parts already built. |
 | You would rather run it from your editor than a terminal | Y | Y | Y | `qikly --install-mcp`<br>add `vscode`, `claude`, `cursor` or `all` | Registers qikly as an MCP server, writing `.mcp.json`, `.vscode/mcp.json` or `.cursor/mcp.json` in the directory you are standing in. Your editor's agent can then run a task, check a run's status, validate a task file or scaffold one. Add `--dry-run` to see which file it would write, and whether it would create or update it, before anything is written. The withholding holds here too: the MCP tools never return the acceptance criteria, and a test fails the build if that changes. Cursor's file is written correctly but not yet confirmed loaded by Cursor. **You get:** the same four commands, reachable from whatever you already work in. For Claude Code it also adds deny rules to `.claude/settings.json` that keep the assistant out of the generated tests; `--lock-task-files` adds the task files. |
 | Teach your agent when to use qikly | | | | `qikly --install-skill` | Detects `.claude/`, `.agents/`, `.cursor/`, `.gemini/`, and Copilot instructions under `.github/`. If it finds none, it uses `.claude/` and `.agents/`. Name a host (`claude`, `agents`, `cursor`, `gemini`, `copilot` or `all`) to skip detection. **You get:** a skill in the locations your agents use. The skill teaches the workflow. Enforcement stays in qikly. |
 
@@ -259,18 +259,47 @@ lose is the point of the exercise: test generation has only `requirements` to
 work from, the coding agent has nothing sharper to fail against, and the run
 usually converges on the first attempt without exercising the loop at all.
 
-`--generate-criteria` writes a first draft from the requirements alone into
-`inputs_private/config/tasks/<task_id>.yaml` before the run starts. It is
-opt-in, it never touches a task that already has criteria, and it says what it
-wrote rather than editing your files quietly. Pointed at a bundled example it
-writes your own overriding copy and leaves the packaged original alone.
+**Review a draft before it can drive repairs.** With `--generate-criteria`,
+a task with no criteria or only TODOs gets proposals in
+`inputs_private/config/tasks/<task_id>.yaml`. Existing TODOs stay in place.
+The first run reports new proposals. Later runs report saved proposals.
+A draft alone exits **2** for an explicit task. No checks or repairs ran.
+Automation that used to draft and run in one command needs a review step.
+An empty reply adds nothing. A failed call leaves the file alone.
 
-**A generated bar is a draft, not ground truth.** It was written from the same
-requirements the coding agent reads, so a case it did not think to demand is
-not being withheld from anyone: the two halves agree because they came from one
-source, which is the failure mode this whole tool argues against.
-`--compare-criteria` scores a generated bar against yours when you want that
-difference measured rather than assumed.
+For example, this invented task has two eligible items and one open choice:
+
+```yaml
+acceptance_criteria:
+  - "free(49) returns False"
+  #? CHECK: Does the threshold include 50?
+  - "free(50) returns True"
+  - "free(51) returns True"
+```
+
+A run generates tests from items 1 and 3, numbered 1 and 2. It can repair
+failures of those tests. A pass leaves item 2 open. In the YAML, keep or
+correct the answer and remove **all** its `#? CHECK` lines to accept it.
+Editing the answer alone leaves it pending. To defer, replace the answer
+with `"TODO"`. To leave it unconstrained, write `"doesn't matter"` under
+the question. Check with `qikly --validate --tasks SHIP` and rerun with
+`qikly --tasks SHIP`, using your task ID. No patch approval accepts a draft.
+
+This also applies to scaffold guesses and flagged documentation examples.
+Unflagged documentation drafts, imported criteria and unmarked answers
+remain eligible. A missing mark proves nothing about who reviewed an item.
+Review older generated files or files whose comments were stripped. qikly
+cannot recover missing marks or infer a rule nobody wrote down.
+`--propose-unit-tests` still needs complete, readable criteria.
+
+The run summary's `decisions` lists file positions by status, the eligible
+positions in criterion order, and which stages generated, reused or took
+supplied tests. Missing history means unknown. Coverage labels record
+intended coverage of generated tests only. A criterion named by no test
+differs from a skipped question. User-supplied suites still run as supplied,
+so review their assertions independently. If saved tests cannot be matched
+to the task, rerun without `--resume` before using `--take-tests`.
+`--compare-criteria` compares suggestions with the eligible items.
 
 The optional `seed:` block:
 

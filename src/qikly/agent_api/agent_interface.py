@@ -36,22 +36,6 @@ def test_agent_md_path():
 
 AGENT_SRC_ROOT = "outputs/agent_src/code"
 
-# Everything from the heading to the next top level key, comments included.
-#
-# The lookahead used to be `^\S`, which stops at any line starting with a
-# non-space character, and `#` is one. A comment written between two criteria
-# therefore ended the match, and every criterion below it went to the coding
-# agent verbatim: the whole claim lost, silently, to a note somebody added for
-# the next reader. No bundled task did that, which is exactly why nothing
-# caught it.
-#
-# Comments sitting between the criteria and the next key go too. A comment in
-# that position is usually about the criteria it follows, and losing a note the
-# coding agent could have read costs less than leaking the bar it is judged
-# against.
-_ACCEPTANCE_CRITERIA_RE = re.compile(
-    r"^acceptance_criteria:.*?(?=^[A-Za-z_][\w-]*:|\Z)", re.MULTILINE | re.DOTALL
-)
 _TARGET_FILES_RE = re.compile(r"^target_files:\s*\n((?:[ \t]*-.*\n?)*)", re.MULTILINE)
 
 # Known task-type prefixes. Add a new domain family's prefix here when it's
@@ -108,7 +92,7 @@ def _available_task_ids():
     )
 
 
-def _read_task(task_id):
+def read_task_text(task_id):
     path = task_config_path(task_id)
     if not os.path.exists(path):
         suggestion = difflib.get_close_matches(task_id, _available_task_ids(), n=1)
@@ -126,12 +110,16 @@ def _read_task(task_id):
         import locale
 
         text = raw.decode(locale.getpreferredencoding(False), errors="replace")
+    return text.replace("\r\n", "\n")
+
+
+def _read_task(task_id):
     # Neither agent reads the questions --score-code raised: the test
     # generator reads this whole file, comments included, and those lines
     # quote the code it must never see.
     from qikly.score_questions import drop_question_lines
 
-    return drop_question_lines(text.replace("\r\n", "\n"))
+    return drop_question_lines(read_task_text(task_id))
 
 
 def _criteria_span(task_text):
@@ -503,13 +491,7 @@ def _extract_criteria_list(text):
 
 def _format_criteria_block(criteria):
     """
-    Inverse of _extract_criteria_list -- renders a list[str] back into an
-    `acceptance_criteria:` YAML section matching the format real task files
-    use. Shared by run.py's --generate-criteria criteria seeding
-    (orchestrator/orchestrator.py) and
-    orchestrator/tuning/refine_acceptance_criteria.py's scratch-file writer,
-    so both stay consistent with each other and with how a hand-written
-    task file actually looks.
+    Render the eligible criteria for a test prompt or a single batch.
     """
     return "acceptance_criteria:\n" + "\n".join(f"  - {json.dumps(c)}" for c in criteria) + "\n"
 
@@ -532,8 +514,8 @@ def agent_generate_acceptance_criteria_review(
 ):
     """
     Adversarial follow-up to agent_generate_acceptance_criteria: given the
-    criteria proposed so far and a real, converged implementation that
-    already satisfies them, asks the model to find what a plausible
+    criteria proposed so far and an implementation built independently
+    of those proposals, asks the model to find what a plausible
     implementation could still get away with (see
     agent_defs/acceptance_criteria_review_prompt.md). This is where
     the loop gets the signal one-shot generation structurally can't have --
@@ -544,9 +526,8 @@ def agent_generate_acceptance_criteria_review(
     recurring bug shapes actually observed across real runs (see
     acceptance_criteria_review_prompt.md) -- not the same list[str] shape
     agent_generate_acceptance_criteria returns, since a category label is
-    round-reporting metadata, not part of the criterion text itself (the
-    plain text is what gets fed back into the next round and written into
-    a task file, never the tag).
+    round-reporting metadata, not part of the criterion text itself (only
+    the plain text feeds the next review).
     """
     task = _task_without_acceptance_criteria(task_id)
     prompt = build_acceptance_criteria_review_prompt(task, current_criteria, implementation_code)
@@ -781,11 +762,8 @@ def _task_with_criteria(task_id, criteria):
     text = _read_task(task_id)
     if criteria is None:
         return text
-    block = "acceptance_criteria:\n" + "".join(f"  - {json.dumps(c)}\n" for c in criteria)
-    # Replace through a callable. re.sub treats a string replacement as a
-    # template, so the backslash escapes json.dumps emits get reinterpreted
-    # and the result is either a re.error or a tab injected into the YAML.
-    return _ACCEPTANCE_CRITERIA_RE.sub(lambda _m: block, text)
+    start, end = _criteria_span(text)
+    return text[:start] + _format_criteria_block(criteria) + text[end:]
 
 
 def criteria_batches(task_id, per_batch):

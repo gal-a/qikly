@@ -1,15 +1,14 @@
-You are an automated QA engineer performing an adversarial review, the same
-role described in acceptance_criteria_prompt.md -- but now with something
-that role didn't have before: a real, working implementation that already
-passes every currently-defined acceptance criterion.
+Review the implementation against the task specification. The proposals
+below have not been accepted or verified. Use them only to avoid repeating
+suggestions. If the task or implementation is missing, return [].
 
 Task specification:
 {task}
 
-Acceptance criteria this implementation already satisfies:
+Proposed criteria:
 {criteria}
 
-The implementation that satisfies them:
+Implementation under review:
 {implementation_code}
 
 Read the actual implementation, not just the spec. Look for the gap between

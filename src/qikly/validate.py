@@ -466,14 +466,18 @@ def check_task(path):
     # `--propose-fixtures` answers with a model call: that one proposes the
     # rows, this one only says which criteria are currently unmeasurable.
     from qikly.fixture_reach import describe as _unreachable
-    from qikly.score_questions import is_todo as _is_todo
+    from qikly.criteria import PENDING, decisions, describe, items
 
-    # Numbered as test generation numbers them, with the TODOs a run skips
-    # left out, so "criterion 3" here is criterion 3 in --propose-fixtures.
-    reached = dict(
-        task,
-        acceptance_criteria=[c for c in (task.get("acceptance_criteria") or []) if not _is_todo(c)],
-    )
+    try:
+        rows = items(written)
+    except RuntimeError as exc:
+        return errors + [f"{name}: {exc}"], warnings
+    groups = decisions(rows)
+    if any(groups.get(key) for key in PENDING):
+        warnings.extend(f"{name}: {line}" for line in describe(groups))
+        if not groups["eligible"]:
+            errors.append(f"{name}: no eligible criteria. Review a CHECK answer first.")
+    reached = dict(task, acceptance_criteria=[row.value for row in rows if row.number])
     for line in _unreachable(reached, name, _readable_input):
         warnings.append(Note(line, group=("unreachable", line.split("criterion: ")[-1])))
 
@@ -511,7 +515,7 @@ def check_task(path):
             ", so a run would have nothing to test against. Write an "
             "answer in place of at least one TODO"
         )
-    elif skipped:
+    elif skipped and not any(groups.get(key) for key in PENDING):
         total = len(all_criteria) + decided
         warnings.append(
             Note(

@@ -60,7 +60,8 @@ acceptance_criteria:
   #? rules.py, label, line 5:
   #?     if code.strip().lower() == 'vip':
   #? What should label(' vip ') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label(' vip ') returns 'gold'   (as your code does now)
   #?   2 = label(' vip ') returns 'standard'
   #? Answer below drafted by qikly from your README or docstrings: "The VIP code is labelled `gold`, whatever its letter case and with any spaces around it ignored; every other code is `standard`.". Keep it, or change it.
@@ -69,7 +70,8 @@ acceptance_criteria:
   #? rules.py, label, line 5:
   #?     if code.strip().lower() == 'vip':
   #? What should label('VIP') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label('VIP') returns 'gold'   (as your code does now)
   #?   2 = label('VIP') returns 'standard'
   #? Answer below drafted by qikly from your README or docstrings: "The VIP code is labelled `gold`, whatever its letter case and with any spaces around it ignored; every other code is `standard`.". Keep it, or change it.

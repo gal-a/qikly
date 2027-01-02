@@ -18,6 +18,7 @@ from collections import OrderedDict
 from datetime import datetime
 
 from qikly.orchestrator.reports.report import (
+    _decisions_html,
     _esc,
     _latest_transactions_path,
     _load_task_meta,
@@ -304,13 +305,13 @@ def render_metrics_html(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metrics - {_esc(task_id)} - {_esc(run_timestamp)}</title>
-<style>{CSS}</style>
+<style>{CSS} .decisions {{ margin-bottom: 1rem; overflow-wrap: anywhere; }}</style>
 </head>
 <body>
 <main>
   <h1>{_esc(task_id)}{title_extra}</h1>
   <div class="run-meta">Run {_esc(ts_display)} - {_esc(describe())} - <a href="{timeline_href}">view debugging timeline</a></div>
-  <div class="result-banner {result_cls}">{result_text}</div>{note_html}
+  <div class="result-banner {result_cls}">{result_text}</div>{_decisions_html(summary)}{note_html}
   <p class="single-run-note"><strong>This is one run, not a measurement.</strong> Convergence is not
   deterministic: the same task, with the same inputs and the same seed, converges on some runs and
   exhausts its budget on others. Nothing on this page supports a claim about how often this task

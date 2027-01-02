@@ -158,13 +158,13 @@ def test_a_task_with_all_three_parts_is_discoverable_and_withholds_the_third():
     generation and stops there, so this checks the stripped spec still carries
     1 and 2 and has lost 3.
     """
-    from qikly.agent_api.agent_interface import _ACCEPTANCE_CRITERIA_RE, task_config_path
+    from qikly.agent_api.agent_interface import without_acceptance_criteria, task_config_path
     from qikly.orchestrator.orchestrator import discover_task_ids
 
     assert "CALC_TAX" in discover_task_ids()
     with open(task_config_path("CALC_TAX"), encoding="utf-8") as handle:
         raw = handle.read()
-    stripped = yaml.safe_load(_ACCEPTANCE_CRITERIA_RE.sub("", raw))
+    stripped = yaml.safe_load(without_acceptance_criteria(raw))
     assert stripped["requirements"], "the coding agent lost part 1"
     assert stripped["interface"], "the coding agent lost part 2"
     assert "acceptance_criteria" not in stripped, "part 3 reached the coding agent"
