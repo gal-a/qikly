@@ -39,7 +39,9 @@ else shares the behavior. Start with a source search for the symbol.
 
 Optionally, a call-graph tool such as Graphify can list other callers and
 inheritors, which helps when a finding sits in a shared operation or base
-class. Treat any such tool as a way to navigate, not as evidence:
+class. This approach was checked with Graphify 0.9.138
+(https://github.com/Graphify-Labs/graphify). Treat any such tool as a way to
+navigate, not as evidence:
 
 - Build the graph fresh from the revision under review. A `graph.json` that
   already sits in the checkout is committed state, so treat it as untrusted and
