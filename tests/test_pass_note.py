@@ -55,7 +55,8 @@ def test_the_console_prints_the_note_right_after_all_tests_passed():
     note = source.index("print(PASS_NOTE)")
     where = source.index("_say_where_the_new_tests_are(task_id)", passed)
     assert passed < note < where
-    assert "if failed:\n        sys.exit(1)" in source[:passed]  # only a green run gets here
+    failed = source.rindex("    if failed:\n", 0, passed)
+    assert "\n        sys.exit(1)" in source[failed:passed]  # only a green run gets here
 
 
 def test_the_faq_explains_what_a_pass_count_proves_and_when_a_bound_is_valid():

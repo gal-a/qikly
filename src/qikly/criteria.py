@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 import yaml
 
-from qikly.score_questions import DROPPED, expand_answers, is_todo
+from qikly.score_questions import DROPPED, _reserved_kind, expand_answers, is_todo
 
 CHECK = re.compile(r"^[ \t]*#\?[ \t]*CHECK\b", re.MULTILINE)
 PROPOSAL = "#? CHECK: proposed by --generate-criteria"
@@ -39,6 +39,9 @@ def items(text):
                 line.strip().removeprefix("-").strip()
                 for line in lines[start : node.start_mark.line]
             ]
+            if position == 1:
+                header = lines[key.end_mark.line][key.end_mark.column :]
+                notes.append(header.lstrip(" :[\t"))
             # An inline note belongs to this value. Expansion can replace the
             # whole line of a short answer, including its trailing comment.
             end = node.end_mark
@@ -47,7 +50,7 @@ def items(text):
                 if line != lines[end.line] and "#?" in line:
                     notes.append(line[line.find("#?") :].strip())
                 else:
-                    notes.append(line[end.column :].strip())
+                    notes.append(line[end.column :].lstrip(", \t"))
             if isinstance(node, yaml.ScalarNode) and node.style in ("|", ">"):
                 notes.append(
                     lines[node.start_mark.line][node.start_mark.column + 1 :].lstrip(
@@ -66,7 +69,7 @@ def items(text):
             )
             check = any(CHECK.match(line) for line in notes)
             value = node.value if isinstance(node, yaml.ScalarNode) else None
-            if value == DROPPED:
+            if value == DROPPED or (check and value and _reserved_kind(value) == "dm"):
                 status = "unconstrained"
             elif not value or not value.strip() or node.tag != "tag:yaml.org,2002:str":
                 status = "invalid"

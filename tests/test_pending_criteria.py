@@ -342,3 +342,14 @@ def test_coverage_replay_uses_original_positions_after_an_edit(monkeypatch):
     monkeypatch.setattr(api, "read_task_text", lambda _: "acceptance_criteria: [changed]")
     history = _coverage_section_html("SHIP", summary)
     assert "File item 2" in history and "changed" not in history and "pending" not in history
+
+
+def test_flow_check_before_or_after_a_value_stays_out_of_the_prompt():
+    from qikly.score_questions import drop_question_lines
+
+    for first in ('[ #? CHECK: pending\n  "hidden",', '[\n  "hidden", #? CHECK: pending'):
+        text = f'acceptance_criteria: {first}\n  "kept"\n]\n'
+        assert [r.status for r in items(text)] == ["guess", "unmarked"]
+        prompt = drop_question_lines(text)
+        assert "kept" in prompt and "hidden" not in prompt and "pending" not in prompt
+        assert items(text.replace("hidden", "doesn't matter"))[0].status == "unconstrained"
