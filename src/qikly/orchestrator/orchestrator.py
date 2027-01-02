@@ -373,8 +373,8 @@ def _warn_if_no_acceptance_criteria(task_id):
             f"only has `requirements` to work with, so this run will likely converge "
             f"on the first attempt instead of exercising the FIX/PATCH loop. See "
             f"docs/TASK_FILE_REFERENCE.md#auto-generating-acceptance-criteria. Re-run with "
-            f"--generate-criteria to have run.py generate and write a first draft "
-            f"before this run."
+            f"--generate-criteria to have run.py generate and save a first draft for "
+            f"you to review. That run stops after drafting (exit 2)."
         )
 
 

@@ -3630,7 +3630,7 @@ def _say_draft(drafted, dest, target):
         f"  {spec_draft.CHECK} guesses and flagged quotes are skipped. "
         "To accept an answer, keep or correct it and remove its #? CHECK lines."
     )
-    print(f"  To run it as it is:  qikly --tasks {target}")
+    print(f"  To run the settled answers only:  qikly --tasks {target}")
     print(f"  To change an answer, edit:  {os.path.abspath(dest)}")
 
 

@@ -65,7 +65,7 @@ CHECK = "CHECK"
 # answer came from and what to do with it: written for someone reading a task
 # file for the first time, who does not know what a spec agent is.
 DRAFTED_DOCS = "Answer below drafted by qikly from your README, docs or docstrings:"
-READ_FIRST = "Skipped until you remove this item’s #? CHECK lines."
+READ_FIRST = "Skipped until you remove this item's #? CHECK lines."
 GUESSED = (
     "your docs don't say. The answer below is qikly's guess from what the "
     "module is for. " + READ_FIRST

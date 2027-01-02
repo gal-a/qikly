@@ -52,8 +52,8 @@ not what it does. Each answer says where it came from:
 ```
 
 or, where nothing written decides it, `#? CHECK: your docs don't say. The
-answer below is qikly's guess from what the module is for. Read it before you
-run.` A CHECK answer stays out of tests and repairs until you remove its CHECK lines. `pricing.py` accepts a discount rate of exactly 100,
+answer below is qikly's guess from what the module is for. Keep or correct it,
+then remove these CHECK lines.` A CHECK answer stays out of tests and repairs until you remove its CHECK lines. `pricing.py` accepts a discount rate of exactly 100,
 so that drafted answer is what step 3 finds: the copied tests fail on it.
 
 ## Answering what the draft leaves

@@ -94,7 +94,7 @@ acceptance_criteria:
   #? To answer with a number, replace the answer line below with one of these:
   #?   1 = apply_discount(100, 10.333) returns 89.667
   #?   2 = apply_discount(100, 10.333) returns 89.67   (as your code does now)
-  #? CHECK: your docs don't say. The answer below is qikly's guess from what the module is for. Read it before you run.
+  #? CHECK: your docs don't say. The answer below is qikly's guess from what the module is for. Keep or correct it, then remove these #? CHECK lines to use it.
   - "apply_discount(100, 10.333) returns 89.67"
 
   #? pricing.py, label, line 8:
