@@ -850,8 +850,13 @@ def generate_and_write_tests(stage, tests_dir, task_id, seed=None, guidance=None
     # A rejected later batch must not leave a half-rewritten suite for --resume.
     with tempfile.TemporaryDirectory(dir=tests_dir) as pending:
         names = []
+        offset = 0
         for index, batch in enumerate(batches, start=1):
             source = _generate_one(stage, generator, task_id, seed, batch, index, guidance=guidance)
+            if batch is not None:
+                # Each prompt numbers its own slice from one.
+                source += f"\n# qikly criterion range: {offset + 1}-{offset + len(batch)}\n"
+                offset += len(batch)
             # Separate modules let pytest collect same-named tests from different batches.
             name = filename if len(batches) == 1 else f"{filename[:-3]}_{index}.py"
             test_path = os.path.join(stage_dir, name)
