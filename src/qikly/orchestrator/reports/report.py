@@ -632,7 +632,7 @@ def _coverage_rows_html(task_id, summary):
     notes_html = f'<p class="cov-notes">{_esc("; ".join(notes))}</p>' if notes else ""
 
     return f"""<section class="coverage"><h2>Criteria coverage</h2>
-<p class="cov-lead">{result["tests_traced"]} of {result["tests_total"]} generated test functions name the criteria they were written from. Self-reported by test generation, so this shows what it set out to cover, not what it achieved.</p>
+<p class="cov-lead">{result["tests_traced"]} of {result["tests_total"]} generated test functions carry a numbered criterion label. Labels describe intended coverage and can be wrong.</p>
 {notes_html}
 <table class="cov-table"><thead><tr><th>Label #</th><th>Test functions</th><th>Acceptance criterion</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></section>"""
