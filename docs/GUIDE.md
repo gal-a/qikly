@@ -638,7 +638,7 @@ left holding afterwards.
 | **Show the withholding** | `--explain TASK` prints what each side is given and the difference. No model call, no API key |
 | **Offline validation** | `--validate` checks task files for free: valid YAML, criteria as a list, fixture paths that resolve, criteria naming values not adjectives |
 | **Scaffold from code** | `--scaffold FILE` reads an existing module and writes a task that tests that code, or with `--fresh` one that writes a fresh implementation of the same interface |
-| **Draft criteria** | `--generate-criteria` writes a first bar from requirements alone, for a task that has none |
+| **Draft criteria** | `--generate-criteria` saves proposals for review. With no eligible criteria an explicit task exits 2 before testing |
 | **Score a drafted bar against yours** | `--compare-criteria TASK` drafts criteria from your requirements alone, then reports what a generated bar would have missed, treating yours as ground truth |
 | **Contradiction check** | `--check-criteria` asks whether any implementation could satisfy the description, the requirements and the criteria at once, and whether the criteria agree with each other, before a stage budget is spent |
 | **Import criteria from a ticket** | `--criteria-from FILE` reads bullet lists, an "Acceptance Criteria" section, or Gherkin scenarios out of a ticket you paste into a file |
@@ -688,9 +688,9 @@ left holding afterwards.
 
    Each answer says where it came from: a quote from your documentation,
    checked word for word, or `CHECK` where the agent judged it from the
-   module's purpose because nothing written decides it. Run the draft as it
-   is, or change any answer you disagree with, with or without quotes. What
-   the documentation cannot decide is left as a TODO: answer it with an
+   module's purpose or flagged a quote. A run skips CHECK answers and
+   reports them separately from TODOs. Keep or correct an answer and remove
+   its `#? CHECK` lines to include it on the next run. Answer a TODO with an
    option's number where qikly found values by running your code
    (`1: <value>` for one that asks for a value; "doesn't matter" drops the
    question; `N: <sentence>` is your own answer), or a sentence that names a

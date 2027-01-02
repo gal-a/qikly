@@ -116,6 +116,8 @@ def build_blocks(events):
         ):
             if current is not None and e.get("fix_id") == current["fix_id"]:
                 current["steps"].append(e)
+        elif action in ("task_decisions", "seed_installed", "resuming", "repair_held", "coverage"):
+            blocks.append({"type": action, **e})
         elif action == "criteria_independence":
             blocks.append({"type": "criteria_independence", **e})
         elif action == "all_tests_passed":
@@ -202,7 +204,27 @@ def compute_summary(blocks):
     independence = next((b for b in blocks if b["type"] == "criteria_independence"), None)
     if independence is not None:
         independence = {k: v for k, v in independence.items() if k not in ("type", "action", "ts")}
+    snapshot = next((b for b in blocks if b["type"] == "task_decisions"), None)
+    decisions = None
+    if snapshot:
+        generated = sorted({b["stage"] for b in blocks if b["type"] == "tests_generated"})
+        supplied = [
+            b["stage"] for b in blocks if b["type"] == "seed_installed" and b["kind"] == "tests"
+        ]
+        reused = next((b["stages"] for b in blocks if b["type"] == "resuming"), [])
+        groups = snapshot["items"]
+        decisions = dict(
+            groups,
+            generated=generated,
+            supplied=supplied,
+            reused=reused,
+            generation_input_count=len(groups["eligible"]) if generated else 0,
+            repair_held=any(b["type"] == "repair_held" for b in blocks),
+        )
     return {
+        "decisions": decisions,
+        "task_digest": snapshot.get("task_digest") if snapshot else None,
+        "criteria_coverage": next((b["counts"] for b in blocks if b["type"] == "coverage"), None),
         "passed_overall": any(b["type"] == "all_tests_passed" for b in blocks),
         "total_fix_attempts": len(fix_cycles),
         "regression_fails": sum(
@@ -325,6 +347,45 @@ def _stage_section_html(stage, blocks):
     return "\n".join(parts)
 
 
+def decision_lines(summary):
+    from qikly.criteria import describe
+
+    groups = summary.get("decisions")
+    if groups is None:
+        return ["Decision counts and suite origins unavailable for this run."]
+    lines = describe(groups) or [f"Eligible criteria: {len(groups['eligible'])}."]
+    if groups["repair_held"]:
+        lines.append("Repair held. Run without --resume to replace unverified tests.")
+    for key in ("supplied", "reused"):
+        if groups[key]:
+            lines.append(f"{key.title()} suites (criteria unknown): " + ", ".join(groups[key]))
+    if groups["generated"]:
+        lines.append(
+            f"Generated from {groups['generation_input_count']} eligible criteria: "
+            + ", ".join(groups["generated"])
+        )
+    else:
+        lines.append("No new suites generated.")
+    coverage = summary.get("criteria_coverage")
+    if coverage and coverage["uncovered"]:
+        lines.append(f"Eligible criteria named by no test label: {len(coverage['uncovered'])}.")
+    return lines
+
+
+def _decisions_html(summary):
+    groups = summary.get("decisions") or {}
+    count = sum(
+        len(groups.get(k, [])) for k in ("guess", "flagged_docs", "proposal", "todo", "invalid")
+    )
+    headline = f"<strong>Open items: {count}</strong><br>" if count else ""
+    return (
+        '<div class="decisions">'
+        + headline
+        + "<br>".join(_esc(line) for line in decision_lines(summary))
+        + "</div>"
+    )
+
+
 def _summary_html(task_id, run_timestamp, summary, task_meta):
     """
     Just enough to orient the reader before the timeline: title, when, and
@@ -365,7 +426,7 @@ def _summary_html(task_id, run_timestamp, summary, task_meta):
 <header class="report-header">
   <h1>{_esc(task_id)}{title_extra}</h1>
   <div class="run-meta">Run {_esc(ts_display)} - {_esc(describe())} - <a href="{metrics_href}">view metrics report</a></div>
-  <div class="result-banner {result_cls}">{result_text}</div>{note_html}{independence_html}
+  <div class="result-banner {result_cls}">{result_text}</div>{_decisions_html(summary)}{note_html}{independence_html}
 </header>
 """
 
@@ -389,14 +450,17 @@ CSS = """
 .cov-notes { color: var(--warn); }
 .cov-table { border-collapse: collapse; width: 100%; }
 .cov-table th, .cov-table td { text-align: left; padding: 5px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
-.cov-table th { color: var(--muted); font-weight: 600; }
+.cov-table th { color: var(--muted); font-weight: 600; overflow-wrap: normal; }
+@media (max-width: 480px) { .cov-table th, .cov-table td { padding-inline: 2px; } }
 .cov-n, .cov-c { width: 1%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
 .cov-ok .cov-c { color: var(--ok); }
 .cov-none { background: var(--warn-bg); }
 .cov-none .cov-c { color: var(--warn); font-weight: 700; }
 * { box-sizing: border-box; }
+.decisions { margin: 0 0 1.5rem; line-height: 1.5; }
+.decisions strong { color: var(--warn); }
 body {
-  background: var(--bg); color: var(--fg); margin: 0; padding: 2rem 1.25rem 4rem;
+  overflow-wrap: anywhere; background: var(--bg); color: var(--fg); margin: 0; padding: 2rem 1.25rem 4rem;
   font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif; line-height: 1.5;
 }
 .report-header, .setup, .stage, .report-footer { max-width: 860px; margin: 0 auto; }
@@ -473,7 +537,7 @@ pre.raw.error { color: var(--err); }
 """
 
 
-def _coverage_section_html(task_id):
+def _coverage_section_html(task_id, summary=None):
     """
     Which acceptance criterion each generated test says it came from.
 
@@ -491,17 +555,38 @@ def _coverage_section_html(task_id):
     review, 2026-09-17.
     """
     try:
-        return _coverage_rows_html(task_id)
+        return _coverage_rows_html(task_id, summary)
     except Exception:
         return ""
 
 
-def _coverage_rows_html(task_id):
+def _coverage_rows_html(task_id, summary):
     """The section itself. Only ever called from inside the guard above."""
     from qikly.orchestrator.orchestrator import GENERATED_TESTS_ROOT
     from qikly.orchestrator.tuning.trace_criteria import trace
 
-    result = trace(task_id, os.path.join(GENERATED_TESTS_ROOT, task_id))
+    if summary is None:
+        result = trace(task_id, os.path.join(GENERATED_TESTS_ROOT, task_id))
+    else:
+        counts = summary.get("criteria_coverage")
+        if not counts:
+            return ""
+        positions = summary["decisions"]["eligible"]
+        labels = [f"File item {position}" for position in positions]
+        from qikly.agent_api.agent_interface import read_task_text
+        from qikly.criteria import items
+        import hashlib
+
+        try:
+            raw = read_task_text(task_id)
+            if hashlib.sha256(raw.encode()).hexdigest() == summary.get("task_digest"):
+                labels = [
+                    f"File item {row.position} · {row.value}" for row in items(raw) if row.number
+                ]
+        except OSError:
+            pass
+        result = dict(counts, criteria=labels)
+        result["per_criterion"] = {int(i): n for i, n in counts["per_criterion"].items()}
     if not result or not result.get("criteria_count"):
         return ""
 
@@ -514,6 +599,9 @@ def _coverage_rows_html(task_id):
             f'<td class="cov-c">{count}</td><td>{_esc(str(text))}</td></tr>'
         )
 
+    def _count(value):
+        return value if isinstance(value, int) else len(value)
+
     notes = []
     if result.get("uncovered"):
         notes.append(
@@ -521,31 +609,32 @@ def _coverage_rows_html(task_id):
             % (len(result["uncovered"]), "on" if len(result["uncovered"]) == 1 else "a")
         )
     if result.get("tests_untraced"):
-        notes.append("%d test(s) carry no criterion label" % len(result["tests_untraced"]))
+        notes.append("%d test(s) carry no criterion label" % _count(result["tests_untraced"]))
     if result.get("tests_requirements_only"):
         notes.append(
             "%d written from the requirements rather than a criterion"
-            % len(result["tests_requirements_only"])
+            % _count(result["tests_requirements_only"])
         )
     if result.get("out_of_range"):
         notes.append(
-            "%d test(s) name a criterion that does not exist" % len(result["out_of_range"])
+            "%d test(s) name a criterion that does not exist" % _count(result["out_of_range"])
         )
     if result.get("tests_ambiguous"):
         notes.append(
-            "%d label(s) could mean two things and were not read" % len(result["tests_ambiguous"])
+            "%d label(s) could mean two things and were not read"
+            % _count(result["tests_ambiguous"])
         )
     if result.get("tests_outside_supported_shape"):
         notes.append(
             "%d test(s) sit in a class or another function and are missing "
-            "from these counts" % len(result["tests_outside_supported_shape"])
+            "from these counts" % _count(result["tests_outside_supported_shape"])
         )
     notes_html = f'<p class="cov-notes">{_esc("; ".join(notes))}</p>' if notes else ""
 
     return f"""<section class="coverage"><h2>Criteria coverage</h2>
 <p class="cov-lead">{result["tests_traced"]} of {result["tests_total"]} generated test functions name the criteria they were written from. Self-reported by test generation, so this shows what it set out to cover, not what it achieved.</p>
 {notes_html}
-<table class="cov-table"><thead><tr><th>#</th><th>Test functions</th><th>Acceptance criterion</th></tr></thead>
+<table class="cov-table"><thead><tr><th>Label #</th><th>Test functions</th><th>Acceptance criterion</th></tr></thead>
 <tbody>{"".join(rows)}</tbody></table></section>"""
 
 
@@ -598,7 +687,8 @@ def _setup_section_html(setup_blocks, stage_groups):
         '<table class="cov-table"><thead><tr><th>Suite</th><th>Tests</th>'
         "<th>Written to</th></tr></thead><tbody>%s</tbody>"
         '<tfoot><tr><td><b>Total</b></td><td class="cov-n"><b>%d</b></td>'
-        "<td></td></tr></tfoot></table></section>" % ("".join(rows), sum(totals.values()))
+        "<td></td></tr></tfoot></table></section>"
+        % ("".join(rows), sum(totals.get(stage, 0) for stage in {b["stage"] for b in setup_blocks}))
     )
 
 
@@ -667,7 +757,7 @@ def render_html(task_id, run_timestamp, setup_blocks, stage_groups, summary, tas
 <body>
 {_summary_html(task_id, run_timestamp, summary, task_meta)}
 {setup_html}
-{_coverage_section_html(task_id)}
+{_coverage_section_html(task_id, summary)}
 {sequence_html}
 <section class="detail-head"><h2>Every attempt, in order</h2>
 <p class="cov-lead">The same run again, iteration by iteration: what ran, what failed, and the reasoning and the diff behind each repair.</p></section>

@@ -58,7 +58,12 @@ Start with the local checks for the module or folder.
   docstrings, never their code; each drafted answer carries its source,
   a quote from their documentation or `CHECK` where it was judged. **Show
   them the draft, the `CHECK` answers first, and change only what they tell
-  you to.** Never redraft an answer yourself: you have read their code, and
+  you to.** Only remove an item's `#? CHECK` lines when the person accepts
+  or corrects that answer. Patch approval leaves open questions unchanged.
+  Before using `--generate-criteria` or running with CHECK items, verify
+  that the selected CLI's `--help` describes CHECK proposals. Stop if it
+  doesn't. Older versions can repair from guesses.
+  Never redraft an answer yourself: you have read their code, and
   an answer read off the code agrees with it by construction. What the draft
   leaves as a TODO is theirs: put the question and any numbered options
   under it to them **word for word**, and write what they answer, the
@@ -393,12 +398,11 @@ each one** (qikly 0.6.0 or later), such as whether `rate > 100` or
 task file's `acceptance_criteria`, each as a comment above a `TODO`.
 **Those questions are the user's to answer, never yours.** Put them to the
 user in plain words and write down what they say in place of each `TODO`,
-deleting any they skip. Do not answer them from the code: what the code does
+leaving any they skip as TODO. Do not answer them from the code: what the code does
 now is exactly what is in question, and an answer read off it is a criterion
 that agrees with the code by construction. `qikly --validate` says how many
-answers are still `TODO`. Leave the `#?` question lines where they are or
-delete them: qikly removes them from what either agent receives, so moving
-them elsewhere in the file exposes nothing.
+answers are still `TODO`. Keep the `#?` question lines with their answers.
+They carry the options and review marks. Neither agent sees those comments.
 
 **`# qikly: skip` leaves code out of `--score`** (qikly 0.6.9 or later). On a
 line it skips the faults on that line; on a `def` or `class` line it skips the

@@ -263,6 +263,14 @@ def take(cwd, task_id, test_dir, say=print):
         return None, (
             f"{task_id} has no generated tests yet: run it first, with  qikly --tasks {task_id}"
         )
+    from qikly.criteria import suite_receipt
+
+    path = os.path.join(cwd, "inputs_private", "config", "tasks", task_id + ".yaml")
+    if not suite_receipt(source_root, _read(path)):
+        return (
+            None,
+            f"Cannot verify these tests. Run qikly --tasks {task_id} without --resume first.",
+        )
     home = os.path.join(test_dir, FOLDER)
     dest_root = os.path.join(home, task_id.lower())
     written, skipped, refused, extras = [], [], [], []
@@ -336,18 +344,9 @@ def take(cwd, task_id, test_dir, say=print):
         say(f"  not copied, because it still refers to qikly's copy: {path}")
     keep_outputs_out_of_pytest(cwd)
     _remember(cwd, task_id, test_dir)
-    # Counted as test generation saw them, the TODOs a run skips left out:
-    # a test tagged with a number past that was not written from any criterion.
-    from qikly.score_questions import drop_question_lines
-
-    path = os.path.join(cwd, "inputs_private", "config", "tasks", task_id + ".yaml")
-    try:
-        seen = (yaml.safe_load(drop_question_lines(_read(path))) or {}).get(
-            "acceptance_criteria"
-        ) or []
-    except yaml.YAMLError:
-        seen = task.get("acceptance_criteria") or []
-    return written + extras, _run(cwd, written, len(seen))
+    return written + extras, _run(
+        cwd, written, len(criteria_with_origin(cwd, task_id, eligible_only=True))
+    )
 
 
 def _remove_stale(dest_root, keep):
@@ -420,7 +419,7 @@ def _tagged_tests(paths, criteria_count):
     return pairs
 
 
-def criteria_with_origin(cwd, task_id):
+def criteria_with_origin(cwd, task_id, *, eligible_only=False):
     """
     The criteria in the order test generation numbers them, each with who
     wrote it: "docs" for the spec agent quoting the documentation, "check"
@@ -436,7 +435,8 @@ def criteria_with_origin(cwd, task_id):
     return [
         (item.value, {"docs": "docs", "unmarked": "you"}.get(item.status, "check"))
         for item in rows
-        if item.status not in ("todo", "invalid", "unconstrained")
+        if item.number
+        or (not eligible_only and item.status in ("guess", "flagged_docs", "proposal"))
     ]
 
 
@@ -573,7 +573,7 @@ def report(say, cwd, written, result, task_id):
             + "; read it before taking any of it:"
         )
         tagged = _tagged_tests(tests, 10**6)
-        criteria = criteria_with_origin(cwd, task_id)
+        criteria = criteria_with_origin(cwd, task_id, eligible_only=True)
         drafted = False
         for name in disagree:
             say(f"  {name}")

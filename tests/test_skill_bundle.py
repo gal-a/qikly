@@ -374,6 +374,7 @@ SKILL_BODY_HASHES = {
     # Unreleased, so the cache and bundle trust guidance, the --find-candidates route, the replay moving
     # into --check-tests, --audit taking --json and the optional call-graph check update it in place.
     "0.4.10": "2ece517fe49a196f43c2d9c815a7e1c7fd762a3526fb137a6dc3a73a9ad43d85",
+    "0.4.11": "65769b372feaa2d8f30da9c6e43c9f2ce5d4cd1f09d0929a769f74a83f680f94",
 }
 
 

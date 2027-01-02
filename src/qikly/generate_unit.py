@@ -34,7 +34,12 @@ def _inputs(task_id: str) -> tuple[dict, str, str, list[Path]]:
         _local(Path("inputs_private/agent_defs") / name)
         prompts.append(Path(resolve_input(f"agent_defs/{name}")))
 
-    text, _, _ = expand_answers(path.read_text(encoding="utf-8-sig"))
+    from qikly.criteria import PENDING, items
+
+    raw = path.read_text(encoding="utf-8-sig")
+    if any(item.status in PENDING for item in items(raw)):
+        raise ValueError("Review each answer and remove its #? CHECK lines before proposing tests.")
+    text, _, _ = expand_answers(raw)
     task = yaml.safe_load(text)
     if not isinstance(task, dict):
         raise ValueError("Expected a YAML task mapping.")

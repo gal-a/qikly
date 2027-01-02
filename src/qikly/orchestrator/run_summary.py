@@ -37,7 +37,7 @@ from qikly.orchestrator.reports.metrics_report import (
 RUN_SUMMARY_DIR = "outputs/reports/run_summary"
 
 
-def _criteria_coverage(task_id):
+def _criteria_coverage(task_id, stages, count):
     """
     How many tests named each acceptance criterion, from the suites on disk.
 
@@ -54,15 +54,18 @@ def _criteria_coverage(task_id):
     """
     try:
         from qikly.orchestrator.orchestrator import GENERATED_TESTS_ROOT
-        from qikly.orchestrator.tuning.trace_criteria import trace
+        from qikly.orchestrator.tuning.check_suites import suite_sources
+        from qikly.traceability import coverage
 
-        result = trace(task_id, os.path.join(GENERATED_TESTS_ROOT, task_id))
-        if not result:
+        suites = suite_sources(os.path.join(GENERATED_TESTS_ROOT, task_id), stages)
+        if not suites:
             return None
+        result = coverage({f"{stage}/{name}": source for stage, name, source in suites}, count)
         # The per-test lists and the criteria text are useful at the terminal
         # and only bulk here, where these files are read back by the hundred.
         return {
             "criteria_count": result["criteria_count"],
+            "out_of_range": len(result["out_of_range"]),
             "tests_total": result["tests_total"],
             "tests_traced": result["tests_traced"],
             "tests_untraced": len(result["tests_untraced"]),
@@ -230,7 +233,8 @@ def build_payload(task_id, run_timestamp=None):
         "prompt_overrides": _prompt_fingerprint(),
         # How many tests named each criterion, self-reported by test
         # generation. Additive, so schema 6 pools safely with 3, 4 and 5.
-        "criteria_coverage": _criteria_coverage(task_id),
+        "criteria_coverage": summary["criteria_coverage"],
+        "decisions": summary["decisions"],
         # Seeded runs only, and None everywhere else: whether git says the
         # criteria were settled before the supplied implementation existed.
         # Additive, so schema 5 pools safely with 3 and 4.

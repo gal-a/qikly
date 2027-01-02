@@ -1053,8 +1053,31 @@ def drop_question_lines(text):
     criterion, and sent as one it asked test generation to test "TODO: your
     answer to the question above". Idempotent.
     """
-    text = expand_answers(text or "")[0]
-    return _REQUIREMENT_MARK.sub(r"\1", drop_todo_criteria(_MARKED.sub("", text)))
+    import yaml
+
+    from qikly.criteria import items
+
+    text = (text or "").lstrip("\ufeff")
+    try:
+        rows = items(text)
+    except yaml.YAMLError:
+        rows = []  # The caller reports the YAML error.
+    text = expand_answers(text)[0]
+    if any(row.number is None for row in rows):
+        from qikly.agent_api.agent_interface import _criteria_span, _format_criteria_block
+
+        span = _criteria_span(text)
+        if not span or len({row.position for row in rows}) != len(rows):
+            raise RuntimeError("Use one acceptance_criteria list so answers can be separated.")
+        start, end = span
+        from qikly.agent_api.agent_interface import _surviving_criteria
+
+        remainder = _MARKED.sub("", text[:start] + text[end:])
+        if _surviving_criteria(text, remainder):
+            raise RuntimeError("This task cannot be stripped safely. Keep criteria in one list.")
+        block = _format_criteria_block([row.value for row in rows if row.number])
+        text = text[:start] + block + text[end:]
+    return _REQUIREMENT_MARK.sub(r"\1", _MARKED.sub("", text))
 
 
 # A placeholder starts with TODO and a colon, a space or nothing: "TODO:
