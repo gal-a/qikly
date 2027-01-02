@@ -7,7 +7,7 @@ import yaml
 
 from qikly.score_questions import DROPPED, _reserved_kind, expand_answers, is_todo
 
-CHECK = re.compile(r"^[ \t]*#\?[ \t]*CHECK\b", re.MULTILINE)
+CHECK = re.compile(r"#\?[ \t]*CHECK\b")
 PROPOSAL = "#? CHECK: proposed by --generate-criteria"
 
 
@@ -27,12 +27,28 @@ def items(text):
     root = yaml.compose(expanded)
     if not isinstance(root, yaml.MappingNode):
         return []
+    marked = bool(CHECK.search(text))
     lines = expanded.split("\n")
     rows = []
     number = 0
     for key, seq in root.value:
+        if marked and key.tag == "tag:yaml.org,2002:merge":
+            raise RuntimeError("Expand merged task fields before running a task with CHECK items.")
         if key.value != "acceptance_criteria" or not isinstance(seq, yaml.SequenceNode):
             continue
+        # PyYAML assigns an alias its anchor's marks, losing the actual
+        # question position. Reusing that value could undo a CHECK.
+        if marked and (
+            seq.start_mark.index < key.start_mark.index
+            or any(
+                node.start_mark.index < seq.start_mark.index
+                or (i and node.start_mark.index < seq.value[i - 1].end_mark.index)
+                for i, node in enumerate(seq.value)
+            )
+        ):
+            raise RuntimeError(
+                "Expand YAML aliases in acceptance_criteria before using CHECK items."
+            )
         start = key.start_mark.line + 1
         for position, node in enumerate(seq.value, 1):
             notes = [
@@ -224,7 +240,7 @@ def suite_receipt(root, text, *, save=False):
     marker = root / ".qikly-input"
     if not save and not marker.exists():
         # Legacy suites predate the filter. They may contain any marked answer.
-        return not re.search(r"#\?[ \t]*CHECK\b", text)
+        return not CHECK.search(text)
     digest = hashlib.sha256(text.encode())
     for stage in ("integration", "system", "unit"):
         for path in sorted((root / stage).rglob("*.py")):

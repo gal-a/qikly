@@ -353,3 +353,40 @@ def test_flow_check_before_or_after_a_value_stays_out_of_the_prompt():
         prompt = drop_question_lines(text)
         assert "kept" in prompt and "hidden" not in prompt and "pending" not in prompt
         assert items(text.replace("hidden", "doesn't matter"))[0].status == "unconstrained"
+
+
+def test_marked_alias_cannot_reintroduce_the_answer(tmp_path):
+    import pytest
+    from qikly.score_questions import drop_question_lines
+    from qikly.validate import check_task
+
+    text = 'task_id: SHIP\nacceptance_criteria:\n  #? CHECK: pending\n  - &a "hidden"\n  - *a\n'
+    with pytest.raises(RuntimeError, match="aliases"):
+        drop_question_lines(text)
+    path = tmp_path / "SHIP.yaml"
+    path.write_text(text)
+    assert any("aliases" in error for error in check_task(path)[0])
+    assert "quotation" not in drop_question_lines('acceptance_criteria:\n  - "kept" #? quotation\n')
+
+
+def test_discovered_tasks_cannot_pass_if_every_task_only_drafted(monkeypatch, capsys):
+    import pytest
+    from types import SimpleNamespace
+    from qikly import cli
+
+    monkeypatch.setenv("QIKLY_NO_VERSION_CHECK", "1")
+    monkeypatch.setattr("sys.argv", ["qikly", "--generate-criteria"])
+    monkeypatch.setattr("qikly.orchestrator.orchestrator.discover_task_ids", lambda: ["SHIP"])
+    monkeypatch.setattr("qikly.agent_api.providers.router.validate_config", lambda: "gemini")
+    monkeypatch.setattr(cli, "_all_todo", lambda *a, **kw: [])
+    monkeypatch.setattr(
+        cli.multiprocessing,
+        "Process",
+        lambda **kw: SimpleNamespace(
+            name=kw["name"], start=lambda: None, join=lambda: None, exitcode=2
+        ),
+    )
+    with pytest.raises(SystemExit) as result:
+        cli.main()
+    assert result.value.code == 2
+    assert "No authoritative checks ran for: SHIP" in capsys.readouterr().out

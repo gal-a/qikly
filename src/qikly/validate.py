@@ -468,7 +468,10 @@ def check_task(path):
     from qikly.fixture_reach import describe as _unreachable
     from qikly.criteria import PENDING, decisions, describe, items
 
-    rows = items(written)
+    try:
+        rows = items(written)
+    except RuntimeError as exc:
+        return errors + [f"{name}: {exc}"], warnings
     groups = decisions(rows)
     if any(groups.get(key) for key in PENDING):
         warnings.extend(f"{name}: {line}" for line in describe(groups))

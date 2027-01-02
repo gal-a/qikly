@@ -3472,7 +3472,7 @@ def _all_todo(task_ids, decided_only=False):
             text = read_task_text(task_id)
             rows = items(text)
             criteria = (yaml.safe_load(text) or {}).get("acceptance_criteria")
-        except (OSError, yaml.YAMLError, AttributeError):
+        except (OSError, yaml.YAMLError, AttributeError, RuntimeError):
             continue
         if any(row.number for row in rows):
             continue
@@ -4744,14 +4744,15 @@ def main() -> int | None:
 
     failed = [p.name for p in processes if p.exitcode not in (0, 2)]
     skipped = unanswered + [p.name for p in processes if p.exitcode == 2]
-    _say_take_tests([p.name for p in processes if p.exitcode == 0])
+    passed = [p.name for p in processes if p.exitcode == 0]
+    _say_take_tests(passed)
     if skipped:
         print(f"No authoritative checks ran for: {', '.join(skipped)}")
     if failed:
         print(f"Task(s) failed: {', '.join(failed)}")
         sys.exit(1)
 
-    if skipped and args.tasks:
+    if skipped and (args.tasks or not passed):
         sys.exit(2)
     print("All tasks passed." if not skipped else "All runnable tasks passed.")
 

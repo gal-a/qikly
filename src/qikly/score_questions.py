@@ -1063,7 +1063,7 @@ def drop_question_lines(text):
     except yaml.YAMLError:
         rows = []  # The caller reports the YAML error.
     text = expand_answers(text)[0]
-    if any(row.number is None for row in rows):
+    if any(row.number is None for row in rows) or (rows and "#?" in _MARKED.sub("", text)):
         from qikly.agent_api.agent_interface import _criteria_span, _format_criteria_block
 
         span = _criteria_span(text)
