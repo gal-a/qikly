@@ -58,7 +58,8 @@ acceptance_criteria:
   #? rules.py, label, line 5:
   #?     if code.strip().lower() == 'vip':
   #? What should label(' vip ') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label(' vip ') returns 'standard'
   #?   2 = label(' vip ') returns 'gold'
   #?   3 = doesn't matter, so no test for this
@@ -68,7 +69,8 @@ acceptance_criteria:
   #? rules.py, label, line 5:
   #?     if code.strip().lower() == 'vip':
   #? What should label('VIP') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label('VIP') returns 'standard'
   #?   2 = label('VIP') returns 'gold'
   #?   3 = doesn't matter, so no test for this

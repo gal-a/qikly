@@ -1203,7 +1203,10 @@ def _answer_header(behaviours):
         return _comment(
             "Write a sentence that names the value, or the words  doesn't matter  to skip it."
         )
-    return _comment("To answer with a number, replace the answer line below with one of these:")
+    return _comment(
+        "To answer with a number, replace the answer line below with your choice. "
+        "Remove this item's #? CHECK lines, if any, to use your answer."
+    )
 
 
 def _pick_line(count):

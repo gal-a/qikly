@@ -263,6 +263,21 @@ def test_real_failures_repair_only_the_eligible_boundary(tmp_path, monkeypatch):
         assert events[-1]["action"] == "all_tests_passed"
 
 
+def test_numbered_answer_needs_its_check_removed_but_can_keep_the_instructions(tmp_path):
+    from qikly.criteria import suite_receipt
+    from qikly.score_questions import yaml_block
+
+    block = yaml_block([{"question": "Which result?", "options": ["f(1) returns 2"]}])
+    assert "Remove this item's #? CHECK lines" in block
+    answered = block.split('  - "TODO:')[0] + "  - 1\n"
+    assert items(answered)[0].value == "f(1) returns 2"
+    assert items(answered)[0].number == 1 and suite_receipt(tmp_path, answered)
+    for marked in ("  #? CHECK: guess\n  - 1", "  - 1 #? CHECK: guess"):
+        pending = answered.replace("  - 1", marked)
+        assert items(pending)[0].status == "guess"
+        assert not suite_receipt(tmp_path, pending)
+
+
 def test_legacy_suite_stays_unverified_when_check_is_deferred(tmp_path):
     from qikly.criteria import suite_receipt
 

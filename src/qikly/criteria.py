@@ -11,6 +11,18 @@ CHECK = re.compile(r"#\?[ \t]*CHECK\b")
 PROPOSAL = "#? CHECK: proposed by --generate-criteria"
 
 
+def _has_check(text):
+    """A question note can mention the marker without being one. Keep inline checks too."""
+    for line in text.splitlines():
+        line = line.lstrip()
+        if line.startswith("#?"):
+            if CHECK.match(line):
+                return True
+        elif CHECK.search(line):
+            return True
+    return False
+
+
 @dataclass(frozen=True)
 class Item:
     position: int
@@ -27,7 +39,7 @@ def items(text):
     root = yaml.compose(expanded)
     if not isinstance(root, yaml.MappingNode):
         return []
-    marked = bool(CHECK.search(text))
+    marked = _has_check(text)
     lines = expanded.split("\n")
     rows = []
     number = 0
@@ -242,7 +254,7 @@ def suite_receipt(root, text, *, save=False):
     marker = root / ".qikly-input"
     if not save and not marker.exists():
         # Legacy suites predate the filter. They may contain any marked answer.
-        return not CHECK.search(text)
+        return not _has_check(text)
     digest = hashlib.sha256(text.encode())
     for stage in ("integration", "system", "unit"):
         for path in sorted((root / stage).rglob("*.py")):

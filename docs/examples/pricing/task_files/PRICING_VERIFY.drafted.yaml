@@ -62,7 +62,8 @@ acceptance_criteria:
   #?     if discount_rate < 0 or discount_rate > 100:
   #? Your tests never try discount_rate at exactly 0.
   #? What should apply_discount(100, 0) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, 0) returns VALUE   (write "1: <the value>"; today discount_rate 1 returns 99.0)
   #?   2 = apply_discount(100, 0) raises ValueError   (as discount_rate -1 does now)
   #? Answer below drafted by qikly from your README or docstrings: "A discount rate of 0 leaves the price as it is.". Keep it, or change it.
@@ -71,7 +72,8 @@ acceptance_criteria:
   #? pricing.py, apply_discount, line 2:
   #?     if discount_rate < 0 or discount_rate > 100:
   #? What should apply_discount(100, -11) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, -11) raises ValueError   (as your code does now)
   #?   2 = apply_discount(100, -11) returns 111.0
   #? (This also answers 2 more places your tests leave open on the same call.)
@@ -82,7 +84,8 @@ acceptance_criteria:
   #?     if discount_rate < 0 or discount_rate > 100:
   #? Your tests never try discount_rate at exactly 100.
   #? What should apply_discount(100, 100) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, 100) returns VALUE   (write "1: <the value>"; today discount_rate 99 returns 1.0)
   #?   2 = apply_discount(100, 100) raises ValueError   (as discount_rate 101 does now)
   #? Answer below drafted by qikly from your README or docstrings: "...so a discount rate of 100 or more is rejected with ValueError". Keep it, or change it.
@@ -91,7 +94,8 @@ acceptance_criteria:
   #? pricing.py, apply_discount, line 4:
   #?     return round(price * (1 - discount_rate / 100), 2)
   #? What should apply_discount(100, 10.333) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, 10.333) returns 89.667
   #?   2 = apply_discount(100, 10.333) returns 89.67   (as your code does now)
   #? CHECK: your docs don't say. The answer below is qikly's guess from what the module is for. Keep or correct it, then remove these #? CHECK lines to use it.
@@ -100,7 +104,8 @@ acceptance_criteria:
   #? pricing.py, label, line 8:
   #?     if code.strip().lower() == "vip":
   #? What should label(' vip ') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label(' vip ') returns 'gold'   (as your code does now)
   #?   2 = label(' vip ') returns 'standard'
   #? Answer below drafted by qikly from your README or docstrings: "The VIP code is labelled gold, whatever its letter case and with any spaces around it ignored". Keep it, or change it.
@@ -109,7 +114,8 @@ acceptance_criteria:
   #? pricing.py, label, line 8:
   #?     if code.strip().lower() == "vip":
   #? What should label('VIP') do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = label('VIP') returns 'gold'   (as your code does now)
   #?   2 = label('VIP') returns 'standard'
   #? Answer below drafted by qikly from your README or docstrings: "The VIP code is labelled gold, whatever its letter case and with any spaces around it ignored". Keep it, or change it.

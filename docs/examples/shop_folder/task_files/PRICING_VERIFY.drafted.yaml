@@ -61,7 +61,8 @@ acceptance_criteria:
   #?     if discount_rate < 0 or discount_rate > MAX_DISCOUNT_RATE:
   #? Your tests never try discount_rate at exactly 0.
   #? What should apply_discount(100, 0) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, 0) returns VALUE   (write "1: <the value>"; today discount_rate 1 returns 99.0)
   #?   2 = apply_discount(100, 0) raises ValueError   (as discount_rate -1 does now)
   #? Answer below drafted by qikly from your README or docstrings: "A discount rate of 0 leaves the price as it is.". Keep it, or change it.
@@ -78,7 +79,8 @@ acceptance_criteria:
   #? pricing.py, apply_discount, line 5:
   #?     if discount_rate < 0 or discount_rate > MAX_DISCOUNT_RATE:
   #? What should apply_discount(100, -11) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, -11) raises ValueError   (as your code does now)
   #?   2 = apply_discount(100, -11) returns 111.0
   #? (This also answers 2 more places your tests leave open on the same call.)
@@ -88,7 +90,8 @@ acceptance_criteria:
   #? pricing.py, apply_discount, line 7:
   #?     return round(price * (1 - discount_rate / 100), 2)
   #? What should apply_discount(100, 10.333) do?
-  #? To answer with a number, replace the answer line below with one of these:
+  #? To answer with a number, replace the answer line below with your choice.
+  #? Remove this item's #? CHECK lines, if any, to use your answer.
   #?   1 = apply_discount(100, 10.333) returns 89.667
   #?   2 = apply_discount(100, 10.333) returns 89.67   (as your code does now)
   #? CHECK: your docs don't say. The answer below is qikly's guess from what the module is for. Keep or correct it, then remove these #? CHECK lines to use it.
